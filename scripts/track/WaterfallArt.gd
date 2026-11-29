@@ -13,7 +13,7 @@ const SIZE := {
 	"oak": [13.0, 8.9], "boulder1": [4.8, 3.7], "boulder2": [4.8, 3.9], "boulder3": [4.8, 3.6], "grass_tall": [2.6, 1.5], "grass_short": [1.5, 0.95], "plant": [2.1, 1.7], "fern": [2.5, 2.2], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
 	"flower_pink": [0.93, 1.2], "flower_white": [0.97, 1.2], "lamp": [3.2, 5.2], "sign": [2.2, 2.6],
 	"sign_right": [3.0, 2.4], "tent": [5.5, 4.3], "log": [3.2, 2.0], "arrows": [2.4, 3.2], "pink_tree": [9.0, 8.4],
-	"crystal1": [2.8, 2.7], "crystal2": [2.7, 2.6], "mushroom1": [2.6, 2.5], "mushroom2": [2.4, 2.3],
+	"lantern_glow": [1.05, 1.73], "crystal1": [2.8, 2.7], "crystal2": [2.7, 2.6], "mushroom1": [2.6, 2.5], "mushroom2": [2.4, 2.3],
 }
 const ROPE_LEN := 3.4
 const ROPE_H := 1.65
@@ -157,6 +157,22 @@ static func _water_mat() -> Material:
 	return m
 
 
+static func _halo_mat() -> StandardMaterial3D:
+	if _mat.has("halo"):
+		return _mat["halo"]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _radial(Color(1.0, 0.62, 0.18, 0.55))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.no_depth_test = false
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat["halo"] = m
+	return m
+
+
 static func _vc_mat() -> StandardMaterial3D:
 	if _mat.has("vc"):
 		return _mat["vc"]
@@ -197,7 +213,7 @@ static func _dirt_mat() -> Material:
 	sh.code = DIRT_SHADER
 	var m := ShaderMaterial.new()
 	m.shader = sh
-	m.set_shader_parameter("tex", tex("dirt"))
+	m.set_shader_parameter("tex", tex("dirt_ground"))
 	_mat["dirt"] = m
 	return m
 
@@ -430,7 +446,7 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	_commit(node, wat, _water_mat())
 	_commit(node, edge, _tile_mat("edge"))
 	_commit(node, curb, _tile_mat("curb"))
-	_commit(node, cliff, _tile_mat("cliffwall"))
+	_commit(node, cliff, _tile_mat("rock_wall"))
 
 
 # ------------------------------------------------------------------ تضاريس (أنفاق وتلال) بنسيج الصخر
@@ -495,6 +511,24 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 				_box(cliff, vc, c0 + r0 * (sgn * 1.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.1, ch + 1.6, 4.1), rock_top)
 			_box(cliff, vc, c0 + r0 * (sgn * 6.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.4, ch + 1.6, 4.1), rock_top)
 			ss += 4.0
+	# فوانيس معلّقة داخل النفق مع هالة دافئة
+	for t in data.tunnels:
+		var lx: float = TrackData.COLX[int(t.col)]
+		var kk := 0
+		var sl := float(t.s0) + 12.0
+		while sl < float(t.s1) - 6.0:
+			if sl >= s0 and sl < s1:
+				var side := 2.3 if kk % 2 == 0 else -2.3
+				var lp := data.center(sl) + data.right(sl) * (lx + side) + Vector3(0, data.deck_h(sl, lx) + float(t.height) - 2.05, 0)
+				_bb(node, "lantern_glow", lp, 1.0)
+				var halo := MeshInstance3D.new()
+				halo.mesh = quad("lantern_glow", 3.6, 3.6)
+				halo.material_override = _halo_mat()
+				halo.position = lp + Vector3(0, 0.75, 0)
+				halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				node.add_child(halo)
+			sl += 14.0
+			kk += 1
 	for t in data.tunnels:
 		if t.s0 >= s0 and t.s0 < s1:
 			var tlx: float = TrackData.COLX[int(t.col)]
