@@ -128,6 +128,8 @@ func _setup_environment() -> void:
 	env.fog_sky_affect = 0.35
 	if Toon.premium_enabled:
 		_apply_jungle_look(pm)
+	if TrackData.layout == 3:
+		_apply_waterfall_look(pm, prof)
 	_sky_node = WorldEnvironment.new()
 	_sky_node.environment = env
 	add_child(_sky_node)
@@ -158,6 +160,25 @@ func _setup_environment() -> void:
 	add_child(cam)
 	cam.make_current()
 	Settings.apply_to_viewport(get_viewport(), sun)
+
+
+## مظهر حلبة الشلالات: سماء زرقاء صافية، ألوان أكثر حيوية، توهج خفيف وضباب هوائي
+func _apply_waterfall_look(pm: ProceduralSkyMaterial, prof: Dictionary) -> void:
+	pm.sky_top_color = Color("1f7bff")
+	pm.sky_horizon_color = Color("b8e4ff")
+	pm.ground_horizon_color = Color("b8e4ff")
+	env.fog_light_color = Color("cde8ff")
+	env.fog_density = 0.0026
+	env.fog_sky_affect = 0.15
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.10
+	env.adjustment_contrast = 1.05
+	if Settings.quality != Settings.Quality.LOW:
+		env.glow_enabled = true
+		env.glow_intensity = 0.45
+		env.glow_bloom = 0.10
+		env.glow_hdr_threshold = 0.92
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 
 
 ## مظهر الغابة الواقعي (وضع premium): سماء أقل تشبعًا، ضباب أخضر مزرق للعمق، إضاءة دافئة، تحويل ألوان سينمائي.

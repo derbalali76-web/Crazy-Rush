@@ -570,6 +570,18 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 				var len2: float = o.x1 - o.x0
 				var x0v: float = o.x0
 				var x1v: float = o.x1
+				if art:
+					var bw := len2 + 0.7
+					WaterfallArt.sprite_node("beam", bw, bw * 76.0 / 486.0 * 1.5, _frame_xf(so, 0.5 * (x0v + x1v), 1.85), node, "center")
+					for xe0 in [x0v + 0.1, x1v - 0.1]:
+						var pf1 := _frame_xf(so, xe0, 0.95)
+						pf1.basis = pf1.basis * Basis(Vector3.BACK, PI * 0.5)
+						WaterfallArt.sprite_node("beam", 2.1, 2.1 * 76.0 / 486.0 * 1.6, pf1, node, "center")
+					var xv0 := x0v + 0.9
+					while xv0 < x1v - 0.5:
+						_mesh_node("vine_hang", _frame_xf(so, xv0, 0.0), node, Toon.double_sided(false), false)
+						xv0 += 1.7
+					continue
 				var fb := _frame_xf(so, x0v, 0.0)
 				fb.basis = fb.basis * Basis.from_scale(Vector3(len2, 1.0, 1.0))
 				_mesh_node("vine_gate", fb, node)

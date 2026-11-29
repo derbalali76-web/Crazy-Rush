@@ -444,6 +444,19 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 				_box(cliff, vc, c0 + r0 * (sgn * 1.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.1, ch + 1.6, 4.1), rock_top)
 			_box(cliff, vc, c0 + r0 * (sgn * 6.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.4, ch + 1.6, 4.1), rock_top)
 			ss += 4.0
+	var glows: Array = []
+	for t in data.tunnels:
+		var tsg := 1.0 if int(t.col) == 2 else -1.0
+		var gs := ceilf(maxf(t.s0, s0) / 9.0) * 9.0
+		while gs < minf(t.s1, s1):
+			var gp := data.center(gs) + data.right(gs) * (tsg * 4.0)
+			gp.y += data.deck_h(gs, tsg * 4.0) + float(t.height) - 0.6
+			glows.append(Transform3D(Basis.from_scale(Vector3.ONE * 3.2), gp))
+			gs += 9.0
+	if not glows.is_empty():
+		var gq := QuadMesh.new()
+		gq.size = Vector2(1, 1)
+		tv._mmi(gq, glows, [], glow_mat(), node, false)
 	for m in data.mounds:
 		var sc := 0.5 * (float(m.s0) + float(m.s1))
 		if sc < s0 or sc >= s1:
@@ -574,6 +587,19 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 				var fk := "flower_pink" if rng.randf() < 0.55 else "flower_white"
 				buckets[fk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.4)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(7.2, 12.0), -0.05)))
 		s += 6.0
+	# ظلال ناعمة تحت الأشجار والصخور والشجيرات
+	var shadows: Array = []
+	var shadow_w := {"oak": 0.62, "pink_tree": 0.62, "pine": 0.5, "boulder": 0.75, "rock": 0.75, "bush": 0.8, "plant": 0.7, "fern": 0.7, "tent": 0.7, "lamp": 0.3}
+	for k in shadow_w.keys():
+		for xf in buckets[k]:
+			var base: Transform3D = xf
+			var w: float = SIZE[k][0] * base.basis.get_scale().x * float(shadow_w[k])
+			var pos := base.origin + Vector3(0, 0.06, 0.0)
+			shadows.append(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(w, w * 0.62, 1.0)), pos))
+	if not shadows.is_empty():
+		var sq := QuadMesh.new()
+		sq.size = Vector2(1, 1)
+		tv._mmi(sq, shadows, [], shadow_mat(), node, false)
 	_fence_mm(node, "fence", FENCE_LEN * 1.02, FENCE_H, fences)
 	_fence_mm(node, "rope", ROPE_LEN * 1.02, ROPE_H, ropes)
 	for k in buckets.keys():
@@ -652,6 +678,44 @@ static func build_far(tv: TrackView) -> void:
 	plane.extra_cull_margin = 4096.0
 	far.add_child(plane)
 	tv.art_plane = plane
+	# بتلات وأوراق متطايرة حول اللاعب
+	var fx := GPUParticles3D.new()
+	fx.amount = int(60.0 * clampf(tv.density, 0.3, 1.0)) + 10
+	fx.lifetime = 9.0
+	fx.preprocess = 9.0
+	fx.local_coords = false
+	fx.visibility_aabb = AABB(Vector3(-60, -10, -60), Vector3(120, 30, 120))
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat.emission_box_extents = Vector3(28, 6, 34)
+	pmat.direction = Vector3(0.5, -0.25, 0.1)
+	pmat.spread = 40.0
+	pmat.initial_velocity_min = 0.8
+	pmat.initial_velocity_max = 2.2
+	pmat.gravity = Vector3(0.35, -0.25, 0.0)
+	pmat.angular_velocity_min = -120.0
+	pmat.angular_velocity_max = 120.0
+	pmat.scale_min = 0.5
+	pmat.scale_max = 1.2
+	var cg := Gradient.new()
+	cg.offsets = PackedFloat32Array([0.0, 0.34, 0.67, 1.0])
+	cg.colors = PackedColorArray([Color("ff7ac8"), Color("ffe05a"), Color("8be84a"), Color("ffffff")])
+	var cgt := GradientTexture1D.new()
+	cgt.gradient = cg
+	pmat.color_initial_ramp = cgt
+	fx.process_material = pmat
+	var pq := QuadMesh.new()
+	pq.size = Vector2(0.22, 0.22)
+	fx.draw_pass_1 = pq
+	var qm := StandardMaterial3D.new()
+	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qm.vertex_color_use_as_albedo = true
+	qm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	qm.billboard_keep_scale = true
+	pq.material = qm
+	far.add_child(fx)
+	tv.set_meta("art_fx", fx)
 	# شلالات كبيرة بجانب المسار (لوحات تواجه المسار)
 	var falls := [[150.0, -1.0], [300.0, 1.0], [412.0, -1.0], [424.0, 1.0], [570.0, -1.0], [705.0, 1.0], [830.0, -1.0], [908.0, 1.0], [922.0, -1.0], [985.0, 1.0]]
 	for f in falls:
@@ -701,6 +765,48 @@ void fragment() {
 	m.shader = sh
 	m.set_shader_parameter("tex", tex("waterfall"))
 	_mat["fall"] = m
+	return m
+
+
+static func _radial(c: Color) -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.colors = PackedColorArray([c, Color(c.r, c.g, c.b, c.a * 0.45), Color(c.r, c.g, c.b, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 96
+	t.height = 96
+	return t
+
+
+static func shadow_mat() -> StandardMaterial3D:
+	if _mat.has("shadow"):
+		return _mat["shadow"]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _radial(Color(0.05, 0.12, 0.05, 0.42))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat["shadow"] = m
+	return m
+
+
+static func glow_mat() -> StandardMaterial3D:
+	if _mat.has("glow"):
+		return _mat["glow"]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _radial(Color(1.0, 0.82, 0.35, 0.95))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_mat["glow"] = m
 	return m
 
 
@@ -761,6 +867,8 @@ static func follow(tv: TrackView, s: float) -> void:
 	var dist := 1000.0
 	for cn in tv.data.canyon:
 		dist = minf(dist, maxf(0.0, maxf(float(cn[0]) - s, s - float(cn[1]))))
+	if tv.has_meta("art_fx"):
+		(tv.get_meta("art_fx") as GPUParticles3D).position = Vector3(c.x, c.y + 4.0, c.z)
 	var k := clampf(1.0 - dist / 40.0, 0.0, 1.0)
 	var py := gy - 0.9 - 9.6 * k
 	tv.art_plane.position = Vector3(c.x, py, c.z)
