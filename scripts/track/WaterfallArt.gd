@@ -94,6 +94,11 @@ static func _p(data: TrackData, s: float, x: float, dy := 0.0) -> Vector3:
 	return data.center(s) + data.right(s) * x + Vector3(0, data.deck_h(s, x) + dy, 0)
 
 
+## نقطة على سطح عمود محدد (ارتفاع العمود ثابت عرضيًا كي لا تنحدر الألواح بين الأعمدة)
+static func _pl(data: TrackData, s: float, x: float, cx: float) -> Vector3:
+	return data.center(s) + data.right(s) * x + Vector3(0, data.deck_h(s, cx) + 0.02, 0)
+
+
 static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
 	for v in [a, b, c, a, c, d]:
 		st.set_color(col)
@@ -186,7 +191,7 @@ static func _floor(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				continue
 			var x0 := cx - 2.0
 			var x1 := cx + 2.0
-			_tq(st, _p(data, s, x0, 0.02), _p(data, s, x1, 0.02), _p(data, sn, x1, 0.02), _p(data, sn, x0, 0.02),
+			_tq(st, _pl(data, s, x0, cx), _pl(data, s, x1, cx), _pl(data, sn, x1, cx), _pl(data, sn, x0, cx),
 				Vector2((x0 + 6.0) / tile, s / tile), Vector2((x1 + 6.0) / tile, s / tile), Vector2((x1 + 6.0) / tile, sn / tile), Vector2((x0 + 6.0) / tile, sn / tile))
 		s = sn
 	_commit(node, dirt, _dirt_mat())
@@ -330,7 +335,7 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 				continue
 			var h := data.deck_h(s, cx)
 			if h > 0.8 or h < -0.8:
-				var top := h - 0.3
+				var top := minf(h, minf(data.deck_h(s - 2.1, cx), data.deck_h(s + 2.1, cx))) - 0.45
 				var bot := -10.0
 				var base := data.center(s) + data.right(s) * cx
 				_box(cliff, vc, base + Vector3(0, (top + bot) * 0.5, 0), yaw, Vector3(4.2, top - bot, 4.1), rock_top)
