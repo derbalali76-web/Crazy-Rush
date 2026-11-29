@@ -78,6 +78,30 @@ func step(dt: float) -> void:
 			r.speed_scale = clampf(lerpf(0.965, 1.0, ai.skill) * rubber * (1.03 if ai.chasing else 1.0), 0.9, 1.08)
 			ai.update(dt, r, runners)
 		runners[i].step(dt)
+	_separate(dt)
+
+
+## فصل ناعم بين المتسابقين المتداخلين (يمنع تراكب النماذج).
+const SEP_DS := 1.3
+const SEP_DX := 1.3
+const SEP_SPEED := 14.0
+
+func _separate(dt: float) -> void:
+	for i in range(RACERS):
+		var a := runners[i]
+		if a.state == Runner.State.FINISHED or a.state == Runner.State.FALLING:
+			continue
+		for j in range(i + 1, RACERS):
+			var b := runners[j]
+			if b.state == Runner.State.FINISHED or b.state == Runner.State.FALLING:
+				continue
+			if absf(a.s - b.s) < SEP_DS and absf(a.x - b.x) < SEP_DX and absf(a.y - b.y) < 1.0:
+				var dir := signf(a.x - b.x)
+				if dir == 0.0:
+					dir = 1.0 if (i + j) % 2 == 0 else -1.0
+				var push := (SEP_DX - absf(a.x - b.x)) * minf(1.0, SEP_SPEED * dt) * 0.5
+				a.x = clampf(a.x + dir * push, -Runner.RAIL, Runner.RAIL)
+				b.x = clampf(b.x - dir * push, -Runner.RAIL, Runner.RAIL)
 
 
 func _on_strike(attacker: int) -> void:

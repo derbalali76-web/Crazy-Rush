@@ -659,7 +659,7 @@ func _sync_foxy(delta: float) -> void:
 			_pose_foxy(f, rr)
 			var d := f.global_position.distance_to(cam.global_position)
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
-			f.visible = d > 3.4
+			f.visible = d > 2.2
 			rv.label.visible = d > 7.0 and d < 38.0
 
 
@@ -692,12 +692,17 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 func _spawn_ghost() -> void:
 	var g := foxy.make_ghost()
 	add_child(g)
+	# الظل يظهر بعد لحظة (بعد أن يتقدم اللاعب) حتى لا يغطي الثعلب ويلوّنه
+	g.visible = false
+	get_tree().create_timer(0.09).timeout.connect(func():
+		if is_instance_valid(g):
+			g.visible = true)
 	var tw := create_tween()
 	tw.tween_method(func(a: float):
 		for c in g.find_children("*", "MeshInstance3D", true, false):
 			var m: StandardMaterial3D = (c as MeshInstance3D).material_override as StandardMaterial3D
 			if m != null:
-				m.albedo_color.a = a, 0.5, 0.0, 0.8)
+				m.albedo_color.a = a, 0.25, 0.0, 0.55)
 	tw.tween_callback(g.queue_free)
 
 
