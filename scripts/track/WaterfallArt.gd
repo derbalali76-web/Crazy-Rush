@@ -710,6 +710,8 @@ static func build_far(tv: TrackView) -> void:
 	var qm := StandardMaterial3D.new()
 	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	qm.vertex_color_use_as_albedo = true
+	qm.albedo_texture = _radial(Color(1, 1, 1, 1))
+	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	qm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	qm.billboard_keep_scale = true

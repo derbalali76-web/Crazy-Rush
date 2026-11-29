@@ -829,7 +829,7 @@ func update_hammers(t: float) -> void:
 		var rnode := rr.node as Node3D
 		if is_instance_valid(rnode):
 			var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
-			rnode.transform = _frame_xf(ro.s, rxx, 0.0)
+			rnode.transform = _frame_xf(ro.s, rxx, -0.18)
 			var fr := posmod(int(floorf(rxx / (TAU * 1.15) * 8.0)), 8)
 			(rr.mi as MeshInstance3D).material_override = WaterfallArt.sprite_mat("roller%d" % fr, false)
 	for h in hammer_pivots:
