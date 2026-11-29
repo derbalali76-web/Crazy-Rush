@@ -440,7 +440,7 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 			var r0 := data.right(ss)
 			var ch: float = t.height
 			_box(cliff, vc, c0 + r0 * (sgn * 4.6) + Vector3(0, dh2 + ch + 0.6, 0), yaw2, Vector3(5.6, 1.2, 4.1), grass_top)
-			if int(ss / 4.0) % 4 == 0:
+			if false:
 				_box(cliff, vc, c0 + r0 * (sgn * 1.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.1, ch + 1.6, 4.1), rock_top)
 			_box(cliff, vc, c0 + r0 * (sgn * 6.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.4, ch + 1.6, 4.1), rock_top)
 			ss += 4.0
