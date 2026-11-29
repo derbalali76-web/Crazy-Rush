@@ -10,7 +10,7 @@ const BACK_H := 222.0
 
 ## الحجم في العالم [عرض, ارتفاع] لكل لوحة
 const SIZE := {
-	"oak": [10.0, 9.0], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
+	"oak": [13.0, 8.9], "grass_tall": [2.6, 1.5], "grass_short": [1.5, 0.95], "plant": [2.1, 1.7], "fern": [2.5, 2.2], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
 	"flower_pink": [0.93, 1.2], "flower_white": [0.97, 1.2], "lamp": [3.2, 5.2], "sign": [2.2, 2.6],
 	"sign_right": [3.0, 2.4], "tent": [5.5, 4.3], "log": [3.2, 2.0], "arrows": [2.4, 3.2], "pink_tree": [9.0, 8.4],
 }
@@ -63,6 +63,37 @@ static func quad(n: String, w: float, h: float) -> QuadMesh:
 	q.center_offset = Vector3(0, h * 0.5, 0)
 	_mesh[key] = q
 	return q
+
+
+static func _gv_mat(n: String) -> StandardMaterial3D:
+	var key := "gv|" + n
+	if _mat.has(key):
+		return _mat[key]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = tex(n)
+	m.vertex_color_use_as_albedo = true
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.texture_repeat = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat[key] = m
+	return m
+
+
+## رباعي مُنسَّج بإسقاط عالمي (x,z) ولون رأسي
+static func _wq(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, tile: float) -> void:
+	for v in [a, b, c, a, c, d]:
+		st.set_color(col)
+		st.set_uv(Vector2(v.x / tile, v.z / tile))
+		st.add_vertex(v)
+
+
+static func _water_mat() -> StandardMaterial3D:
+	if _mat.has("water"):
+		return _mat["water"]
+	var m := _gv_mat("water").duplicate() as StandardMaterial3D
+	_mat["water"] = m
+	return m
 
 
 static func _vc_mat() -> StandardMaterial3D:
@@ -214,6 +245,10 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	curb.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cliff := SurfaceTool.new()
 	cliff.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grass := SurfaceTool.new()
+	grass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wat := SurfaceTool.new()
+	wat.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var xs := [6.5, 7.6, 16.0, 34.0, 62.0]
 	var dys := [0.0, 0.0, 0.25, 1.4, 5.0]
 	var cols := [Color("7ddc4c"), Color("66cc42"), Color("54ba3c"), Color("4aa838"), Color("58b88e")]
@@ -248,7 +283,7 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 					var g1 := _p(data, s, sd * gx[k + 1], gdy[k + 1] - 0.04)
 					var g2 := _p(data, sn, sd * gx[k + 1], gdy[k + 1] - 0.04)
 					var g3 := _p(data, sn, sd * gx[k], gdy[k] - 0.04)
-					_q(vc, g0, g1, g2, g3, (cols[k + 1] as Color))
+					_wq(grass, g0, g1, g2, g3, Color.WHITE.darkened(0.04 * float(k)), 5.0)
 				var w0 := _p(data, s, sd * 15.0, -0.04)
 				var w1 := _p(data, sn, sd * 15.0, -0.04)
 				var w2 := _p(data, sn, sd * 13.0, -9.0)
@@ -268,10 +303,10 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 					var g3 := _p(data, sn, sd * xs[k], dys[k] - 0.04)
 					var gcol: Color = (cols[k] as Color).lerp(cols[k + 1], 0.5)
 					var hsh := fmod(absf(sin(s * 12.9898 + sd * 78.233 + float(k) * 37.7)) * 43758.5453, 1.0)
-					gcol = gcol.lightened(0.10 * (hsh - 0.5) * 2.0)
+					gcol = Color.WHITE.darkened(0.10 * (1.0 - hsh) + 0.05 * float(k))
 					if k == 0:
-						gcol = gcol.darkened(0.12)
-					_q(vc, g0, g1, g2, g3, gcol)
+						gcol = gcol.darkened(0.10)
+					_wq(grass, g0, g1, g2, g3, gcol, 5.0)
 				# بحيرة الشلال: ماء فوق الأرض مع حواف متموجة
 				for pl in POOLS:
 					if float(pl[1]) != sd:
@@ -284,7 +319,7 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 						var a1 := _p(data, s, sd * (xin + wl), 0.03)
 						var a2 := _p(data, sn, sd * (xin + wl2), 0.03)
 						var a3 := _p(data, sn, sd * xin, 0.03)
-						_q(vc, a0, a1, a2, a3, Color("2fb2f2"))
+						_wq(wat, a0, a1, a2, a3, Color.WHITE, 6.0)
 						# رغوة على الحافة الخارجية
 						var f1 := _p(data, s, sd * (xin + wl + 0.7), 0.035)
 						var f2 := _p(data, sn, sd * (xin + wl2 + 0.7), 0.035)
@@ -294,11 +329,13 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				var t3 := _p(data, sn, sd * 6.5, -0.04)
 				_tq(cliff, t2, t3, t3 + Vector3(0, -3.2, 0), t2 + Vector3(0, -3.2, 0), Vector2(s / 7.0, 0), Vector2(sn / 7.0, 0), Vector2(sn / 7.0, 0.5), Vector2(s / 7.0, 0.5))
 		if pit:
-			_q(vc, _p(data, s, -6.5, -2.4), _p(data, s, 6.5, -2.4), _p(data, sn, 6.5, -2.4), _p(data, sn, -6.5, -2.4), water)
+			_wq(wat, _p(data, s, -6.5, -2.4), _p(data, s, 6.5, -2.4), _p(data, sn, 6.5, -2.4), _p(data, sn, -6.5, -2.4), Color.WHITE, 6.0)
 		if gorge:
-			_q(vc, _p(data, s, -13.0, -9.0), _p(data, s, 13.0, -9.0), _p(data, sn, 13.0, -9.0), _p(data, sn, -13.0, -9.0), water)
+			_wq(wat, _p(data, s, -13.0, -9.0), _p(data, s, 13.0, -9.0), _p(data, sn, 13.0, -9.0), _p(data, sn, -13.0, -9.0), Color.WHITE, 6.0)
 		s = sn
 	_commit(node, vc, _vc_mat())
+	_commit(node, grass, _gv_mat("grass"))
+	_commit(node, wat, _water_mat())
 	_commit(node, curb, _tile_mat("curb"))
 	_commit(node, cliff, _tile_mat("cliffwall"))
 
@@ -406,7 +443,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	var fences: Array = []
 	var ropes: Array = []
 	var buckets := {}
-	for k in ["oak", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows"]:
+	for k in ["oak", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows"]:
 		buckets[k] = []
 	# أسوار: خشب على الأرض وحبال على الجسور
 	var s := s0
@@ -486,6 +523,11 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			if rng.randf() < 0.6 * d:
 				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.5)), _p(data, sp + 2.0, sd * rng.randf_range(7.3, 14.0), -0.05)))
 			for k in range(int(3.0 * d) + 1):
+				var tk: String = ["grass_tall", "grass_short", "grass_short", "grass_tall"][rng.randi() % 4]
+				buckets[tk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.5)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(6.9, 15.0), -0.05)))
+			if rng.randf() < 0.35 * d:
+				buckets["plant" if rng.randf() < 0.5 else "fern"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.4)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(7.0, 13.0), -0.05)))
+			for k in range(int(3.0 * d) + 1):
 				var fk := "flower_pink" if rng.randf() < 0.55 else "flower_white"
 				buckets[fk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.4)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(7.2, 12.0), -0.05)))
 		s += 6.0
@@ -557,7 +599,11 @@ static func build_far(tv: TrackView) -> void:
 	plane.mesh = pm
 	var gm := StandardMaterial3D.new()
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.albedo_color = Color("58b83c")
+	gm.albedo_texture = tex("grass")
+	gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	gm.texture_repeat = true
+	gm.uv1_scale = Vector3(130, 130, 1)
+	gm.albedo_color = Color(0.9, 0.95, 0.85)
 	plane.material_override = gm
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plane.extra_cull_margin = 4096.0
@@ -634,4 +680,7 @@ static func follow(tv: TrackView, s: float) -> void:
 	var k := clampf(1.0 - dist / 40.0, 0.0, 1.0)
 	var py := gy - 0.9 - 9.6 * k
 	tv.art_plane.position = Vector3(c.x, py, c.z)
+	(tv.art_plane.material_override as StandardMaterial3D).uv1_offset = Vector3(c.x / 5.846, c.z / 5.846, 0)
+	if _mat.has("water"):
+		(_mat["water"] as StandardMaterial3D).uv1_offset = Vector3(float(Time.get_ticks_msec()) * 0.00002, float(Time.get_ticks_msec()) * 0.000012, 0)
 	tv.art_ring.position = Vector3(c.x, py - BACK_H * 0.075, c.z)
