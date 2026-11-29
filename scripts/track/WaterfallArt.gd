@@ -10,7 +10,7 @@ const BACK_H := 222.0
 
 ## الحجم في العالم [عرض, ارتفاع] لكل لوحة
 const SIZE := {
-	"oak": [13.0, 8.9], "grass_tall": [2.6, 1.5], "grass_short": [1.5, 0.95], "plant": [2.1, 1.7], "fern": [2.5, 2.2], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
+	"oak": [13.0, 8.9], "boulder": [4.8, 3.4], "grass_tall": [2.6, 1.5], "grass_short": [1.5, 0.95], "plant": [2.1, 1.7], "fern": [2.5, 2.2], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
 	"flower_pink": [0.93, 1.2], "flower_white": [0.97, 1.2], "lamp": [3.2, 5.2], "sign": [2.2, 2.6],
 	"sign_right": [3.0, 2.4], "tent": [5.5, 4.3], "log": [3.2, 2.0], "arrows": [2.4, 3.2], "pink_tree": [9.0, 8.4],
 }
@@ -33,10 +33,42 @@ static func tex(n: String) -> Texture2D:
 	return _tex[n]
 
 
-static func sprite_mat(n: String, billboard: bool, flip := false) -> StandardMaterial3D:
+const SWAY := {"oak": 0.30, "pink_tree": 0.30, "pine": 0.16, "bush": 0.10, "grass_tall": 0.22, "grass_short": 0.16, "plant": 0.12, "fern": 0.14, "flower_pink": 0.14, "flower_white": 0.14}
+const SWAY_SHADER := "shader_type spatial;
+render_mode unshaded, cull_disabled, world_vertex_coords;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float amp = 0.15;
+void vertex() {
+	vec3 sc = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	vec3 org = MODEL_MATRIX[3].xyz;
+	vec3 cr = normalize(vec3(INV_VIEW_MATRIX[0].x, 0.0, INV_VIEW_MATRIX[0].z));
+	float f = 1.0 - UV.y;
+	float w = sin(TIME * 1.7 + org.x * 0.45 + org.z * 0.31) + 0.5 * sin(TIME * 3.1 + org.z * 0.9);
+	vec3 p = org + cr * (VERTEX.x * sc.x) + vec3(0.0, VERTEX.y * sc.y, 0.0);
+	p += cr * (w * amp * sc.y * f * f);
+	VERTEX = p;
+}
+void fragment() {
+	vec4 c = texture(tex, UV);
+	if (c.a < 0.5) discard;
+	ALBEDO = c.rgb;
+}
+"
+
+
+static func sprite_mat(n: String, billboard: bool, flip := false) -> Material:
 	var key := "%s|%s|%s" % [n, billboard, flip]
 	if _mat.has(key):
 		return _mat[key]
+	if billboard and not flip and SWAY.has(n):
+		var sh := Shader.new()
+		sh.code = SWAY_SHADER
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		sm.set_shader_parameter("tex", tex(n))
+		sm.set_shader_parameter("amp", float(SWAY[n]))
+		_mat[key] = sm
+		return sm
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = tex(n)
@@ -245,6 +277,8 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	curb.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cliff := SurfaceTool.new()
 	cliff.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var edge := SurfaceTool.new()
+	edge.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var grass := SurfaceTool.new()
 	grass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wat := SurfaceTool.new()
@@ -263,13 +297,21 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 		var gorge := _in_canyon(data, sm)
 		for sd in [-1.0, 1.0]:
 			# حافة حجرية بنسيج الحجارة والعشب
-			var a := _p(data, s, sd * 5.95, 0.07)
-			var b := _p(data, s, sd * 6.7, 0.07)
-			var c := _p(data, sn, sd * 6.7, 0.07)
-			var d := _p(data, sn, sd * 5.95, 0.07)
+			var a := _p(data, s, sd * 6.5, 0.09)
+			var b := _p(data, s, sd * 7.15, 0.09)
+			var c := _p(data, sn, sd * 7.15, 0.09)
+			var d := _p(data, sn, sd * 6.5, 0.09)
 			var u0 := 0.0
-			var u1 := 0.75 / 2.2
+			var u1 := 0.65 / 2.2
 			_tq(curb, a, b, c, d, Vector2(u0, s / 2.2), Vector2(u1, s / 2.2), Vector2(u1, sn / 2.2), Vector2(u0, sn / 2.2))
+			if not gorge and not pit and data.solid_at(sm, sd * 4.0) and not _in_tunnel_side(data, sm, sd):
+				# شريط انتقال التراب إلى العشب (يغطي حافة الطريق)
+				var e0 := _p(data, s, sd * 5.2, 0.05)
+				var e1 := _p(data, s, sd * 8.6, 0.05)
+				var e2 := _p(data, sn, sd * 8.6, 0.05)
+				var e3 := _p(data, sn, sd * 5.2, 0.05)
+				var tl := 10.2
+				_tq(edge, e0, e1, e2, e3, Vector2(s / tl, 1.0), Vector2(s / tl, 0.0), Vector2(sn / tl, 0.0), Vector2(sn / tl, 1.0))
 			if gorge:
 				# عارضة خشبية تحت حافة الجسر
 				var t0 := _p(data, s, sd * 6.0, 0.0)
@@ -336,6 +378,7 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	_commit(node, vc, _vc_mat())
 	_commit(node, grass, _gv_mat("grass"))
 	_commit(node, wat, _water_mat())
+	_commit(node, edge, _tile_mat("edge"))
 	_commit(node, curb, _tile_mat("curb"))
 	_commit(node, cliff, _tile_mat("cliffwall"))
 
@@ -443,7 +486,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	var fences: Array = []
 	var ropes: Array = []
 	var buckets := {}
-	for k in ["oak", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows"]:
+	for k in ["oak", "boulder", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows"]:
 		buckets[k] = []
 	# أسوار: خشب على الأرض وحبال على الجسور
 	var s := s0
@@ -519,7 +562,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 				buckets[kind].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.5)), _p(data, sp, xx, -0.05)))
 			if rng.randf() < 0.22 * d:
 				var xr: float = sd * rng.randf_range(9.0, 22.0)
-				buckets["rock"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.6)), _p(data, sp + 1.0, xr, -0.05)))
+				buckets["rock" if rng.randf() < 0.5 else "boulder"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.6)), _p(data, sp + 1.0, xr, -0.05)))
 			if rng.randf() < 0.6 * d:
 				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.5)), _p(data, sp + 2.0, sd * rng.randf_range(7.3, 14.0), -0.05)))
 			for k in range(int(3.0 * d) + 1):
@@ -620,7 +663,7 @@ static func build_far(tv: TrackView) -> void:
 		dir.y = 0.0
 		var mi := MeshInstance3D.new()
 		mi.mesh = quad("waterfall", 58.0, 58.0 / 1.58)
-		mi.material_override = sprite_mat("waterfall", false)
+		mi.material_override = _fall_mat()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.transform = Transform3D(Basis.looking_at(-dir.normalized(), Vector3.UP), pos)
 		far.add_child(mi)
@@ -635,6 +678,47 @@ static func build_far(tv: TrackView) -> void:
 		var sc: float = 0.5 * (float(pit.s0) + float(pit.s1))
 		for sd2 in [-1.0, 1.0]:
 			far.add_child(_mist(_p(data, sc, sd2 * 6.0, -2.6), 14.0))
+
+
+static func _fall_mat() -> ShaderMaterial:
+	if _mat.has("fall"):
+		return _mat["fall"]
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+void fragment() {
+	vec4 c = texture(tex, UV);
+	if (c.a < 0.5) discard;
+	float water = smoothstep(0.12, 0.40, c.b - c.r) * smoothstep(0.55, 0.30, UV.y + 0.0 * UV.x);
+	float st = 0.5 + 0.5 * sin(UV.y * 70.0 - TIME * 7.0 + sin(UV.x * 42.0) * 2.6);
+	float st2 = 0.5 + 0.5 * sin(UV.y * 31.0 - TIME * 4.2 + UV.x * 18.0);
+	vec3 rgb = c.rgb + vec3(0.10, 0.14, 0.18) * water * (st * 0.7 + st2 * 0.3);
+	ALBEDO = clamp(rgb, 0.0, 1.0);
+}
+"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", tex("waterfall"))
+	_mat["fall"] = m
+	return m
+
+
+## لوحة عامة للعقبات والبوابات
+static func sprite_node(n: String, w: float, h: float, xf: Transform3D, parent: Node3D, mode := "bottom") -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h)
+	match mode:
+		"bottom": q.center_offset = Vector3(0, h * 0.5, 0)
+		"top": q.center_offset = Vector3(0, -h * 0.5, 0)
+		_: q.center_offset = Vector3.ZERO
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = sprite_mat(n, false)
+	mi.transform = xf
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
 
 
 static func _mist(pos: Vector3, w: float) -> MeshInstance3D:

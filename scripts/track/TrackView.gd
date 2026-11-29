@@ -552,6 +552,11 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 			continue
 		match o.type:
 			"log":
+				if art:
+					var lg := _frame_xf(so, 0.5 * (o.x0 + o.x1), 0.0)
+					var lw: float = maxf(o.x1 - o.x0, 2.0)
+					WaterfallArt.sprite_node("log", lw * 1.05, lw * 1.05 * 356.0 / 700.0, lg, node)
+					continue
 				var len: float = o.x1 - o.x0
 				var f := _frame_xf(so, o.x0, 0.0)
 				var fs := f
@@ -577,6 +582,9 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 			"crate":
 				var arr: Array = []
 				for lv in range(int(o.levels)):
+					if art:
+						arr.append(WaterfallArt.sprite_node("crate", 2.4, 2.3, _frame_xf(so, o.x, 1.25 * float(lv)), node))
+						continue
 					arr.append(_mesh_node("crate", _frame_xf(so, o.x, 1.25 * float(lv)), node))
 				crate_nodes[crate_key(o)] = arr
 			"hammer":
@@ -586,15 +594,26 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 				var pivot := Node3D.new()
 				pivot.transform = _frame_xf(so, o.px, o.pivot_y)
 				node.add_child(pivot)
-				_mesh_node("hammer_arm", Transform3D.IDENTITY, pivot)
-				_mesh_node("hammer_head", Transform3D(Basis(), Vector3(0, -o.len, 0)), pivot)
+				if art:
+					var hh: float = float(o.len) + 1.4
+					WaterfallArt.sprite_node("hammer_head", hh * 1.0, hh * 437.0 / 440.0, Transform3D.IDENTITY, pivot, "top")
+				else:
+					_mesh_node("hammer_arm", Transform3D.IDENTITY, pivot)
+					_mesh_node("hammer_head", Transform3D(Basis(), Vector3(0, -o.len, 0)), pivot)
 				hammer_pivots.append({"node": pivot, "o": o})
 	# مسرّعات
 	for p in data.pads:
 		if p.s >= s0 and p.s < s1:
+			if art:
+				var pf := _frame_xf(p.s, p.x, 0.07)
+				pf.basis = pf.basis * Basis(Vector3.RIGHT, -PI * 0.5)
+				WaterfallArt.sprite_node("pad", 3.4, 3.4 * 389.0 / 513.0, pf, node, "center")
+				continue
 			_mesh_node("pad", _frame_xf(p.s, p.x, 0.03), node, null, false)
 	# لافتات تحذير عند الحفر
 	for sg in data.signs:
+		if art:
+			break
 		if sg >= s0 and sg < s1:
 			for sd in [-1.0, 1.0]:
 				_mesh_node("sign", _frame_xf(sg, sd * 5.7, 0.0), node)
@@ -607,6 +626,14 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 
 func _build_gantry(s: float, node: Node3D) -> void:
 	var span := 7.0
+	if art:
+		var bf := _frame_xf(s, 0.0, 5.0)
+		WaterfallArt.sprite_node("beam", span * 2.2, span * 2.2 * 76.0 / 486.0, bf, node, "center")
+		for sd0 in [-1.0, 1.0]:
+			var pf0 := _frame_xf(s, sd0 * span, 2.5)
+			pf0.basis = pf0.basis * Basis(Vector3.BACK, PI * 0.5)
+			WaterfallArt.sprite_node("beam", 5.2, 5.2 * 76.0 / 486.0 * 1.4, pf0, node, "center")
+		return
 	for sd in [-1.0, 1.0]:
 		var f := _frame_xf(s, sd * span, 0.0)
 		f.basis = f.basis * Basis.from_scale(Vector3(1.0, 3.0, 1.0))
@@ -617,6 +644,9 @@ func _build_gantry(s: float, node: Node3D) -> void:
 
 
 func _arch(s: float, node: Node3D, label: String) -> void:
+	if art:
+		WaterfallArt.sprite_node("gate", 15.5, 15.5 * 483.0 / 760.0, _frame_xf(s, 0.0, -0.1), node)
+		return
 	_mesh_node("arch", _frame_xf(s, 0.0, 0.0), node)
 	var lb := Label3D.new()
 	lb.text = label
