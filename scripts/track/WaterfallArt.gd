@@ -12,7 +12,10 @@ const BACK_H := 222.0
 const SIZE := {
 	"oak": [10.0, 9.0], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
 	"flower_pink": [0.93, 1.2], "flower_white": [0.97, 1.2], "lamp": [3.2, 5.2], "sign": [2.2, 2.6],
+	"sign_right": [3.0, 2.4], "tent": [5.5, 4.3], "log": [3.2, 2.0], "arrows": [2.4, 3.2], "pink_tree": [9.0, 8.4],
 }
+const ROPE_LEN := 3.4
+const ROPE_H := 1.65
 const FENCE_LEN := 6.0
 const FENCE_H := 1.5
 
@@ -101,6 +104,46 @@ static func _in_pit_full(data: TrackData, s: float) -> bool:
 	return false
 
 
+static func _in_canyon(data: TrackData, s: float) -> bool:
+	for c in data.canyon:
+		if s >= c[0] and s <= c[1]:
+			return true
+	return false
+
+
+static func _tile_mat(n: String) -> StandardMaterial3D:
+	var key := "tile|" + n
+	if _mat.has(key):
+		return _mat[key]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = tex(n)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.texture_repeat = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat[key] = m
+	return m
+
+
+static func _tq(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2) -> void:
+	var vs := [a, b, c, a, c, d]
+	var us := [ua, ub, uc, ua, uc, ud]
+	for i in range(6):
+		st.set_uv(us[i])
+		st.add_vertex(vs[i])
+
+
+static func _commit(node: Node3D, st: SurfaceTool, mat: Material) -> void:
+	var mesh := st.commit()
+	if mesh == null or mesh.get_surface_count() == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+
+
 static func _in_tunnel(data: TrackData, s: float) -> bool:
 	for t in data.tunnels:
 		if s >= t.s0 - 6.0 and s <= t.s1 + 6.0:
@@ -120,96 +163,106 @@ static func build_chunk(tv: TrackView, node: Node3D, s0: float, s1: float, ci: i
 	var data := tv.data
 	_floor(data, node, s0, s1)
 	_edges(data, node, s0, s1)
-	var canyon := tv._in_canyon(0.5 * (s0 + s1))
-	if canyon:
-		return
 	_props(tv, node, s0, s1, ci)
 
 
 static func _floor(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dirt := SurfaceTool.new()
+	dirt.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var plank := SurfaceTool.new()
+	plank.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var s := s0
 	while s < s1 - 0.01:
 		var sn := minf(s + 2.0, s1)
+		var bridge := _in_canyon(data, 0.5 * (s + sn))
+		var st := plank if bridge else dirt
+		var tile := 4.5 if bridge else 7.0
 		for col in range(3):
 			var cx: float = TrackData.COLX[col]
 			if not data.solid_at(0.5 * (s + sn), cx):
 				continue
 			var x0 := cx - 2.0
 			var x1 := cx + 2.0
-			var pa := _p(data, s, x0, 0.02)
-			var pb := _p(data, s, x1, 0.02)
-			var pc := _p(data, sn, x1, 0.02)
-			var pd := _p(data, sn, x0, 0.02)
-			var u0 := (x0 + 6.0) / 7.0
-			var u1 := (x1 + 6.0) / 7.0
-			var v0 := s / 7.0
-			var v1 := sn / 7.0
-			var uvs := [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]
-			for idx in [0, 1, 2, 0, 2, 3]:
-				st.set_uv(uvs[idx])
-				st.add_vertex([pa, pb, pc, pd][idx])
+			_tq(st, _p(data, s, x0, 0.02), _p(data, s, x1, 0.02), _p(data, sn, x1, 0.02), _p(data, sn, x0, 0.02),
+				Vector2((x0 + 6.0) / tile, s / tile), Vector2((x1 + 6.0) / tile, s / tile), Vector2((x1 + 6.0) / tile, sn / tile), Vector2((x0 + 6.0) / tile, sn / tile))
 		s = sn
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = _dirt_mat()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(mi)
+	_commit(node, dirt, _dirt_mat())
+	_commit(node, plank, _tile_mat("planks"))
 
 
-## حواف حجرية + أرض عشبية جانبية + جدران وماء داخل حفر القفز
+## حواف حجرية + أرض عشبية جانبية + وادٍ تحت الجسور + جدران وماء داخل حفر القفز
 static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color("bdb1c4")
-	var stone_d := Color("9a8ea6")
+	var vc := SurfaceTool.new()
+	vc.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var curb := SurfaceTool.new()
+	curb.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cliff := SurfaceTool.new()
+	cliff.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var xs := [6.5, 7.6, 16.0, 34.0, 62.0]
 	var dys := [0.0, 0.0, 0.25, 1.4, 5.0]
 	var cols := [Color("7ddc4c"), Color("66cc42"), Color("54ba3c"), Color("4aa838"), Color("58b88e")]
-	var rock := Color("8a6a52")
 	var water := Color("3cb8ff")
+	var beam := Color("8a5424")
 	var s := s0
 	var step := 2.0
 	while s < s1 - 0.01:
 		var sn := minf(s + step, s1)
-		var pit := _in_pit_full(data, 0.5 * (s + sn))
+		var sm := 0.5 * (s + sn)
+		var pit := _in_pit_full(data, sm)
+		var gorge := _in_canyon(data, sm)
 		for sd in [-1.0, 1.0]:
-			# حافة حجرية (مرتفعة قليلًا) بعرض 0.7 + جانبها
+			# حافة حجرية بنسيج الحجارة والعشب
 			var a := _p(data, s, sd * 5.95, 0.07)
-			var b := _p(data, s, sd * 6.6, 0.07)
-			var c := _p(data, sn, sd * 6.6, 0.07)
+			var b := _p(data, s, sd * 6.7, 0.07)
+			var c := _p(data, sn, sd * 6.7, 0.07)
 			var d := _p(data, sn, sd * 5.95, 0.07)
-			var cc := stone if int(s / 2.0) % 2 == 0 else stone_d
-			if sd > 0:
-				_q(st, a, b, c, d, cc)
+			var u0 := 0.0
+			var u1 := 0.75 / 2.2
+			_tq(curb, a, b, c, d, Vector2(u0, s / 2.2), Vector2(u1, s / 2.2), Vector2(u1, sn / 2.2), Vector2(u0, sn / 2.2))
+			if gorge:
+				# عارضة خشبية تحت حافة الجسر
+				var t0 := _p(data, s, sd * 6.0, 0.0)
+				var t1 := _p(data, sn, sd * 6.0, 0.0)
+				_q(vc, t0, t1, t1 + Vector3(0, -0.6, 0), t0 + Vector3(0, -0.6, 0), beam)
+				# ضفاف عشبية بعيدة + جدار صخري نحو النهر
+				var gx := [15.0, 24.0, 38.0, 62.0]
+				var gdy := [0.0, 0.2, 1.4, 5.0]
+				for k in range(gx.size() - 1):
+					var g0 := _p(data, s, sd * gx[k], gdy[k] - 0.04)
+					var g1 := _p(data, s, sd * gx[k + 1], gdy[k + 1] - 0.04)
+					var g2 := _p(data, sn, sd * gx[k + 1], gdy[k + 1] - 0.04)
+					var g3 := _p(data, sn, sd * gx[k], gdy[k] - 0.04)
+					_q(vc, g0, g1, g2, g3, (cols[k + 1] as Color))
+				var w0 := _p(data, s, sd * 15.0, -0.04)
+				var w1 := _p(data, sn, sd * 15.0, -0.04)
+				var w2 := _p(data, sn, sd * 13.0, -9.0)
+				var w3 := _p(data, s, sd * 13.0, -9.0)
+				_tq(cliff, w0, w1, w2, w3, Vector2(s / 7.0, 0), Vector2(sn / 7.0, 0), Vector2(sn / 7.0, 1.3), Vector2(s / 7.0, 1.3))
+				# ضفة بين الجسر والجدار
+				var h0 := _p(data, s, sd * 6.7, -0.04)
+				var h1 := _p(data, sn, sd * 6.7, -0.04)
+				var h2 := _p(data, sn, sd * 15.0, -0.04)
+				var h3 := _p(data, s, sd * 15.0, -0.04)
+				# (فراغ الوادي: لا نرسم أرضًا بين الجسر والضفة)
 			else:
-				_q(st, b, a, d, c, cc)
-			# الأرض العشبية
-			for k in range(xs.size() - 1):
-				var g0 := _p(data, s, sd * xs[k], dys[k] - 0.04)
-				var g1 := _p(data, s, sd * xs[k + 1], dys[k + 1] - 0.04)
-				var g2 := _p(data, sn, sd * xs[k + 1], dys[k + 1] - 0.04)
-				var g3 := _p(data, sn, sd * xs[k], dys[k] - 0.04)
-				var gc: Color = (cols[k] as Color).lerp(cols[k + 1], 0.5)
-				_q(st, g0, g1, g2, g3, gc)
+				for k in range(xs.size() - 1):
+					var g0 := _p(data, s, sd * xs[k], dys[k] - 0.04)
+					var g1 := _p(data, s, sd * xs[k + 1], dys[k + 1] - 0.04)
+					var g2 := _p(data, sn, sd * xs[k + 1], dys[k + 1] - 0.04)
+					var g3 := _p(data, sn, sd * xs[k], dys[k] - 0.04)
+					_q(vc, g0, g1, g2, g3, (cols[k] as Color).lerp(cols[k + 1], 0.5))
 			if pit:
-				# جدار الحفرة نحو الماء
-				var t0 := _p(data, s, sd * 6.5, -0.04)
-				var t1 := _p(data, sn, sd * 6.5, -0.04)
-				_q(st, t0, t1, t1 + Vector3(0, -3.2, 0), t0 + Vector3(0, -3.2, 0), rock)
+				var t2 := _p(data, s, sd * 6.5, -0.04)
+				var t3 := _p(data, sn, sd * 6.5, -0.04)
+				_tq(cliff, t2, t3, t3 + Vector3(0, -3.2, 0), t2 + Vector3(0, -3.2, 0), Vector2(s / 7.0, 0), Vector2(sn / 7.0, 0), Vector2(sn / 7.0, 0.5), Vector2(s / 7.0, 0.5))
 		if pit:
-			var w0 := _p(data, s, -6.5, -2.4)
-			var w1 := _p(data, s, 6.5, -2.4)
-			var w2 := _p(data, sn, 6.5, -2.4)
-			var w3 := _p(data, sn, -6.5, -2.4)
-			_q(st, w0, w1, w2, w3, water)
+			_q(vc, _p(data, s, -6.5, -2.4), _p(data, s, 6.5, -2.4), _p(data, sn, 6.5, -2.4), _p(data, sn, -6.5, -2.4), water)
+		if gorge:
+			_q(vc, _p(data, s, -13.0, -9.0), _p(data, s, 13.0, -9.0), _p(data, sn, 13.0, -9.0), _p(data, sn, -13.0, -9.0), water)
 		s = sn
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = _vc_mat()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(mi)
+	_commit(node, vc, _vc_mat())
+	_commit(node, curb, _tile_mat("curb"))
+	_commit(node, cliff, _tile_mat("cliffwall"))
 
 
 # ------------------------------------------------------------------ الدعائم
@@ -219,15 +272,18 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	rng.seed = 60000 + ci * 31
 	var d := tv.density
 	var fences: Array = []
+	var ropes: Array = []
 	var buckets := {}
-	for k in ["oak", "pine", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_r"]:
+	for k in ["oak", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows"]:
 		buckets[k] = []
-	# أسوار خشبية على جانبي المسار حيث توجد أرضية
+	# أسوار: خشب على الأرض وحبال على الجسور
 	var s := s0
 	while s < s1 - 0.5:
 		for sd in [-1.0, 1.0]:
 			var sm := s + FENCE_LEN * 0.5
 			if not data.solid_at(sm, sd * 4.0) or _in_tunnel(data, sm):
+				continue
+			if _in_canyon(data, sm):
 				continue
 			var p0 := _p(data, s, sd * 6.5, -0.02)
 			var p1 := _p(data, s + FENCE_LEN, sd * 6.5, -0.02)
@@ -235,34 +291,61 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			var zv := data.right(sm)
 			var yv := zv.cross(xv).normalized()
 			zv = xv.cross(yv).normalized()
-			fences.append(Transform3D(Basis(xv, yv, zv), (p0 + p1) * 0.5 - xv * 0.0))
+			fences.append(Transform3D(Basis(xv, yv, zv), (p0 + p1) * 0.5))
 		s += FENCE_LEN
+	s = ceilf(s0 / ROPE_LEN) * ROPE_LEN
+	while s < s1 - 0.5:
+		var sr := s + ROPE_LEN * 0.5
+		if _in_canyon(data, sr):
+			for sd in [-1.0, 1.0]:
+				var p0 := _p(data, s, sd * 6.3, 0.0)
+				var p1 := _p(data, s + ROPE_LEN, sd * 6.3, 0.0)
+				var xv := (p1 - p0).normalized()
+				var zv := data.right(sr)
+				var yv := zv.cross(xv).normalized()
+				zv = xv.cross(yv).normalized()
+				ropes.append(Transform3D(Basis(xv, yv, zv), (p0 + p1) * 0.5))
+		s += ROPE_LEN
 	# فوانيس: عمود كل ~42 م بالتناوب
 	var ls := ceilf(s0 / 42.0) * 42.0 + 11.0
 	while ls < s1:
-		if not _in_tunnel(data, ls) and data.solid_at(ls, 4.0):
+		if not _in_tunnel(data, ls) and not _in_canyon(data, ls) and data.solid_at(ls, 4.0):
 			var lsd := -1.0 if int(ls / 42.0) % 2 == 0 else 1.0
-			buckets["lamp"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.0), _p(data, ls, lsd * 8.2, -0.05)))
+			buckets["lamp"].append(Transform3D(Basis.IDENTITY, _p(data, ls, lsd * 8.2, -0.05)))
 		ls += 42.0
 	# لافتات المنعطف: عند كل انحناء واضح على الجانب الخارجي
 	var ss := ceilf(s0 / 9.0) * 9.0
 	while ss < s1:
 		var tn := _turn(data, ss)
-		if absf(tn) > 0.05 and not _in_tunnel(data, ss) and int(ss / 9.0) % 2 == 0:
+		if absf(tn) > 0.05 and not _in_tunnel(data, ss) and not _in_canyon(data, ss) and int(ss / 9.0) % 2 == 0:
 			var left := tn > 0.0
 			var side := 1.0 if left else -1.0     # الجهة الخارجية
-			var key := "sign" if left else "sign_r"
-			buckets[key].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.15), _p(data, ss, side * 8.0, -0.05)))
+			buckets["sign" if left else "sign_right"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.15), _p(data, ss, side * 8.0, -0.05)))
 		ss += 9.0
+	# مفرق الطريق: سهمان أخضر/أحمر قبل التفرع
+	for f in data.forks:
+		for ds in [-26.0, -12.0]:
+			var sf: float = float(f.s0) + ds
+			if sf >= s0 and sf < s1:
+				for sd in [-1.0, 1.0]:
+					buckets["arrows"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.1), _p(data, sf, sd * 8.4, -0.05)))
+	# خيمة عند البداية وعند النهاية، وجذوع مجوّفة متناثرة
+	for ts in [[22.0, -1.0], [988.0, 1.0]]:
+		if ts[0] >= s0 and ts[0] < s1:
+			buckets["tent"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.15), _p(data, ts[0], ts[1] * 12.5, -0.05)))
+	for ls2 in [70.0, 360.0, 625.0, 780.0]:
+		if ls2 >= s0 and ls2 < s1:
+			buckets["log"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.2), _p(data, ls2, (-1.0 if int(ls2) % 3 == 0 else 1.0) * 10.5, -0.05)))
 	# أشجار وصخور وشجيرات وزهور
 	s = s0
 	while s < s1:
 		for sd in [-1.0, 1.0]:
 			var sp := s + rng.randf() * 6.0
-			if _in_tunnel(data, sp):
+			if _in_tunnel(data, sp) or _in_canyon(data, sp):
 				continue
 			if rng.randf() < 0.34 * d:
-				var kind := "oak" if rng.randf() < 0.5 else "pine"
+				var rr := rng.randf()
+				var kind := "oak" if rr < 0.4 else ("pine" if rr < 0.78 else "pink_tree")
 				var xx: float = sd * rng.randf_range(11.0, 34.0)
 				buckets[kind].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.5)), _p(data, sp, xx, -0.05)))
 			if rng.randf() < 0.22 * d:
@@ -274,25 +357,30 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 				var fk := "flower_pink" if rng.randf() < 0.55 else "flower_white"
 				buckets[fk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.4)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(7.2, 12.0), -0.05)))
 		s += 6.0
-	if not fences.is_empty():
-		var fm := MultiMesh.new()
-		fm.transform_format = MultiMesh.TRANSFORM_3D
-		fm.mesh = quad("fence", FENCE_LEN * 1.02, FENCE_H)
-		fm.instance_count = fences.size()
-		for i in range(fences.size()):
-			fm.set_instance_transform(i, fences[i])
-		var fi := MultiMeshInstance3D.new()
-		fi.multimesh = fm
-		fi.material_override = sprite_mat("fence", false)
-		fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.add_child(fi)
+	_fence_mm(node, "fence", FENCE_LEN * 1.02, FENCE_H, fences)
+	_fence_mm(node, "rope", ROPE_LEN * 1.02, ROPE_H, ropes)
 	for k in buckets.keys():
 		var xfs: Array = buckets[k]
 		if xfs.is_empty():
 			continue
-		var base: String = "sign" if k == "sign_r" else k
-		var sz: Array = SIZE[base]
-		tv._mmi(quad(base, sz[0], sz[1]), xfs, [], sprite_mat(base, true, k == "sign_r"), node, false)
+		var sz: Array = SIZE[k]
+		tv._mmi(quad(k, sz[0], sz[1]), xfs, [], sprite_mat(k, true), node, false)
+
+
+static func _fence_mm(node: Node3D, n: String, w: float, h: float, xfs: Array) -> void:
+	if xfs.is_empty():
+		return
+	var fm := MultiMesh.new()
+	fm.transform_format = MultiMesh.TRANSFORM_3D
+	fm.mesh = quad(n, w, h)
+	fm.instance_count = xfs.size()
+	for i in range(xfs.size()):
+		fm.set_instance_transform(i, xfs[i])
+	var fi := MultiMeshInstance3D.new()
+	fi.multimesh = fm
+	fi.material_override = sprite_mat(n, false)
+	fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(fi)
 
 
 # ------------------------------------------------------------------ الخلفية والشلالات
@@ -358,6 +446,37 @@ static func build_far(tv: TrackView) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.transform = Transform3D(Basis.looking_at(-dir.normalized(), Vector3.UP), pos)
 		far.add_child(mi)
+		# رذاذ عند قاعدة الشلال
+		for k in range(3):
+			var mp := pos + data.right(s) * (-sd * (4.0 + 7.0 * float(k))) + Vector3(0, 1.0, 0)
+			far.add_child(_mist(mp, 30.0 - 4.0 * float(k)))
+	# رذاذ عند حفرتي القفز
+	for pit in data.pits:
+		if int(pit.mask) != 7:
+			continue
+		var sc: float = 0.5 * (float(pit.s0) + float(pit.s1))
+		for sd2 in [-1.0, 1.0]:
+			far.add_child(_mist(_p(data, sc, sd2 * 6.0, -2.6), 14.0))
+
+
+static func _mist(pos: Vector3, w: float) -> MeshInstance3D:
+	var m := _mat.get("mist") as StandardMaterial3D
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_texture = tex("mist")
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		m.albedo_color = Color(1, 1, 1, 0.85)
+		_mat["mist"] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad("mist", w, w * 0.36)
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 ## تتبّع الخلفية والأرض للكاميرا/اللاعب
@@ -366,5 +485,11 @@ static func follow(tv: TrackView, s: float) -> void:
 		return
 	var c := tv.data.center(s)
 	var gy := c.y + tv.data.deck_h(s, 0.0) - 0.3
-	tv.art_plane.position = Vector3(c.x, gy - 0.9, c.z)
-	tv.art_ring.position = Vector3(c.x, gy - 0.9 - BACK_H * 0.075, c.z)
+	# تحت الجسور تنخفض الأرض البعيدة ليظهر الوادي
+	var dist := 1000.0
+	for cn in tv.data.canyon:
+		dist = minf(dist, maxf(0.0, maxf(float(cn[0]) - s, s - float(cn[1]))))
+	var k := clampf(1.0 - dist / 40.0, 0.0, 1.0)
+	var py := gy - 0.9 - 9.6 * k
+	tv.art_plane.position = Vector3(c.x, py, c.z)
+	tv.art_ring.position = Vector3(c.x, py - BACK_H * 0.075, c.z)
