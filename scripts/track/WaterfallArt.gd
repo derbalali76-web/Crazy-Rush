@@ -121,10 +121,38 @@ static func _wq(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		st.add_vertex(v)
 
 
-static func _water_mat() -> StandardMaterial3D:
+const WATER_SHADER := "shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float sparkle = 1.0;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+}
+void fragment() {
+	vec2 uv = UV;
+	vec2 w = vec2(sin(uv.y * 9.0 + TIME * 0.9), cos(uv.x * 8.0 + TIME * 0.7)) * 0.012;
+	vec3 a = texture(tex, uv + w + vec2(TIME * 0.02, TIME * 0.012)).rgb;
+	vec3 b = texture(tex, uv * 1.7 - w + vec2(-TIME * 0.015, TIME * 0.02)).rgb;
+	vec3 c = mix(a, b, 0.4) * COLOR.rgb;
+	// لمعان متحرك (بقع ضوء تتلألأ على الموجات)
+	float n = vn(uv * 26.0 + vec2(TIME * 0.8, -TIME * 0.5));
+	float sp = smoothstep(0.80, 0.97, n) * sparkle;
+	c += vec3(0.55, 0.75, 0.85) * sp;
+	ALBEDO = c;
+}
+"
+
+static func _water_mat() -> Material:
 	if _mat.has("water"):
 		return _mat["water"]
-	var m := _gv_mat("water").duplicate() as StandardMaterial3D
+	var sh := Shader.new()
+	sh.code = WATER_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", tex("water"))
+	m.set_shader_parameter("sparkle", 1.0)
 	_mat["water"] = m
 	return m
 
@@ -827,6 +855,8 @@ static func build_far(tv: TrackView) -> void:
 		for k in range(3):
 			var mp := pos + data.right(s) * (-sd * (4.0 + 7.0 * float(k))) + Vector3(0, 1.0, 0)
 			far.add_child(_mist(mp, 30.0 - 4.0 * float(k)))
+		if tv.density >= 0.5:
+			far.add_child(_spray(pos + data.right(s) * (-sd * 5.0) + Vector3(0, 0.6, 0), tv.density))
 	# رذاذ عند حفرتي القفز
 	for pit in data.pits:
 		if int(pit.mask) != 7:
@@ -837,6 +867,54 @@ static func build_far(tv: TrackView) -> void:
 
 
 const FALL_ASPECT := 0.66
+
+
+## رذاذ متصاعد عند قاعدة الشلال (جسيمات خفيفة، تُعطَّل في الجودة المنخفضة)
+static func _spray(pos: Vector3, dens: float) -> GPUParticles3D:
+	var fx := GPUParticles3D.new()
+	fx.position = pos
+	fx.amount = int(16.0 * clampf(dens, 0.5, 1.0)) + 4
+	fx.lifetime = 1.7
+	fx.preprocess = 1.7
+	fx.local_coords = true
+	fx.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 12, 40))
+	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(11.0, 0.3, 4.0)
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 28.0
+	pm.initial_velocity_min = 1.6
+	pm.initial_velocity_max = 3.6
+	pm.gravity = Vector3(0, -1.2, 0)
+	pm.scale_min = 1.6
+	pm.scale_max = 3.2
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.4))
+	sc.add_point(Vector2(1, 1.3))
+	var sct := CurveTexture.new()
+	sct.curve = sc
+	pm.scale_curve = sct
+	var cg := Gradient.new()
+	cg.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	cg.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(0.92, 0.98, 1, 0.42), Color(0.9, 0.97, 1, 0.0)])
+	var cgt := GradientTexture1D.new()
+	cgt.gradient = cg
+	pm.color_ramp = cgt
+	fx.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	fx.draw_pass_1 = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.albedo_texture = _radial(Color.WHITE)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fx.material_override = m
+	return fx
 
 
 static func _is_pool(s: float) -> bool:
@@ -975,6 +1053,4 @@ static func follow(tv: TrackView, s: float) -> void:
 	var py := gy - 0.9 - 9.6 * k
 	tv.art_plane.position = Vector3(c.x, py, c.z)
 	(tv.art_plane.material_override as StandardMaterial3D).uv1_offset = Vector3(c.x / 5.846, c.z / 5.846, 0)
-	if _mat.has("water"):
-		(_mat["water"] as StandardMaterial3D).uv1_offset = Vector3(float(Time.get_ticks_msec()) * 0.00002, float(Time.get_ticks_msec()) * 0.000012, 0)
 	tv.art_ring.position = Vector3(c.x, py - BACK_H * 0.075, c.z)
