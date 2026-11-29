@@ -10,7 +10,7 @@ const BACK_H := 222.0
 
 ## الحجم في العالم [عرض, ارتفاع] لكل لوحة
 const SIZE := {
-	"oak": [13.0, 8.9], "boulder": [4.8, 3.4], "grass_tall": [2.6, 1.5], "grass_short": [1.5, 0.95], "plant": [2.1, 1.7], "fern": [2.5, 2.2], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
+	"oak": [13.0, 8.9], "boulder1": [4.8, 3.7], "boulder2": [4.8, 3.9], "boulder3": [4.8, 3.6], "grass_tall": [2.6, 1.5], "grass_short": [1.5, 0.95], "plant": [2.1, 1.7], "fern": [2.5, 2.2], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
 	"flower_pink": [0.93, 1.2], "flower_white": [0.97, 1.2], "lamp": [3.2, 5.2], "sign": [2.2, 2.6],
 	"sign_right": [3.0, 2.4], "tent": [5.5, 4.3], "log": [3.2, 2.0], "arrows": [2.4, 3.2], "pink_tree": [9.0, 8.4],
 }
@@ -499,7 +499,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	var fences: Array = []
 	var ropes: Array = []
 	var buckets := {}
-	for k in ["oak", "boulder", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows"]:
+	for k in ["oak", "boulder1", "boulder2", "boulder3", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows"]:
 		buckets[k] = []
 	# أسوار: خشب على الأرض وحبال على الجسور
 	var s := s0
@@ -575,7 +575,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 				buckets[kind].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.5)), _p(data, sp, xx, -0.05)))
 			if rng.randf() < 0.22 * d:
 				var xr: float = sd * rng.randf_range(9.0, 22.0)
-				buckets["rock" if rng.randf() < 0.5 else "boulder"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.6)), _p(data, sp + 1.0, xr, -0.05)))
+				buckets[["rock", "boulder1", "boulder2", "boulder3"][rng.randi() % 4]].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.6)), _p(data, sp + 1.0, xr, -0.05)))
 			if rng.randf() < 0.6 * d:
 				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.5)), _p(data, sp + 2.0, sd * rng.randf_range(7.3, 14.0), -0.05)))
 			for k in range(int(3.0 * d) + 1):
@@ -589,7 +589,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 		s += 6.0
 	# ظلال ناعمة تحت الأشجار والصخور والشجيرات
 	var shadows: Array = []
-	var shadow_w := {"oak": 0.62, "pink_tree": 0.62, "pine": 0.5, "boulder": 0.75, "rock": 0.75, "bush": 0.8, "plant": 0.7, "fern": 0.7, "tent": 0.7, "lamp": 0.3}
+	var shadow_w := {"oak": 0.62, "pink_tree": 0.62, "pine": 0.5, "boulder1": 0.75, "boulder2": 0.75, "boulder3": 0.75, "rock": 0.75, "bush": 0.8, "plant": 0.7, "fern": 0.7, "tent": 0.7, "lamp": 0.3}
 	for k in shadow_w.keys():
 		for xf in buckets[k]:
 			var base: Transform3D = xf
@@ -721,12 +721,14 @@ static func build_far(tv: TrackView) -> void:
 	for f in falls:
 		var s: float = f[0]
 		var sd: float = f[1]
-		var pos := data.center(s) + data.right(s) * (sd * 31.5)
-		pos.y = data.center(s).y + data.deck_h(s, 0.0) - 3.5
+		var fx_x := 26.5 if _is_pool(s) else 30.0
+		var pos := data.center(s) + data.right(s) * (sd * fx_x)
+		pos.y = data.center(s).y + data.deck_h(s, 0.0) - 1.0
 		var dir := data.center(s) - pos
 		dir.y = 0.0
 		var mi := MeshInstance3D.new()
-		mi.mesh = quad("waterfall", 58.0, 58.0 / 1.58)
+		var fw := 36.0
+		mi.mesh = quad("cliff_fall", fw, fw * FALL_ASPECT)
 		mi.material_override = _fall_mat()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.transform = Transform3D(Basis.looking_at(-dir.normalized(), Vector3.UP), pos)
@@ -744,9 +746,19 @@ static func build_far(tv: TrackView) -> void:
 			far.add_child(_mist(_p(data, sc, sd2 * 6.0, -2.6), 14.0))
 
 
-static func _fall_mat() -> ShaderMaterial:
-	if _mat.has("fall"):
-		return _mat["fall"]
+const FALL_ASPECT := 0.66
+
+
+static func _is_pool(s: float) -> bool:
+	for pl in POOLS:
+		if absf(float(pl[0]) - s) < 1.0:
+			return true
+	return false
+
+
+static func _fall_mat(tn := "cliff_fall") -> ShaderMaterial:
+	if _mat.has("fall" + tn):
+		return _mat["fall" + tn]
 	var sh := Shader.new()
 	sh.code = "shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -754,7 +766,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap;
 void fragment() {
 	vec4 c = texture(tex, UV);
 	if (c.a < 0.5) discard;
-	float water = smoothstep(0.12, 0.40, c.b - c.r) * smoothstep(0.55, 0.30, UV.y + 0.0 * UV.x);
+	float water = smoothstep(0.10, 0.38, c.b - c.r) * smoothstep(0.95, 0.80, UV.y);
 	float st = 0.5 + 0.5 * sin(UV.y * 70.0 - TIME * 7.0 + sin(UV.x * 42.0) * 2.6);
 	float st2 = 0.5 + 0.5 * sin(UV.y * 31.0 - TIME * 4.2 + UV.x * 18.0);
 	vec3 rgb = c.rgb + vec3(0.10, 0.14, 0.18) * water * (st * 0.7 + st2 * 0.3);
@@ -763,8 +775,8 @@ void fragment() {
 "
 	var m := ShaderMaterial.new()
 	m.shader = sh
-	m.set_shader_parameter("tex", tex("waterfall"))
-	_mat["fall"] = m
+	m.set_shader_parameter("tex", tex(tn))
+	_mat["fall" + tn] = m
 	return m
 
 
