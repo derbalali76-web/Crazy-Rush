@@ -152,6 +152,14 @@ static func _commit(node: Node3D, st: SurfaceTool, mat: Material) -> void:
 	node.add_child(mi)
 
 
+static func _in_tunnel_side(data: TrackData, s: float, sd: float) -> bool:
+	for t in data.tunnels:
+		var tsd := 1.0 if int(t.col) == 2 else -1.0
+		if tsd == sd and s >= t.s0 - 6.0 and s <= t.s1 + 6.0:
+			return true
+	return false
+
+
 static func _in_tunnel(data: TrackData, s: float) -> bool:
 	for t in data.tunnels:
 		if s >= t.s0 - 6.0 and s <= t.s1 + 6.0:
@@ -405,7 +413,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	while s < s1 - 0.5:
 		for sd in [-1.0, 1.0]:
 			var sm := s + FENCE_LEN * 0.5
-			if not data.solid_at(sm, sd * 4.0) or _in_tunnel(data, sm):
+			if not data.solid_at(sm, sd * 4.0) or _in_tunnel_side(data, sm, sd):
 				continue
 			if _in_canyon(data, sm):
 				continue
@@ -433,8 +441,8 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	# فوانيس: عمود كل ~42 م بالتناوب
 	var ls := ceilf(s0 / 42.0) * 42.0 + 11.0
 	while ls < s1:
-		if not _in_tunnel(data, ls) and not _in_canyon(data, ls) and data.solid_at(ls, 4.0):
-			var lsd := -1.0 if int(ls / 42.0) % 2 == 0 else 1.0
+		var lsd := -1.0 if int(ls / 42.0) % 2 == 0 else 1.0
+		if not _in_tunnel_side(data, ls, lsd) and not _in_canyon(data, ls) and data.solid_at(ls, 4.0):
 			buckets["lamp"].append(Transform3D(Basis.IDENTITY, _p(data, ls, lsd * 8.2, -0.05)))
 		ls += 42.0
 	# لافتات المنعطف: عند كل انحناء واضح على الجانب الخارجي
@@ -465,7 +473,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	while s < s1:
 		for sd in [-1.0, 1.0]:
 			var sp := s + rng.randf() * 6.0
-			if _in_tunnel(data, sp) or _in_canyon(data, sp):
+			if _in_tunnel_side(data, sp, sd) or _in_canyon(data, sp):
 				continue
 			if rng.randf() < 0.34 * d:
 				var rr := rng.randf()
