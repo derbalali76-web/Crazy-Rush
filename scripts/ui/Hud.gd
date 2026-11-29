@@ -333,7 +333,7 @@ func _layout() -> void:
 	center_root.scale = Vector2(s, s)
 	center_root.position = Vector2((vp.x - REF_W * s) * 0.5 + 524.0 * s, 40.0 * s)
 	countdown.position = Vector2((vp.x - 900.0) * 0.5, vp.y * 0.5 - 200)
-	banner.position = Vector2((vp.x - 800.0) * 0.5, vp.y * 0.30)
+	banner.position = Vector2((vp.x - 800.0) * 0.5, vp.y * 0.19)
 	toast.position = Vector2((vp.x - 900.0) * 0.5, vp.y * 0.18)
 
 

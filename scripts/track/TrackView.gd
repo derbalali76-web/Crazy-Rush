@@ -641,12 +641,7 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 func _build_gantry(s: float, node: Node3D) -> void:
 	var span := 7.0
 	if art:
-		var bf := _frame_xf(s, 0.0, 5.0)
-		WaterfallArt.sprite_node("beam", span * 2.2, span * 2.2 * 76.0 / 486.0, bf, node, "center")
-		for sd0 in [-1.0, 1.0]:
-			var pf0 := _frame_xf(s, sd0 * span, 2.5)
-			pf0.basis = pf0.basis * Basis(Vector3.BACK, PI * 0.5)
-			WaterfallArt.sprite_node("beam", 5.2, 5.2 * 76.0 / 486.0 * 1.4, pf0, node, "center")
+		WaterfallArt.sprite_node("gantry", 15.0, 8.0, _frame_xf(s, 0.0, 0.0), node)
 		return
 	for sd in [-1.0, 1.0]:
 		var f := _frame_xf(s, sd * span, 0.0)

@@ -483,11 +483,35 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 			var cc2 := data.center(sc2)
 			var rr2 := data.right(sc2)
 			var yaw3 := atan2(-data.forward(sc2).x, -data.forward(sc2).z)
-			_box(cliff, vc, cc2 + rr2 * xc + Vector3(0, dh3 + ch3 + 1.2 + hh * 0.5, 0), yaw3, Vector3(w, hh, sl + 0.2), grass_top)
+			var jx := 0.0 if (k == 0 or sm + sl >= float(m.s1) - 0.1) else 0.55 * sin(float(k) * 2.9)
+			_box(cliff, vc, cc2 + rr2 * (xc + jx) + Vector3(0, dh3 + ch3 + 1.2 + hh * 0.5, 0), yaw3, Vector3(w, hh, sl + 0.2), grass_top)
+			var topy := dh3 + ch3 + 1.2 + hh
+			var kinds := ["pine", "bush", "oak", "bush", "pine"]
+			var kn: String = kinds[k % 5]
+			var sc_k := 0.8 if kn != "bush" else 2.2
+			_bb(node, kn, cc2 + rr2 * (xc + sin(float(k) * 2.3) * w * 0.25) + Vector3(0, topy - 0.2, 0), sc_k)
+			var sdm := 1.0 if xc > 0.0 else -1.0
+			if k % 2 == 1:
+				var bn: String = ["boulder1", "boulder2", "boulder3"][k % 3]
+				var gp2 := cc2 + rr2 * (xc + sdm * (w * 0.5 + 1.0)) + Vector3(0, data.deck_h(sc2, xc) - 0.1, 0)
+				_bb(node, bn, gp2, 1.5)
+			if k % 2 == 0:
+				_bb(node, "bush", cc2 + rr2 * (xc - sin(float(k) * 1.1) * w * 0.3) + Vector3(0, topy - 0.2, 0), 2.6)
 			sm += sl
 			k += 1
 	_commit(node, vc, _vc_mat())
 	_commit(node, cliff, _tile_mat("cliffwall"))
+
+
+## لوحة تواجه الكاميرا (تتأرجح للنباتات) عند موضع عالمي.
+static func _bb(node: Node3D, n: String, pos: Vector3, scl: float) -> void:
+	var sz: Array = SIZE[n]
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad(n, float(sz[0]) * scl, float(sz[1]) * scl)
+	mi.material_override = sprite_mat(n, true)
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
 
 
 # ------------------------------------------------------------------ الدعائم
@@ -851,7 +875,7 @@ static func _mist(pos: Vector3, w: float) -> MeshInstance3D:
 		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-		m.albedo_color = Color(1, 1, 1, 0.85)
+		m.albedo_color = Color(1, 1, 1, 0.5)
 		_mat["mist"] = m
 	var mi := MeshInstance3D.new()
 	mi.mesh = quad("mist", w, w * 0.36)
