@@ -89,7 +89,11 @@ func _ready() -> void:
 		"trees":
 			await _scene_trees()
 		"settings":
-			add_child(SettingsPanel.new())
+			var sp := SettingsPanel.new()
+			add_child(sp)
+			if str(args.get("adv", "0")) == "1":
+				await get_tree().process_frame
+				sp._adv.visible = true
 		"result":
 			var rr := Race.new()
 			add_child(rr)

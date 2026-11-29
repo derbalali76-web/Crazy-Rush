@@ -25,6 +25,7 @@ func _init() -> void:
 	test_direct_strike()
 	test_grid_and_punch_fixes()
 	test_branch_track()
+	test_waterfall_track()
 	await test_foxy_clips()
 	await test_foxy_glb()
 	print("RESULT fails=", fails)
@@ -421,8 +422,8 @@ func test_grid_and_punch_fixes() -> void:
 
 
 # ------------------------------------------------------------------ حلبة التفرعات (layout 2، تجريبية)
-func _bot_route(high_a: bool, high_b: bool, skill: float, seed_v: int) -> Dictionary:
-	TrackData.layout = 2
+func _bot_route(high_a: bool, high_b: bool, skill: float, seed_v: int, lay := 2) -> Dictionary:
+	TrackData.layout = lay
 	var tr := TrackData.new()
 	var r := Runner.new(tr)
 	var ai := RacerAI.new(skill, 0.0, seed_v)
@@ -565,3 +566,32 @@ func test_ranking() -> void:
 	Ranking.report_race(2, 0)
 	check(Ranking.cup_progress(1) == 0, "tournament: other cups untouched")
 	Ranking.reset_for_tests()
+
+
+# ------------------------------------------------------------------ حلبة الشلالات (layout 3)
+func test_waterfall_track() -> void:
+	TrackData.layout = 3
+	var d := TrackData.new()
+	TrackData.layout = 0
+	check(d.has_heights and d.forks.size() == 1 and d.tunnels.size() == 1, "waterfall layout: 1 fork with a tunnel")
+	check(d.canyon.size() == 2, "waterfall layout: two canyon bridges")
+	var big := 0
+	for p in d.pits:
+		if float(p.s1) - float(p.s0) >= 8.0 and int(p.mask) == 7:
+			big += 1
+	check(big >= 2, "waterfall layout: two full-width waterfall jumps (%d)" % big)
+	check(d.max_curvature() <= 1.0 / 50.0, "waterfall layout radius >= 50 m (k=%.4f)" % d.max_curvature())
+	check(d.min_self_distance() >= 60.0, "waterfall layout never nears itself (%.1f m)" % d.min_self_distance())
+	var cl := 0.0
+	for i in range(0, 1000, 5):
+		cl = maxf(cl, absf(d.center(float(i) + 5.0).y - d.center(float(i)).y) / 5.0)
+	check(cl < 0.20, "waterfall centerline slope comfortable (max %.3f)" % cl)
+	var hs := d.hazard_stats()
+	check(hs.min_gap >= 4.0, "waterfall hazards spaced >= 4 m (fork lanes are separate) (min %.1f)" % hs.min_gap)
+	check(hs.last <= 935.0, "waterfall final straight is hazard-free (last %.0f)" % hs.last)
+	var rl := _bot_route(false, false, 1.0, 7, 3)
+	var rh := _bot_route(true, true, 1.0, 7, 3)
+	check(rl.finish > 0.0 and rl.falls == 0, "waterfall low/tunnel route finishes (t=%.1f, falls=%d)" % [rl.finish, rl.falls])
+	check(rh.finish > 0.0 and rh.falls == 0, "waterfall high route finishes (t=%.1f, falls=%d)" % [rh.finish, rh.falls])
+	check(rh.finish < rl.finish - 0.8, "waterfall shortcut is faster (%.1f vs %.1f)" % [rh.finish, rl.finish])
+	TrackData.layout = 0

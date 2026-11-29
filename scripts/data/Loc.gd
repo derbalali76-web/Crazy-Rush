@@ -222,6 +222,7 @@ const T := {
 	"زي الشتاء الأزرق": ["Blue Winter", "Hiver bleu", "Invierno azul", "蓝色冬季"],
 	"زي العرش الذهبي": ["Golden Throne", "Trône doré", "Trono dorado", "黄金王座"],
 	"زي ذئب العاصفة": ["Storm Wolf", "Loup de tempête", "Lobo de tormenta", "风暴狼"],
+	"حلبة الشلالات الجديدة (تجريبي)": ["New Waterfall track (beta)", "Nouvelle piste des cascades (bêta)", "Nueva pista de cascadas (beta)", "新瀑布赛道(测试)"],
 	"الرئيسية": ["Home", "Accueil", "Inicio", "主页"],
 	# --- الجودة والإعدادات
 	"عالية": ["High", "Élevée", "Alta", "高"],

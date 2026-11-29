@@ -264,20 +264,21 @@ func _build_advanced() -> void:
 		[Loc.t("تخفيف الرسومات تلقائيًا عند الثقل"), "auto_quality"],
 		[Loc.t("حلبة الغابة التجريبية (بريميوم)"), "premium_track"],
 		[Loc.t("حلبة التفرعات متعددة الارتفاعات (تجريبي)"), "branch_track"],
+		[Loc.t("حلبة الشلالات الجديدة (تجريبي)"), "waterfall_track"],
 	]
-	var y := 270.0
+	var y := 255.0
 	for it in items:
-		_box(_adv, Rect2(460, y, 750, 84), C_ROW, C_ROW_EDGE, 28, 3)
-		_lbl(_adv, it[0], Rect2(700, y, 490, 84), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 4)
+		_box(_adv, Rect2(460, y, 750, 76), C_ROW, C_ROW_EDGE, 28, 3)
+		_lbl(_adv, it[0], Rect2(700, y, 490, 76), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 4)
 		var key: String = it[1]
-		var t := _btn(_adv, "", Rect2(480, y + 14, 190, 56), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 28, Color("c8ffd0"))
+		var t := _btn(_adv, "", Rect2(480, y + 10, 190, 56), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 28, Color("c8ffd0"))
 		t.pressed.connect(func():
 			Settings.set(key, not Settings.get(key))
 			Settings.save_settings()
 			_refresh())
 		_toggles[key] = t
-		y += 100.0
-	var back := _btn(_adv, Loc.t("رجوع"), Rect2(660, 690, 350, 80), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 40, Color.WHITE)
+		y += 86.0
+	var back := _btn(_adv, Loc.t("رجوع"), Rect2(660, 702, 350, 76), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 40, Color.WHITE)
 	back.pressed.connect(func(): _adv.visible = false)
 
 
