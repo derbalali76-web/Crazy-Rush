@@ -140,15 +140,36 @@ static func _vc_mat() -> StandardMaterial3D:
 	return m
 
 
-static func _dirt_mat() -> StandardMaterial3D:
+const DIRT_SHADER := "shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+varying vec3 wp;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+}
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec3 c = texture(tex, UV).rgb;
+	// بقع تدرج منخفضة التردد تكسر تكرار النسيج
+	float n = vn(wp.xz * 0.11) * 0.6 + vn(wp.xz * 0.45) * 0.4;
+	c *= 0.86 + 0.28 * n;
+	// تظليل خفيف نحو حواف الطريق (عمق) وإضاءة أدفأ في المنتصف
+	float edge = clamp((abs(UV.x * 7.0 - 6.0) - 4.2) / 1.8, 0.0, 1.0);
+	c *= 1.0 - 0.14 * edge;
+	ALBEDO = c;
+}
+"
+
+static func _dirt_mat() -> Material:
 	if _mat.has("dirt"):
 		return _mat["dirt"]
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_texture = tex("dirt")
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.texture_repeat = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var sh := Shader.new()
+	sh.code = DIRT_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", tex("dirt"))
 	_mat["dirt"] = m
 	return m
 

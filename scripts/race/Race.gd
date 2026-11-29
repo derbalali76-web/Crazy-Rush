@@ -659,7 +659,7 @@ func _sync_foxy(delta: float) -> void:
 			_pose_foxy(f, rr)
 			var d := f.global_position.distance_to(cam.global_position)
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
-			f.visible = d > 2.2
+			f.visible = d > 3.0
 			rv.label.visible = d > 7.0 and d < 38.0
 
 
