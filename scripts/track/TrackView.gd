@@ -15,12 +15,16 @@ var crate_nodes: Dictionary = {}     # id(obstacle) -> Array[Node3D]
 var hammer_pivots: Array = []        # [{node, o}]
 var far_nodes: Node3D
 var water: MeshInstance3D
+var art := false                     # حلبة الشلالات الفنية (التخطيط 3)
+var art_ring: MeshInstance3D
+var art_plane: MeshInstance3D
 var _coin_xf: Array[Transform3D] = []
 
 
 func build(p_data: TrackData, p_density: float, progress: Callable = Callable()) -> void:
 	data = p_data
 	density = p_density
+	art = TrackData.layout == 3
 	_rng.seed = 20261122
 	var n_chunks := int(ceil(TrackData.LENGTH / CHUNK))
 	for ci in range(n_chunks):
@@ -32,8 +36,11 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 		if progress.is_valid():
 			await progress.call(float(ci + 1) / float(n_chunks + 2))
 	_build_coins()
-	_build_far()
-	_build_water()
+	if art:
+		WaterfallArt.build_far(self)
+	else:
+		_build_far()
+		_build_water()
 	if progress.is_valid():
 		await progress.call(1.0)
 
@@ -90,6 +97,11 @@ func _in_canyon(s: float) -> bool:
 func _build_chunk(ci: int, node: Node3D) -> void:
 	var s0 := float(ci) * CHUNK
 	var s1 := minf(s0 + CHUNK, TrackData.LENGTH + 20.0)
+	if art:
+		WaterfallArt.build_chunk(self, node, s0, s1, ci)
+		_build_relief(s0, s1, node)
+		_build_obstacles(s0, s1, node)
+		return
 	var boards: Array = []
 	var board_cols: Array = []
 	var stringers: Array = []
@@ -760,6 +772,8 @@ func update_visibility(s: float, view_dist: float) -> void:
 	var ahead := int(ceil(view_dist / CHUNK))
 	for i in range(chunks.size()):
 		chunks[i].visible = i >= ci - 1 and i <= ci + ahead
+	if art:
+		WaterfallArt.follow(self, s)
 	if water:
 		var c := data.center(s)
 		water.position = Vector3(c.x, WATER_Y, c.z)
