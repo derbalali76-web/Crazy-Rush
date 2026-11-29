@@ -426,7 +426,7 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 				var top := minf(h, minf(data.deck_h(s - 2.1, cx), data.deck_h(s + 2.1, cx))) - 0.45
 				var bot := -10.0
 				var base := data.center(s) + data.right(s) * cx
-				_box(cliff, vc, base + Vector3(0, (top + bot) * 0.5, 0), yaw, Vector3(4.2, top - bot, 4.1), rock_top)
+				_box(cliff, vc, base + Vector3(0, (top + bot) * 0.5, 0), yaw, Vector3(4.2, top - bot, 4.1), grass_top)
 		s += 4.0
 	for t in data.tunnels:
 		if t.s1 < s0 or t.s0 > s1:
@@ -604,16 +604,22 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			if rng.randf() < 0.22 * d:
 				var xr: float = sd * rng.randf_range(9.0, 22.0)
 				buckets[["rock", "boulder1", "boulder2", "boulder3"][rng.randi() % 4]].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.6)), _p(data, sp + 1.0, xr, -0.05)))
+			var near_fork := false
+			for f2 in data.forks:
+				if sp > float(f2.s0) - 22.0 and sp < float(f2.s0) + 32.0:
+					near_fork = true
+			if near_fork:
+				continue
 			if rng.randf() < 0.6 * d:
-				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.5)), _p(data, sp + 2.0, sd * rng.randf_range(7.3, 14.0), -0.05)))
+				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.5)), _p(data, sp + 2.0, sd * rng.randf_range(8.6, 15.0), -0.05)))
 			for k in range(int(3.0 * d) + 1):
 				var tk: String = ["grass_tall", "grass_short", "grass_short", "grass_tall"][rng.randi() % 4]
-				buckets[tk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.5)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(6.9, 15.0), -0.05)))
+				buckets[tk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 1.1)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(8.0, 15.0), -0.05)))
 			if rng.randf() < 0.35 * d:
-				buckets["plant" if rng.randf() < 0.5 else "fern"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.4)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(7.0, 13.0), -0.05)))
+				buckets["plant" if rng.randf() < 0.5 else "fern"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 1.0)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(8.2, 13.0), -0.05)))
 			for k in range(int(3.0 * d) + 1):
 				var fk := "flower_pink" if rng.randf() < 0.55 else "flower_white"
-				buckets[fk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.4)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(7.2, 12.0), -0.05)))
+				buckets[fk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.45, 0.85)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(8.0, 12.0), -0.05)))
 		s += 6.0
 	# ظلال ناعمة تحت الأشجار والصخور والشجيرات
 	var shadows: Array = []
