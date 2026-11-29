@@ -13,6 +13,7 @@ func _ready() -> void:
 			var kv := a.substr(2).split("=", true, 1)
 			args[kv[0]] = kv[1]
 	Toon.premium_enabled = args.get("premium", "0") == "1"
+	NatureKit.enabled = args.get("n3d", "1") == "1"
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
 	TrackData.layout = int(args.get("layout", "0"))
 	var mode: String = args.get("mode", "fox")

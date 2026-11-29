@@ -103,7 +103,11 @@ static func _gv_mat(n: String) -> StandardMaterial3D:
 	if _mat.has(key):
 		return _mat[key]
 	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if NatureKit.enabled else BaseMaterial3D.SHADING_MODE_UNSHADED
+	if NatureKit.enabled:
+		m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		m.roughness = 1.0
+		m.metallic_specular = 0.15
 	m.albedo_texture = tex(n)
 	m.vertex_color_use_as_albedo = true
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -177,7 +181,11 @@ static func _vc_mat() -> StandardMaterial3D:
 	if _mat.has("vc"):
 		return _mat["vc"]
 	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if NatureKit.enabled else BaseMaterial3D.SHADING_MODE_UNSHADED
+	if NatureKit.enabled:
+		m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		m.roughness = 1.0
+		m.metallic_specular = 0.15
 	m.vertex_color_use_as_albedo = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat["vc"] = m
@@ -203,6 +211,7 @@ void fragment() {
 	float edge = clamp((abs(UV.x * 7.0 - 6.0) - 4.2) / 1.8, 0.0, 1.0);
 	c *= 1.0 - 0.14 * edge;
 	ALBEDO = c;
+	ROUGHNESS = 1.0;
 }
 "
 
@@ -210,7 +219,7 @@ static func _dirt_mat() -> Material:
 	if _mat.has("dirt"):
 		return _mat["dirt"]
 	var sh := Shader.new()
-	sh.code = DIRT_SHADER
+	sh.code = DIRT_SHADER.replace("render_mode unshaded, cull_disabled;", "render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;") if NatureKit.enabled else DIRT_SHADER
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("tex", tex("dirt_ground"))
@@ -253,7 +262,11 @@ static func _tile_mat(n: String) -> StandardMaterial3D:
 	if _mat.has(key):
 		return _mat[key]
 	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if NatureKit.enabled else BaseMaterial3D.SHADING_MODE_UNSHADED
+	if NatureKit.enabled:
+		m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		m.roughness = 1.0
+		m.metallic_specular = 0.15
 	m.albedo_texture = tex(n)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.texture_repeat = true
@@ -271,6 +284,8 @@ static func _tq(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 
 
 static func _commit(node: Node3D, st: SurfaceTool, mat: Material) -> void:
+	if NatureKit.enabled:
+		st.generate_normals()
 	var mesh := st.commit()
 	if mesh == null or mesh.get_surface_count() == 0:
 		return
@@ -736,10 +751,34 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 				var sc6 := rng.randf_range(0.45, 0.85)
 				buckets[fk].append(Transform3D(Basis.from_scale(Vector3.ONE * sc6), _p(data, s + rng.randf() * 6.0, sd * maxf(rng.randf_range(8.0, 12.0), _xmin(fk, sc6)), -0.05)))
 		s += 6.0
+	# شريط غابة قريب من الطريق (نسخة 3D فقط): أشجار وشجيرات وصخور خلف السياج مباشرة كما في المرجع
+	if NatureKit.enabled:
+		var sr := ceilf(s0 / 9.0) * 9.0
+		while sr < s1:
+			for sd in [-1.0, 1.0]:
+				var sp2 := sr + rng.randf() * 5.0
+				if _in_tunnel_side(data, sp2, sd) or _in_canyon(data, sp2) or not data.solid_at(sp2, sd * 4.0):
+					continue
+				var nf := false
+				for f3 in data.forks:
+					if sp2 > float(f3.s0) - 22.0 and sp2 < float(f3.s0) + 150.0:
+						nf = true
+				if nf:
+					continue
+				var r3 := rng.randf()
+				if r3 < 0.55:
+					var tk2 := "oak" if rng.randf() < 0.6 else "pine"
+					buckets[tk2].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.85, 1.15)), _p(data, sp2, sd * rng.randf_range(10.5, 13.5), -0.05)))
+				elif r3 < 0.8:
+					buckets["boulder1"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 1.0)), _p(data, sp2, sd * rng.randf_range(8.4, 10.0), -0.1)))
+				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 0.9)), _p(data, sp2 + 2.5, sd * rng.randf_range(7.8, 9.0), -0.05)))
+			sr += 9.0
 	# ظلال ناعمة تحت الأشجار والصخور والشجيرات
 	var shadows: Array = []
 	var shadow_w := {"oak": 0.62, "pink_tree": 0.62, "pine": 0.5, "boulder1": 0.75, "boulder2": 0.75, "boulder3": 0.75, "rock": 0.75, "bush": 0.8, "crystal1": 0.8, "crystal2": 0.8, "mushroom1": 0.75, "mushroom2": 0.75, "plant": 0.7, "fern": 0.7, "tent": 0.7, "lamp": 0.3}
 	for k in shadow_w.keys():
+		if NatureKit.handles(k) and k != "bush":
+			continue
 		for xf in buckets[k]:
 			var base: Transform3D = xf
 			var w: float = SIZE[k][0] * base.basis.get_scale().x * float(shadow_w[k])
@@ -755,6 +794,9 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	for k in buckets.keys():
 		var xfs: Array = buckets[k]
 		if xfs.is_empty():
+			continue
+		if NatureKit.handles(k):
+			NatureKit.emit(k, xfs, node, true)
 			continue
 		var sz: Array = SIZE[k]
 		tv._mmi(quad(k, sz[0], sz[1]), xfs, [], sprite_mat(k, true), node, false)

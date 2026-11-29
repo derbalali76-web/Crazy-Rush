@@ -1,0 +1,3 @@
+Ultimate Stylized Nature pack by Quaternius (https://quaternius.com) - CC0 1.0 (public domain).
+Obtained via github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature (MIT wrapper).
+Textures downscaled; MapleTree_Leaves_Green/Pink are hue-shifted derivatives made for Crazy Rush.

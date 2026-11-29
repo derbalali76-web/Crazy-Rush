@@ -27,6 +27,9 @@ func _start_race() -> void:
 	await get_tree().process_frame
 	# الحلبة التجريبية (بريميوم) اختيارية من الإعدادات؛ الافتراضي هو الحلبة المستقرة بلا تغيير.
 	Toon.premium_enabled = Settings.premium_track
+	if NatureKit.enabled != Settings.nature3d:
+		NatureKit.enabled = Settings.nature3d
+		WaterfallArt._mat.clear()
 	Toon.use_normal_maps = Settings.quality == Settings.Quality.HIGH
 	TrackData.layout = 3 if Settings.waterfall_track else (2 if Settings.branch_track else (1 if Settings.premium_track else 0))
 	var r := Race.new()

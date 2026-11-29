@@ -223,6 +223,7 @@ const T := {
 	"زي العرش الذهبي": ["Golden Throne", "Trône doré", "Trono dorado", "黄金王座"],
 	"زي ذئب العاصفة": ["Storm Wolf", "Loup de tempête", "Lobo de tormenta", "风暴狼"],
 	"حلبة الشلالات الجديدة (تجريبي)": ["New Waterfall track (beta)", "Nouvelle piste des cascades (bêta)", "Nueva pista de cascadas (beta)", "新瀑布赛道(测试)"],
+	"أشجار وصخور ثلاثية الأبعاد (اختبار)": ["3D trees and rocks (test)", "Arbres et rochers 3D (test)", "Árboles y rocas 3D (prueba)", "3D树木和岩石(测试)"],
 	"الرئيسية": ["Home", "Accueil", "Inicio", "主页"],
 	# --- الجودة والإعدادات
 	"عالية": ["High", "Élevée", "Alta", "高"],

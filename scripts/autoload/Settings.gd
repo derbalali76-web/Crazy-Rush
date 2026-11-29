@@ -15,6 +15,7 @@ var auto_quality: bool = true
 var vibration: bool = true
 var waterfall_track: bool = true # حلبة الشلالات الجديدة (10 مقاطع، تجريبية)
 var branch_track: bool = false    # حلبة التفرعات متعددة الارتفاعات (Graybox تجريبي)
+var nature3d: bool = true        # نباتات وصخور ثلاثية الأبعاد (اختبار A/B)
 var premium_track: bool = false   # حلبة الغابة التجريبية (بريميوم): تخطيط متعرج + ديكور حقيقي
 var selected_character: String = "fox"   # الشخصية المختارة (انظر Characters.gd)
 var best_time: float = 0.0
@@ -43,6 +44,7 @@ func load_settings() -> void:
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
 	vibration = bool(cf.get_value("controls", "vibration", true))
 	premium_track = bool(cf.get_value("gfx", "premium_track", false))
+	nature3d = bool(cf.get_value("gfx", "nature3d", true))
 	branch_track = bool(cf.get_value("gfx", "branch_track", false))
 	waterfall_track = bool(cf.get_value("gfx", "waterfall_track", true))
 	sfx_volume = clampf(float(cf.get_value("audio", "sfx", 0.8)), 0.0, 1.0)
@@ -65,6 +67,7 @@ func save_settings() -> void:
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
 	cf.set_value("controls", "vibration", vibration)
 	cf.set_value("gfx", "premium_track", premium_track)
+	cf.set_value("gfx", "nature3d", nature3d)
 	cf.set_value("gfx", "branch_track", branch_track)
 	cf.set_value("gfx", "waterfall_track", waterfall_track)
 	cf.set_value("audio", "sfx", sfx_volume)
