@@ -99,7 +99,7 @@ func _build_chunk(ci: int, node: Node3D) -> void:
 	var s1 := minf(s0 + CHUNK, TrackData.LENGTH + 20.0)
 	if art:
 		WaterfallArt.build_chunk(self, node, s0, s1, ci)
-		_build_relief(s0, s1, node)
+		WaterfallArt.relief(self, node, s0, s1)
 		_build_obstacles(s0, s1, node)
 		return
 	var boards: Array = []

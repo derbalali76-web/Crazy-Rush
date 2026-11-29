@@ -16,6 +16,9 @@ const SIZE := {
 }
 const ROPE_LEN := 3.4
 const ROPE_H := 1.65
+## بحيرات الشلالات: [منتصف s, الجهة, نصف الطول]
+const POOLS := [[150.0, -1.0, 26.0], [300.0, 1.0, 26.0], [570.0, -1.0, 26.0], [705.0, 1.0, 26.0], [830.0, -1.0, 24.0], [985.0, 1.0, 20.0]]
+const FALL_X := 27.0
 const FENCE_LEN := 6.0
 const FENCE_H := 1.5
 
@@ -250,7 +253,29 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 					var g1 := _p(data, s, sd * xs[k + 1], dys[k + 1] - 0.04)
 					var g2 := _p(data, sn, sd * xs[k + 1], dys[k + 1] - 0.04)
 					var g3 := _p(data, sn, sd * xs[k], dys[k] - 0.04)
-					_q(vc, g0, g1, g2, g3, (cols[k] as Color).lerp(cols[k + 1], 0.5))
+					var gcol: Color = (cols[k] as Color).lerp(cols[k + 1], 0.5)
+					var hsh := fmod(absf(sin(s * 12.9898 + sd * 78.233 + float(k) * 37.7)) * 43758.5453, 1.0)
+					gcol = gcol.lightened(0.10 * (hsh - 0.5) * 2.0)
+					if k == 0:
+						gcol = gcol.darkened(0.12)
+					_q(vc, g0, g1, g2, g3, gcol)
+				# بحيرة الشلال: ماء فوق الأرض مع حواف متموجة
+				for pl in POOLS:
+					if float(pl[1]) != sd:
+						continue
+					var wl: float = _pool_w(s, pl)
+					var wl2: float = _pool_w(sn, pl)
+					if wl > 0.05 or wl2 > 0.05:
+						var xin := 11.5
+						var a0 := _p(data, s, sd * xin, 0.03)
+						var a1 := _p(data, s, sd * (xin + wl), 0.03)
+						var a2 := _p(data, sn, sd * (xin + wl2), 0.03)
+						var a3 := _p(data, sn, sd * xin, 0.03)
+						_q(vc, a0, a1, a2, a3, Color("2fb2f2"))
+						# رغوة على الحافة الخارجية
+						var f1 := _p(data, s, sd * (xin + wl + 0.7), 0.035)
+						var f2 := _p(data, sn, sd * (xin + wl2 + 0.7), 0.035)
+						_q(vc, a1, f1, f2, a2, Color("d8f4ff"))
 			if pit:
 				var t2 := _p(data, s, sd * 6.5, -0.04)
 				var t3 := _p(data, sn, sd * 6.5, -0.04)
@@ -262,6 +287,100 @@ static func _edges(data: TrackData, node: Node3D, s0: float, s1: float) -> void:
 		s = sn
 	_commit(node, vc, _vc_mat())
 	_commit(node, curb, _tile_mat("curb"))
+	_commit(node, cliff, _tile_mat("cliffwall"))
+
+
+# ------------------------------------------------------------------ تضاريس (أنفاق وتلال) بنسيج الصخر
+static func _box(cliff: SurfaceTool, vc: SurfaceTool, c: Vector3, yaw: float, size: Vector3, top_col: Color) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var ex := b.x * size.x * 0.5
+	var ey := Vector3.UP * size.y * 0.5
+	var ez := b.z * size.z * 0.5
+	var T := 7.0
+	var off := fmod(absf(c.x * 0.37 + c.z * 0.61), 7.0) / T
+	# ±x
+	for sx in [-1.0, 1.0]:
+		var o: Vector3 = c + ex * sx
+		_tq(cliff, o - ez - ey, o + ez - ey, o + ez + ey, o - ez + ey,
+			Vector2(off, size.y / T), Vector2(off + size.z / T, size.y / T), Vector2(off + size.z / T, 0), Vector2(off, 0))
+	# ±z
+	for sz in [-1.0, 1.0]:
+		var o2: Vector3 = c + ez * sz
+		_tq(cliff, o2 - ex - ey, o2 + ex - ey, o2 + ex + ey, o2 - ex + ey,
+			Vector2(off, size.y / T), Vector2(off + size.x / T, size.y / T), Vector2(off + size.x / T, 0), Vector2(off, 0))
+	# القمة (عشب / حجر)
+	var ot: Vector3 = c + ey
+	_q(vc, ot - ex - ez, ot + ex - ez, ot + ex + ez, ot - ex + ez, top_col)
+
+
+static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
+	var data := tv.data
+	var cliff := SurfaceTool.new()
+	cliff.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var vc := SurfaceTool.new()
+	vc.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rock_top := Color("8e8aa0")
+	var grass_top := Color("6fd04a")
+	var s := floorf(s0 / 4.0) * 4.0 + 2.0
+	while s < s1:
+		var yaw := atan2(-data.forward(s).x, -data.forward(s).z)
+		for col in range(3):
+			var cx: float = TrackData.COLX[col]
+			if not data.solid_at(s, cx):
+				continue
+			var h := data.deck_h(s, cx)
+			if h > 0.8 or h < -0.8:
+				var top := h - 0.3
+				var bot := -10.0
+				var base := data.center(s) + data.right(s) * cx
+				_box(cliff, vc, base + Vector3(0, (top + bot) * 0.5, 0), yaw, Vector3(4.2, top - bot, 4.1), rock_top)
+		s += 4.0
+	for t in data.tunnels:
+		if t.s1 < s0 or t.s0 > s1:
+			continue
+		var sgn := 1.0 if int(t.col) == 2 else -1.0
+		var ss := maxf(floorf(maxf(t.s0, s0) / 4.0) * 4.0 + 2.0, t.s0)
+		while ss < minf(t.s1, s1):
+			var yaw2 := atan2(-data.forward(ss).x, -data.forward(ss).z)
+			var dh2 := data.deck_h(ss, sgn * 4.0)
+			var c0 := data.center(ss)
+			var r0 := data.right(ss)
+			var ch: float = t.height
+			_box(cliff, vc, c0 + r0 * (sgn * 4.6) + Vector3(0, dh2 + ch + 0.6, 0), yaw2, Vector3(5.6, 1.2, 4.1), grass_top)
+			if int(ss / 4.0) % 4 == 0:
+				_box(cliff, vc, c0 + r0 * (sgn * 1.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.1, ch + 1.6, 4.1), rock_top)
+			_box(cliff, vc, c0 + r0 * (sgn * 6.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.4, ch + 1.6, 4.1), rock_top)
+			ss += 4.0
+	for m in data.mounds:
+		var sc := 0.5 * (float(m.s0) + float(m.s1))
+		if sc < s0 or sc >= s1:
+			continue
+		var cc := data.center(sc)
+		var rr := data.right(sc)
+		var xc := 0.5 * (float(m.x0) + float(m.x1))
+		var yawm := atan2(-data.forward(sc).x, -data.forward(sc).z)
+		var dh3 := data.deck_h(sc, 4.0 if xc > 0.0 else -4.0)
+		var ch3 := 6.5
+		for t3 in data.tunnels:
+			if t3.s0 >= float(m.s0) - 1.0 and t3.s0 <= float(m.s1):
+				ch3 = float(t3.height)
+		# التل: يُبنى كقطع قصيرة متفاوتة الارتفاع كي لا يبدو صندوقًا واحدًا
+		var len := float(m.s1) - float(m.s0)
+		var w := float(m.x1) - float(m.x0)
+		var seg := 12.0
+		var k := 0
+		var sm := float(m.s0)
+		while sm < float(m.s1):
+			var sl := minf(seg, float(m.s1) - sm)
+			var sc2 := sm + sl * 0.5
+			var hh := 7.2 + 2.2 * sin(float(k) * 1.7) + 1.4 * sin(float(k) * 0.6)
+			var cc2 := data.center(sc2)
+			var rr2 := data.right(sc2)
+			var yaw3 := atan2(-data.forward(sc2).x, -data.forward(sc2).z)
+			_box(cliff, vc, cc2 + rr2 * xc + Vector3(0, dh3 + ch3 + 1.2 + hh * 0.5, 0), yaw3, Vector3(w, hh, sl + 0.2), grass_top)
+			sm += sl
+			k += 1
+	_commit(node, vc, _vc_mat())
 	_commit(node, cliff, _tile_mat("cliffwall"))
 
 
@@ -436,7 +555,7 @@ static func build_far(tv: TrackView) -> void:
 	for f in falls:
 		var s: float = f[0]
 		var sd: float = f[1]
-		var pos := data.center(s) + data.right(s) * (sd * 34.0)
+		var pos := data.center(s) + data.right(s) * (sd * 31.5)
 		pos.y = data.center(s).y + data.deck_h(s, 0.0) - 3.5
 		var dir := data.center(s) - pos
 		dir.y = 0.0
@@ -477,6 +596,16 @@ static func _mist(pos: Vector3, w: float) -> MeshInstance3D:
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+
+## عرض البحيرة عند s: أملس عند الأطراف ومتموّج
+static func _pool_w(s: float, pl: Array) -> float:
+	var d := absf(s - float(pl[0]))
+	var half: float = float(pl[2])
+	if d >= half:
+		return 0.0
+	var t := 1.0 - d / half
+	return (FALL_X - 12.0) * smoothstep(0.0, 0.45, t) * (0.85 + 0.15 * sin(s * 0.45))
 
 
 ## تتبّع الخلفية والأرض للكاميرا/اللاعب
