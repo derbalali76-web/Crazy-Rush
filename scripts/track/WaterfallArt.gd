@@ -13,6 +13,7 @@ const SIZE := {
 	"oak": [13.0, 8.9], "boulder1": [4.8, 3.7], "boulder2": [4.8, 3.9], "boulder3": [4.8, 3.6], "grass_tall": [2.6, 1.5], "grass_short": [1.5, 0.95], "plant": [2.1, 1.7], "fern": [2.5, 2.2], "pine": [8.4, 11.0], "rock": [4.4, 3.0], "bush": [1.8, 1.8],
 	"flower_pink": [0.93, 1.2], "flower_white": [0.97, 1.2], "lamp": [3.2, 5.2], "sign": [2.2, 2.6],
 	"sign_right": [3.0, 2.4], "tent": [5.5, 4.3], "log": [3.2, 2.0], "arrows": [2.4, 3.2], "pink_tree": [9.0, 8.4],
+	"crystal1": [2.8, 2.7], "crystal2": [2.7, 2.6], "mushroom1": [2.6, 2.5], "mushroom2": [2.4, 2.3],
 }
 const ROPE_LEN := 3.4
 const ROPE_H := 1.65
@@ -534,9 +535,10 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	rng.seed = 60000 + ci * 31
 	var d := tv.density
 	var fences: Array = []
+	var chk_fences: Array = []
 	var ropes: Array = []
 	var buckets := {}
-	for k in ["oak", "boulder1", "boulder2", "boulder3", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows"]:
+	for k in ["oak", "boulder1", "boulder2", "boulder3", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows", "crystal1", "crystal2", "mushroom1", "mushroom2"]:
 		buckets[k] = []
 	# أسوار: خشب على الأرض وحبال على الجسور
 	var s := s0
@@ -553,7 +555,11 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			var zv := data.right(sm)
 			var yv := zv.cross(xv).normalized()
 			zv = xv.cross(yv).normalized()
-			fences.append(Transform3D(Basis(xv, yv, zv), (p0 + p1) * 0.5))
+			var fxf := Transform3D(Basis(xv, yv, zv), (p0 + p1) * 0.5)
+			if sm > TrackData.FINISH_S - 48.0 and sm < TrackData.FINISH_S + 18.0:
+				chk_fences.append(fxf)
+			else:
+				fences.append(fxf)
 		s += FENCE_LEN
 	s = ceilf(s0 / ROPE_LEN) * ROPE_LEN
 	while s < s1 - 0.5:
@@ -616,6 +622,15 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 				var sc2 := rng.randf_range(0.7, 1.6)
 				var xr: float = sd * maxf(rng.randf_range(9.0, 22.0), _xmin(rk, sc2))
 				buckets[rk].append(Transform3D(Basis.from_scale(Vector3.ONE * sc2), _p(data, sp + 1.0, xr, -0.05)))
+			# بلورات وفطر: تلميع بصري على جانبي الطريق (دون الاقتراب من مساحة القيادة)
+			if rng.randf() < 0.16 * d:
+				var ck: String = "crystal1" if rng.randf() < 0.5 else "crystal2"
+				var scc := rng.randf_range(0.8, 1.4)
+				buckets[ck].append(Transform3D(Basis.from_scale(Vector3.ONE * scc), _p(data, sp + 3.0, sd * maxf(rng.randf_range(9.0, 18.0), _xmin(ck, scc)), -0.05)))
+			if rng.randf() < 0.2 * d:
+				var mk: String = "mushroom1" if rng.randf() < 0.55 else "mushroom2"
+				var scm := rng.randf_range(0.75, 1.35)
+				buckets[mk].append(Transform3D(Basis.from_scale(Vector3.ONE * scm), _p(data, sp + 4.0, sd * maxf(rng.randf_range(8.6, 16.0), _xmin(mk, scm)), -0.05)))
 			var near_fork := false
 			for f2 in data.forks:
 				if sp > float(f2.s0) - 22.0 and sp < float(f2.s0) + 32.0:
@@ -640,7 +655,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 		s += 6.0
 	# ظلال ناعمة تحت الأشجار والصخور والشجيرات
 	var shadows: Array = []
-	var shadow_w := {"oak": 0.62, "pink_tree": 0.62, "pine": 0.5, "boulder1": 0.75, "boulder2": 0.75, "boulder3": 0.75, "rock": 0.75, "bush": 0.8, "plant": 0.7, "fern": 0.7, "tent": 0.7, "lamp": 0.3}
+	var shadow_w := {"oak": 0.62, "pink_tree": 0.62, "pine": 0.5, "boulder1": 0.75, "boulder2": 0.75, "boulder3": 0.75, "rock": 0.75, "bush": 0.8, "crystal1": 0.8, "crystal2": 0.8, "mushroom1": 0.75, "mushroom2": 0.75, "plant": 0.7, "fern": 0.7, "tent": 0.7, "lamp": 0.3}
 	for k in shadow_w.keys():
 		for xf in buckets[k]:
 			var base: Transform3D = xf
@@ -652,6 +667,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 		sq.size = Vector2(1, 1)
 		tv._mmi(sq, shadows, [], shadow_mat(), node, false)
 	_fence_mm(node, "fence", FENCE_LEN * 1.02, FENCE_H, fences)
+	_fence_mm(node, "checker_fence", FENCE_LEN * 1.02, FENCE_LEN * 1.02 / 7.76, chk_fences)
 	_fence_mm(node, "rope", ROPE_LEN * 1.02, ROPE_H, ropes)
 	for k in buckets.keys():
 		var xfs: Array = buckets[k]

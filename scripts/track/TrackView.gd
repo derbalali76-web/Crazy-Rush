@@ -654,7 +654,7 @@ func _build_gantry(s: float, node: Node3D) -> void:
 
 func _arch(s: float, node: Node3D, label: String) -> void:
 	if art:
-		WaterfallArt.sprite_node("gate", 15.5, 15.5 * 483.0 / 760.0, _frame_xf(s, 0.0, -0.1), node)
+		WaterfallArt.sprite_node("finish_gate", 17.5, 17.5 * 421.0 / 1024.0, _frame_xf(s, 0.0, -0.1), node)
 		return
 	_mesh_node("arch", _frame_xf(s, 0.0, 0.0), node)
 	var lb := Label3D.new()
