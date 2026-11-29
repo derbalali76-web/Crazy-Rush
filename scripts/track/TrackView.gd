@@ -572,19 +572,11 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 				var x0v: float = o.x0
 				var x1v: float = o.x1
 				if art:
-					var bw := len2 + 0.7
-					WaterfallArt.sprite_node("beam", bw, bw * 76.0 / 486.0 * 1.5, _frame_xf(so, 0.5 * (x0v + x1v), 2.75), node, "center")
-					for xe0 in [x0v + 0.1, x1v - 0.1]:
-						var pf1 := _frame_xf(so, xe0, 1.3)
-						pf1.basis = pf1.basis * Basis(Vector3.BACK, PI * 0.5)
-						WaterfallArt.sprite_node("beam", 3.1, 3.1 * 76.0 / 486.0 * 1.6, pf1, node, "center")
-					var xv0 := x0v + 0.9
-					var vk := 0
-					while xv0 < x1v - 0.3:
-						var vn := "vine%d" % (1 + vk % 3)
-						WaterfallArt.sprite_node(vn, 0.68, 0.68 * 2.12, _frame_xf(so, xv0, 2.45), node, "top")
-						xv0 += 0.95
-						vk += 1
+					var gn := maxi(1, int(ceil(len2 / 4.6)))
+					var gw := (len2 + 0.5) / float(gn)
+					for gi in range(gn):
+						var gx := x0v - 0.25 + gw * (float(gi) + 0.5)
+						WaterfallArt.sprite_node("vgate", gw, 3.3, _frame_xf(so, gx, 0.0), node)
 					continue
 				var fb := _frame_xf(so, x0v, 0.0)
 				fb.basis = fb.basis * Basis.from_scale(Vector3(len2, 1.0, 1.0))
@@ -599,11 +591,8 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 				var rn := Node3D.new()
 				rn.transform = _frame_xf(so, o.cx, 0.0)
 				node.add_child(rn)
-				var rv := 1 + int(so) % 3
-				var rw := 2.5
 				if art:
-					WaterfallArt.sprite_node("boulder%d" % rv, rw, rw * 0.83, Transform3D.IDENTITY, rn)
-				roller_nodes.append({"node": rn, "o": o})
+					roller_nodes.append({"node": rn, "o": o, "mi": WaterfallArt.sprite_node("roller0", 2.3, 2.3, Transform3D.IDENTITY, rn)})
 			"crate":
 				var arr: Array = []
 				for lv in range(int(o.levels)):
@@ -840,7 +829,9 @@ func update_hammers(t: float) -> void:
 		var rnode := rr.node as Node3D
 		if is_instance_valid(rnode):
 			var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
-			rnode.transform = _frame_xf(ro.s, rxx, absf(sin(t * 6.0)) * 0.12)
+			rnode.transform = _frame_xf(ro.s, rxx, 0.0)
+			var fr := posmod(int(floorf(rxx / (TAU * 1.15) * 8.0)), 8)
+			(rr.mi as MeshInstance3D).material_override = WaterfallArt.sprite_mat("roller%d" % fr, false)
 	for h in hammer_pivots:
 		var o: Dictionary = h.o
 		var th: float = o.amp * sin(o.omega * t + o.phase)
