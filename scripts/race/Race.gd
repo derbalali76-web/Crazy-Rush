@@ -385,6 +385,8 @@ static func _hit_power(kind: String) -> float:
 			return 0.7
 		"vine":
 			return 0.8
+		"roller":
+			return 1.1
 	return 0.95
 
 

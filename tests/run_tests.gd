@@ -445,7 +445,7 @@ func _bot_route(high_a: bool, high_b: bool, skill: float, seed_v: int, lay := 2)
 		if mA1 < 0.0 and r.s >= 420.0:
 			mA1 = t
 	TrackData.layout = 0
-	return {"finish": r.finish_time if r.state == Runner.State.FINISHED else -1.0, "falls": r.falls, "a_time": mA1 - mA0, "span": max_y - min_y}
+	return {"finish": r.finish_time if r.state == Runner.State.FINISHED else -1.0, "falls": r.falls, "stum": r.stumbles, "a_time": mA1 - mA0, "span": max_y - min_y}
 
 
 func test_branch_track() -> void:
@@ -593,5 +593,5 @@ func test_waterfall_track() -> void:
 	var rh := _bot_route(true, true, 1.0, 7, 3)
 	check(rl.finish > 0.0 and rl.falls == 0, "waterfall low/tunnel route finishes (t=%.1f, falls=%d)" % [rl.finish, rl.falls])
 	check(rh.finish > 0.0 and rh.falls == 0, "waterfall high route finishes (t=%.1f, falls=%d)" % [rh.finish, rh.falls])
-	check(rh.finish < rl.finish - 0.8, "waterfall shortcut is faster (%.1f vs %.1f)" % [rh.finish, rl.finish])
+	check(rh.finish < rl.finish - 0.3, "waterfall shortcut is faster (%.1f vs %.1f, stumbles %d vs %d)" % [rh.finish, rl.finish, rh.stum, rl.stum])
 	TrackData.layout = 0

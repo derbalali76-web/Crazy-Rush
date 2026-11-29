@@ -211,6 +211,12 @@ func _log(s: float, x0: float, x1: float) -> void:
 	obstacles.append({"type": "log", "s0": s - 0.55, "s1": s + 0.55, "x0": x0, "x1": x1, "y0": 0.0, "y1": 0.9, "alive": true, "s": s})
 
 
+## صخرة تتدحرج عرض الحلبة ذهابًا وإيابًا (x = cx + amp*sin(omega*t + phase)).
+func _roller(s: float, cx := 0.0, amp := 3.2, omega := 1.5, phase := 0.0) -> void:
+	obstacles.append({"type": "roller", "s": s, "s0": s - 0.9, "s1": s + 0.9, "cx": cx, "amp": amp, "omega": omega, "phase": phase,
+		"x0": cx - amp - 1.0, "x1": cx + amp + 1.0, "y0": 0.0, "y1": 1.6, "radius": 0.95, "alive": true})
+
+
 func _vine(s: float, x0: float, x1: float) -> void:
 	obstacles.append({"type": "vine", "s0": s - 0.45, "s1": s + 0.45, "x0": x0, "x1": x1, "y0": 1.0, "y1": 3.2, "alive": true, "s": s})
 
@@ -580,6 +586,7 @@ func _layout_waterfall() -> void:
 	_coin_line(528, 552, R)
 	# 6) اللولب الصاعد (570→730) مع عقبات متباعدة وعملات حلزونية
 	_log(595, -6.0, 2.0)
+	_roller(611, 0.0, 3.2, 1.5, 0.0)
 	_coin_line(585, 612, R, 0.9, 4.0)
 	_vine(628, -6.0, 6.0)
 	_crate(650, L)
@@ -588,6 +595,7 @@ func _layout_waterfall() -> void:
 	_log(676, -2.0, 6.0)
 	_pad(700.0, M)
 	# 7) المنعطف الحاد (745→840)
+	_roller(740, 0.0, 3.4, 1.7, 1.6)
 	_crate(767, M)
 	_coin_arc(767, M, 7.0, 2.4, 5)
 	_log(795, -6.0, 2.0)
@@ -614,7 +622,7 @@ func hazard_stats() -> Dictionary:
 	for p in pits:
 		ss.append(float(p.s0))
 	for o in obstacles:
-		if o.type == "hammer" or o.type == "log" or o.type == "vine" or o.type == "crate":
+		if o.type == "hammer" or o.type == "log" or o.type == "vine" or o.type == "crate" or o.type == "roller":
 			ss.append(float(o.s))
 	ss.sort()
 	var mn := 1e9

@@ -12,6 +12,7 @@ var chunks: Array[Node3D] = []
 var _rng := RandomNumberGenerator.new()
 var coin_mm: MultiMesh
 var crate_nodes: Dictionary = {}     # id(obstacle) -> Array[Node3D]
+var roller_nodes: Array = []         # [{node, o}]
 var hammer_pivots: Array = []        # [{node, o}]
 var far_nodes: Node3D
 var water: MeshInstance3D
@@ -555,7 +556,7 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 				if art:
 					var lg := _frame_xf(so, 0.5 * (o.x0 + o.x1), 0.0)
 					var lw: float = maxf(o.x1 - o.x0, 2.0)
-					WaterfallArt.sprite_node("log", lw * 1.05, lw * 1.05 * 356.0 / 700.0, lg, node)
+					WaterfallArt.sprite_node("log", lw * 0.88, lw * 0.88 * 356.0 / 700.0, lg, node)
 					continue
 				var len: float = o.x1 - o.x0
 				var f := _frame_xf(so, o.x0, 0.0)
@@ -594,6 +595,15 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 				while xv < x1v - 0.5:
 					_mesh_node("vine_hang", _frame_xf(so, xv, 0.0), node, Toon.double_sided(false), false)
 					xv += 1.7
+			"roller":
+				var rn := Node3D.new()
+				rn.transform = _frame_xf(so, o.cx, 0.0)
+				node.add_child(rn)
+				var rv := 1 + int(so) % 3
+				var rw := 2.5
+				if art:
+					WaterfallArt.sprite_node("boulder%d" % rv, rw, rw * 0.83, Transform3D.IDENTITY, rn)
+				roller_nodes.append({"node": rn, "o": o})
 			"crate":
 				var arr: Array = []
 				for lv in range(int(o.levels)):
@@ -825,6 +835,12 @@ func update_visibility(s: float, view_dist: float) -> void:
 
 
 func update_hammers(t: float) -> void:
+	for rr in roller_nodes:
+		var ro: Dictionary = rr.o
+		var rnode := rr.node as Node3D
+		if is_instance_valid(rnode):
+			var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
+			rnode.transform = _frame_xf(ro.s, rxx, absf(sin(t * 6.0)) * 0.12)
 	for h in hammer_pivots:
 		var o: Dictionary = h.o
 		var th: float = o.amp * sin(o.omega * t + o.phase)

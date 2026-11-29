@@ -70,6 +70,11 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				if absf(hx - lane_x) < 1.9:
 					lane_x = clampf(-signf(hx) * 3.0 if absf(hx) > 0.1 else 3.0, -4.8, 4.8)
 			continue
+		if o.type == "roller":
+			var rxp: float = r.roller_x(o, r.time + d / maxf(r.speed, 1.0))
+			if absf(rxp - lane_x) < 2.4:
+				lane_x = clampf(-signf(rxp) * 4.2 if absf(rxp) > 0.1 else 4.2, -4.8, 4.8)
+			continue
 		if r.x < o.x0 - 0.6 or r.x > o.x1 + 0.6:
 			continue
 		var key2 := "o_%s_%.1f_%.1f" % [o.type, o.s, o.x0]

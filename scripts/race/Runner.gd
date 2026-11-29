@@ -385,6 +385,10 @@ func hammer_head(o: Dictionary, t: float) -> Vector3:
 	return Vector3(o.s, o.px + o.len * sin(th), o.pivot_y - o.len * cos(th))   # (s, x, y)
 
 
+func roller_x(o: Dictionary, t: float) -> float:
+	return o.cx + o.amp * sin(o.omega * t + o.phase)
+
+
 func _check_obstacles() -> void:
 	if t_invuln > 0.0:
 		return
@@ -409,6 +413,17 @@ func _check_obstacles() -> void:
 			var d := Vector3(head.x - cs, head.y - cx, head.z - cy).length()
 			if d < o.radius * 0.92:
 				_stumble("hammer")
+				return
+			continue
+		if o.type == "roller":
+			if absf(o.s - s) > 2.5:
+				continue
+			var rx := roller_x(o, time)
+			var rs := clampf(o.s, ps0, ps1)
+			var rcx := clampf(rx, px0, px1)
+			var rcy := clampf(o.radius, py0, py1)
+			if Vector3(o.s - rs, rx - rcx, o.radius - rcy).length() < o.radius * 0.9:
+				_stumble("roller")
 				return
 			continue
 		if ps1 < o.s0 or ps0 > o.s1:

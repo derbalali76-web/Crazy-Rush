@@ -389,8 +389,8 @@ static func _box(cliff: SurfaceTool, vc: SurfaceTool, c: Vector3, yaw: float, si
 	var ex := b.x * size.x * 0.5
 	var ey := Vector3.UP * size.y * 0.5
 	var ez := b.z * size.z * 0.5
-	var T := 7.0
-	var off := fmod(absf(c.x * 0.37 + c.z * 0.61), 7.0) / T
+	var T := 4.2
+	var off := fmod(absf(c.x * 0.37 + c.z * 0.61), 4.2) / T
 	# ±x
 	for sx in [-1.0, 1.0]:
 		var o: Vector3 = c + ex * sx
