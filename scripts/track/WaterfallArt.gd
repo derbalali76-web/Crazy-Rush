@@ -444,6 +444,10 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 				_box(cliff, vc, c0 + r0 * (sgn * 1.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.1, ch + 1.6, 4.1), rock_top)
 			_box(cliff, vc, c0 + r0 * (sgn * 6.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.4, ch + 1.6, 4.1), rock_top)
 			ss += 4.0
+	for t in data.tunnels:
+		if t.s0 >= s0 and t.s0 < s1:
+			var tlx: float = TrackData.COLX[int(t.col)]
+			sprite_node("tunnel_mouth", 9.8, 11.0, tv._frame_xf(float(t.s0) - 5.3, tlx, -0.1), node)
 	var glows: Array = []
 	for t in data.tunnels:
 		var tsg := 1.0 if int(t.col) == 2 else -1.0
