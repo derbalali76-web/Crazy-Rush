@@ -13,7 +13,7 @@ var sfx_volume: float = 0.8
 var show_fps: bool = false
 var auto_quality: bool = true
 var vibration: bool = true
-var waterfall_track: bool = false # حلبة الشلالات الجديدة (10 مقاطع، تجريبية)
+var waterfall_track: bool = true # حلبة الشلالات الجديدة (10 مقاطع، تجريبية)
 var branch_track: bool = false    # حلبة التفرعات متعددة الارتفاعات (Graybox تجريبي)
 var premium_track: bool = false   # حلبة الغابة التجريبية (بريميوم): تخطيط متعرج + ديكور حقيقي
 var selected_character: String = "fox"   # الشخصية المختارة (انظر Characters.gd)
@@ -44,7 +44,7 @@ func load_settings() -> void:
 	vibration = bool(cf.get_value("controls", "vibration", true))
 	premium_track = bool(cf.get_value("gfx", "premium_track", false))
 	branch_track = bool(cf.get_value("gfx", "branch_track", false))
-	waterfall_track = bool(cf.get_value("gfx", "waterfall_track", false))
+	waterfall_track = bool(cf.get_value("gfx", "waterfall_track", true))
 	sfx_volume = clampf(float(cf.get_value("audio", "sfx", 0.8)), 0.0, 1.0)
 	selected_character = str(cf.get_value("progress", "character", "fox"))
 	best_time = float(cf.get_value("progress", "best_time", 0.0))
@@ -88,7 +88,7 @@ func reset_defaults() -> void:
 	vibration = true
 	premium_track = false
 	branch_track = false
-	waterfall_track = false
+	waterfall_track = true
 	save_settings()
 	quality_changed.emit()
 
