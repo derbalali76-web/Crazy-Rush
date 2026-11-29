@@ -432,7 +432,7 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 		if t.s1 < s0 or t.s0 > s1:
 			continue
 		var sgn := 1.0 if int(t.col) == 2 else -1.0
-		var ss := maxf(floorf(maxf(t.s0, s0) / 4.0) * 4.0 + 2.0, t.s0)
+		var ss := maxf(floorf(maxf(t.s0 - 5.0, s0) / 4.0) * 4.0 + 2.0, t.s0 - 5.0)
 		while ss < minf(t.s1, s1):
 			var yaw2 := atan2(-data.forward(ss).x, -data.forward(ss).z)
 			var dh2 := data.deck_h(ss, sgn * 4.0)
@@ -507,6 +507,14 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 	_commit(node, cliff, _tile_mat("cliffwall"))
 
 
+## أقرب مسافة جانبية مسموحة لعنصر زينة: حافة الطريق 6 + السياج، ثم نصف عرض اللوحة (الأشجار: 0.42 من العرض لأن زوايا التاج السفلية شفافة).
+static func _xmin(kind: String, scl: float) -> float:
+	var w: float = float(SIZE[kind][0]) * scl
+	if kind == "oak" or kind == "pine" or kind == "pink_tree":
+		return maxf(11.0, 7.4 + w * 0.42)
+	return 7.4 + w * 0.5
+
+
 ## لوحة تواجه الكاميرا (تتأرجح للنباتات) عند موضع عالمي.
 static func _bb(node: Node3D, n: String, pos: Vector3, scl: float) -> void:
 	var sz: Array = SIZE[n]
@@ -564,7 +572,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	while ls < s1:
 		var lsd := -1.0 if int(ls / 42.0) % 2 == 0 else 1.0
 		if not _in_tunnel_side(data, ls, lsd) and not _in_canyon(data, ls) and data.solid_at(ls, 4.0):
-			buckets["lamp"].append(Transform3D(Basis.IDENTITY, _p(data, ls, lsd * 8.2, -0.05)))
+			buckets["lamp"].append(Transform3D(Basis.IDENTITY, _p(data, ls, lsd * 8.6, -0.05)))
 		ls += 42.0
 	# لافتات المنعطف: عند كل انحناء واضح على الجانب الخارجي
 	var ss := ceilf(s0 / 9.0) * 9.0
@@ -573,7 +581,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 		if absf(tn) > 0.05 and not _in_tunnel(data, ss) and not _in_canyon(data, ss) and int(ss / 9.0) % 2 == 0:
 			var left := tn > 0.0
 			var side := 1.0 if left else -1.0     # الجهة الخارجية
-			buckets["sign" if left else "sign_right"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.15), _p(data, ss, side * 8.0, -0.05)))
+			buckets["sign" if left else "sign_right"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.15), _p(data, ss, side * 9.4, -0.05)))
 		ss += 9.0
 	# مفرق الطريق: سهمان أخضر/أحمر قبل التفرع
 	for f in data.forks:
@@ -581,7 +589,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			var sf: float = float(f.s0) + ds
 			if sf >= s0 and sf < s1:
 				for sd in [-1.0, 1.0]:
-					buckets["arrows"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.1), _p(data, sf, sd * 8.4, -0.05)))
+					buckets["arrows"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.1), _p(data, sf, sd * 9.2, -0.05)))
 	# خيمة عند البداية وعند النهاية، وجذوع مجوّفة متناثرة
 	for ts in [[22.0, -1.0], [988.0, 1.0]]:
 		if ts[0] >= s0 and ts[0] < s1:
@@ -589,7 +597,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	for ls2 in [70.0, 360.0, 625.0, 780.0]:
 		if ls2 >= s0 and ls2 < s1:
 			buckets["log"].append(Transform3D(Basis.from_scale(Vector3.ONE * 1.2), _p(data, ls2, (-1.0 if int(ls2) % 3 == 0 else 1.0) * 10.5, -0.05)))
-	# أشجار وصخور وشجيرات وزهور
+	# أشجار وصخور وشجيرات وزهور: مساحة القيادة (|x| < 7.4) خالية دائمًا؛ الصغير قرب الحافة والكبير في الخلفية
 	s = s0
 	while s < s1:
 		for sd in [-1.0, 1.0]:
@@ -599,11 +607,14 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			if rng.randf() < 0.34 * d:
 				var rr := rng.randf()
 				var kind := "oak" if rr < 0.4 else ("pine" if rr < 0.78 else "pink_tree")
-				var xx: float = sd * rng.randf_range(11.0, 34.0)
-				buckets[kind].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.8, 1.5)), _p(data, sp, xx, -0.05)))
+				var sc1 := rng.randf_range(0.8, 1.5)
+				var xx: float = sd * maxf(rng.randf_range(11.0, 34.0), _xmin(kind, sc1))
+				buckets[kind].append(Transform3D(Basis.from_scale(Vector3.ONE * sc1), _p(data, sp, xx, -0.05)))
 			if rng.randf() < 0.22 * d:
-				var xr: float = sd * rng.randf_range(9.0, 22.0)
-				buckets[["rock", "boulder1", "boulder2", "boulder3"][rng.randi() % 4]].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.6)), _p(data, sp + 1.0, xr, -0.05)))
+				var rk: String = ["rock", "boulder1", "boulder2", "boulder3"][rng.randi() % 4]
+				var sc2 := rng.randf_range(0.7, 1.6)
+				var xr: float = sd * maxf(rng.randf_range(9.0, 22.0), _xmin(rk, sc2))
+				buckets[rk].append(Transform3D(Basis.from_scale(Vector3.ONE * sc2), _p(data, sp + 1.0, xr, -0.05)))
 			var near_fork := false
 			for f2 in data.forks:
 				if sp > float(f2.s0) - 22.0 and sp < float(f2.s0) + 32.0:
@@ -611,15 +622,20 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			if near_fork:
 				continue
 			if rng.randf() < 0.6 * d:
-				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.5)), _p(data, sp + 2.0, sd * rng.randf_range(8.6, 15.0), -0.05)))
+				var sc3 := rng.randf_range(0.7, 1.5)
+				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * sc3), _p(data, sp + 2.0, sd * maxf(rng.randf_range(8.6, 15.0), _xmin("bush", sc3)), -0.05)))
 			for k in range(int(3.0 * d) + 1):
 				var tk: String = ["grass_tall", "grass_short", "grass_short", "grass_tall"][rng.randi() % 4]
-				buckets[tk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 1.1)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(8.0, 15.0), -0.05)))
+				var sc4 := rng.randf_range(0.6, 1.1)
+				buckets[tk].append(Transform3D(Basis.from_scale(Vector3.ONE * sc4), _p(data, s + rng.randf() * 6.0, sd * maxf(rng.randf_range(8.0, 15.0), _xmin(tk, sc4)), -0.05)))
 			if rng.randf() < 0.35 * d:
-				buckets["plant" if rng.randf() < 0.5 else "fern"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 1.0)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(8.2, 13.0), -0.05)))
+				var pk := "plant" if rng.randf() < 0.5 else "fern"
+				var sc5 := rng.randf_range(0.6, 1.0)
+				buckets[pk].append(Transform3D(Basis.from_scale(Vector3.ONE * sc5), _p(data, s + rng.randf() * 6.0, sd * maxf(rng.randf_range(8.2, 13.0), _xmin(pk, sc5)), -0.05)))
 			for k in range(int(3.0 * d) + 1):
 				var fk := "flower_pink" if rng.randf() < 0.55 else "flower_white"
-				buckets[fk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.45, 0.85)), _p(data, s + rng.randf() * 6.0, sd * rng.randf_range(8.0, 12.0), -0.05)))
+				var sc6 := rng.randf_range(0.45, 0.85)
+				buckets[fk].append(Transform3D(Basis.from_scale(Vector3.ONE * sc6), _p(data, s + rng.randf() * 6.0, sd * maxf(rng.randf_range(8.0, 12.0), _xmin(fk, sc6)), -0.05)))
 		s += 6.0
 	# ظلال ناعمة تحت الأشجار والصخور والشجيرات
 	var shadows: Array = []

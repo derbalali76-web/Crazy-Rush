@@ -595,3 +595,16 @@ func test_waterfall_track() -> void:
 	check(rh.finish > 0.0 and rh.falls == 0, "waterfall high route finishes (t=%.1f, falls=%d)" % [rh.finish, rh.falls])
 	check(rh.finish < rl.finish - 0.3, "waterfall shortcut is faster (%.1f vs %.1f, stumbles %d vs %d)" % [rh.finish, rl.finish, rh.stum, rl.stum])
 	TrackData.layout = 0
+
+
+func test_prop_clearance() -> void:
+	# كل عنصر زينة يبقى خارج مساحة القيادة (حافة اللوحة ≥ 7.2 م من المحور، أو ≥ 5.5 م للأشجار شفافة الزوايا)
+	for k in WaterfallArt.SIZE.keys():
+		if k in ["gate", "beam", "hammer_head", "crate", "log", "pad", "vine1", "vine2", "vine3", "fence", "rope", "arrows", "sign", "sign_right", "lamp", "tent"]:
+			continue
+		var w: float = float(WaterfallArt.SIZE[k][0])
+		for sc in [0.45, 1.0, 1.6]:
+			var xm := WaterfallArt._xmin(k, sc)
+			var edge: float = xm - w * sc * 0.5
+			var lim := 5.5 if k in ["oak", "pine", "pink_tree"] else 7.2
+			check(edge >= lim, "prop %s x%.2f clears the road (edge %.1f)" % [k, sc, edge])
