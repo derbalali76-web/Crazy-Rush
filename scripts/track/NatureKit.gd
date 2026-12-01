@@ -95,6 +95,7 @@ static func _mat(mn: String) -> Material:
 	if leafy:
 		m.backlight_enabled = true
 		m.backlight = Color(0.25, 0.32, 0.12)
+	WaterfallArt._near_fade(m)
 	_mats[mn] = m
 	return m
 

@@ -52,6 +52,9 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(tex, UV);
 	if (c.a < 0.5) discard;
+	// تلاشٍ متدرّج قرب الكاميرا: لا تدخل الكاميرا في نبتة أبدًا
+	float fd = clamp((length(VERTEX) - 1.8) / 2.6, 0.0, 1.0);
+	if (fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
 	ALBEDO = c.rgb;
 }
 "
@@ -80,11 +83,18 @@ static func sprite_mat(n: String, billboard: bool, flip := false) -> Material:
 	if billboard:
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 		m.billboard_keep_scale = true
+	_near_fade(m)
 	if flip:
 		m.uv1_scale = Vector3(-1, 1, 1)
 		m.uv1_offset = Vector3(1, 0, 0)
 	_mat[key] = m
 	return m
+
+
+static func _near_fade(m: BaseMaterial3D) -> void:
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	m.distance_fade_min_distance = 1.8
+	m.distance_fade_max_distance = 4.4
 
 
 static func quad(n: String, w: float, h: float) -> QuadMesh:
@@ -207,6 +217,8 @@ void fragment() {
 	// بقع تدرج منخفضة التردد تكسر تكرار النسيج
 	float n = vn(wp.xz * 0.11) * 0.6 + vn(wp.xz * 0.45) * 0.4;
 	c *= 0.86 + 0.28 * n;
+	// تهدئة البرتقالي الفاقع نحو تراب بني دافئ
+	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.7) * vec3(1.0, 0.9, 0.8);
 	// تظليل خفيف نحو حواف الطريق (عمق) وإضاءة أدفأ في المنتصف
 	float edge = clamp((abs(UV.x * 7.0 - 6.0) - 4.2) / 1.8, 0.0, 1.0);
 	c *= 1.0 - 0.14 * edge;
@@ -928,9 +940,7 @@ static func build_far(tv: TrackView) -> void:
 		mi.transform = Transform3D(Basis.looking_at(-dir.normalized(), Vector3.UP), pos)
 		far.add_child(mi)
 		# رذاذ عند قاعدة الشلال
-		for k in range(3):
-			var mp := pos + data.right(s) * (-sd * (4.0 + 7.0 * float(k))) + Vector3(0, 1.0, 0)
-			far.add_child(_mist(mp, 30.0 - 4.0 * float(k)))
+		far.add_child(_mist(pos + data.right(s) * (-sd * 4.0) + Vector3(0, 1.0, 0), 26.0))
 		if tv.density >= 0.5:
 			far.add_child(_spray(pos + data.right(s) * (-sd * 5.0) + Vector3(0, 0.6, 0), tv.density))
 	# رذاذ عند حفرتي القفز
@@ -938,8 +948,7 @@ static func build_far(tv: TrackView) -> void:
 		if int(pit.mask) != 7:
 			continue
 		var sc: float = 0.5 * (float(pit.s0) + float(pit.s1))
-		for sd2 in [-1.0, 1.0]:
-			far.add_child(_mist(_p(data, sc, sd2 * 6.0, -2.6), 14.0))
+		pass   # أزيل ضباب الحفر: كان يغسل الصورة بالأبيض فوق الطريق
 
 
 const FALL_ASPECT := 0.66
@@ -1093,7 +1102,7 @@ static func _mist(pos: Vector3, w: float) -> MeshInstance3D:
 		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-		m.albedo_color = Color(1, 1, 1, 0.5)
+		m.albedo_color = Color(1, 1, 1, 0.32)
 		_mat["mist"] = m
 	var mi := MeshInstance3D.new()
 	mi.mesh = quad("mist", w, w * 0.36)

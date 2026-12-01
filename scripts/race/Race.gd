@@ -171,11 +171,11 @@ func _apply_waterfall_look(pm: ProceduralSkyMaterial, prof: Dictionary) -> void:
 	env.fog_density = 0.0026
 	env.fog_sky_affect = 0.15
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.16
+	env.adjustment_saturation = 1.0
 	env.adjustment_contrast = 1.08
 	if Settings.quality != Settings.Quality.LOW:
 		env.glow_enabled = true
-		env.glow_intensity = 0.58
+		env.glow_intensity = 0.4
 		env.glow_bloom = 0.14
 		env.glow_hdr_threshold = 0.92
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
