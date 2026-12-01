@@ -648,7 +648,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 	var chk_fences: Array = []
 	var ropes: Array = []
 	var buckets := {}
-	for k in ["oak", "boulder1", "boulder2", "boulder3", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows", "crystal1", "crystal2", "mushroom1", "mushroom2"]:
+	for k in ["oak", "boulder1", "boulder2", "boulder3", "grass_tall", "grass_short", "plant", "fern", "pine", "pink_tree", "rock", "bush", "flower_pink", "flower_white", "lamp", "sign", "sign_right", "tent", "log", "arrows", "crystal1", "crystal2", "mushroom1", "mushroom2", "oak_far", "pine_far"]:
 		buckets[k] = []
 	# أسوار: خشب على الأرض وحبال على الجسور
 	var s := s0
@@ -988,9 +988,9 @@ static func _slice_forest(data: TrackData, buckets: Dictionary, s0: float, s1: f
 		# عمق الغابة: أشجار كثيفة متداخلة تحجب اللوحة الخلفية
 		s = s0
 		while s < s1:
-			var kk := "pine" if rng.randf() < 0.45 else "oak"
-			buckets[kk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(1.1, 1.6)), _p(data, s, sd * rng.randf_range(14.0, 30.0), -0.05)))
-			s += rng.randf_range(2.2, 3.6)
+			var kk := "pine_far" if rng.randf() < 0.45 else "oak_far"
+			buckets[kk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(1.2, 1.7)), _p(data, s, sd * rng.randf_range(15.0, 30.0), -0.05)))
+			s += rng.randf_range(4.0, 6.0)
 		# جروف صخرية بعيدة
 		s = s0 + rng.randf() * 10.0
 		while s < s1:

@@ -138,7 +138,7 @@ func _setup_environment() -> void:
 	sun.light_energy = 0.82
 	sun.light_color = Color("fff0d6")
 	sun.shadow_enabled = bool(prof.shadows)
-	if Toon.premium_enabled and Settings.quality != Settings.Quality.HIGH:
+	if (Toon.premium_enabled or NatureKit.enabled) and Settings.quality != Settings.Quality.HIGH:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL   # مرور واحد بدل اثنين
 		sun.directional_shadow_max_distance = 42.0
 	else:
@@ -659,7 +659,8 @@ func _sync_foxy(delta: float) -> void:
 			_pose_foxy(f, rr)
 			var d := f.global_position.distance_to(cam.global_position)
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
-			f.visible = d > 3.7
+			# ومن هو خلف اللاعب وقريب من الكاميرا (يملأ الشاشة) يُخفى أيضًا
+			f.visible = d > 3.7 and not (rr.s < runner.s - 0.8 and d < 5.4)
 			rv.label.visible = d > 7.0 and d < 38.0
 
 

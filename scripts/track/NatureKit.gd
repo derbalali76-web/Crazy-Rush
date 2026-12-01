@@ -10,6 +10,8 @@ const D := "res://assets/nature3d/"
 const MAP := {
 	"oak": [["MapleTree_1@Green", "MapleTree_2@Green"], 1.35, true],
 	"pine": [["PineTree_1", "PineTree_2", "PineTree_2"], 1.7, true],
+	"oak_far": [["MapleTree_1@Green", "MapleTree_2@Green"], 1.35, false],
+	"pine_far": [["PineTree_1", "PineTree_2"], 1.7, false],
 	"pink_tree": [["MapleTree_1@Pink", "MapleTree_2@Pink"], 1.25, true],
 	"bush": [["Bush", "Bush_Flowers", "Bush_Large", "Bush_Large_Flowers", "Bush_Small_Flowers"], 2.1, false],
 	"boulder1": [["Rock_5", "Rock_2"], 2.6, true],
@@ -40,7 +42,7 @@ const TINT := {
 const VIS := {"grass_tall": 45.0, "grass_short": 40.0, "flower_pink": 45.0, "flower_white": 45.0, "plant": 60.0, "fern": 60.0, "bush": 80.0, "rock": 110.0, "boulder1": 130.0, "boulder2": 130.0, "boulder3": 130.0}
 
 ## ميزانية المثلثات للنماذج الثقيلة (تبسيط تلقائي عند التحميل)
-const BUDGET := {"MapleTree_1": 2600, "MapleTree_2": 2600}
+const BUDGET := {"MapleTree_1": 2200, "MapleTree_2": 2200, "PineTree_1": 1800, "PineTree_2": 1800, "PineTree_3": 1800, "Flower_1_Clump": 600, "Flower_2_Clump": 600}
 
 static var _meshes := {}     # name -> [Mesh, Transform3D]
 static var _mats := {}
