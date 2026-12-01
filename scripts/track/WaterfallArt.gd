@@ -218,7 +218,7 @@ void fragment() {
 	float n = vn(wp.xz * 0.11) * 0.6 + vn(wp.xz * 0.45) * 0.4;
 	c *= 0.86 + 0.28 * n;
 	// تهدئة البرتقالي الفاقع نحو تراب بني دافئ
-	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.7) * vec3(1.0, 0.9, 0.8);
+	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.5) * vec3(1.06, 0.96, 0.84) + vec3(0.05, 0.04, 0.02);
 	// تظليل خفيف نحو حواف الطريق (عمق) وإضاءة أدفأ في المنتصف
 	float edge = clamp((abs(UV.x * 7.0 - 6.0) - 4.2) / 1.8, 0.0, 1.0);
 	c *= 1.0 - 0.14 * edge;
@@ -657,6 +657,8 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			var sm := s + FENCE_LEN * 0.5
 			if not data.solid_at(sm, sd * 4.0) or _in_tunnel_side(data, sm, sd):
 				continue
+			if NatureKit.enabled and sm < SLICE_END:
+				continue
 			if _in_canyon(data, sm):
 				continue
 			var p0 := _p(data, s, sd * 6.5, -0.02)
@@ -721,6 +723,8 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 			var sp := s + rng.randf() * 6.0
 			if _in_tunnel_side(data, sp, sd) or _in_canyon(data, sp):
 				continue
+			if NatureKit.enabled and sp < SLICE_END:
+				continue
 			if rng.randf() < 0.34 * d:
 				var rr := rng.randf()
 				var kind := "oak" if rr < 0.4 else ("pine" if rr < 0.78 else "pink_tree")
@@ -775,7 +779,7 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 				for f3 in data.forks:
 					if sp2 > float(f3.s0) - 22.0 and sp2 < float(f3.s0) + 150.0:
 						nf = true
-				if nf:
+				if nf or sp2 < SLICE_END:
 					continue
 				var r3 := rng.randf()
 				if r3 < 0.55:
@@ -785,6 +789,8 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 					buckets["boulder1"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 1.0)), _p(data, sp2, sd * rng.randf_range(8.4, 10.0), -0.1)))
 				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 0.9)), _p(data, sp2 + 2.5, sd * rng.randf_range(7.8, 9.0), -0.05)))
 			sr += 9.0
+	if NatureKit.enabled and s0 < SLICE_END:
+		_slice_forest(data, buckets, s0, minf(s1, SLICE_END), rng)
 	# ظلال ناعمة تحت الأشجار والصخور والشجيرات
 	var shadows: Array = []
 	var shadow_w := {"oak": 0.62, "pink_tree": 0.62, "pine": 0.5, "boulder1": 0.75, "boulder2": 0.75, "boulder3": 0.75, "rock": 0.75, "bush": 0.8, "crystal1": 0.8, "crystal2": 0.8, "mushroom1": 0.75, "mushroom2": 0.75, "plant": 0.7, "fern": 0.7, "tent": 0.7, "lamp": 0.3}
@@ -952,6 +958,44 @@ static func build_far(tv: TrackView) -> void:
 
 
 const FALL_ASPECT := 0.66
+
+## الشريحة التجريبية للأسلوب الجديد: أول SLICE_END متر بغابة ثلاثية الأبعاد كثيفة بلا لوحات ولا سياج
+const SLICE_END := 100.0
+
+
+static func _slice_forest(data: TrackData, buckets: Dictionary, s0: float, s1: float, rng: RandomNumberGenerator) -> void:
+	for sd in [-1.0, 1.0]:
+		# حافة العشب: خصلات عشب وزهور وشجيرات ملاصقة للطريق
+		var s := s0
+		while s < s1:
+			var x: float = sd * rng.randf_range(6.6, 8.4)
+			var r := rng.randf()
+			var k := "grass_tall" if r < 0.55 else ("flower_pink" if r < 0.7 else ("flower_white" if r < 0.8 else "bush"))
+			buckets[k].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.1)), _p(data, s, x, -0.05)))
+			if rng.randf() < 0.12:
+				var mk: String = "mushroom1" if rng.randf() < 0.5 else "mushroom2"
+				buckets[mk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.0)), _p(data, s + 0.7, sd * rng.randf_range(8.0, 9.5), -0.05)))
+			s += rng.randf_range(1.2, 2.2)
+		# صف أول من الأشجار والصخور خلف الحافة مباشرة
+		s = s0 + rng.randf() * 3.0
+		while s < s1:
+			if rng.randf() < 0.75:
+				buckets["oak"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.95, 1.25)), _p(data, s, sd * rng.randf_range(10.0, 12.5), -0.05)))
+			else:
+				buckets["boulder2"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.1)), _p(data, s, sd * rng.randf_range(9.2, 11.0), -0.1)))
+			buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.7, 1.0)), _p(data, s + 3.0, sd * rng.randf_range(9.0, 10.0), -0.05)))
+			s += rng.randf_range(5.0, 7.5)
+		# عمق الغابة: أشجار كثيفة متداخلة تحجب اللوحة الخلفية
+		s = s0
+		while s < s1:
+			var kk := "pine" if rng.randf() < 0.45 else "oak"
+			buckets[kk].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(1.1, 1.6)), _p(data, s, sd * rng.randf_range(14.0, 30.0), -0.05)))
+			s += rng.randf_range(2.2, 3.6)
+		# جروف صخرية بعيدة
+		s = s0 + rng.randf() * 10.0
+		while s < s1:
+			buckets["boulder1"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(2.6, 3.8)), _p(data, s, sd * rng.randf_range(32.0, 40.0), -0.3)))
+			s += rng.randf_range(14.0, 22.0)
 
 
 ## رذاذ متصاعد عند قاعدة الشلال (جسيمات خفيفة، تُعطَّل في الجودة المنخفضة)

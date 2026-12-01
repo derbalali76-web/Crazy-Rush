@@ -12,6 +12,9 @@ void vertex() {
 	VERTEX.y += sin(TIME * 2.4 + float(INSTANCE_ID)) * 0.07;
 }
 void fragment() {
+	// تلاشٍ قرب الكاميرا (لا تملأ عملةٌ عابرة الشاشة)
+	float fd = clamp((length(VERTEX) - 1.6) / 1.8, 0.0, 1.0);
+	if (fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
 	ALBEDO = v_col;
 	METALLIC = 0.0;
 	ROUGHNESS = 0.6;

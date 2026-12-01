@@ -7,8 +7,8 @@ signal restart_requested
 
 enum Phase { LOADING, COUNTDOWN, RACING, FINISHED }
 
-const FOLLOW_DIST := 5.6
-const FOLLOW_HEIGHT := 2.75
+const FOLLOW_DIST := 4.9
+const FOLLOW_HEIGHT := 2.35
 const LOOK_AHEAD := 7.5
 const FIXED_DT := 1.0 / 120.0
 
@@ -659,7 +659,7 @@ func _sync_foxy(delta: float) -> void:
 			_pose_foxy(f, rr)
 			var d := f.global_position.distance_to(cam.global_position)
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
-			f.visible = d > 3.0
+			f.visible = d > 3.7
 			rv.label.visible = d > 7.0 and d < 38.0
 
 
