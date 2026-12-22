@@ -1,0 +1,11 @@
+partdown 2
+part "body__red" {
+  material "PLA"
+  color "#e4231f"
+  made by print
+  shape = sculpt([
+    slab(polygon([[0.00, 13.00], [3.59, 4.94], [12.36, 4.02], [5.81, -1.89], [7.64, -10.52], [0.00, -6.11], [-7.64, -10.52], [-5.81, -1.89], [-12.36, 4.02], [-3.59, 4.94]], corner: 1), 9, on: xz, round: 3, at: [0, -26.5, 122], turn: [-5 deg, 0, 0]),
+    limb([[0, 1, 90], [0, 1, 80]], d: [[64, 53, 26], [68, 55, 30]])
+  ], blend: 0.6, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

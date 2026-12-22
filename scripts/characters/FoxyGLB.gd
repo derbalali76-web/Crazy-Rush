@@ -19,6 +19,8 @@ static var clip_map := {}
 static var punch_right := ["arm.R", "forearm.R"]
 static var punch_left := ["arm.L", "forearm.L"]
 
+## ملف نموذج هذه الشخصية (فارغ = فوكسي). كل الشخصيات تشترك في الهيكل نفسه والحركات نفسها.
+var glb_path := ""
 var model: Node3D
 var skeleton: Skeleton3D
 var gplayer: AnimationPlayer
@@ -54,7 +56,9 @@ func build(outline := true) -> void:
 	body = Node3D.new()
 	body.name = "Body"
 	add_child(body)
-	var ps: PackedScene = load(GLB_PATH)
+	if glb_path == "":
+		glb_path = GLB_PATH
+	var ps: PackedScene = load(glb_path)
 	model = ps.instantiate()
 	body.add_child(model)
 	for c in model.find_children("*", "", true, false):
@@ -274,7 +278,7 @@ func debug_pose(phase: float) -> void:
 
 func make_ghost(color := Color(0.45, 0.9, 1.0)) -> Node3D:
 	var g := Node3D.new()
-	var ps: PackedScene = load(GLB_PATH)
+	var ps: PackedScene = load(glb_path)
 	var m: Node3D = ps.instantiate()
 	g.add_child(m)
 	var gm := Toon.ghost(color)

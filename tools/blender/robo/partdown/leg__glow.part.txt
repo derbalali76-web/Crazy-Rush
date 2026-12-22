@@ -1,0 +1,13 @@
+partdown 2
+part "leg__glow" {
+  material "PLA"
+  color "#59e6ff"
+  made by print
+  shape = sculpt([
+    ball([38.5, 0, 34], d: [5, 15, 15], pair: true),
+    ball([3.5, 0, 34], d: [4, 13, 13], pair: true),
+    group([limb([[23, 17, 6], [25, -12, 5], [26, -31, 6]], d: [[33, 34, 6], [36, 36, 6], [36, 36, 6]])], pair: true),
+    ball([23, 32.5, 17], d: [18, 4, 7], pair: true)
+  ], blend: 0.4, detail: 0.9)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -1,0 +1,10 @@
+partdown 2
+part "body__belt" {
+  material "PLA"
+  color "#7d1a1c"
+  made by print
+  shape = sculpt([
+    limb([[0.0, -27.5, 98], [23.3, -19.4, 98], [33.0, -0.0, 98], [23.3, 19.4, 98], [0.0, 27.5, 98], [-23.3, 19.4, 98], [-33.0, 0.0, 98], [-23.3, -19.4, 98], [-0.0, -27.5, 98]], d: [[7, 7, 14]])
+  ], blend: 0.6, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

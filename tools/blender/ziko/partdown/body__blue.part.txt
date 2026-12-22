@@ -1,0 +1,12 @@
+partdown 2
+part "body__blue" {
+  material "PLA"
+  color "#1f55e6"
+  made by print
+  shape = sculpt([
+    limb([[0, 1, 88], [0, 0, 104], [0, 0, 122], [0, 0, 146]], d: [[66, 54, 26], [66, 54, 34], [70, 54, 36], [58, 48, 28]]),
+    limb([[26, 0, 145], [43, 1, 131], [51, 1.5, 125]], d: [28, 28, 30], pair: true, blend: 6),
+    cut(slab(polygon([[-8, 165], [8, 165], [0, 126]]), 30, on: xz, at: [0, -32, 0]))
+  ], blend: 1.5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

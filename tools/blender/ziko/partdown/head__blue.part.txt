@@ -1,0 +1,12 @@
+partdown 2
+part "head__blue" {
+  material "PLA"
+  color "#1f55e6"
+  made by print
+  shape = sculpt([
+    ball([0, 0, 208], d: [114, 110, 106]),
+    ball([0, -4, 184], d: [96, 92, 60], blend: 14),
+    cut(slab(rect(84, 36, corner: 15), 44, on: xz, round: 3, at: [0, -52, 205]))
+  ], blend: 2, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

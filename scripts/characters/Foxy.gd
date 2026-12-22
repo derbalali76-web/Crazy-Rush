@@ -11,10 +11,21 @@ const SCALE_FACTOR := 0.85
 static var use_rig := true
 
 
-static func create(outline := true) -> Foxy:
+## الشخصيات التي لها نموذج ثلاثي الأبعاد خاص بها
+const MODELS := {"bombo": "res://assets/characters/bombo.glb", "ziko": "res://assets/characters/ziko.glb", "robo": "res://assets/characters/robo.glb"}
+
+
+static func has_model(char_id: String) -> bool:
+	return use_rig and MODELS.has(char_id) and ResourceLoader.exists(MODELS[char_id])
+
+
+static func create(outline := true, char_id := "fox") -> Foxy:
 	var f: Foxy
 	if use_rig and FoxyGLB.available():
-		f = FoxyGLB.new()
+		var g := FoxyGLB.new()
+		if has_model(char_id):
+			g.glb_path = MODELS[char_id]
+		f = g
 	else:
 		f = Foxy.new()
 	f.build(outline)

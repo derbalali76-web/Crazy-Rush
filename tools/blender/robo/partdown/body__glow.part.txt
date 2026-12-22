@@ -1,0 +1,10 @@
+partdown 2
+part "body__glow" {
+  material "PLA"
+  color "#59e6ff"
+  made by print
+  shape = sculpt([
+    ball([0, -26.5, 130], d: [16, 6, 16])
+  ], blend: 0.4, detail: 0.8)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -1,0 +1,11 @@
+partdown 2
+part "leg__navy" {
+  material "PLA"
+  color "#29315e"
+  made by print
+  shape = sculpt([
+    limb([[21, 0, 52], [21, 0, 30]], d: [25, 25], pair: true),
+    ball([21, -8, 57], d: [28, 26, 26], pair: true)
+  ], blend: 1, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

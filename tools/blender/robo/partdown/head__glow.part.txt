@@ -1,0 +1,11 @@
+partdown 2
+part "head__glow" {
+  material "PLA"
+  color "#59e6ff"
+  made by print
+  shape = sculpt([
+    ball([22, -45.5, 212], d: [25, 6, 29], pair: true),
+    slab(circle(d: 25) - circle(d: 15), 4, on: yz, round: 2, at: [74.5, 2, 206], pair: true)
+  ], blend: 0.4, detail: 0.8)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

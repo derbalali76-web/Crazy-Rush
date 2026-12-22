@@ -213,8 +213,10 @@ func _build_rivals() -> void:
 	for i in range(RaceLogic.RACERS):
 		if i == logic.player:
 			continue
-		var f := Foxy.create(bool(prof.outline))
-		f.set_hue(float(RaceLogic.HUES[k]))
+		var cid: String = Characters.ROSTER[k % Characters.ROSTER.size()]
+		var f := Foxy.create(bool(prof.outline), cid)
+		if not Foxy.has_model(cid):
+			f.set_hue(float(RaceLogic.HUES[k]))   # بلا نموذج بعد: فوكسي ملوّن مؤقتًا
 		add_child(f)
 		var lb := Label3D.new()
 		lb.text = Loc.t(RaceLogic.NAMES[k])

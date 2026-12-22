@@ -1,0 +1,12 @@
+partdown 2
+part "leg__yellow" {
+  material "PLA"
+  color "#ffb514"
+  made by print
+  shape = sculpt([
+    limb([[19.5, 0, 72], [20.5, 0, 64]], d: [27, 28], pair: true),
+    limb([[21, 0, 43], [21, 0, 30]], d: [27, 35], pair: true),
+    group([limb([[23, 14, 14], [24, -10, 14], [26, -30, 12]], d: [[36, 36, 28], [40, 36, 28], [43, 36, 24]]), cut(ball([24, -8, -90], d: [400, 400, 200]))], pair: true, blend: 3)
+  ], blend: 0.8, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

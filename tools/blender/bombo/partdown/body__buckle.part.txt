@@ -1,0 +1,11 @@
+partdown 2
+part "body__buckle" {
+  material "PLA"
+  color "#ffcc2a"
+  made by print
+  shape = sculpt([
+    slab(rect(20, 17, corner: 4) - rect(13, 10, corner: 2), 6, on: xz, round: 2, at: [0, -31, 98]),
+    slab(polygon([[0.00, 5.50], [1.52, 2.09], [5.23, 1.70], [2.46, -0.80], [3.23, -4.45], [0.00, -2.58], [-3.23, -4.45], [-2.46, -0.80], [-5.23, 1.70], [-1.52, 2.09]], corner: 0.5), 6, on: xz, round: 2, at: [0, -31, 98])
+  ], blend: 0.4, detail: 0.7)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

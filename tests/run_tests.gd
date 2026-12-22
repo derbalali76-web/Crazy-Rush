@@ -322,6 +322,17 @@ func test_foxy_glb() -> void:
 			nl += 1
 			check(tp.ends_with(".L"), "left filter only touches left-side bones (%s)" % tp)
 	check(nr == 2 and nl == 2, "punch filters cover arm+forearm on each side (r=%d l=%d)" % [nr, nl])
+	for cid in Foxy.MODELS:
+		check(Foxy.has_model(cid), "%s has its own model" % cid)
+		var rv: FoxyGLB = Foxy.create(false, cid)
+		get_root().add_child(rv)
+		var same: bool = rv.skeleton.get_bone_count() == f.skeleton.get_bone_count()
+		for b in range(f.skeleton.get_bone_count()):
+			same = same and rv.skeleton.find_bone(f.skeleton.get_bone_name(b)) >= 0
+		check(same, "%s shares the game skeleton" % cid)
+		for cl in FoxyGLB.LOOPED + ["land", "punch", "punch_l"]:
+			check(rv.gplayer.has_animation(cl), "%s has clip %s" % [cid, cl])
+		rv.queue_free()
 	var ghost := f.make_ghost()
 	check(ghost != null and ghost.find_children("*", "MeshInstance3D", true, false).size() == f._meshes.size(), "GLB ghost copy built")
 	ghost.free()

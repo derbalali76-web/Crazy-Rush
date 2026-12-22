@@ -1,0 +1,10 @@
+partdown 2
+part "head__iris" {
+  material "PLA"
+  color "#2b8cf0"
+  made by print
+  shape = sculpt([
+    ball([21, -47.6, 205], d: [20, 14, 23], turn: [0, 0, 22 deg], pair: true)
+  ], blend: 0.4, detail: 0.7)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

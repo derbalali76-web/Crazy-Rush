@@ -1,0 +1,14 @@
+partdown 2
+part "head__yellow" {
+  material "PLA"
+  color "#ffb514"
+  made by print
+  shape = sculpt([
+    slab(rect(122, 90, corner: 36), 98, on: xz, round: 44, at: [0, 0, 206]),
+    cut(slab(rect(94, 52, corner: 20), 20, on: xz, round: 4, at: [0, -52, 211])),
+    slab(circle(d: 46), 16, on: yz, round: 6, at: [62, 2, 206], pair: true),
+    ball([0, 4, 284], d: 25),
+    slab(rect(30, 26, corner: 8), 8, on: xy, round: 4, at: [0, 4, 250], blend: 3)
+  ], blend: 1.2, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

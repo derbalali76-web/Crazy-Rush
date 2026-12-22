@@ -1,0 +1,14 @@
+partdown 2
+part "head__skin" {
+  material "PLA"
+  color "#f0b184"
+  made by print
+  shape = sculpt([
+    ball([0, 0, 204], d: [108, 100, 96]),
+    ball([0, -9, 178], d: [78, 74, 44], blend: 16),
+    ball([54, 4, 196], d: [14, 20, 28], pair: true, blend: 2),
+    ball([0, -51, 189], d: [12, 13, 10], blend: 3),
+    limb([[0, 0, 165], [0, 0, 146]], d: 32, blend: 3)
+  ], blend: 3, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

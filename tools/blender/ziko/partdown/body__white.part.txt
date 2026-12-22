@@ -1,0 +1,10 @@
+partdown 2
+part "body__white" {
+  material "PLA"
+  color "#f1f3fb"
+  made by print
+  shape = sculpt([
+    slab(polygon([[0.00, 11.00], [3.04, 4.18], [10.46, 3.40], [4.92, -1.60], [6.47, -8.90], [0.00, -5.17], [-6.47, -8.90], [-4.92, -1.60], [-10.46, 3.40], [-3.04, 4.18]], corner: 1), 6, on: xz, round: 3, at: [0, -33, 99])
+  ], blend: 0.4, detail: 0.8)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}
