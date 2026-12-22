@@ -26,6 +26,8 @@ func _init() -> void:
 	test_grid_and_punch_fixes()
 	test_branch_track()
 	test_waterfall_track()
+	test_abilities()
+	test_prop_clearance()
 	await test_foxy_clips()
 	await test_foxy_glb()
 	print("RESULT fails=", fails)
@@ -619,3 +621,48 @@ func test_prop_clearance() -> void:
 			var edge: float = xm - w * sc * 0.5
 			var lim := 5.5 if k in ["oak", "pine", "pink_tree"] else 7.2
 			check(edge >= lim, "prop %s x%.2f clears the road (edge %.1f)" % [k, sc, edge])
+
+
+func test_abilities() -> void:
+	for pid in ["fox", "bombo", "ziko", "robo"]:
+		check(Characters.is_playable(pid) and Foxy.MODELS.has(pid) != (pid == "fox"), "%s is playable with a model" % pid)
+		var rv := Characters.rivals_for(pid, 3)
+		check(rv.size() == 3 and not rv.has(pid) and (pid == "fox" or rv.has("fox")), "rivals exclude %s: %s" % [pid, rv])
+	var peak := {}
+	for pid in ["fox", "robo"]:
+		var r := Runner.new(TrackData.new())
+		r.ability = pid
+		r.start_race()
+		for i in range(60):
+			r.step(1.0 / 120.0)
+		r.input.special = true
+		var top := 0.0
+		for i in range(150):
+			r.step(1.0 / 120.0)
+			top = maxf(top, r.y - r.track.deck_h(r.s, r.x))
+		peak[pid] = top
+		check(r.t_dash_cd > 0.0, "%s ability starts its cooldown" % pid)
+	check(peak["robo"] > 3.0 and peak["fox"] < 1.0, "rocket jump rises high (%.1f m), dash stays low" % peak["robo"])
+	# اللكمة الخارقة تصيب خصمًا على بُعد لا تبلغه اللكمة العادية، وتنتهي بعد ضربة واحدة
+	for pid in ["fox", "bombo"]:
+		var pr := Runner.new(TrackData.new())
+		pr.ability = pid
+		var lg := RaceLogic.new(pr, 3, 5)
+		lg.start()
+		for i in range(RaceLogic.RACERS):
+			lg.ais[i] = null
+			lg.runners[i].x = 5.0
+			lg.runners[i].s = 20.0
+			lg.runners[i].speed = 13.0
+		pr.s = 50.0
+		pr.x = 0.0
+		lg.runners[0].s = 53.4
+		lg.runners[0].x = 0.0
+		if pid == "bombo":
+			pr.input.special = true
+		else:
+			pr.input.punch = true
+		for i in range(40):
+			lg.step(1.0 / 120.0)
+		check((lg.runners[0].times_hit == 1) == (pid == "bombo"), "%s hits a rival 3.4 m ahead: %d" % [pid, lg.runners[0].times_hit])
+		check(not pr.super_punch, "super punch ends after one strike (%s)" % pid)

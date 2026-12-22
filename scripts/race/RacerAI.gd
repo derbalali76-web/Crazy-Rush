@@ -114,7 +114,17 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				chasing = true
 				break
 	# قدرة خاصة: عند الجاهزية في مقطع مستقيم
-	if r.dash_ready() and r.state == Runner.State.RUN and _rng.randf() < 0.02:
+	var fits := true
+	if r.ability == "robo":        # لا قفزة صاروخية في نفق أو قبله مباشرة
+		for tn in r.track.tunnels:
+			if r.s > float(tn.s0) - 22.0 and r.s < float(tn.s1):
+				fits = false
+	elif r.ability == "bombo":     # اللكمة الخارقة فقط حين يوجد خصم أمامه
+		fits = false
+		for other in others:
+			if other != r and other.s > r.s and other.s - r.s < Runner.SUPER_RANGE and absf(other.x - r.x) < Runner.SUPER_REACH_X:
+				fits = true
+	if fits and r.dash_ready() and r.state == Runner.State.RUN and _rng.randf() < 0.02:
 		r.input.special = true
 	r.input.steer = clampf((steer_target - r.x) * 0.9, -1.0, 1.0)
 

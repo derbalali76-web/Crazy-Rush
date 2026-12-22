@@ -1,14 +1,14 @@
 class_name Characters
 extends RefCounted
 ## سجلّ الشخصيات (12). كل شخصية: اسم كامل، اسم قصير، صورة عرض، وجه دائري، وهل يمكن اللعب بها.
-## «playable» = لها نموذج ثلاثي الأبعاد داخل السباق؛ حاليًا فوكسي فقط، والبقية تُعرض كصور
+## «playable» = لها نموذج ثلاثي الأبعاد داخل السباق (فوكسي وبومبو وزيكو وروبو)، والبقية تُعرض كصور
 ## (منافسون في الترتيب والنتائج) وتبقى «غير متاح حاليًا» للاختيار حتى تُبنى نماذجها.
 
 const LIST := {
 	"fox": {"name": "فوكسي الثعلب", "short": "فوكسي", "playable": true},
-	"bombo": {"name": "بومبو الملاكم", "short": "بومبو", "playable": false},
-	"ziko": {"name": "زيكو النينجا", "short": "زيكو", "playable": false},
-	"robo": {"name": "روبو الروبوت", "short": "روبو", "playable": false},
+	"bombo": {"name": "بومبو الملاكم", "short": "بومبو", "playable": true},
+	"ziko": {"name": "زيكو النينجا", "short": "زيكو", "playable": true},
+	"robo": {"name": "روبو الروبوت", "short": "روبو", "playable": true},
 	"lulu": {"name": "لولو الساحرة", "short": "لولو", "playable": false},
 	"dino": {"name": "دينو الديناصور", "short": "دينو", "playable": false},
 	"bibo": {"name": "بيبو الأرنب", "short": "بيبو", "playable": false},
@@ -51,6 +51,15 @@ const STATS := {
 const DEFAULT := "fox"
 ## ترتيب المنافسين الآليين (يطابق RaceLogic.NAMES)
 const ROSTER := ["bombo", "ziko", "robo", "lulu", "dino", "bibo", "batboot"]
+
+
+## منافسو السباق: القائمة بلا شخصية اللاعب، ويدخل فوكسي مكانها إن لم يكن هو اللاعب.
+static func rivals_for(player_id: String, n: int) -> Array:
+	var out: Array = ROSTER.duplicate()
+	var at := out.find(player_id)
+	if at >= 0:
+		out[at] = "fox"
+	return out.slice(0, n)
 
 
 static func get_def(id: String) -> Dictionary:

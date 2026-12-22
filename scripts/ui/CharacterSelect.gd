@@ -1,6 +1,6 @@
 class_name CharacterSelect
 extends ScreenBase
-## شاشة «اختر المتسابق»: صورة بلا نصوص + نصوص حقيقية. المتاح للعب: فوكسي فقط؛ بقية الشخصيات تُعرض معتَّمة بوسم.
+## شاشة «اختر المتسابق»: صورة بلا نصوص + نصوص حقيقية. المتاح للعب: ما كان playable في Characters؛ بقية الشخصيات تُعرض معتَّمة بوسم.
 ## أضف شخصية: سجّلها في Characters.LIST ثم فعّلها بـ playable.
 
 signal start_pressed
@@ -65,6 +65,9 @@ func _set_focus(i: int, step := 0) -> void:
 		while _card_rect(_focus).size.x <= 0.0 and n < ORDER.size():
 			_focus = posmod(_focus + step, ORDER.size())
 			n += 1
+	if Characters.is_playable(ORDER[_focus]):   # التصفح بالأسهم يختار أيضًا
+		Settings.selected_character = ORDER[_focus]
+		Settings.save_settings()
 	_refresh()
 
 
@@ -87,7 +90,8 @@ func _refresh() -> void:
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dyn.add_child(tr)
-		unavailable(Rect2(34, 128, 372, 420), 22, true, 0.2)
+		if not playable:
+			unavailable(Rect2(34, 128, 372, 420), 22, true, 0.2)
 		for a in [[Rect2(38, 412, 64, 76), "‹"], [Rect2(328, 412, 64, 76), "›"]]:
 			var ar: Rect2 = a[0]
 			var bx := box(ar, Color(0.15, 0.12, 0.05, 0.85), Color("f3b63a"), 18, 3)
@@ -109,8 +113,31 @@ func _refresh() -> void:
 			poly.color = cols[row] if on else Color(0.25, 0.28, 0.4, 0.9)
 			_dyn.add_child(poly)
 	var fr := _card_rect(_focus)
+	# بطاقة فوكسي مرسومة «مختارة» في الخلفية: نغطيها حين يُختار غيره، ونضع العلامة على المختار فعلًا
+	var fi := ORDER.find("fox")
+	var foxr := _card_rect(fi)
+	if id != "fox" and foxr.size.x > 0.0:
+		box(foxr.grow(5), Color("0b3fae"), Color("4aa3ff"), 24, 4).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fp := TextureRect.new()
+		fp.texture = Characters.icon("fox")
+		fp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		fp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		fp.position = foxr.position + Vector2(foxr.size.x * 0.5 - 58, 2)
+		fp.size = Vector2(116, 116)
+		fp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dyn.add_child(fp)
+		txt(Characters.short_name("fox"), Rect2(foxr.position.x + 10, foxr.end.y - 44, foxr.size.x - 20, 40), 28, Color.WHITE, Color("0a1a5a"), 5)
 	if fr.size.x > 0.0:
 		box(fr, Color(0, 0, 0, 0), Color("ffd54a"), 26, 5)
+		if playable and id != "fox":
+			var ck := box(Rect2(fr.end.x - 36, fr.position.y - 12, 46, 46), Color("35c22e"), Color.WHITE, 23, 4)
+			ck.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var tick := Line2D.new()
+			tick.points = PackedVector2Array([Vector2(12, 24), Vector2(20, 32), Vector2(34, 15)])
+			tick.width = 6.0
+			tick.default_color = Color.WHITE
+			ck.add_child(tick)
 	if not playable:
 		unavailable(Rect2(580, 775, 625, 115), 26, true, 0.6, 50)
 	_host = keep
@@ -158,10 +185,10 @@ func _build_grid() -> void:
 		var id: String = CARDS[i].id
 		var by: float = CARDS[i].bar + (LEG_DY if _tab == 2 else 0.0)
 		txt(Characters.short_name(id), Rect2(r.position.x + 70, by, r.size.x - 84, 40), 28, Color.WHITE, Color("0a1a5a"), 5)
-		if id != "fox":
+		if not Characters.is_playable(id):
 			unavailable(r, 20, true, 0.35)
 		hit(r, func():
-			if id == "fox":
+			if Characters.is_playable(id):
 				Settings.selected_character = id
 				Settings.save_settings()
 			_set_focus(i))

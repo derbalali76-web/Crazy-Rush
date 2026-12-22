@@ -14,6 +14,8 @@ func _ready() -> void:
 			args[kv[0]] = kv[1]
 	Toon.premium_enabled = args.get("premium", "0") == "1"
 	NatureKit.enabled = args.get("n3d", "1") == "1"
+	if args.has("pc"):
+		Settings.selected_character = args["pc"]
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
 	TrackData.layout = int(args.get("layout", "0"))
 	var mode: String = args.get("mode", "fox")
@@ -229,6 +231,9 @@ func _scene_race() -> void:
 		"jump": r.runner.input.jump = true
 		"slide": r.runner.input.slide = true
 		"punch": r.runner.input.punch = true
+		"special":
+			r.runner.t_dash_cd = 0.0
+			r.runner.input.special = true
 	r.runner.input.steer = float(args.get("steer", "0"))
 	if args.get("nofar","0") == "1":
 		r.view.far_nodes.visible = false

@@ -113,10 +113,10 @@ func _on_strike(attacker: int) -> void:
 		var v := runners[j]
 		var ds := v.s - a.s
 		var dx := v.x - a.x
-		if ds > -0.9 and ds < Runner.PUNCH_RANGE + 0.3 and absf(dx) < Runner.PUNCH_REACH_X:
+		if ds > -0.9 and ds < a.punch_range() + 0.3 and absf(dx) < a.punch_reach_x():
 			if v.take_hit():
 				got = true
-				v.shove(signf(dx) if absf(dx) > 0.15 else (1.0 if (attacker + j) % 2 == 0 else -1.0))
+				v.shove(signf(dx) if absf(dx) > 0.15 else (1.0 if (attacker + j) % 2 == 0 else -1.0), Runner.SUPER_SHOVE if a.super_punch else 6.0)
 				racer_hit.emit(j, attacker)
 	if got:
 		a.mark_rival_hit()

@@ -58,6 +58,10 @@ var _blob: MeshInstance3D
 var _rival_blobs: Array = []
 
 
+var player_id := "fox"           # شخصية اللاعب في هذا السباق
+var rival_ids: Array = []         # شخصيات المنافسين بترتيب خاناتهم
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_setup_environment()
@@ -76,6 +80,15 @@ func _load() -> void:
 	_total_coins = data.coins.size()
 	runner = Runner.new(data)
 	logic = RaceLogic.new(runner, randi() % RaceLogic.RACERS, randi())
+	player_id = Settings.selected_character if Characters.is_playable(Settings.selected_character) else Characters.DEFAULT
+	runner.ability = player_id
+	hud.set_player(player_id)
+	rival_ids = Characters.rivals_for(player_id, RaceLogic.RACERS - 1)
+	var ri := 0
+	for i in range(RaceLogic.RACERS):
+		if i != logic.player:
+			logic.runners[i].ability = rival_ids[ri] if Characters.is_playable(rival_ids[ri]) else Characters.DEFAULT
+			ri += 1
 	_connect_runner()
 	logic.racer_hit.connect(_on_racer_hit)
 	view = TrackView.new()
@@ -201,7 +214,7 @@ func _apply_jungle_look(pm: ProceduralSkyMaterial) -> void:
 
 
 func _build_player() -> void:
-	foxy = Foxy.create(true)
+	foxy = Foxy.create(true, player_id)
 	add_child(foxy)
 	_sync_foxy(0.0)
 
@@ -213,13 +226,13 @@ func _build_rivals() -> void:
 	for i in range(RaceLogic.RACERS):
 		if i == logic.player:
 			continue
-		var cid: String = Characters.ROSTER[k % Characters.ROSTER.size()]
+		var cid: String = rival_ids[k]
 		var f := Foxy.create(bool(prof.outline), cid)
-		if not Foxy.has_model(cid):
+		if cid != "fox" and not Foxy.has_model(cid):
 			f.set_hue(float(RaceLogic.HUES[k]))   # بلا نموذج بعد: فوكسي ملوّن مؤقتًا
 		add_child(f)
 		var lb := Label3D.new()
-		lb.text = Loc.t(RaceLogic.NAMES[k])
+		lb.text = Characters.short_name(cid)
 		lb.font = font
 		lb.font_size = 56
 		lb.pixel_size = 0.0042
@@ -509,8 +522,9 @@ func _run_sim(delta: float) -> void:
 	var cd_total := Runner.RIVAL_COOLDOWN if runner.t_punch_cd > Runner.PUNCH_COOLDOWN + 0.01 else Runner.PUNCH_COOLDOWN
 	hud.controls.punch_cd = clampf(runner.t_punch_cd / cd_total, 0.0, 1.0)
 	hud.controls.punch_total = cd_total
-	hud.controls.special_total = Runner.DASH_COOLDOWN
-	hud.controls.special_cd = runner.t_dash_cd / Runner.DASH_COOLDOWN
+	var ab_cd := float(runner.ability_def().cd)
+	hud.controls.special_total = ab_cd
+	hud.controls.special_cd = runner.t_dash_cd / ab_cd
 
 
 func _update_countdown(delta: float) -> void:
@@ -555,11 +569,11 @@ func _standings_rows() -> Array:
 	var ids := {}
 	for i in range(RaceLogic.RACERS):
 		if i == logic.player:
-			names[i] = Loc.t("أنت (%s)") % Characters.short_name(Settings.selected_character)
-			ids[i] = Settings.selected_character
+			names[i] = Loc.t("أنت (%s)") % Characters.short_name(player_id)
+			ids[i] = player_id
 		else:
-			names[i] = Loc.t(RaceLogic.NAMES[k])
-			ids[i] = Characters.ROSTER[k]
+			names[i] = Characters.short_name(rival_ids[k])
+			ids[i] = rival_ids[k]
 			k += 1
 	for i in _final_standings:
 		var r := logic.runners[i]
@@ -623,9 +637,9 @@ func _update_hud() -> void:
 	var nm := {}
 	for i in range(RaceLogic.RACERS):
 		if i == logic.player:
-			nm[i] = Loc.t("فوكسي")
+			nm[i] = Characters.short_name(player_id)
 		else:
-			nm[i] = Loc.t(RaceLogic.NAMES[nk])
+			nm[i] = Characters.short_name(rival_ids[nk])
 			nk += 1
 	for i in logic.standings():
 		order.append({"name": nm[i], "player": i == logic.player})
@@ -645,7 +659,7 @@ func _update_hud() -> void:
 # ------------------------------------------------------------------ مزامنة فوكسي
 func _sync_foxy(delta: float) -> void:
 	_pose_foxy(foxy, runner)
-	if runner.t_dash > 0.0:
+	if runner.t_dash > 0.0 and player_id == "fox":   # النسخ الوهمية لفوكسي وحده
 		_ghost_timer -= delta
 		if _ghost_timer <= 0.0:
 			_ghost_timer = 0.11
@@ -679,7 +693,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 		Runner.State.WAIT:
 			f.anim = Foxy.Anim.IDLE
 		Runner.State.RUN:
-			f.anim = Foxy.Anim.DASH if r.t_dash > 0.0 else Foxy.Anim.RUN
+			f.anim = Foxy.Anim.DASH if r.t_dash > 0.0 and r.ability != "bombo" else Foxy.Anim.RUN
 		Runner.State.AIR:
 			f.anim = Foxy.Anim.JUMP
 		Runner.State.SLIDE:
@@ -732,7 +746,8 @@ func _update_camera(delta: float) -> void:
 	var tgt_ref := data.deck_h(s_use, runner.x) if data.has_heights else 0.0
 	_cam_ref = lerpf(_cam_ref, tgt_ref, 1.0 - exp(-delta * 3.2))
 	var y_rel := runner.y - _cam_ref
-	var y_follow := _cam_ref + y_rel * 0.55
+	# القفزة العادية تصل ~2 م؛ ما فوقها (قفزة روبو الصاروخية) تلحقه الكاميرا بالكامل كي لا يخرج من الشاشة
+	var y_follow := _cam_ref + y_rel * 0.55 + maxf(y_rel - 1.6, 0.0) * 0.6
 	if runner.state == Runner.State.FALLING:
 		y_follow = _cam_ref + maxf(y_rel, -1.0) * 0.2
 	# الكاميرا تتبع الجانب بنسبة أقل (يبقى المسار أمامك واضحًا) وتتقدم قليلًا باتجاه الحركة الجانبية

@@ -42,6 +42,18 @@ const PUNCH_COOLDOWN := 0.50     # دورة التأرجح (الانتظار 2.5
 const DASH_TIME := 1.0
 const DASH_COOLDOWN := 7.0
 const BOOST_TIME := 1.8
+## قدرة كل شخصية: زمن المفعول، الانتظار، مضاعف السرعة أثناء المفعول.
+## fox اندفاع طويل مع نسخ وهمية | ziko اندفاع خاطف مع مراوغة جانبية أسرع | robo قفزة صاروخية | bombo لكمة خارقة
+const ABILITIES := {
+	"fox": {"time": 1.0, "cd": 7.0, "mul": 1.38},
+	"ziko": {"time": 0.65, "cd": 5.0, "mul": 1.55},
+	"robo": {"time": 1.0, "cd": 7.0, "mul": 1.12},
+	"bombo": {"time": 0.45, "cd": 7.0, "mul": 1.10},
+}
+const ROCKET_V := 15.5
+const SUPER_RANGE := 4.2
+const SUPER_REACH_X := 2.8
+const SUPER_SHOVE := 13.0
 const STAND_H := 1.55
 const SLIDE_H := 0.70
 const HALF_D := 0.38
@@ -50,6 +62,8 @@ const RAIL := TrackData.HALF_W - 0.45
 
 var track: TrackData
 var input := RunnerInput.new()
+var ability := "fox"            # انظر ABILITIES
+var super_punch := false        # اللكمة الجارية خارقة (بومبو)
 
 var state: int = State.WAIT
 var s := TrackData.START_S
@@ -206,13 +220,50 @@ func _handle_actions() -> void:
 		_punch_resolved = false
 		punch_started.emit()
 	if input.special and dash_ready():
-		t_dash = DASH_TIME
-		t_dash_cd = DASH_COOLDOWN
-		dashed.emit()
+		_use_ability()
+
+
+func ability_def() -> Dictionary:
+	return ABILITIES.get(ability, ABILITIES["fox"])
+
+
+func _use_ability() -> void:
+	# القفزة تحتاج أرضًا، واللكمة لا تبدأ أثناء التعثر: لا نستهلك الانتظار هباءً
+	if ability == "robo" and not (_grounded or t_coyote > 0.0):
+		return
+	if (ability == "robo" or ability == "bombo") and state == State.STUMBLE:
+		return
+	var d := ability_def()
+	t_dash = float(d.time)
+	t_dash_cd = float(d.cd)
+	if ability == "robo":
+		vy = ROCKET_V
+		y = maxf(y, 0.001)
+		_grounded = false
+		t_coyote = 0.0
+		t_jump_buf = 0.0
+		_queued_slide = false
+		state = State.AIR
+		jumped.emit()
+	elif ability == "bombo":
+		super_punch = true
+		t_punch = 0.0
+		t_punch_cd = PUNCH_COOLDOWN
+		_punch_resolved = false
+		punch_started.emit()
+	dashed.emit()
+
+
+func punch_range() -> float:
+	return SUPER_RANGE if super_punch else PUNCH_RANGE
+
+
+func punch_reach_x() -> float:
+	return SUPER_REACH_X if super_punch else PUNCH_REACH_X
 
 
 func _steer(dt: float) -> void:
-	var lim := MAX_LAT * (0.5 if state == State.STUMBLE else 1.0)
+	var lim := MAX_LAT * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
 	var target := clampf(input.steer, -1.0, 1.0) * lim
 	lat_v = move_toward(lat_v, target, LAT_ACCEL * dt)
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
@@ -230,7 +281,7 @@ func _steer(dt: float) -> void:
 func _speed_update(dt: float) -> void:
 	var tgt := BASE_SPEED * speed_scale
 	if t_dash > 0.0:
-		tgt *= 1.38
+		tgt *= float(ability_def().mul)
 	if t_boost > 0.0:
 		tgt *= 1.30
 	if state == State.STUMBLE:
@@ -336,13 +387,14 @@ func _punch_update(dt: float) -> void:
 			if not o.alive or o.type != "crate":
 				continue
 			var ds: float = o.s - s
-			if ds > -0.2 and ds < PUNCH_RANGE and absf(o.x - x) < PUNCH_WIDTH:
+			if ds > -0.2 and ds < punch_range() and absf(o.x - x) < (SUPER_REACH_X if super_punch else PUNCH_WIDTH):
 				o.alive = false
 				crates_broken += 1
 				hit_any = true
 				punch_hit.emit(o)
 		if not hit_any:
 			punch_missed.emit()
+		super_punch = false
 	if t_punch > 0.45:
 		t_punch = -1.0
 

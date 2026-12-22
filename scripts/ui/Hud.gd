@@ -18,6 +18,7 @@ class ProgressView extends Control:
 	var value := 0.0
 	var rivals: Array = []
 	var rival_colors: Array = []
+	var player_icon: Texture2D = null   # وجه شخصية اللاعب (فارغ = فوكسي المرسوم)
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	func _draw() -> void:
@@ -28,7 +29,10 @@ class ProgressView extends Control:
 			draw_texture_rect(FILL, Rect2(X0, 11, w, 20), false)
 		draw_texture(FLAG, Vector2(1092 - 524, 14 - 40))
 		var px := X0 + w
-		draw_texture(MARK, Vector2(px - 56.0, 15.0 - 51.0 + 21.0 - 10.0))
+		if player_icon != null:
+			draw_texture_rect(player_icon, Rect2(px - 33.0, 15.0 - 33.0 + 3.0, 66, 66), false)
+		else:
+			draw_texture(MARK, Vector2(px - 56.0, 15.0 - 51.0 + 21.0 - 10.0))
 
 
 var root: Control
@@ -459,6 +463,16 @@ func _make_overlay(title: String, w := 620.0, h := 470.0) -> Control:
 	return overlay
 
 
+var player_id := "fox"
+
+
+## شخصية اللاعب في الواجهة: علامة التقدم ونافذة الإيقاف
+func set_player(id: String) -> void:
+	player_id = id
+	progress_view.player_icon = null if id == "fox" else Characters.icon(id)
+	progress_view.queue_redraw()
+
+
 func show_pause() -> void:
 	# نافذة الإيقاف المؤقت بتصميم المرجع (صورة اللوحة + أزرار حقيقية شفافة فوقها)
 	_clear_overlay()
@@ -486,6 +500,25 @@ func show_pause() -> void:
 	img.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	img.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_child(img)
+	if player_id != "fox":     # الرسم الأصلي يحوي فوكسي: نغطيه بشخصية اللاعب
+		var cover := Panel.new()
+		cover.position = Vector2(30, 166)
+		cover.size = Vector2(330, 530)
+		var cs := StyleBoxFlat.new()
+		cs.bg_color = Color("0b3fc4")
+		cs.set_corner_radius_all(40)
+		cover.add_theme_stylebox_override("panel", cs)
+		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(cover)
+		var pt := TextureRect.new()
+		pt.texture = Characters.portrait(player_id)
+		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pt.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		pt.position = Vector2(34, 180)
+		pt.size = Vector2(322, 500)
+		pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(pt)
 	var items := [
 		[Rect2(370, 216, 532, 102), func(): resume_pressed.emit(), "متابعة"],
 		[Rect2(370, 331, 532, 102), func(): restart_pressed.emit(), "إعادة السباق"],
