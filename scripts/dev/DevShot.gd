@@ -84,12 +84,34 @@ func _ready() -> void:
 			if args.get("sel", "") != "":
 				await get_tree().process_frame
 				cs._set_focus(int(args.get("sel", "0")))
+		"emote":     # ورقة: 4 لحظات من حركة كل شخصية  --ch=
+			_env()
+			var ids: Array = str(args.get("ch", "fox")).split(",")
+			for r0 in range(ids.size()):
+				for c0 in range(5):
+					var ef := Foxy.create(true, ids[r0])
+					ef.position = Vector3(c0 * 2.3 - 4.6, -r0 * 3.0, 0)
+					add_child(ef)
+					ef.start_emote()
+					ef._em_w = 1.0
+					ef.emote_t = [0.22, 0.5, 0.8, 1.1, 1.4][c0]
+					ef.set_process(false)
+					ef.gtree.advance(0.3)
+					ef._apply_emote(0.001)
+			var ec := Camera3D.new()
+			ec.projection = Camera3D.PROJECTION_ORTHOGONAL
+			ec.size = 3.05 * ids.size()
+			add_child(ec)
+			ec.position = Vector3(0.0, 1.2 - (ids.size() - 1) * 1.5, -9.0)
+			ec.rotation = Vector3(0, PI, 0)
 		"race":
 			await _scene_race()
 		"intro":     # شاشة التحميل + المقدمة + العدّ
 			var ir := Race.new()
 			ir.short_intro = args.get("short", "0") == "1"
 			add_child(ir)
+			if args.get("auto", "0") == "1":
+				ir.autopilot = RacerAI.new(1.0, 0.9, 11)
 			if args.get("tap", "0") == "1":
 				while ir.phase != Race.Phase.INTRO:
 					await get_tree().process_frame

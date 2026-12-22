@@ -40,6 +40,7 @@ static func create(outline := true, char_id := "fox") -> Foxy:
 		f = g
 	else:
 		f = Foxy.new()
+	f.char_id = char_id
 	f.build(outline)
 	return f
 
@@ -84,6 +85,8 @@ var _land_t := 0.0
 var _hit_t := -1.0
 var _hit_power := 1.0
 var _hit_dir := 0.0
+var char_id := "fox"
+var emote_t := -1.0         # >= 0: حركة الاستعراض الخاصة جارية
 var _lean_s := 0.0
 var _prev_hip_y := 0.7
 var _ear_twitch := 0.0
@@ -416,6 +419,14 @@ func play(a: int) -> void:
 
 func start_punch(_side := 1.0, _target := Vector2.ZERO, _big := false) -> void:
 	punch_t = 0.0
+
+
+func start_emote() -> void:
+	emote_t = 0.0
+
+
+func stop_emote() -> void:
+	emote_t = -1.0
 
 
 ## أحداث من اللعبة لتحريك التمدد والانضغاط والارتداد.

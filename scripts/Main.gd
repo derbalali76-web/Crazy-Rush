@@ -19,11 +19,15 @@ func _show_menu() -> void:
 	var m := Menu.new()
 	m.play_pressed.connect(func(): _start_race())
 	add_child(m)
+	Snd.duck(false)
+	Snd.music("menu", 0.8)
 	current = m
 
 
 func _start_race(again := false) -> void:
 	_clear()
+	Snd.duck(false)
+	Snd.stop_music(0.6)
 	await get_tree().process_frame
 	# الحلبة التجريبية (بريميوم) اختيارية من الإعدادات؛ الافتراضي هو الحلبة المستقرة بلا تغيير.
 	Toon.premium_enabled = Settings.premium_track

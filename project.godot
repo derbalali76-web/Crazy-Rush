@@ -14,6 +14,7 @@ config/icon="res://assets/icon/icon_512.png"
 [autoload]
 
 Settings="*res://scripts/autoload/Settings.gd"
+Snd="*res://scripts/autoload/Snd.gd"
 
 [display]
 

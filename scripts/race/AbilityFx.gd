@@ -25,6 +25,7 @@ var _em: Array = []        # CPUParticles3D لكل متسابق
 var _key: Array = []
 var _bolts: Array = []
 var _bolt_t := 0.0
+var showcase := -1         # في المقدمة: من يُعرض الآن تظهر جسيمات قدرته
 
 
 ## نسيج صغير يُولَّد مرة واحدة: soft هالة، star بريق رباعي، flake ندفة.
@@ -156,7 +157,7 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 		var a := logic.runners[i]
 		var p: CPUParticles3D = _em[i]
 		var near := absf(a.s - focus_s) < 45.0
-		var active := near and a.t_dash > 0.0 and a.state != Runner.State.FALLING
+		var active := near and (a.t_dash > 0.0 or i == showcase) and a.state != Runner.State.FALLING
 		var key := a.ability if active else ("slow" if near and a.t_slow > 0.0 else "")
 		var ability_burst: bool = key in ["dino", "arthur", "bombo"]
 		if key != "" and not ability_burst:

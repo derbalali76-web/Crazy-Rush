@@ -3,10 +3,13 @@ extends CanvasLayer
 ## مقدمة السباق السينمائية: لقطة رافعة على خط الانطلاق، ثم دوران حول كل متسابق مع اسمه وقدرته، ثم التفاف إلى كاميرا اللعب.
 ## لمسة على الشاشة تتخطاها. مختصرة (الالتفاف الأخير فقط) عند إعادة السباق.
 
-const CRANE := 2.1
-const PER := 1.35
-const ME := 1.75
-const SWING := 1.6
+# مدد اللقطات على إيقاع موسيقى المقدمة (نبضة = 0.45 ث): 4 ثم 3 لكل منافس ثم 4 ثم 4
+const BEAT := 0.45
+const CRANE := BEAT * 4
+const PER := BEAT * 3
+const ME := BEAT * 4
+const SWING := BEAT * 4
+const SWING_AT := BEAT * 17     # موضع الالتفاف الأخير في الموسيقى
 
 var race: Race
 var shots: Array = []          # {kind, dur, idx}
@@ -74,21 +77,31 @@ func setup(p_race: Race, short := false) -> void:
 	_pose_camera()
 
 
+## تبدأ الموسيقى مع أول إطار ظاهر (لا أثناء التحميل).
+func play_music() -> void:
+	Snd.music("intro", 0.05, SWING_AT if shots.size() < 2 else 0.0)
+
+
 func _begin() -> void:
 	t = 0.0
 	var sh: Dictionary = shots[cur]
+	if focus >= 0:
+		race._foxy_of(focus).stop_emote()
 	focus = int(sh.idx) if sh.kind == "orbit" else -1
 	_card.visible = sh.kind == "orbit"
 	if sh.kind == "swing":
 		_skip.visible = false
 	if cur > 0 and sh.kind == "orbit":
 		_flash.color.a = 0.55
+		Snd.sfx("card", -6.0)
 	if focus >= 0:
 		var id: String = race.char_of(focus)
 		_name.text = Characters.character_name(id)
 		_sub.text = ("%s: %s" % [Loc.t("أنت"), Characters.ability(id)[0]]) if focus == race.logic.player else str(Characters.ability(id)[0])
 		_stripe.color = RaceFx.COLORS.get(id, Color.WHITE)
-		race._foxy_of(focus).notify_jump()
+		race._foxy_of(focus).start_emote()
+		if id == "arthur":
+			race.ab_fx.burst(focus, "arthur")
 
 
 func _input(ev: InputEvent) -> void:
@@ -99,6 +112,7 @@ func _input(ev: InputEvent) -> void:
 			cur = shots.size() - 1
 			_begin()
 			_skip.visible = false
+			Snd.music("intro", 0.12, SWING_AT)
 		get_viewport().set_input_as_handled()
 
 
@@ -114,6 +128,10 @@ func step(delta: float) -> void:
 		cur += 1
 		_begin()
 	_pose_camera()
+	# من يقترب من العدسة (غير المعروض) يختفي لحظتها كي لا يغطي اللقطة
+	for i in range(RaceLogic.RACERS):
+		var f := race._foxy_of(i)
+		f.visible = i == int(shots[cur].idx) or f.global_position.distance_to(race.cam.global_position) > 2.7
 	var u := _vp.y / 720.0
 	if _card.visible:
 		var k := 1.0 - pow(1.0 - clampf(t / 0.32, 0.0, 1.0), 3.0)

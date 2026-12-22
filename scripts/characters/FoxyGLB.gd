@@ -231,8 +231,9 @@ func start_punch(side := 1.0, target := Vector2.ZERO, big := false) -> void:
 
 
 ## يوجّه عظمة نحو اتجاه (بمحاور المتسابق) بوزن w.
-func _aim_bone(bone: int, dir: Vector3, w: float, sc: float) -> void:
-	var to_skel := (skeleton.global_transform.basis.orthonormalized().inverse() * global_transform.basis.orthonormalized())
+func _aim_bone(bone: int, dir: Vector3, w: float, sc: float, frame: Node3D = null) -> void:
+	var fb := (frame if frame != null else self as Node3D).global_transform.basis.orthonormalized()
+	var to_skel := (skeleton.global_transform.basis.orthonormalized().inverse() * fb)
 	var want := (to_skel * dir).normalized()
 	var gp := skeleton.get_bone_global_pose(bone).basis.orthonormalized()
 	var cur := gp.y.normalized()
@@ -269,6 +270,40 @@ func _apply_punch() -> void:
 	var fist := (2.5 if _p_big else 1.9)
 	_aim_bone(arms[0], up_wind.slerp(_p_dir, k), w, lerpf(1.0, 1.18, _strike_k()))
 	_aim_bone(arms[1], fo_wind.slerp(_p_dir, k), w, lerpf(1.0, fist, _strike_k()) * lerpf(1.0, 1.2, w * (1.0 - k)))
+
+
+var _limbs := {}               # r,l,lr,ll -> [عظمة عليا، عظمة سفلى]
+var _em_w := 0.0
+
+
+## حركة الاستعراض (CharMoves) فوق وقفة عادية، بدخول وخروج ناعمين.
+func _apply_emote(delta: float) -> void:
+	_em_w = move_toward(_em_w, 1.0 if emote_t >= 0.0 else 0.0, delta * 7.0)
+	if _em_w <= 0.0 or skeleton == null:
+		return
+	if emote_t >= 0.0:
+		emote_t += delta
+		_em_last = emote_t
+	if _limbs.is_empty():
+		for g in [["r", "l", "arm", "forearm"], ["lr", "ll", "thigh", "shin"]]:
+			for sd in ["R", "L"]:
+				var a := skeleton.find_bone("%s.%s" % [g[2], sd])
+				var q := body.global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_rest(a).origin)
+				_limbs[g[0] if q.x >= 0.0 else g[1]] = [a, skeleton.find_bone("%s.%s" % [g[3], sd])]
+	var p := CharMoves.pose(char_id, _em_last)
+	var w := smoothstep(0.0, 1.0, _em_w)
+	var b := Basis(Vector3.UP, float(p.yaw)) * Basis(Vector3.RIGHT, float(p.pitch) + float(p.flip)) * Basis(Vector3.BACK, float(p.roll))
+	var c := Vector3(0, 1.05, 0) if float(p.flip) != 0.0 else Vector3.ZERO
+	var bw := Basis.IDENTITY.slerp(b.orthonormalized(), w) if w < 1.0 else b
+	body.basis = bw * Basis.from_scale(body.scale)
+	body.position = ((p.pos as Vector3) + c - b * c) * w
+	for k in ["r", "l", "lr", "ll"]:
+		if p.has(k):
+			_aim_bone(_limbs[k][0], p[k][0], w, 1.0, body)
+			_aim_bone(_limbs[k][1], p[k][1], w, 1.0, body)
+
+
+var _em_last := 0.0
 
 
 func notify_hit(power := 1.0, dir := 0.0) -> void:
@@ -322,6 +357,7 @@ func _process(delta: float) -> void:
 			gtree.advance(delta)
 	_update_body_fx(delta)
 	_apply_punch()
+	_apply_emote(delta)
 	if _stars != null:
 		_star_t = maxf(_star_t - delta, 0.0)
 		_stars.visible = _star_t > 0.0

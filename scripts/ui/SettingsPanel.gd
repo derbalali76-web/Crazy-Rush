@@ -8,6 +8,7 @@ const C_ROW_EDGE := Color("2f6fe0")
 var _q_buttons: Array[Button] = []
 var _sens_label: Label
 var _sfx_label: Label
+var _mus_label: Label
 var _tog: Panel
 var _tog_knob: Panel
 var _tog_lbl: Label
@@ -72,6 +73,8 @@ func _slider_row(cy: float, val: float, mn: float, mx: float, cb: Callable) -> L
 func _build_controls() -> void:
 	_sfx_label = _slider_row(210, Settings.sfx_volume, 0.0, 1.0, func(v: float):
 		Settings.sfx_volume = v
+		Snd.apply_volumes()
+		Snd.sfx("coin")
 		_refresh()
 		Settings.save_settings())
 	_sens_label = _slider_row(540, Settings.steer_sensitivity, 0.5, 1.6, func(v: float):
@@ -79,8 +82,11 @@ func _build_controls() -> void:
 		_refresh()
 		Settings.save_settings())
 
-	# الموسيقى (غير متاحة)
-	_unavailable(_root, Rect2(950, 262, 600, 62), 26)
+	_mus_label = _slider_row(292, Settings.music_volume, 0.0, 1.0, func(v: float):
+		Settings.music_volume = v
+		Snd.apply_volumes()
+		_refresh()
+		Settings.save_settings())
 
 	# جودة الرسوم: أزرار حقيقية فوق منطقة الأزرار المرسومة
 	_patch(Rect2(905, 340, 660, 78))
@@ -154,6 +160,7 @@ func _build_nav() -> void:
 	_hit_nav(Rect2(15, 757, 258, 66), func(): _adv.visible = true)
 	_hit_nav(Rect2(15, 833, 258, 60), func():
 		Settings.reset_defaults()
+		Snd.apply_volumes()
 		_refresh())
 
 
@@ -299,6 +306,7 @@ func _refresh() -> void:
 	for key in _toggles:
 		_set_toggle(_toggles[key], bool(Settings.get(key)))
 	_sens_label.text = "%d%%" % int(round(Settings.steer_sensitivity * 100.0))
+	_mus_label.text = "%d%%" % int(round(Settings.music_volume * 100.0))
 	_sfx_label.text = "%d%%" % int(round(Settings.sfx_volume * 100.0))
 
 

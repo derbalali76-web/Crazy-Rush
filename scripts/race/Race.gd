@@ -61,6 +61,7 @@ var _rival_blobs: Array = []
 var player_id := "fox"           # شخصية اللاعب في هذا السباق
 static var forced_rivals: Array = []   # للتطوير فقط: منافسون محددون
 var fx: RaceFx
+var _last_leg := false
 var ab_fx: AbilityFx
 var loading: LoadingScreen
 var intro: IntroCinema
@@ -139,10 +140,14 @@ func _load() -> void:
 		await get_tree().process_frame
 	loading.finish()
 	intro.visible = true
+	intro.play_music()
 	phase = Phase.INTRO
 
 
 func _begin_countdown() -> void:
+	foxy.visible = true
+	for i in range(RaceLogic.RACERS):
+		_foxy_of(i).stop_emote()
 	phase = Phase.COUNTDOWN
 	hud.visible = true
 	Perf_reset()
@@ -390,16 +395,20 @@ func _build_fx() -> void:
 
 func _connect_runner() -> void:
 	runner.jumped.connect(func():
+		Snd.sfx("jump", -8.0)
 		_buzz(18)
 		if foxy:
 			foxy.notify_jump())
 	runner.landed.connect(func(hard: bool):
+		Snd.sfx("land", -6.0 if hard else -13.0)
 		if hard:
 			_shake = maxf(_shake, 0.12)
 		if foxy:
 			foxy.notify_land(hard)
 		_puff())
 	runner.stumbled.connect(func(kind: String):
+		if kind != "hit":
+			Snd.sfx("hurt", -3.0)
 		if kind != "hit":
 			Missions.add("hits")
 		_shake = 0.35
@@ -408,16 +417,22 @@ func _connect_runner() -> void:
 			foxy.notify_hit(_hit_power(kind))
 		hud.show_banner(Loc.t("أُصبتَ بضربة!") if kind == "hit" else Loc.t("أوه! اصطدام"), Color("ff9a8a")))
 	runner.punch_started.connect(func():
+		Snd.sfx("swing", -7.0)
 		if foxy:
 			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
 	runner.punch_hit.connect(_on_punch_hit)
 	runner.coin_collected.connect(func(i: int):
+		Snd.sfx("coin", -11.0, 1.0 + 0.04 * float(runner.coins_got % 6), 0.0)
 		Missions.add("coins")
 		view.hide_coin(i)
 		hud.set_coins(runner.coins_got)
 		_spark(data.world(data.coins[i].x, data.coins[i].y, data.coins[i].z)))
-	runner.boosted.connect(func(): hud.show_banner(Loc.t("تسارع!"), Color("ffe45a")))
-	runner.fell.connect(func(): hud.show_banner(Loc.t("سقطت!"), Color("ff9a8a")))
+	runner.boosted.connect(func():
+		Snd.sfx("boost", -5.0)
+		hud.show_banner(Loc.t("تسارع!"), Color("ffe45a")))
+	runner.fell.connect(func():
+		Snd.sfx("fall", -6.0)
+		hud.show_banner(Loc.t("سقطت!"), Color("ff9a8a")))
 	runner.finished.connect(_on_finished)
 	runner.dashed.connect(func():
 		Missions.add("ability")
@@ -462,6 +477,7 @@ func _on_punch_hit(o: Dictionary) -> void:
 	for pos in positions:
 		_spawn_debris(pos)
 		_spark(pos)
+	Snd.sfx("crate", -4.0)
 	_shake = maxf(_shake, 0.2)
 	_buzz(35)
 
@@ -493,7 +509,11 @@ func _on_racer_hit(victim: int, attacker: int) -> void:
 	_foxy_of(victim).notify_hit(1.4 if big else 1.0, dir)
 	var vf := _foxy_of(victim)
 	fx.impact(vf, (_foxy_of(attacker).global_position - vf.global_position) * 0.35 + Vector3(0, 1.15, 0), big, attacker == logic.player or victim == logic.player)
-	if attacker == logic.player or victim == logic.player:
+	var mine := attacker == logic.player or victim == logic.player
+	var far := absf(vr.s - runner.s)
+	if mine or far < 25.0:
+		Snd.sfx("punch", (0.0 if big else -2.0) if mine else -9.0 - far * 0.4)
+	if mine:
 		_slow_t = 0.30 if big else 0.24
 	if attacker == logic.player:
 		hud.show_banner(Loc.t("ضربة موفّقة!"), Color("ffe45a"))
@@ -512,8 +532,14 @@ func _foxy_of(i: int) -> Foxy:
 	return foxy
 
 
+const ABILITY_SFX := {"fox": "boost", "bombo": "swing", "ziko": "boost", "robo": "rocket", "lulu": "magic", "dino": "stomp", "bibo": "jump", "batboot": "boost", "kung": "shield", "sosu": "fire", "zain": "zap", "arthur": "ice"}
+
+
 func _on_ability_used(i: int) -> void:
 	var a := logic.runners[i]
+	var dist := absf(a.s - runner.s)
+	if dist < 30.0:
+		Snd.sfx(ABILITY_SFX.get(a.ability, "boost"), -4.0 if i == logic.player else -11.0 - dist * 0.3)
 	var rad: float = {"dino": RaceLogic.STOMP_R, "arthur": RaceLogic.STORM_R}.get(a.ability, 2.6)
 	var xf := Transform3D(data.frame(a.s).basis, data.world(a.s, a.x, data.deck_h(a.s, a.x)))
 	fx.ring(xf, RaceFx.COLORS.get(a.ability, Color.WHITE), minf(rad, TrackData.HALF_W * 1.1))
@@ -530,6 +556,10 @@ func _on_finished(t: float) -> void:
 	_final_standings = logic.standings()
 	_final_rank = _final_standings.find(logic.player) + 1
 	hud.show_banner("خط النهاية!", Color("ffe45a"))
+	Snd.music("finish", 0.2)
+	get_tree().create_timer(7.5).timeout.connect(func():
+		if is_instance_valid(self) and is_inside_tree() and phase == Phase.FINISHED:
+			Snd.music("menu", 1.5))
 	hud.controls.enabled = false
 	runner.input.steer = 0.0
 	Settings.total_coins += runner.coins_got
@@ -603,6 +633,9 @@ func _run_sim(delta: float) -> void:
 	var ab_cd := float(runner.ability_def().cd)
 	hud.controls.special_total = ab_cd
 	hud.controls.special_cd = runner.t_dash_cd / ab_cd
+	if phase == Phase.RACING and not _last_leg and runner.s > TrackData.FINISH_S * 0.86:
+		_last_leg = true
+		Snd.music_pitch(1.06)
 
 
 func _update_countdown(delta: float) -> void:
@@ -612,10 +645,13 @@ func _update_countdown(delta: float) -> void:
 		_count_stage = stage
 		if stage >= 1:
 			hud.show_countdown(str(stage))
+			Snd.sfx("beep", -4.0, 1.0, 0.0)
 		elif stage == 0:
 			hud.show_countdown(Loc.t("انطلق!"), Color("7dffb0"))
 			phase = Phase.RACING
 			logic.start()
+			Snd.sfx("go", -3.0, 1.0, 0.0)
+			Snd.music("race", 0.15)
 			hud.controls.enabled = true
 
 
@@ -769,7 +805,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	f.set_flash(r.is_invulnerable() and r.state != Runner.State.FALLING and f._hit_t < 0.0)   # لا وميض أثناء الطيران من اللكمة
 	match r.state:
 		Runner.State.WAIT:
-			f.anim = Foxy.Anim.CHEER if intro != null and f == _foxy_of(intro.focus) and intro.focus >= 0 else Foxy.Anim.IDLE
+			f.anim = Foxy.Anim.IDLE
 		Runner.State.RUN:
 			f.anim = Foxy.Anim.DASH if r.t_dash > 0.0 and r.ability != "bombo" else Foxy.Anim.RUN
 		Runner.State.AIR:
@@ -781,7 +817,10 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 		Runner.State.FALLING:
 			f.anim = Foxy.Anim.FALL
 		Runner.State.FINISHED:
-			f.anim = Foxy.Anim.CHEER
+			# بعد التوقف: حركة الاستعراض الخاصة بالشخصية
+			f.anim = Foxy.Anim.CHEER if r.speed > 1.5 else Foxy.Anim.IDLE
+			if r.speed <= 1.5 and (f.emote_t < 0.0 or f.emote_t > 2.6):
+				f.start_emote()
 
 
 func _spawn_ghost() -> void:
@@ -884,6 +923,7 @@ func _place_blob(b: MeshInstance3D, r: Runner, show: bool) -> void:
 
 func _update_fx(delta: float) -> void:
 	fx.update(delta, logic, data, cam)
+	ab_fx.showcase = intro.focus if intro != null else -1
 	ab_fx.update(delta, logic, data, runner.s)
 	var no_real_shadows := not bool(Settings.profile().shadows)
 	_place_blob(_blob, runner, no_real_shadows)
@@ -912,12 +952,14 @@ func _on_pause() -> void:
 		return
 	paused = true
 	get_tree().paused = true
+	Snd.duck(true)
 	hud.show_pause()
 
 
 func _on_resume() -> void:
 	paused = false
 	get_tree().paused = false
+	Snd.duck(false)
 	hud.hide_overlay()
 
 

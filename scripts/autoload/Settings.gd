@@ -10,6 +10,7 @@ const PATH := "user://settings.cfg"
 var quality: int = Quality.MEDIUM
 var steer_sensitivity: float = 1.0      # 0.5 .. 1.5
 var sfx_volume: float = 0.8
+var music_volume: float = 0.7
 var show_fps: bool = false
 var auto_quality: bool = true
 var vibration: bool = true
@@ -48,6 +49,7 @@ func load_settings() -> void:
 	branch_track = bool(cf.get_value("gfx", "branch_track", false))
 	waterfall_track = bool(cf.get_value("gfx", "waterfall_track", true))
 	sfx_volume = clampf(float(cf.get_value("audio", "sfx", 0.8)), 0.0, 1.0)
+	music_volume = clampf(float(cf.get_value("audio", "music", 0.7)), 0.0, 1.0)
 	selected_character = str(cf.get_value("progress", "character", "fox"))
 	best_time = float(cf.get_value("progress", "best_time", 0.0))
 	total_coins = int(cf.get_value("progress", "coins", 0))
@@ -71,6 +73,7 @@ func save_settings() -> void:
 	cf.set_value("gfx", "branch_track", branch_track)
 	cf.set_value("gfx", "waterfall_track", waterfall_track)
 	cf.set_value("audio", "sfx", sfx_volume)
+	cf.set_value("audio", "music", music_volume)
 	cf.set_value("progress", "character", selected_character)
 	cf.set_value("progress", "best_time", best_time)
 	cf.set_value("progress", "coins", total_coins)
@@ -86,6 +89,7 @@ func reset_defaults() -> void:
 	quality = _guess_default_quality()
 	steer_sensitivity = 1.0
 	sfx_volume = 0.8
+	music_volume = 0.7
 	show_fps = false
 	auto_quality = true
 	vibration = true
