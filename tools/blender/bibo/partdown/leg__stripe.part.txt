@@ -1,0 +1,11 @@
+partdown 2
+part "leg__stripe" {
+  material "PLA"
+  color "#ec2f8c"
+  made by print
+  shape = sculpt([
+    limb([[21, 0, 45], [21, 0, 43]], d: [[29, 29, 6]], pair: true),
+    limb([[21, 0, 36], [21, 0, 34]], d: [[29, 29, 6]], pair: true)
+  ], blend: 0.4, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

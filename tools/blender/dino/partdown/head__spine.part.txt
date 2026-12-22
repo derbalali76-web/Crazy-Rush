@@ -1,0 +1,13 @@
+partdown 2
+part "head__spine" {
+  material "PLA"
+  color "#ff7d1c"
+  made by print
+  shape = sculpt([
+    limb([[0, -6, 250], [0, -4, 276]], d: [[11, 26, 20], 3]),
+    limb([[0, 20, 248], [0, 28, 276]], d: [[11, 28, 22], 3]),
+    limb([[0, 42, 228], [0, 62, 248]], d: [[11, 24, 26], 3]),
+    limb([[0, 50, 202], [0, 74, 208]], d: [[11, 20, 24], 3])
+  ], blend: 2, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

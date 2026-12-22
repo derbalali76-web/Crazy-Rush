@@ -1,0 +1,10 @@
+partdown 2
+part "body__gem" {
+  material "PLA"
+  color "#ff2a3c"
+  made by print
+  shape = sculpt([
+    ball([0, -29, 99], d: [10, 6, 10])
+  ], blend: 0.4, detail: 0.7)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -15,7 +15,7 @@ if not FOX:
     import glob
     BUDGET = {}
     for f in sorted(glob.glob(f"{HERE}/{CHAR}/stl/*.stl.gz")): BUDGET[os.path.basename(f)[:-7]] = 0
-    GLOSSY = {n for n in BUDGET if n.endswith(("__glow", "__iris")) or n in ("head__white", "head__dark") or CHAR == "robo" and n.endswith("__yellow") or CHAR == "bombo" and n == "arm__red"}
+    GLOSSY = {n for n in BUDGET if n.endswith(("__glow", "__iris")) or n in ("head__dark", "head__eye", "head__gem", "body__gem") or n == "head__white" and CHAR != "arthur" or CHAR == "robo" and n.endswith("__yellow") or CHAR == "bombo" and n == "arm__red"}
 lin = lambda h: np.array([(((int(h[i:i+2], 16) / 255) + .055) / 1.055) ** 1.75 for i in (0, 2, 4)])
 ss = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
 SH = np.array([30, 0, 144.]); ARM = np.array([53, -4, -51.]); ARM /= np.linalg.norm(ARM); LELB = 42.0
@@ -32,14 +32,21 @@ def tailinfo(P):
         m = d < best; best[m] = d[m]; u[m] = i + t[m]
     return best, u / (len(TAIL) - 1)
 
-def chain(P, y0, y1, y2, pre):
-    s3, s2 = ss(y1 + 4, y2, P[:, 1]), ss(y0, y1, P[:, 1]); return {pre + ".3": s3, pre + ".2": s2 * (1 - s3), pre + ".1": (1 - s2) * (1 - s3)}
+# مسارات العظام الثانوية: (الأب، النقاط). tailb شعر/ذيل حصان على الرأس، tailh ذيل على الورك، scarfb شريط رأس، capeb عباءة
+PATHS = {"tailb": ("head", [(0, 40, 258), (2, 64, 274), (6, 88, 270), (12, 112, 250)]), "tailh": ("hips", [(0, 18, 92), (4, 46, 74), (8, 80, 66), (12, 114, 82)]),
+         "scarfb": ("head", [(0, 48, 228), (6, 68, 224), (10, 90, 212), (12, 112, 212)]), "capeb": ("hips", [(0, 28, 150), (0, 42, 124), (0, 60, 100), (0, 84, 84)])}
+if CHAR == "lulu": PATHS["tailb"] = ("head", [(0, 44, 206), (4, 62, 184), (8, 84, 162), (12, 112, 152)])
+if CHAR == "batboot": PATHS["capeb"] = ("hips", [(0, 36, 98), (0, 46, 84), (0, 58, 72), (0, 74, 64)])
+if CHAR == "bibo": PATHS["tailh"] = ("hips", [(0, 24, 92), (0, 200, 92), (0, 210, 92), (0, 220, 92)])
+def chain(P, g, pre):
+    q = PATHS[g][1]; s3, s2 = ss(q[2][1] - 9, q[2][1] + 9, P[:, 1]), ss(q[1][1] - 9, q[1][1] + 9, P[:, 1]); return {pre + ".3": s3, pre + ".2": s2 * (1 - s3), pre + ".1": (1 - s2) * (1 - s3)}
 def group_weights(g, P):
     x, y, z = P.T; one = np.ones(len(P)); L = (x >= 0).astype(float); out = {}
     def both(base, w): out[base + ".L"] = w * L; out[base + ".R"] = w * (1 - L)
     if g == "head": return {"head": one}
-    if g == "tailb": return chain(P, 62, 84, 104, "tail")
-    if g == "scarfb": return chain(P, 62, 82, 102, "scarf")
+    if g in ("tailb", "tailh"): return chain(P, g, "tail")
+    if g in ("scarfb", "capeb"): return chain(P, g, "scarf")
+    if g == "earb": both("ear", one); return out
     Q = np.stack([np.abs(x), y, z], 1); t = (Q - SH) @ ARM
     if g == "arm": f = ss(LELB - 8, LELB + 8, t); both("forearm", f); both("arm", 1 - f); return out
     if g == "leg":
@@ -144,7 +151,7 @@ for n, o in src.items():
     me = o.data; P = np.array([v.co[:] for v in me.vertices]); NR = np.array([v.normal[:] for v in me.vertices])
     col = lin(re.search(r'color "#(\w+)"', open(f"{HERE}/{CHAR}/partdown/{n}.part.txt").read()).group(1))
     ao = np.ones(len(P))
-    if n not in ("eye_white", "iris", "pupil", "lens") and not n.endswith(("__glow", "__iris")) and n not in ("head__white", "head__dark"):
+    if n not in ("eye_white", "iris", "pupil", "lens") and not n.endswith(("__glow", "__iris")) and n not in ("head__dark", "head__eye") and not (n == "head__white" and CHAR != "arthur"):
         for i in range(len(P)):
             nn = Vector(NR[i]); q = nn.to_track_quat("Z", "X"); p0 = Vector(P[i]) + nn * .8; hit = 0
             for h in HEM:
@@ -160,7 +167,7 @@ for n, o in src.items():
     if n in ("jacket", "shorts", "green") or not FOX and n not in GLOSSY: c = c * (.86 + .22 * np.clip(.5 + .5 * NR[:, 2], 0, 1))[:, None]
     W = weights(n, P); wa = sum((W.get(b, 0) for b in ("arm.L", "arm.R", "forearm.L", "forearm.R")), np.zeros(len(P)))
     z0 = np.zeros(len(P)); wt = sum((W.get("tail.%d" % i, 0) for i in (1, 2, 3)), z0) if FOX else z0; P = P + wt[:, None] * (TAIL_S - 1) * (P - TAIL[0])
-    wh = sum((W.get(b, 0) for b in ("head", "ear.L", "ear.R") + (() if FOX else tuple(f"{q}.{i}" for q in ("tail", "scarf") for i in (1, 2, 3)))), z0); P = shrink_head(P, wh)
+    wh = sum((W.get(b, 0) for b in ("head", "ear.L", "ear.R") + (() if FOX else tuple(f"{q}.{i}" for q in ("tail", "scarf") for i in (1, 2, 3) if n.startswith(("tailb", "scarfb"))))), z0); P = shrink_head(P, wh)
     G = to_game(lower_arms(P, wa)); B = buf["Glossy" if n in GLOSSY else "Body"]; off = len(B["v"])
     B["v"] += G.tolist(); B["c"] += np.c_[np.clip(c, 0, 1), np.full(len(c), .45 if n.endswith("__glow") else 1.0)].tolist(); B["f"] += [[i + off for i in p.vertices] for p in me.polygons]
     names = list(W); mat = np.stack([np.broadcast_to(W[b], len(P)) for b in names], 1)
@@ -186,9 +193,10 @@ for i, (a, b) in enumerate(((0, 1.7), (1.7, 3.2), (3.2, 5))):
 SC = [(-3, 32, 157), (-18, 56, 160), (-30, 82, 152), (-42, 104, 164)]
 for i in range(3): B["scarf.%d" % (i + 1)] = ("hips" if i == 0 else "scarf.%d" % i, J(*SC[i]), J(*SC[i + 1]))
 if not FOX:
-    TP = [(0, 40, 258), (2, 64, 274), (6, 88, 270), (12, 112, 250)]; SP = [(0, 48, 228), (6, 68, 224), (10, 90, 212), (12, 112, 212)]
-    for q, pts in (("tail", TP), ("scarf", SP)):
-        for i in range(3): B["%s.%d" % (q, i + 1)] = ("head" if i == 0 else "%s.%d" % (q, i), J(*pts[i], head=True), J(*pts[i + 1], head=True))
+    has = {n.split("__")[0] for n in BUDGET}
+    for q, g in (("tail", "tailh" if "tailh" in has else "tailb"), ("scarf", "capeb" if "capeb" in has else "scarfb")):
+        par, pts = PATHS[g]; hd = par == "head"
+        for i in range(3): B["%s.%d" % (q, i + 1)] = (par if i == 0 else "%s.%d" % (q, i), J(*pts[i], head=hd), J(*pts[i + 1], head=hd))
 ns = dict(bpy=bpy, math=math, json=json, os=os, Euler=Euler, Matrix=Matrix, Vector=Vector, FPS=FPS, BONES=B, HIPS_Y=.70, M=Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0))))
 arm = bpy.data.armatures.new("FoxyRig"); rig = bpy.data.objects.new("FoxyRig", arm); bpy.context.scene.collection.objects.link(rig)
 bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="EDIT")

@@ -197,11 +197,100 @@ func _gstate_for_anim() -> String:
 	return "idle"
 
 
-func start_punch(side := 1.0) -> void:
+const PUNCH_LEN := 0.50
+var _p_side := 1.0
+var _p_yaw := 0.0
+var _p_dir := Vector3(0, 0, -1)
+var _p_big := false
+var _p_arms := {}              # +1/-1 -> [عظمة العضد، عظمة الساعد]
+var _p_dirty := false
+var _stars: Node3D
+
+
+## اللكمة تُحسب لحظيًا: الذراع تمتد نحو الهدف نفسه (target = فرق جانبي/أمامي بالمتر)، لا مقطع ثابت.
+func start_punch(side := 1.0, target := Vector2.ZERO, big := false) -> void:
 	punch_t = 0.0
-	if gtree != null:
-		var node := "shot" if side >= 0.0 else "shot_l"
-		gtree.set("parameters/%s/request" % node, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	_p_side = 1.0 if side >= 0.0 else -1.0
+	_p_big = big
+	var t := target if target != Vector2.ZERO else Vector2(_p_side * 0.55, 1.0)
+	_p_yaw = clampf(atan2(t.x, maxf(t.y, 0.05)), -1.25, 1.25)
+	var d := Vector3(t.x, 0.0, -maxf(t.y, 0.0)).normalized()
+	# الكاميرا خلف المتسابق: ميل أدنى للخارج كي لا يختفي الذراع خلف الجسم
+	if absf(d.x) < 0.5:
+		d = Vector3(_p_side * 0.5, 0.0, -0.87)
+	_p_dir = (d + Vector3(0, 0.12, 0)).normalized()
+	if _p_arms.is_empty() and skeleton != null:
+		for pair in [punch_right, punch_left]:
+			var a := skeleton.find_bone(pair[0])
+			var f := skeleton.find_bone(pair[1])
+			if a >= 0 and f >= 0:
+				var p := global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_rest(a).origin)
+				_p_arms[1.0 if p.x >= 0.0 else -1.0] = [a, f]
+
+
+## يوجّه عظمة نحو اتجاه (بمحاور المتسابق) بوزن w.
+func _aim_bone(bone: int, dir: Vector3, w: float, sc: float) -> void:
+	var to_skel := (skeleton.global_transform.basis.orthonormalized().inverse() * global_transform.basis.orthonormalized())
+	var want := (to_skel * dir).normalized()
+	var gp := skeleton.get_bone_global_pose(bone).basis.orthonormalized()
+	var cur := gp.y.normalized()
+	var axis := cur.cross(want)
+	var ang := cur.angle_to(want)
+	if axis.length() > 0.0001:
+		gp = Basis(axis.normalized(), ang * w) * gp
+	var par := skeleton.get_bone_parent(bone)
+	var pb := skeleton.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis()
+	skeleton.set_bone_pose_rotation(bone, (pb.inverse() * gp).get_rotation_quaternion())
+	skeleton.set_bone_pose_scale(bone, Vector3.ONE * sc)
+
+
+## 0..1: كم اكتملت الضربة (مدّ الذراع). السحب للخلف 0–0.10 ث، الضرب حتى 0.18، ثبات حتى 0.36.
+func _strike_k() -> float:
+	return smoothstep(0.10, 0.18, punch_t) * (1.0 - smoothstep(0.38, PUNCH_LEN, punch_t))
+
+
+func _apply_punch() -> void:
+	if not _p_arms.has(_p_side):
+		return
+	var arms: Array = _p_arms[_p_side]
+	if punch_t < 0.0:
+		if _p_dirty:
+			_p_dirty = false
+			for b in arms:
+				skeleton.set_bone_pose_scale(b, Vector3.ONE)
+		return
+	_p_dirty = true
+	var w := smoothstep(0.0, 0.06, punch_t) * (1.0 - smoothstep(0.40, PUNCH_LEN, punch_t))
+	var k := smoothstep(0.10, 0.18, punch_t)
+	var up_wind := Vector3(_p_side * 0.85, 0.15, 0.6).normalized()
+	var fo_wind := Vector3(_p_side * 0.55, 0.85, -0.1).normalized()
+	var fist := (2.5 if _p_big else 1.9)
+	_aim_bone(arms[0], up_wind.slerp(_p_dir, k), w, lerpf(1.0, 1.18, _strike_k()))
+	_aim_bone(arms[1], fo_wind.slerp(_p_dir, k), w, lerpf(1.0, fist, _strike_k()) * lerpf(1.0, 1.2, w * (1.0 - k)))
+
+
+func notify_hit(power := 1.0, dir := 0.0) -> void:
+	super.notify_hit(power, dir)
+	if dir != 0.0 and _stars == null:
+		_stars = Node3D.new()
+		_stars.position = Vector3(0, 2.05, 0)
+		add_child(_stars)
+		var sm := FxShapes.star_mesh(5, 0.45)
+		var mat := FxShapes.mat(Color("ffe23a"))
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+		for i in range(4):
+			var n := MeshInstance3D.new()
+			n.mesh = sm
+			n.material_override = mat
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.scale = Vector3.ONE * 0.17
+			n.position = Vector3(cos(i * PI * 0.5), 0, sin(i * PI * 0.5)) * 0.62
+			_stars.add_child(n)
+	_star_t = 1.1 if dir != 0.0 else _star_t
+
+
+var _star_t := 0.0
 
 
 func _process(delta: float) -> void:
@@ -211,7 +300,7 @@ func _process(delta: float) -> void:
 	_lean_s = lerpf(_lean_s, lean, 1.0 - exp(-delta * 7.0))
 	if punch_t >= 0.0:
 		punch_t += delta
-		if punch_t > 0.45:
+		if punch_t > PUNCH_LEN:
 			punch_t = -1.0
 	if gtree != null and gtree.is_inside_tree():
 		if _gplayback == null:
@@ -230,6 +319,11 @@ func _process(delta: float) -> void:
 			gtree.set("parameters/sm/run/turn/blend_position", clampf(_lean_s * 1.25, -1.0, 1.0))
 			gtree.advance(delta)
 	_update_body_fx(delta)
+	_apply_punch()
+	if _stars != null:
+		_star_t = maxf(_star_t - delta, 0.0)
+		_stars.visible = _star_t > 0.0
+		_stars.rotation.y += delta * 7.0
 
 
 ## تمدد/انضغاط، ارتداد الاصطدام، ميل الجسم نحو المنعطف (على العقدة الأم للنموذج).
@@ -245,7 +339,7 @@ func _update_body_fx(delta: float) -> void:
 	body.scale = Vector3(sxz, sy, sxz)
 	if _hit_t >= 0.0:
 		_hit_t += delta
-		var u := _hit_t / 0.55
+		var u := _hit_t / (0.62 if _hit_dir != 0.0 else 0.55)
 		if u >= 1.0:
 			_hit_t = -1.0
 			body.rotation = Vector3.ZERO
@@ -254,9 +348,20 @@ func _update_body_fx(delta: float) -> void:
 			var env := sin(u * PI)
 			body.rotation = Vector3(-env * 0.45 * _hit_power, sin(u * 18.0) * 0.14 * (1.0 - u) * _hit_power, sin(u * 12.0) * 0.12 * (1.0 - u))
 			body.position = Vector3(0, env * 0.16 * _hit_power, env * 0.22 * _hit_power)
+			if _hit_dir != 0.0:
+				# لُكم: يطير قليلًا ويميل بعيدًا عن الضارب ويلف حول نفسه
+				var e2 := sin(sqrt(u) * PI)
+				body.rotation = Vector3(-e2 * 0.25, -_hit_dir * TAU * smoothstep(0.0, 1.0, u), -_hit_dir * e2 * 0.75 * _hit_power)
+				body.position = Vector3(_hit_dir * e2 * 0.30, e2 * 0.55 * _hit_power, 0.0)
 	else:
 		body.rotation = Vector3(0.0, -_lean_s * 0.30, 0.0)
 		body.position = Vector3.ZERO
+		if punch_t >= 0.0:
+			var sk := _strike_k()
+			var wind := smoothstep(0.0, 0.08, punch_t) * (1.0 - smoothstep(0.10, 0.18, punch_t))
+			body.rotation.y += -_p_yaw * 0.75 * sk + _p_side * -0.45 * wind + _p_side * 0.35 * sk
+			body.rotation.z = -_p_side * 0.16 * sk
+			body.position = _p_dir * Vector3(1, 0, 1) * 0.38 * sk
 
 
 ## وضعية ثابتة لأدوات التطوير: يشغّل المقطع عند نسبة u من طوله.

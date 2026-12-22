@@ -1,0 +1,10 @@
+partdown 2
+part "arm__black" {
+  material "PLA"
+  color "#2c3147"
+  made by print
+  shape = sculpt([
+    limb([[34.32, -0.33, 139.85], [63.10, -2.50, 112.15]], d: [21, 20], pair: true)
+  ], blend: 1, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

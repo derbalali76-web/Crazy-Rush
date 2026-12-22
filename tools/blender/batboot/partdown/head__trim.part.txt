@@ -1,0 +1,11 @@
+partdown 2
+part "head__trim" {
+  material "PLA"
+  color "#ffc02a"
+  made by print
+  shape = sculpt([
+    slab(offset(polygon([[-80, 2], [-40, -10], [40, -10], [80, 2], [72, 30], [40, 34], [0, 52], [-40, 34], [-72, 30]], corner: 10), 3.5) - offset(polygon([[-80, 2], [-40, -10], [40, -10], [80, 2], [72, 30], [40, 34], [0, 52], [-40, 34], [-72, 30]], corner: 10), -2), 7, on: xz, round: 3, at: [0, -48.5, 246], turn: [-10 deg, 0, 0]),
+    slab(offset(polygon([[-80, 2], [-40, -10], [40, -10], [80, 2], [72, 30], [40, 34], [0, 52], [-40, 34], [-72, 30]], corner: 10), 3.5) - offset(polygon([[-80, 2], [-40, -10], [40, -10], [80, 2], [72, 30], [40, 34], [0, 52], [-40, 34], [-72, 30]], corner: 10), -2), 7, on: xz, round: 3, at: [0, 50.5, 246], turn: [10 deg, 0, 0])
+  ], blend: 0.5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

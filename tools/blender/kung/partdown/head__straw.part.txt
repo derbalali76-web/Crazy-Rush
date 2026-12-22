@@ -1,0 +1,10 @@
+partdown 2
+part "head__straw" {
+  material "PLA"
+  color "#edbb52"
+  made by print
+  shape = sculpt([
+    limb([[0, 2, 238], [0, 2, 254], [0, 2, 270]], d: [[172, 164, 9], [112, 106, 18], [44, 42, 12]])
+  ], blend: 4, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -21,7 +21,7 @@ signal dashed
 enum State { WAIT, RUN, AIR, SLIDE, STUMBLE, FALLING, FINISHED }
 
 # ---- معاملات التوازن
-const BASE_SPEED := 13.0
+const BASE_SPEED := 14.6
 const MAX_LAT := 8.0
 const LAT_ACCEL := 46.0
 const GRAVITY := 29.0
@@ -32,13 +32,13 @@ const SLIDE_TIME := 0.80
 const STUMBLE_TIME := 0.60
 const INVULN_TIME := 1.50
 const FALL_RESPAWN := 1.50
-const PUNCH_RANGE := 1.8
+const PUNCH_RANGE := 2.3
 const PUNCH_WIDTH := 1.25
 const PUNCH_HIT_AT := 0.20      # لحظة وصول القبضة (ذروة المدّ في مقطع اللكمة ≈ 0.22 ث)
 const PUNCH_REACH_X := 2.0      # أقصى بُعد جانبي للإصابة (م)
 const SHOVE_DECAY := 18.0
 const RIVAL_COOLDOWN := 2.5      # انتظار بعد إصابة منافس فعليًا
-const PUNCH_COOLDOWN := 0.50     # دورة التأرجح (الانتظار 2.5ث يخص ضرب المنافسين لاحقًا)
+const PUNCH_COOLDOWN := 0.55     # دورة التأرجح (الانتظار 2.5ث يخص ضرب المنافسين لاحقًا)
 const DASH_TIME := 1.0
 const DASH_COOLDOWN := 7.0
 const BOOST_TIME := 1.8
@@ -49,8 +49,19 @@ const ABILITIES := {
 	"ziko": {"time": 0.65, "cd": 5.0, "mul": 1.55},
 	"robo": {"time": 1.0, "cd": 7.0, "mul": 1.12},
 	"bombo": {"time": 0.45, "cd": 7.0, "mul": 1.10},
+	"lulu": {"time": 0.60, "cd": 7.0, "mul": 1.12},     # فخ زلق خلفها
+	"dino": {"time": 0.45, "cd": 8.0, "mul": 1.05},     # دوسة تبطئ القريبين
+	"bibo": {"time": 1.60, "cd": 6.0, "mul": 1.08},     # قفزة ثانية في الهواء
+	"batboot": {"time": 0.90, "cd": 7.0, "mul": 1.36},  # انزلاق صاروخي لا يُدفع أثناءه
+	"kung": {"time": 1.80, "cd": 8.0, "mul": 1.04},     # يرد الضربة على صاحبها
+	"sosu": {"time": 0.85, "cd": 6.5, "mul": 1.46},     # اندفاع ناري
+	"zain": {"time": 0.95, "cd": 7.5, "mul": 1.26},     # يعبر PHASE_TYPES دون تعثر
+	"arthur": {"time": 0.60, "cd": 8.5, "mul": 1.05},   # عاصفة تبطئ القريبين
 }
 const ROCKET_V := 15.5
+const PHASE_TYPES := ["log", "vine", "crate"]   # ما يعبره زين؛ المطارق والأسطوانات تصيبه
+const SLOW_MUL := 0.62
+const SLIP_ACCEL := 9.0        # تحكم جانبي ضعيف فوق الفخ (الطبيعي LAT_ACCEL)
 const SUPER_RANGE := 4.2
 const SUPER_REACH_X := 2.8
 const SUPER_SHOVE := 13.0
@@ -94,6 +105,9 @@ var t_punch_cd := 0.0
 var t_dash := 0.0
 var t_dash_cd := 0.0
 var t_boost := 0.0
+var t_slow := 0.0               # إبطاء من دوسة دينو أو عاصفة آرثر
+var t_slip := 0.0               # انزلاق فوق فخ لولو
+var air_jumps := 0              # قفزات هوائية متبقية (بيبو)
 var t_coyote := 0.0
 var t_jump_buf := 0.0
 var _punch_resolved := true
@@ -182,6 +196,10 @@ func _tick_timers(dt: float) -> void:
 	t_dash_cd = maxf(t_dash_cd - dt, 0.0)
 	t_dash = maxf(t_dash - dt, 0.0)
 	t_boost = maxf(t_boost - dt, 0.0)
+	t_slow = maxf(t_slow - dt, 0.0)
+	t_slip = maxf(t_slip - dt, 0.0)
+	if t_dash <= 0.0:
+		air_jumps = 0
 	t_coyote = maxf(t_coyote - dt, 0.0)
 	t_jump_buf = maxf(t_jump_buf - dt, 0.0)
 	t_fall = maxf(t_fall - dt, 0.0)
@@ -206,6 +224,8 @@ func _handle_actions() -> void:
 		t_jump_buf = 0.0
 		state = State.AIR
 		jumped.emit()
+	elif input.jump and air_jumps > 0 and not _grounded and state == State.AIR:
+		_air_jump()
 	if input.slide:
 		if _grounded and state != State.STUMBLE:
 			state = State.SLIDE
@@ -231,7 +251,9 @@ func _use_ability() -> void:
 	# القفزة تحتاج أرضًا، واللكمة لا تبدأ أثناء التعثر: لا نستهلك الانتظار هباءً
 	if ability == "robo" and not (_grounded or t_coyote > 0.0):
 		return
-	if (ability == "robo" or ability == "bombo") and state == State.STUMBLE:
+	if (ability == "dino" or ability == "batboot") and not _grounded:
+		return
+	if ability in ["robo", "bombo", "bibo", "batboot", "dino"] and state == State.STUMBLE:
 		return
 	var d := ability_def()
 	t_dash = float(d.time)
@@ -251,7 +273,45 @@ func _use_ability() -> void:
 		t_punch_cd = PUNCH_COOLDOWN
 		_punch_resolved = false
 		punch_started.emit()
+	elif ability == "bibo":
+		# على الأرض: قفزة، ثم زر القفز في الهواء يعطي الثانية. في الهواء: القفزة الثانية فورًا
+		if _grounded or t_coyote > 0.0:
+			air_jumps = 1
+			vy = JUMP_V
+			y = maxf(y, 0.001)
+			_grounded = false
+			t_coyote = 0.0
+			t_jump_buf = 0.0
+			state = State.AIR
+			jumped.emit()
+		else:
+			_air_jump()
+	elif ability == "batboot":
+		state = State.SLIDE
+		t_slide = t_dash
+		slid.emit()
 	dashed.emit()
+
+
+func _air_jump() -> void:
+	air_jumps = 0
+	vy = JUMP_V
+	t_jump_buf = 0.0
+	_queued_slide = false
+	state = State.AIR
+	jumped.emit()
+
+
+func guarding() -> bool:
+	return ability == "kung" and t_dash > 0.0
+
+
+func shove_proof() -> bool:
+	return ability == "batboot" and t_dash > 0.0
+
+
+func phasing() -> bool:
+	return ability == "zain" and t_dash > 0.0
 
 
 func punch_range() -> float:
@@ -265,7 +325,7 @@ func punch_reach_x() -> float:
 func _steer(dt: float) -> void:
 	var lim := MAX_LAT * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
 	var target := clampf(input.steer, -1.0, 1.0) * lim
-	lat_v = move_toward(lat_v, target, LAT_ACCEL * dt)
+	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else LAT_ACCEL) * dt)
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
 	var nx := clampf(x + (lat_v + shove_v) * dt, -RAIL, RAIL)
 	if track.has_heights and track.solid_at(s, nx) and track.deck_h(s, nx) > y + 0.7:
@@ -284,6 +344,10 @@ func _speed_update(dt: float) -> void:
 		tgt *= float(ability_def().mul)
 	if t_boost > 0.0:
 		tgt *= 1.30
+	if t_slow > 0.0:
+		tgt *= SLOW_MUL
+	if t_slip > 0.0:
+		tgt *= 0.80
 	if state == State.STUMBLE:
 		tgt *= 0.35
 	elif state == State.SLIDE:
@@ -344,7 +408,10 @@ func _physics_vertical(dt: float) -> void:
 
 func _find_respawn() -> void:
 	var p := track.pit_at(s, x)
-	if not p.is_empty():
+	if not p.is_empty() and p.s1 - p.s0 > 16.0:
+		# فراغ طويل بجانب جسر أو نفق: لا يمكن قفزه، فالعودة قبله فخ لا ينتهي. نعود إلى أقرب عمود صلب بجانب موضع السقوط
+		_respawn_s = maxf(s - 2.0, p.s0 + 0.5)
+	elif not p.is_empty():
 		_respawn_s = p.s0 - 3.0
 	else:
 		_respawn_s = maxf(_respawn_s - 2.0, TrackData.START_S)
@@ -395,7 +462,7 @@ func _punch_update(dt: float) -> void:
 		if not hit_any:
 			punch_missed.emit()
 		super_punch = false
-	if t_punch > 0.45:
+	if t_punch > 0.50:
 		t_punch = -1.0
 
 
@@ -452,7 +519,7 @@ func _check_obstacles() -> void:
 	var py0 := y
 	var py1 := y + h
 	for o in track.obstacles:
-		if not o.alive:
+		if not o.alive or (phasing() and o.type in PHASE_TYPES):
 			continue
 		if o.type == "hammer":
 			if absf(o.s - s) > 3.0:
@@ -494,7 +561,7 @@ func _check_obstacles() -> void:
 
 ## إصابة من منافس: تعثّر قصير ثم حماية مؤقتة (لا تُصاب مرتين متتاليتين).
 func take_hit() -> bool:
-	if t_invuln > 0.0 or state == State.FALLING or state == State.FINISHED or state == State.WAIT:
+	if t_invuln > 0.0 or state == State.FALLING or state == State.FINISHED or state == State.WAIT or shove_proof():
 		return false
 	times_hit += 1
 	_stumble("hit")
@@ -504,7 +571,8 @@ func take_hit() -> bool:
 
 ## دفع جانبي معتدل (≈1 م بقوة 6): dir_sign = ±1 (+ لليمين).
 func shove(dir_sign: float, strength := 6.0) -> void:
-	shove_v = signf(dir_sign) * strength
+	if not shove_proof():
+		shove_v = signf(dir_sign) * strength
 
 
 func mark_rival_hit() -> void:

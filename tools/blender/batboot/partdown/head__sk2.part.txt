@@ -1,0 +1,10 @@
+partdown 2
+part "head__sk2" {
+  material "PLA"
+  color "#23222a"
+  made by print
+  shape = sculpt([
+    ball([4.6, -59, 267], d: [6, 4, 7], pair: true)
+  ], blend: 0.4, detail: 0.7)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

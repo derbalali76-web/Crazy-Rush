@@ -12,7 +12,19 @@ static var use_rig := true
 
 
 ## الشخصيات التي لها نموذج ثلاثي الأبعاد خاص بها
-const MODELS := {"bombo": "res://assets/characters/bombo.glb", "ziko": "res://assets/characters/ziko.glb", "robo": "res://assets/characters/robo.glb"}
+const MODELS := {
+	"bombo": "res://assets/characters/bombo.glb",
+	"ziko": "res://assets/characters/ziko.glb",
+	"robo": "res://assets/characters/robo.glb",
+	"lulu": "res://assets/characters/lulu.glb",
+	"dino": "res://assets/characters/dino.glb",
+	"bibo": "res://assets/characters/bibo.glb",
+	"batboot": "res://assets/characters/batboot.glb",
+	"kung": "res://assets/characters/kung.glb",
+	"sosu": "res://assets/characters/sosu.glb",
+	"zain": "res://assets/characters/zain.glb",
+	"arthur": "res://assets/characters/arthur.glb",
+}
 
 
 static func has_model(char_id: String) -> bool:
@@ -71,6 +83,7 @@ var _squash := 0.0            # +انضغاط / -تمدد
 var _land_t := 0.0
 var _hit_t := -1.0
 var _hit_power := 1.0
+var _hit_dir := 0.0
 var _lean_s := 0.0
 var _prev_hip_y := 0.7
 var _ear_twitch := 0.0
@@ -82,7 +95,7 @@ var player: AnimationPlayer
 var tree: AnimationTree
 var _playback: AnimationNodeStateMachinePlayback
 var _cur_state := ""
-const REF_SPEED := 13.0       # سرعة مرجعية لمقطع الجري (م/ث)
+const REF_SPEED := 14.0       # سرعة مرجعية لمقطع الجري (م/ث)
 const STRIDE_RATE := 1.38     # راديان طور لكل متر/ث
 const STATES := ["idle", "run", "dash", "jump_up", "fall_air", "slide", "stumble", "fall", "cheer"]
 const XFADE := {"idle": 0.18, "run": 0.14, "dash": 0.08, "jump_up": 0.07, "fall_air": 0.12,
@@ -401,7 +414,7 @@ func play(a: int) -> void:
 	anim = a
 
 
-func start_punch(_side := 1.0) -> void:
+func start_punch(_side := 1.0, _target := Vector2.ZERO, _big := false) -> void:
 	punch_t = 0.0
 
 
@@ -417,8 +430,10 @@ func notify_land(hard: bool) -> void:
 	_land_t = 0.22 if hard else 0.14
 
 
-func notify_hit(power := 1.0) -> void:
+## dir: جهة الدفع (+ يمين، - يسار، 0 اصطدام أمامي)
+func notify_hit(power := 1.0, dir := 0.0) -> void:
 	_hit_t = 0.0
+	_hit_dir = dir
 	_hit_power = clampf(power, 0.4, 1.4)
 	_ear_twitch = 1.0
 

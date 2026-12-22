@@ -3,15 +3,23 @@ extends RefCounted
 ## منطق السباق متعدد المتسابقين (بلا رسوميات): اللاعب + 7 آليين، ضرب متبادل، ترتيب.
 
 signal racer_hit(victim: int, attacker: int)
+signal ability_used(who: int)
+signal racer_slowed(victim: int, by: int)
+signal trap_sprung(victim: int)
 
 const RACERS := 4  # مبدئيًا 4 (للأداء)؛ نرفعها لاحقًا
-const NAMES := ["بومبو", "زيكو", "روبو", "لولو", "دينو", "بيبو", "بطبوط"]   # تطابق Characters.ROSTER
+const PUNCH_SHOVE := 8.0         # ≈1.8 م: دفعة واضحة للعين
+const STOMP_R := 9.0            # دوسة دينو
+const STORM_R := 13.0           # عاصفة آرثر
+const TRAP_LIFE := 9.0
+const TRAP_X := 1.5
 const HUES := [2.1, -2.0, 1.0, -0.9, 3.1, 0.45, -1.45]   # دوران صبغة فراء كل منافس (راديان)
 
 var runners: Array[Runner] = []
 var ais: Array = []            # RacerAI أو null للاعب
 var player := 0
 var _order_cache: Array = []
+var traps: Array = []          # {s, x, owner, t} فخاخ لولو
 
 
 ## player_runner يملك TrackData الخاص به (يُعرض بصريًا)؛ لكل آلي نسخته المنفصلة لأن العوائق تحمل حالة.
@@ -39,6 +47,7 @@ func _init(player_runner: Runner, player_slot := 3, seed_v := 1234) -> void:
 			ais[i].lane_x = grid[i].x
 	for i in range(RACERS):
 		runners[i].punch_strike.connect(_on_strike.bind(i))
+		runners[i].dashed.connect(_on_ability.bind(i))
 
 
 ## شبكة انطلاق بصفّين: 4 أعمدة بتباعد 3 م، والصف الأمامي أمام الخلفي بـ ROW_GAP.
@@ -79,6 +88,45 @@ func step(dt: float) -> void:
 			ai.update(dt, r, runners)
 		runners[i].step(dt)
 	_separate(dt)
+	_update_traps(dt)
+
+
+func _on_ability(i: int) -> void:
+	var a := runners[i]
+	match a.ability:
+		"dino":
+			_slow_near(i, STOMP_R, 1.3)
+		"arthur":
+			_slow_near(i, STORM_R, 1.7)
+		"lulu":
+			var ts := a.s - 1.6
+			if a.track.solid_at(ts, a.x):
+				traps.append({"s": ts, "x": a.x, "owner": i, "t": TRAP_LIFE})
+	ability_used.emit(i)
+
+
+func _slow_near(i: int, radius: float, dur: float) -> void:
+	for j in range(RACERS):
+		var v := runners[j]
+		if j == i or v.state == Runner.State.FINISHED or v.state == Runner.State.FALLING or v.shove_proof():
+			continue
+		if absf(v.s - runners[i].s) < radius:
+			v.t_slow = maxf(v.t_slow, dur)
+			racer_slowed.emit(j, i)
+
+
+func _update_traps(dt: float) -> void:
+	for k in range(traps.size() - 1, -1, -1):
+		var tr: Dictionary = traps[k]
+		tr.t -= dt
+		for j in range(RACERS):
+			var v := runners[j]
+			if j != int(tr.owner) and v.is_grounded() and v.t_slip <= 0.0 and absf(v.s - float(tr.s)) < 1.0 and absf(v.x - float(tr.x)) < TRAP_X:
+				v.t_slip = 1.3
+				v.shove(1.0 if (j + int(tr.s)) % 2 == 0 else -1.0, 5.0)
+				trap_sprung.emit(j)
+		if tr.t <= 0.0:
+			traps.remove_at(k)
 
 
 ## فصل ناعم بين المتسابقين المتداخلين (يمنع تراكب النماذج).
@@ -114,12 +162,33 @@ func _on_strike(attacker: int) -> void:
 		var ds := v.s - a.s
 		var dx := v.x - a.x
 		if ds > -0.9 and ds < a.punch_range() + 0.3 and absf(dx) < a.punch_reach_x():
+			var dir := signf(dx) if absf(dx) > 0.15 else (1.0 if (attacker + j) % 2 == 0 else -1.0)
+			if v.guarding() and v.t_invuln <= 0.0:
+				# دفاع كونغ: الضربة ترتد على صاحبها
+				if a.take_hit():
+					a.shove(-dir, PUNCH_SHOVE)
+					racer_hit.emit(attacker, j)
+				continue
 			if v.take_hit():
 				got = true
-				v.shove(signf(dx) if absf(dx) > 0.15 else (1.0 if (attacker + j) % 2 == 0 else -1.0), Runner.SUPER_SHOVE if a.super_punch else 6.0)
+				v.shove(dir, Runner.SUPER_SHOVE if a.super_punch else PUNCH_SHOVE)
 				racer_hit.emit(j, attacker)
 	if got:
 		a.mark_rival_hit()
+
+
+## هدف اللكمة: (فرق جانبي، فرق أمامي) إلى أقرب منافس في المدى، أو ZERO إن لم يوجد.
+func punch_target(attacker: int) -> Vector2:
+	var a := runners[attacker]
+	var best := 99.0
+	var out := Vector2.ZERO
+	for j in range(RACERS):
+		var v := runners[j]
+		var d := Vector2(v.x - a.x, v.s - a.s)
+		if j != attacker and d.y > -0.9 and d.y < a.punch_range() + 0.6 and absf(d.x) < a.punch_reach_x() + 0.4 and d.length() < best:
+			best = d.length()
+			out = d if d != Vector2.ZERO else Vector2(0.1, 0.1)
+	return out
 
 
 ## جهة اللكمة (+1 يمين، -1 يسار): نحو أقرب منافس ضمن مدى الإصابة، وإلا اليمين.

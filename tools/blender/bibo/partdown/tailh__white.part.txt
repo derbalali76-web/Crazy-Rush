@@ -1,0 +1,13 @@
+partdown 2
+part "tailh__white" {
+  material "PLA"
+  color "#ffffff"
+  made by print
+  shape = sculpt([
+    ball([0, 32, 92], d: 34),
+    ball([8, 40, 98], d: 18, blend: 6),
+    ball([-9, 40, 90], d: 18, blend: 6),
+    ball([0, 44, 86], d: 18, blend: 6)
+  ], blend: 4, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

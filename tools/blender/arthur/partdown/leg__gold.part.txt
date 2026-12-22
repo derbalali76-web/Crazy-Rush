@@ -1,0 +1,12 @@
+partdown 2
+part "leg__gold" {
+  material "PLA"
+  color "#ffc02a"
+  made by print
+  shape = sculpt([
+    limb([[21, 0, 62], [21, 0, 60]], d: [[33, 33, 7]], pair: true),
+    limb([[21, 0, 39], [21, 0, 37]], d: [[33, 33, 6]], pair: true),
+    slab(ngon(6, across: 15), 7, on: xz, round: 3, at: [24, -25, 33], turn: [-30 deg, 0, 0], pair: true)
+  ], blend: 0.5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

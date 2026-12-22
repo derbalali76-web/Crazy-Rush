@@ -1,0 +1,13 @@
+partdown 2
+part "head__dark" {
+  material "PLA"
+  color "#1e2134"
+  made by print
+  shape = sculpt([
+    ball([22.2, -47.8, 210.5], d: [9.5, 13, 12], turn: [-4 deg, 0, 24 deg], pair: true),
+    limb([[7, -53, 214], [23, -53.5, 222], [40, -44, 227]], d: [[8, 7, 6], [10, 7, 9], 3], pair: true),
+    ball([0, -85, 192], d: [15, 11, 11]),
+    limb([[-17, -62, 176], [0, -80, 173], [17, -62, 176]], d: [[4, 6, 4], [6, 8, 8], [4, 6, 4]])
+  ], blend: 0.4, detail: 0.8)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

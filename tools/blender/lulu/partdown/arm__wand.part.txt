@@ -1,0 +1,10 @@
+partdown 2
+part "arm__wand" {
+  material "PLA"
+  color "#7a3a1c"
+  made by print
+  shape = sculpt([
+    group([limb([[0, -36, -27], [0, 18, -27]], d: 6)], at: [83, -4, 93], turn: [0, -43 deg, 0])
+  ], blend: 0.5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

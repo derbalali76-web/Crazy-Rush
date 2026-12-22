@@ -1,0 +1,10 @@
+partdown 2
+part "earb__in" {
+  material "PLA"
+  color "#eef3ff"
+  made by print
+  shape = sculpt([
+    limb([[37, 3, 250], [44, 6, 266], [48, 9, 278]], d: [[15, 8, 14], [11, 7, 12], 2], pair: true)
+  ], blend: 0.6, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

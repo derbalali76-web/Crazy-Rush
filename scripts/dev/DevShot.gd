@@ -14,6 +14,8 @@ func _ready() -> void:
 			args[kv[0]] = kv[1]
 	Toon.premium_enabled = args.get("premium", "0") == "1"
 	NatureKit.enabled = args.get("n3d", "1") == "1"
+	if args.has("rivals"):
+		Race.forced_rivals = Array(str(args["rivals"]).split(","))
 	if args.has("pc"):
 		Settings.selected_character = args["pc"]
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
@@ -153,7 +155,7 @@ func _scene_fox() -> void:
 	Foxy.use_rig = args.get("classic", "0") != "1"
 	if args.has("glb"):
 		FoxyGLB.GLB_PATH = args["glb"]
-	var fox := Foxy.create(true)
+	var fox := Foxy.create(true, args.get('ch','fox'))
 	add_child(fox)
 	await get_tree().process_frame
 	if args.has("clip") and fox is FoxyGLB:
@@ -231,7 +233,28 @@ func _scene_race() -> void:
 		"jump": r.runner.input.jump = true
 		"slide": r.runner.input.slide = true
 		"punch": r.runner.input.punch = true
+		"duel", "duel_in":   # خصم بجانب اللاعب: لكمة من اللاعب (duel) أو من الخصم (duel_in)
+			for w in range(45):
+				await get_tree().process_frame
+			r.logic.traps.clear()
+			var vi := 0 if r.logic.player != 0 else 1
+			var v: Runner = r.logic.runners[vi]
+			for q in r.logic.runners:
+				q.t_invuln = 0.0
+				q.t_punch_cd = 9.0
+				if q != r.runner and q != v:
+					q.s = r.runner.s + 9.0
+			v.s = r.runner.s + float(args.get("ds", "1.0")) * (1.0 if act == "duel" else -1.0)
+			v.x = r.runner.x + float(args.get("dx", "1.4"))
+			v.y = v.track.deck_h(v.s, v.x)
+			v.speed = r.runner.speed
+			v.state = Runner.State.RUN
+			var p: Runner = r.runner if act == "duel" else v
+			p.t_punch_cd = 0.0
+			p.input.punch = true
 		"special":
+			for w in range(int(args.get("settle", "45"))):
+				await get_tree().process_frame
 			r.runner.t_dash_cd = 0.0
 			r.runner.input.special = true
 	r.runner.input.steer = float(args.get("steer", "0"))

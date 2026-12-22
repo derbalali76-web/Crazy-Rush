@@ -1,0 +1,11 @@
+partdown 2
+part "leg__wing" {
+  material "PLA"
+  color "#ffcb2b"
+  made by print
+  shape = sculpt([
+    limb([[40, 6, 28], [44, 18, 40], [44, 30, 50]], d: [[7, 12, 12], [6, 12, 12], 2], pair: true),
+    limb([[40, 6, 24], [44, 20, 30], [44, 34, 36]], d: [[7, 12, 10], [6, 10, 9], 2], pair: true)
+  ], blend: 1, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -59,6 +59,9 @@ var _rival_blobs: Array = []
 
 
 var player_id := "fox"           # شخصية اللاعب في هذا السباق
+static var forced_rivals: Array = []   # للتطوير فقط: منافسون محددون
+var fx: RaceFx
+var _slow_t := 0.0               # لقطة بطيئة قصيرة عند اللكمة (بالزمن الحقيقي)
 var rival_ids: Array = []         # شخصيات المنافسين بترتيب خاناتهم
 
 
@@ -83,7 +86,7 @@ func _load() -> void:
 	player_id = Settings.selected_character if Characters.is_playable(Settings.selected_character) else Characters.DEFAULT
 	runner.ability = player_id
 	hud.set_player(player_id)
-	rival_ids = Characters.rivals_for(player_id, RaceLogic.RACERS - 1)
+	rival_ids = Characters.rivals_for(player_id, RaceLogic.RACERS - 1, randi() & 0x7fffffff) if forced_rivals.is_empty() else forced_rivals
 	var ri := 0
 	for i in range(RaceLogic.RACERS):
 		if i != logic.player:
@@ -91,6 +94,13 @@ func _load() -> void:
 			ri += 1
 	_connect_runner()
 	logic.racer_hit.connect(_on_racer_hit)
+	logic.ability_used.connect(_on_ability_used)
+	logic.racer_slowed.connect(func(v: int, _by: int):
+		if v == logic.player:
+			hud.show_banner(Loc.t("أُبطئت!"), RaceFx.SLOW_COLOR))
+	logic.trap_sprung.connect(func(v: int):
+		if v == logic.player:
+			hud.show_banner(Loc.t("أرض زلقة!"), RaceFx.COLORS["lulu"]))
 	view = TrackView.new()
 	add_child(view)
 	var prof := Settings.profile()
@@ -245,7 +255,7 @@ func _build_rivals() -> void:
 		lb.position = Vector3(0, 2.45, 0)
 		f.add_child(lb)
 		var rr := logic.runners[i]
-		rr.punch_started.connect(func(): f.start_punch(logic.punch_side(i)))
+		rr.punch_started.connect(func(): f.start_punch(logic.punch_side(i), logic.punch_target(i), rr.super_punch))
 		rr.jumped.connect(func(): f.notify_jump())
 		rr.landed.connect(func(hard: bool): f.notify_land(hard))
 		rr.stumbled.connect(func(kind: String): f.notify_hit(_hit_power(kind)))
@@ -254,6 +264,8 @@ func _build_rivals() -> void:
 
 
 func _build_fx() -> void:
+	fx = RaceFx.new()
+	add_child(fx)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	add_child(layer)
@@ -375,7 +387,7 @@ func _connect_runner() -> void:
 		hud.show_banner(Loc.t("أُصبتَ بضربة!") if kind == "hit" else Loc.t("أوه! اصطدام"), Color("ff9a8a")))
 	runner.punch_started.connect(func():
 		if foxy:
-			foxy.start_punch(logic.punch_side(logic.player)))
+			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
 	runner.punch_hit.connect(_on_punch_hit)
 	runner.coin_collected.connect(func(i: int):
 		Missions.add("coins")
@@ -453,12 +465,40 @@ func _on_racer_hit(victim: int, attacker: int) -> void:
 	var vr := logic.runners[victim]
 	var pos := data.world(vr.s, vr.x, vr.y + 1.0)
 	_spark(pos)
+	var ar := logic.runners[attacker]
+	var dir := signf(vr.shove_v) if vr.shove_v != 0.0 else 1.0
+	var big := absf(vr.shove_v) > RaceLogic.PUNCH_SHOVE + 0.5
+	_foxy_of(victim).notify_hit(1.4 if big else 1.0, dir)
+	var vf := _foxy_of(victim)
+	fx.impact(vf, (_foxy_of(attacker).global_position - vf.global_position) * 0.35 + Vector3(0, 1.15, 0), big, attacker == logic.player or victim == logic.player)
+	if attacker == logic.player or victim == logic.player:
+		_slow_t = 0.30 if big else 0.24
 	if attacker == logic.player:
 		hud.show_banner(Loc.t("ضربة موفّقة!"), Color("ffe45a"))
 		_shake = maxf(_shake, 0.18)
 		_buzz(30)
 	elif victim == logic.player:
 		_buzz(60)
+
+
+func _foxy_of(i: int) -> Foxy:
+	if i == logic.player:
+		return foxy
+	for rv in rivals:
+		if rv.idx == i:
+			return rv.foxy
+	return foxy
+
+
+func _on_ability_used(i: int) -> void:
+	var a := logic.runners[i]
+	var rad: float = {"dino": RaceLogic.STOMP_R, "arthur": RaceLogic.STORM_R}.get(a.ability, 2.6)
+	var xf := Transform3D(data.frame(a.s).basis, data.world(a.s, a.x, data.deck_h(a.s, a.x)))
+	fx.ring(xf, RaceFx.COLORS.get(a.ability, Color.WHITE), minf(rad, TrackData.HALF_W * 1.1))
+	if a.ability == "dino":
+		if i == logic.player or absf(a.s - runner.s) < RaceLogic.STOMP_R:
+			_shake = maxf(_shake, 0.35)
+		_foxy_of(i).notify_land(true)
 
 
 func _on_finished(t: float) -> void:
@@ -490,6 +530,9 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if phase == Phase.LOADING or runner == null or foxy == null:
 		return
+	if _slow_t > 0.0:
+		_slow_t -= delta / Engine.time_scale
+		Engine.time_scale = 1.0 if _slow_t <= 0.0 else (0.12 if _slow_t > 0.16 else 0.45)
 	delta = minf(delta, 0.05)
 	_track_perf(delta)
 	match phase:
@@ -659,7 +702,7 @@ func _update_hud() -> void:
 # ------------------------------------------------------------------ مزامنة فوكسي
 func _sync_foxy(delta: float) -> void:
 	_pose_foxy(foxy, runner)
-	if runner.t_dash > 0.0 and player_id == "fox":   # النسخ الوهمية لفوكسي وحده
+	if runner.t_dash > 0.0 and player_id in ["fox", "sosu", "zain"]:   # أثر خلف قدرات الاندفاع
 		_ghost_timer -= delta
 		if _ghost_timer <= 0.0:
 			_ghost_timer = 0.11
@@ -688,7 +731,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	f.lean = clampf(r.lat_v / Runner.MAX_LAT, -1.0, 1.0)
 	f.vy = r.vy
 	f.height_above = r.y - data.deck_h(r.s, r.x)
-	f.set_flash(r.is_invulnerable() and r.state != Runner.State.FALLING)
+	f.set_flash(r.is_invulnerable() and r.state != Runner.State.FALLING and f._hit_t < 0.0)   # لا وميض أثناء الطيران من اللكمة
 	match r.state:
 		Runner.State.WAIT:
 			f.anim = Foxy.Anim.IDLE
@@ -707,7 +750,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 
 
 func _spawn_ghost() -> void:
-	var g := foxy.make_ghost()
+	var g := foxy.make_ghost(RaceFx.COLORS[player_id])
 	add_child(g)
 	# الظل يظهر بعد لحظة (بعد أن يتقدم اللاعب) حتى لا يغطي الثعلب ويلوّنه
 	g.visible = false
@@ -754,7 +797,7 @@ func _update_camera(delta: float) -> void:
 	var base := data.world(s_use, clampf(runner.x * 0.70 + runner.lat_v * 0.06, -4.6, 4.6), y_follow)
 	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
 	var extra_h := 0.0
-	var extra_d := clampf(runner.speed - 13.0, 0.0, 8.0) * 0.10 + boost_k * 0.7
+	var extra_d := clampf(runner.speed - Runner.BASE_SPEED, 0.0, 8.0) * 0.10 + boost_k * 0.7
 	if phase == Phase.FINISHED:
 		extra_d = -minf(_finish_t * 2.2, 3.4)
 		extra_h = minf(_finish_t * 0.5, 0.9)
@@ -784,7 +827,7 @@ func _update_camera(delta: float) -> void:
 	cam.global_position = _cam_pos + shake_off
 	cam.look_at(_cam_look, Vector3.UP)
 	cam.rotate_object_local(Vector3(0, 0, 1), _roll)
-	var fov_goal := 56.0 + boost_k * 10.0 + clampf(runner.speed - 13.0, 0.0, 8.0) * 0.35
+	var fov_goal := (-7.0 if _slow_t > 0.0 else 0.0) + 56.0 + boost_k * 10.0 + clampf(runner.speed - Runner.BASE_SPEED, 0.0, 8.0) * 0.35
 	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 4.0))
 	# الشمس تتبع اللاعب كي تبقى الظلال حادة
 	sun.global_position = foxy.global_position + Vector3(0, 30, 0)
@@ -805,6 +848,7 @@ func _place_blob(b: MeshInstance3D, r: Runner, show: bool) -> void:
 
 
 func _update_fx(delta: float) -> void:
+	fx.update(delta, logic, data, cam)
 	var no_real_shadows := not bool(Settings.profile().shadows)
 	_place_blob(_blob, runner, no_real_shadows)
 	for i in range(rivals.size()):
@@ -848,4 +892,5 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 	get_tree().paused = false

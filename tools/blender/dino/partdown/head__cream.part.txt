@@ -1,0 +1,11 @@
+partdown 2
+part "head__cream" {
+  material "PLA"
+  color "#ffe9b8"
+  made by print
+  shape = sculpt([
+    limb([[0, -8, 173], [0, -40, 170], [0, -62, 171]], d: [[72, 60, 28], [60, 42, 18], [46, 24, 13]]),
+    limb([[0, -14, 166], [0, -20, 148]], d: [[34, 22, 20], [32, 22, 20]], blend: 5)
+  ], blend: 5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

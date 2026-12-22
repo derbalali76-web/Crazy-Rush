@@ -173,7 +173,7 @@ func test_direct_strike() -> void:
 		r.x = -5.0 + 0.0
 	logic.runners[0].x = 0.0
 	logic.runners[1].x = 0.3
-	logic.runners[1].s = 101.0
+	logic.runners[1].s = 102.5   # واقف: الضارب يقطع ~2 م قبل وصول القبضة
 	for i in range(2, RaceLogic.RACERS):
 		logic.runners[i].x = 5.0
 		logic.runners[i].s = 300.0 + 10.0 * i
@@ -395,7 +395,7 @@ func test_grid_and_punch_fixes() -> void:
 	check(lg.runners[1].times_hit == 1, "side punch connects with a rival 1.7 m to the side")
 	check(hit_time >= 0.18 and hit_time <= 0.26, "hit registered at fist arrival (%.2f s)" % hit_time)
 	var moved: float = lg.runners[1].x - x0
-	check(moved < -0.3 and moved > -1.6, "victim shoved sideways away from attacker (%.2f m)" % moved)
+	check(moved < -1.0 and moved > -2.1, "victim shoved sideways away from attacker (%.2f m)" % moved)
 	# --- ذراع الجري أوضح: مدى حركة الكتف والمرفق في المقطع
 	var f := Foxy.new()
 	f.build(false)
@@ -624,10 +624,10 @@ func test_prop_clearance() -> void:
 
 
 func test_abilities() -> void:
-	for pid in ["fox", "bombo", "ziko", "robo"]:
+	for pid in Characters.LIST:
 		check(Characters.is_playable(pid) and Foxy.MODELS.has(pid) != (pid == "fox"), "%s is playable with a model" % pid)
 		var rv := Characters.rivals_for(pid, 3)
-		check(rv.size() == 3 and not rv.has(pid) and (pid == "fox" or rv.has("fox")), "rivals exclude %s: %s" % [pid, rv])
+		check(rv.size() == 3 and not rv.has(pid) and not Characters.rivals_for(pid, 3, 7).has(pid), "rivals exclude %s: %s" % [pid, rv])
 	var peak := {}
 	for pid in ["fox", "robo"]:
 		var r := Runner.new(TrackData.new())
@@ -643,6 +643,7 @@ func test_abilities() -> void:
 		peak[pid] = top
 		check(r.t_dash_cd > 0.0, "%s ability starts its cooldown" % pid)
 	check(peak["robo"] > 3.0 and peak["fox"] < 1.0, "rocket jump rises high (%.1f m), dash stays low" % peak["robo"])
+	_test_new_abilities()
 	# اللكمة الخارقة تصيب خصمًا على بُعد لا تبلغه اللكمة العادية، وتنتهي بعد ضربة واحدة
 	for pid in ["fox", "bombo"]:
 		var pr := Runner.new(TrackData.new())
@@ -666,3 +667,64 @@ func test_abilities() -> void:
 			lg.step(1.0 / 120.0)
 		check((lg.runners[0].times_hit == 1) == (pid == "bombo"), "%s hits a rival 3.4 m ahead: %d" % [pid, lg.runners[0].times_hit])
 		check(not pr.super_punch, "super punch ends after one strike (%s)" % pid)
+
+
+## متسابقان على أرض خالية: 0 صاحب القدرة، 1 خصم؛ الباقي بعيدون.
+func _ability_pair(pid: String, ds: float, dx := 0.0) -> RaceLogic:
+	var pr := Runner.new(TrackData.new())
+	pr.ability = pid
+	var lg := RaceLogic.new(pr, 0, 5)
+	lg.start()
+	for i in range(RaceLogic.RACERS):
+		lg.ais[i] = null
+		lg.runners[i].track.obstacles.clear()
+		lg.runners[i].speed = Runner.BASE_SPEED
+		lg.runners[i].s = 50.0 if i == 0 else (50.0 + ds if i == 1 else 20.0 - i * 6.0)
+		lg.runners[i].x = dx if i == 1 else 0.0
+	return lg
+
+
+func _test_new_abilities() -> void:
+	for pid in ["dino", "arthur"]:
+		var lg := _ability_pair(pid, 5.0)
+		lg.runners[0].input.special = true
+		lg.step(1.0 / 120.0)
+		check(lg.runners[1].t_slow > 0.0 and lg.runners[2].t_slow <= 0.0 and lg.runners[0].t_slow <= 0.0, "%s slows only the near rival" % pid)
+	var lt := _ability_pair("lulu", -6.0)
+	lt.runners[0].input.special = true
+	for i in range(80):
+		lt.step(1.0 / 120.0)
+	check(lt.runners[1].t_slip > 0.0 and lt.runners[0].t_slip <= 0.0, "lulu trap catches the follower, not her")
+	var lk := _ability_pair("kung", -2.0)
+	lk.runners[0].input.special = true
+	lk.step(1.0 / 120.0)
+	lk.runners[1].input.punch = true
+	for i in range(40):
+		lk.step(1.0 / 120.0)
+	check(lk.runners[0].times_hit == 0 and lk.runners[1].times_hit == 1, "kung returns the punch")
+	var lb := _ability_pair("batboot", -2.0)
+	lb.runners[0].input.special = true
+	lb.step(1.0 / 120.0)
+	lb.runners[1].input.punch = true
+	for i in range(40):
+		lb.step(1.0 / 120.0)
+	check(lb.runners[0].times_hit == 0 and lb.runners[0].state == Runner.State.SLIDE, "batboot slide resists the punch")
+	var tops := []
+	for second in [false, true]:
+		var rb := _ability_pair("bibo", 20.0).runners[0]
+		rb.input.special = true
+		var top := 0.0
+		for i in range(140):
+			if second and i == 40:
+				rb.input.jump = true
+			rb.step(1.0 / 120.0)
+			top = maxf(top, rb.y - rb.track.deck_h(rb.s, rb.x))
+		tops.append(top)
+	check(tops[1] > tops[0] + 1.0, "bibo second jump goes higher (%.1f vs %.1f)" % [tops[1], tops[0]])
+	for pid in ["fox", "zain"]:
+		var rz := _ability_pair(pid, 20.0).runners[0]
+		rz.track.obstacles.append({"type": "log", "s": 56.0, "s0": 55.6, "s1": 56.4, "x": 0.0, "x0": -2.0, "x1": 2.0, "y0": 0.0, "y1": 0.8, "alive": true})
+		rz.input.special = true
+		for i in range(80):
+			rz.step(1.0 / 120.0)
+		check((rz.stumbles == 0) == (pid == "zain"), "%s vs log during ability: %d stumbles" % [pid, rz.stumbles])

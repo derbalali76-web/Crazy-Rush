@@ -1,0 +1,12 @@
+partdown 2
+part "capeb__snow" {
+  material "PLA"
+  color "#d9f2ff"
+  made by print
+  shape = sculpt([
+    limb([[0, 58, 128], [0, 74, 100]], d: 6),
+    limb([[-13, 61, 121], [13, 70, 107]], d: 6),
+    limb([[13, 61, 121], [-13, 70, 107]], d: 6)
+  ], blend: 0.5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

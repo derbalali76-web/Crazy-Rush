@@ -1,0 +1,13 @@
+partdown 2
+part "body__gold" {
+  material "PLA"
+  color "#ffc02a"
+  made by print
+  shape = sculpt([
+    limb([[18, -16, 134], [34, -21, 138], [50, -10, 136]], d: 5.5, pair: true),
+    limb([[50, -10, 136], [51, 4, 135], [48, 16, 137]], d: 5.5, pair: true),
+    limb([[0.0, -28.0, 99], [23.3, -19.8, 99], [33.0, -0.0, 99], [23.3, 19.8, 99], [0.0, 28.0, 99], [-23.3, 19.8, 99], [-33.0, 0.0, 99], [-23.3, -19.8, 99], [-0.0, -28.0, 99]], d: [[7, 7, 9]]),
+    slab(ngon(6, across: 26), 7, on: xz, round: 3, at: [0, -28, 125], turn: [-4 deg, 0, 0])
+  ], blend: 0.6, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

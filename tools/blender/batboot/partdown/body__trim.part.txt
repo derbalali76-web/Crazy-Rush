@@ -1,0 +1,11 @@
+partdown 2
+part "body__trim" {
+  material "PLA"
+  color "#ffc02a"
+  made by print
+  shape = sculpt([
+    limb([[12, -28, 148], [22, -38, 122], [32, -34, 90]], d: [5, 6, 6], pair: true),
+    slab(rect(24, 20, corner: 4) - rect(14, 10, corner: 2), 7, on: xz, round: 2, at: [0, -46, 97])
+  ], blend: 0.5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

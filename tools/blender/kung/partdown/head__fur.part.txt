@@ -1,0 +1,13 @@
+partdown 2
+part "head__fur" {
+  material "PLA"
+  color "#fbfbfd"
+  made by print
+  shape = sculpt([
+    ball([0, 0, 205], d: [118, 108, 98]),
+    ball([0, -6, 184], d: [122, 96, 60], blend: 14),
+    ball([0, -48, 182], d: [36, 26, 24], blend: 8),
+    limb([[0, 0, 165], [0, 0, 146]], d: 32, blend: 3)
+  ], blend: 4, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

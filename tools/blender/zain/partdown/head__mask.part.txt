@@ -1,0 +1,10 @@
+partdown 2
+part "head__mask" {
+  material "PLA"
+  color "#1f63ea"
+  made by print
+  shape = sculpt([
+    group([ball([0, 0, 203], d: [109.5, 103.5, 99.5]), keep(limb([[-44, -46, 206], [0, -52, 203], [44, -46, 206]], d: [[40, 60, 34], [30, 60, 20], [40, 60, 34]]))], blend: 0.5)
+  ], blend: 0.5, detail: 1)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -1,0 +1,10 @@
+partdown 2
+part "head__carrot" {
+  material "PLA"
+  color "#ff7a1a"
+  made by print
+  shape = sculpt([
+    limb([[0, -53, 239], [0, -54, 228]], d: [8, 2])
+  ], blend: 0.4, detail: 0.8)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

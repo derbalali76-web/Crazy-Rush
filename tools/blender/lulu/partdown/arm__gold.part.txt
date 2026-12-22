@@ -1,0 +1,12 @@
+partdown 2
+part "arm__gold" {
+  material "PLA"
+  color "#ffc62e"
+  made by print
+  shape = sculpt([
+    limb([[68.85, -2.93, 106.61], [69.57, -2.99, 105.92]], d: [24, 24], pair: true),
+    limb([[79.65, -3.75, 96.23], [80.37, -3.80, 95.53]], d: [26, 26], pair: true),
+    group([limb([[0, -44, -27], [0, -36, -27]], d: [4, 11]), ball([0, 22, -27], d: 11)], at: [83, -4, 93], turn: [0, -43 deg, 0])
+  ], blend: 0.5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

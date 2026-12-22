@@ -1,0 +1,10 @@
+partdown 2
+part "tailh__green" {
+  material "PLA"
+  color "#3fbf22"
+  made by print
+  shape = sculpt([
+    limb([[0, 18, 92], [4, 46, 74], [8, 80, 66], [12, 114, 82]], d: [48, 40, 27, 7])
+  ], blend: 2, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

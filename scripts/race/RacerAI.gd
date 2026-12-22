@@ -115,7 +115,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				break
 	# قدرة خاصة: عند الجاهزية في مقطع مستقيم
 	var fits := true
-	if r.ability == "robo":        # لا قفزة صاروخية في نفق أو قبله مباشرة
+	if r.ability == "robo" or r.ability == "bibo":        # لا قفزة عالية في نفق أو قبله مباشرة
 		for tn in r.track.tunnels:
 			if r.s > float(tn.s0) - 22.0 and r.s < float(tn.s1):
 				fits = false
@@ -124,6 +124,25 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		for other in others:
 			if other != r and other.s > r.s and other.s - r.s < Runner.SUPER_RANGE and absf(other.x - r.x) < Runner.SUPER_REACH_X:
 				fits = true
+	elif r.ability == "dino" or r.ability == "arthur" or r.ability == "kung":
+		var reach := RaceLogic.STORM_R if r.ability == "arthur" else (RaceLogic.STOMP_R if r.ability == "dino" else 4.0)
+		fits = false
+		for other in others:
+			if other != r and absf(other.s - r.s) < reach:
+				fits = true
+	elif r.ability == "lulu":       # الفخ لمن خلفها
+		fits = false
+		for other in others:
+			if other.s < r.s - 2.0 and other.s > r.s - 30.0:
+				fits = true
+	elif r.ability == "batboot":    # الانزلاق يصطدم بالجذوع والصناديق ويسقط في الحفر: يحتاج طريقًا خاليًا
+		var room := r.speed * 1.5
+		for q in range(1, 12):
+			if not track.solid_at(r.s + room * q / 11.0, r.x):
+				fits = false
+		for o in track.obstacles:
+			if o.alive and o.type != "vine" and o.s > r.s and o.s - r.s < room:
+				fits = false
 	if fits and r.dash_ready() and r.state == Runner.State.RUN and _rng.randf() < 0.02:
 		r.input.special = true
 	r.input.steer = clampf((steer_target - r.x) * 0.9, -1.0, 1.0)

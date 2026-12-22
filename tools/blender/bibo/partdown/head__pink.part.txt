@@ -1,0 +1,14 @@
+partdown 2
+part "head__pink" {
+  material "PLA"
+  color "#ff9cc8"
+  made by print
+  shape = sculpt([
+    ball([0, 0, 207], d: [112, 104, 98]),
+    ball([0, -6, 186], d: [122, 96, 64], blend: 14),
+    limb([[52, -12, 190], [72, -6, 186], [84, 2, 188]], d: [24, 13, 2], pair: true, blend: 8),
+    limb([[48, -14, 176], [64, -10, 168], [74, -4, 164]], d: [22, 12, 2], pair: true, blend: 8),
+    limb([[0, 0, 165], [0, 0, 146]], d: 32, blend: 3)
+  ], blend: 5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

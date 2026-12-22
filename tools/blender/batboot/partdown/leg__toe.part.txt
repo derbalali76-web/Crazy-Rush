@@ -1,0 +1,10 @@
+partdown 2
+part "leg__toe" {
+  material "PLA"
+  color "#ffc02a"
+  made by print
+  shape = sculpt([
+    group([ball([26, -38, 14], d: [41, 26, 23]), cut(ball([24, -8, -92], d: [400, 400, 200]))], pair: true)
+  ], blend: 0.5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

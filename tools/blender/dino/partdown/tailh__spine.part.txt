@@ -1,0 +1,12 @@
+partdown 2
+part "tailh__spine" {
+  material "PLA"
+  color "#ff7d1c"
+  made by print
+  shape = sculpt([
+    limb([[3, 44, 92], [4, 52, 110]], d: [[8, 18, 14], 2]),
+    limb([[6, 66, 84], [7, 76, 100]], d: [[8, 16, 12], 2]),
+    limb([[9, 88, 80], [10, 98, 93]], d: [[7, 13, 10], 2])
+  ], blend: 1, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -1,0 +1,11 @@
+partdown 2
+part "head__white" {
+  material "PLA"
+  color "#ffffff"
+  made by print
+  shape = sculpt([
+    ball([23.5, -47.5, 206], d: [24, 16, 26], turn: [0, 0, 20 deg], pair: true),
+    ball([20.5, -57.2, 211], d: [5, 3, 6], pair: true)
+  ], blend: 0.4, detail: 0.7)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

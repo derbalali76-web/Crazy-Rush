@@ -1,0 +1,10 @@
+partdown 2
+part "body__pants" {
+  material "PLA"
+  color "#33333d"
+  made by print
+  shape = sculpt([
+    limb([[0, 1, 90], [0, 1, 82]], d: [[78, 66, 22], [76, 62, 28]])
+  ], blend: 1, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

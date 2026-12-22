@@ -1,0 +1,11 @@
+partdown 2
+part "head__muzzle" {
+  material "PLA"
+  color "#fff3f8"
+  made by print
+  shape = sculpt([
+    ball([11, -47, 179], d: [32, 26, 25], pair: true),
+    ball([0, -40, 168], d: [40, 24, 18], blend: 6)
+  ], blend: 5, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

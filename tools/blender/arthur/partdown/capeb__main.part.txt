@@ -1,0 +1,10 @@
+partdown 2
+part "capeb__main" {
+  material "PLA"
+  color "#2358d6"
+  made by print
+  shape = sculpt([
+    limb([[0, 28, 152], [0, 40, 126], [0, 58, 102], [0, 82, 86]], d: [[48, 9, 14], [70, 8, 34], [88, 7, 36], [92, 4, 16]])
+  ], blend: 3, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

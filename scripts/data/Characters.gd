@@ -1,22 +1,21 @@
 class_name Characters
 extends RefCounted
 ## سجلّ الشخصيات (12). كل شخصية: اسم كامل، اسم قصير، صورة عرض، وجه دائري، وهل يمكن اللعب بها.
-## «playable» = لها نموذج ثلاثي الأبعاد داخل السباق (فوكسي وبومبو وزيكو وروبو)، والبقية تُعرض كصور
-## (منافسون في الترتيب والنتائج) وتبقى «غير متاح حاليًا» للاختيار حتى تُبنى نماذجها.
+## «playable» = لها نموذج ثلاثي الأبعاد وقدرة داخل السباق. الاثنتا عشرة كلها قابلة للعب.
 
 const LIST := {
 	"fox": {"name": "فوكسي الثعلب", "short": "فوكسي", "playable": true},
 	"bombo": {"name": "بومبو الملاكم", "short": "بومبو", "playable": true},
 	"ziko": {"name": "زيكو النينجا", "short": "زيكو", "playable": true},
 	"robo": {"name": "روبو الروبوت", "short": "روبو", "playable": true},
-	"lulu": {"name": "لولو الساحرة", "short": "لولو", "playable": false},
-	"dino": {"name": "دينو الديناصور", "short": "دينو", "playable": false},
-	"bibo": {"name": "بيبو الأرنب", "short": "بيبو", "playable": false},
-	"batboot": {"name": "بطبوط القبطان", "short": "بطبوط", "playable": false},
-	"kung": {"name": "كونغ الباندا", "short": "كونغ", "playable": false},
-	"sosu": {"name": "سوسو العنقاء", "short": "سوسو", "playable": false},
-	"zain": {"name": "زين البرق", "short": "زين", "playable": false},
-	"arthur": {"name": "آرثر ملك الجليد", "short": "آرثر", "playable": false},
+	"lulu": {"name": "لولو الساحرة", "short": "لولو", "playable": true},
+	"dino": {"name": "دينو الديناصور", "short": "دينو", "playable": true},
+	"bibo": {"name": "بيبو الأرنب", "short": "بيبو", "playable": true},
+	"batboot": {"name": "بطبوط القبطان", "short": "بطبوط", "playable": true},
+	"kung": {"name": "كونغ الباندا", "short": "كونغ", "playable": true},
+	"sosu": {"name": "سوسو العنقاء", "short": "سوسو", "playable": true},
+	"zain": {"name": "زين البرق", "short": "زين", "playable": true},
+	"arthur": {"name": "آرثر ملك الجليد", "short": "آرثر", "playable": true},
 }
 ## قدرة كل شخصية (من ملف التصميم): عنوان + وصف قصير
 const ABILITY := {
@@ -49,16 +48,22 @@ const STATS := {
 	"arthur": [5, 3, 5, 6],
 }
 const DEFAULT := "fox"
-## ترتيب المنافسين الآليين (يطابق RaceLogic.NAMES)
-const ROSTER := ["bombo", "ziko", "robo", "lulu", "dino", "bibo", "batboot"]
+## من يمكن أن يظهر منافسًا
+const ROSTER := ["bombo", "ziko", "robo", "lulu", "dino", "bibo", "batboot", "kung", "sosu", "zain", "arthur", "fox"]
 
 
-## منافسو السباق: القائمة بلا شخصية اللاعب، ويدخل فوكسي مكانها إن لم يكن هو اللاعب.
-static func rivals_for(player_id: String, n: int) -> Array:
+## منافسو السباق: n شخصيات مختلفة ليس بينها اللاعب. seed_v < 0 يعطي أول القائمة (ثابت للاختبار)، وإلا خلط عشوائي.
+static func rivals_for(player_id: String, n: int, seed_v := -1) -> Array:
 	var out: Array = ROSTER.duplicate()
-	var at := out.find(player_id)
-	if at >= 0:
-		out[at] = "fox"
+	out.erase(player_id)
+	if seed_v >= 0:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_v
+		for i in range(out.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = out[i]
+			out[i] = out[j]
+			out[j] = tmp
 	return out.slice(0, n)
 
 

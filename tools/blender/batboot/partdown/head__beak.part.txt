@@ -1,0 +1,10 @@
+partdown 2
+part "head__beak" {
+  material "PLA"
+  color "#ffb51e"
+  made by print
+  shape = sculpt([
+    limb([[0, -48, 190], [0, -66, 187], [0, -78, 181]], d: [[36, 22, 18], [22, 18, 13], 4])
+  ], blend: 2, detail: 1.2)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}
