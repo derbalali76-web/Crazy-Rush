@@ -20,6 +20,10 @@ static func noise_tex() -> Texture2D:
 
 
 static func mat(kind := "") -> ShaderMaterial:
+	if kind == "sky_cloud" and not _mats.has(kind):
+		var cm := ShaderMaterial.new()
+		cm.shader = load("res://shaders/cloud.gdshader")
+		_mats[kind] = cm
 	if not _mats.has(kind):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/valley.gdshader")

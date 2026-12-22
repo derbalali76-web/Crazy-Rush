@@ -149,6 +149,18 @@ def cliff(seed, W=8., H=9., D=4.5, cols=4, cap=True):
             h = min(r.uniform(2.2, 4.2), h_top - z); h = h_top - z if h_top - z - h < 1.2 else h; rock(m, [x + r.uniform(-.12, .12), y + r.uniform(-.22, .22) + .12 * j, z + h / 2], [w * 1.24, D * r.uniform(.9, 1.05), h * 1.10], seed * 31 + i * 7 + j, 7, .055, .35 if z + h < h_top - .3 else .8, r.uniform(-.09, .09)); z += h; j += 1
         if cap: grasscap(m, [x, y + .1, h_top + .02], w * 1.36, D * 1.12, .42, seed * 5 + i, .9, 14)
     return m
+def cliff_ivy(seed, W=8., H=9.5, D=4.5, cols=3):
+    """جرف بكتل كبيرة ولبلاب متدلٍّ وشجيرات على الرفوف"""
+    global R; m = cliff(seed, W, H, D, cols); R = np.random.default_rng(seed + 77)
+    for i in range(6): x = R.uniform(-W * .45, W * .45); hang(m, [x, -D * .56, H * R.uniform(.80, .97)], R.uniform(1.6, 3.6))
+    for i in range(3): x, z = R.uniform(-W * .4, W * .4), H * R.uniform(.25, .7); c = np.array([x, -D * .52, z]); blob(m, c, .55, 1, (1.2, .8, .8), .1, 1.5, (LEAF_D * .6, LEAF_D, LEAF), .9, seed + i); leaves(m, c, .62, 20, .34, (1.2, .8, .8), a=.88, zlo=-.3, seed=i)
+    return m
+def balloon(a, b):
+    """منطاد هواء ساخن ملوّن"""
+    m = M(); n = 16; prof = [(.55, 0), (1.6, 1.3), (2.9, 3.0), (3.35, 4.6), (3.0, 6.1), (1.9, 7.2), (.01, 7.7)]
+    for k in range(n):
+        t0, t1 = 6.2832 * k / n, 6.2832 * (k + 1) / n; c = a if (k // 2) % 2 else b; V = [[r * math.cos(t), r * math.sin(t), z + 2.0] for r, z in prof for t in (t0, t1)]; m.add(V, [[i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2] for i in range(len(prof) - 1)], c)
+    box(m, [0, 0, .45], [1.0, 1.0, .8], WOOD_L, bev=.1); [tube(m, [[sx * .42, sy * .42, .8], [sx * .5, sy * .5, 2.1]], [.03, .03], 4, (ROPE,) * 3) for sx in (-1, 1) for sy in (-1, 1)]; return m
 # ================================================================ خشب وحبال
 def planks(m, x0, x1, z, y0, y1, n, col=WOOD):
     for i in range(n): x = mix(x0, x1, (i + .5) / n); box(m, [x, (y0 + y1) / 2, z], [(x1 - x0) / n * .93, y1 - y0, .12], col, bev=.10)
@@ -333,7 +345,9 @@ F_ = [hx("b05be0"), hx("ffffff"), hx("ffd53a"), hx("ff7fb5"), hx("6aa8ff")]
 KIT = {"tree_a": lambda: (tree(1), 70), "tree_b": lambda: (tree(2, 15, 1.15, 1.2, 10, 5.4, 1.05, 56), 70), "tree_c": lambda: (tree(3, 8.5, .55, .5, 6, 2.9, .72, 46), 70), "pine_a": lambda: (pine(1), 50), "pine_b": lambda: (pine(2, 14, 7, 3.4), 50),
        "bush_a": lambda: (bush(1), 70), "bush_b": lambda: (bush(2, 1.15, F_[3]), 70), "bush_c": lambda: (bush(4, .9, F_[1]), 70), "fern_a": lambda: (fern(1), 80), "fern_b": lambda: (fern(2, 1.35, 11), 80), "grass_a": lambda: (grass(1), 80), "grass_b": lambda: (grass(2, 11, .5, F_[:2] * 3), 80), "grass_c": lambda: (grass(3, 11, .5, [F_[2], F_[3], F_[4]] * 2), 80),
        "shroom_a": lambda: (shroom(1), 50), "shroom_b": lambda: (shroom(2, 2.7, 4), 50), "rock_a": lambda: (boulder(1), 34), "rock_b": lambda: (boulder(2, (3.4, 2.8, 2.6)), 34), "rock_c": lambda: (boulder(3, (1.5, 1.3, 1.0), .7, 3), 34), "rock_d": lambda: (boulder(6, (2.6, 2.4, 3.8), .5, 3), 34),
-       "cliff_a": lambda: (cliff(1), 34), "cliff_b": lambda: (cliff(2, 8, 12.5, 4.8, 4), 34), "cliff_c": lambda: (cliff(3, 8, 6.0, 4.4, 3), 34), "wall_a": lambda: (cliff(7, 8, 5.4, 3.4, 4, False), 34),
+       "cliff_a": lambda: (cliff(1), 34), "cliff_b": lambda: (cliff(2, 8, 12.5, 4.8, 4), 34), "cliff_c": lambda: (cliff(3, 8, 6.0, 4.4, 3), 34), "cliff_d": lambda: (cliff_ivy(11, 8, 9.2, 4.6, 3), 34), "cliff_e": lambda: (cliff_ivy(12, 8, 11.0, 4.4, 4), 34), "wall_b": lambda: (cliff(17, 8, 5.4, 3.4, 5, False), 34), "rock_e": lambda: (boulder(21, (3.0, 2.0, 1.4), .8, 4), 34), "rock_f": lambda: (boulder(23, (2.0, 2.2, 2.9), .6, 2), 34),
+       "tree_d": lambda: (tree(8, 14, 1.05, 2.0, 9, 5.0, 1.0, 58), 70), "balloon_a": lambda: (balloon(hx("e8402f"), hx("ffd23a")), 60), "balloon_b": lambda: (balloon(hx("2f8fe8"), hx("ffffff")), 60),
+       "wall_a": lambda: (cliff(7, 8, 5.4, 3.4, 4, False), 34),
        "crate": lambda: (crate(), 30), "log": lambda: (logob(), 45), "barrel": lambda: (barrel(), 40), "ball": lambda: (ball(), 34), "gate": lambda: (gate(), 45), "lowbeam": lambda: (lowbeam(), 45), "gantry": lambda: (gantry(), 45), "lamp": lambda: (lamp(), 40), "fence": lambda: (fence(), 45), "ropeside": lambda: (ropeside(), 45), "plank": lambda: (plank(), 30), "pad": lambda: (pad(), 30),
        "disc": lambda: (disc(), 40), "lily": lambda: (lily(), 60), "ruin_col": lambda: (ruin_col(1), 40), "ruin_colb": lambda: (ruin_col(2, 3.0, True), 40), "ruin_arch": lambda: (ruin_arch(), 34), "banner": lambda: (banner(), 40), "tent": lambda: (tent(), 30), "arrow_r": lambda: (arrow(1), 30), "arrow_l": lambda: (arrow(-1), 30), "mesa_a": lambda: (mesa(1), 40), "mesa_b": lambda: (mesa(2, 60, 26), 40), "castle": lambda: (castle(), 40), "cloud_a": lambda: (cloud(1), 180), "cloud_b": lambda: (cloud(2), 180), "foam": lambda: (foam(), 180)}
 if __name__ == "__main__":

@@ -127,6 +127,19 @@ func _ready() -> void:
 			add_child(ir)
 			if args.get("auto", "0") == "1":
 				ir.autopilot = RacerAI.new(1.0, 0.9, 11)
+			if args.has("rocket"):      # لمسة عند زمن معيّن من العد (GO = 2.7 ث)
+				while ir.phase != Race.Phase.COUNTDOWN or ir._countdown_t < float(args.rocket):
+					await get_tree().process_frame
+					if ir.phase == Race.Phase.RACING and ir._countdown_t >= float(args.rocket):
+						break
+				var rt := InputEventScreenTouch.new()
+				rt.pressed = true
+				rt.position = Vector2(300, 300)
+				ir.runner.trick.connect(func(k): print("TRICK ", k, " at ", ir._countdown_t))
+				Input.parse_input_event(rt)
+				for w in range(20):
+					await get_tree().process_frame
+				print("AFTER phase=", ir.phase, " speed=", ir.runner.speed)
 			if args.get("tap", "0") == "1":
 				while ir.phase != Race.Phase.INTRO:
 					await get_tree().process_frame

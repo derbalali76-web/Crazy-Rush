@@ -63,6 +63,15 @@ static var forced_rivals: Array = []   # للتطوير فقط: منافسون �
 var fx: RaceFx
 var _last_leg := false
 var ab_fx: AbilityFx
+var _last_rank := 0
+var _rank_cd := 0.0
+var _tap_t := -9.0              # آخر لمسة أثناء العد (لانطلاقة صاروخية)
+var _taps := 0
+var _rocket_wait := 0.0
+var crowd: Array = []           # متفرجون عند النهاية (شخصيات لا تشارك في هذا السباق)
+var _splash: Array = []
+var _confetti: Array = []
+var _wet := false
 var loading: LoadingScreen
 var intro: IntroCinema
 var short_intro := false         # عند إعادة السباق: الالتفاف الأخير فقط
@@ -340,6 +349,7 @@ func _build_rivals() -> void:
 func _build_fx() -> void:
 	fx = RaceFx.new()
 	add_child(fx)
+	_build_pro_fx()
 	ab_fx = AbilityFx.new()
 	add_child(ab_fx)
 	var layer := CanvasLayer.new()
@@ -456,6 +466,7 @@ func _connect_runner() -> void:
 		if foxy:
 			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
 	runner.punch_hit.connect(_on_punch_hit)
+	runner.trick.connect(_on_trick)
 	runner.coin_collected.connect(func(i: int):
 		Snd.sfx("coin", -11.0, 1.0 + 0.04 * float(runner.coins_got % 6), 0.0)
 		Missions.add("coins")
@@ -591,6 +602,11 @@ func _on_finished(t: float) -> void:
 	_final_standings = logic.standings()
 	_final_rank = _final_standings.find(logic.player) + 1
 	hud.show_banner("خط النهاية!", Color("ffe45a"))
+	_slow_t = 0.55       # لقطة بطيئة لحظة العبور
+	for c in _confetti:
+		c.restart()
+		c.emitting = true
+	Snd.sfx("cheer", -5.0, 1.0, 0.0)
 	Snd.music("finish", 0.2)
 	get_tree().create_timer(7.5).timeout.connect(func():
 		if is_instance_valid(self) and is_inside_tree() and phase == Phase.FINISHED:
@@ -643,7 +659,7 @@ func _process(delta: float) -> void:
 		Phase.FINISHED:
 			_run_sim(delta)
 			_finish_t += delta
-			if _finish_t > 1.6 and hud.overlay == null:
+			if _finish_t > 3.6 and hud.overlay == null:
 				_show_result()
 	_sync_foxy(delta)
 	_update_camera(delta)
@@ -670,6 +686,7 @@ func _run_sim(delta: float) -> void:
 	hud.controls.special_cd = runner.t_dash_cd / ab_cd
 	if phase == Phase.RACING and not _last_leg and runner.s > TrackData.FINISH_S * 0.86:
 		_last_leg = true
+		hud.show_banner(Loc.t("المقطع الأخير!"), Color("ff9a3a"))
 		Snd.music_pitch(1.06)
 
 
@@ -680,14 +697,196 @@ func _update_countdown(delta: float) -> void:
 		_count_stage = stage
 		if stage >= 1:
 			hud.show_countdown(str(stage))
+			if stage == 2 and Settings.races_played < 6:
+				hud.show_trick(Loc.t("المس لحظة «انطلق!»"), Color("fff2b0"))
 			Snd.sfx("beep", -4.0, 1.0, 0.0)
 		elif stage == 0:
 			hud.show_countdown(Loc.t("انطلق!"), Color("7dffb0"))
 			phase = Phase.RACING
 			logic.start()
+			_rocket_wait = 0.28
+			_try_rocket()
 			Snd.sfx("go", -3.0, 1.0, 0.0)
 			Snd.music("race", 0.15)
 			hud.controls.enabled = true
+
+
+func _input(ev: InputEvent) -> void:
+	var press: bool = (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventKey and ev.pressed and not ev.echo)
+	if not press or paused:
+		return
+	if phase == Phase.COUNTDOWN and _countdown_t > 1.4:
+		_tap_t = _countdown_t
+		_taps += 1
+	elif phase == Phase.RACING and _rocket_wait > 0.0:
+		_tap_t = _countdown_t
+		_try_rocket()
+
+
+## لمسة واحدة قريبة من لحظة «انطلق!» (±0.28 ث) تعطي انطلاقة صاروخية؛ الضغط المتكرر لا ينفع.
+func _try_rocket() -> void:
+	if _rocket_wait <= 0.0 or _taps > 3 or absf(_countdown_t - _tap_t) > 0.28:
+		return
+	_rocket_wait = 0.0
+	runner.rocket_start()
+
+
+func _on_trick(kind: String) -> void:
+	match kind:
+		"start":
+			hud.show_trick(Loc.t("انطلاقة صاروخية!"), Color("ff9a3a"))
+			Snd.sfx("rocket", -3.0)
+			_buzz(50)
+			_shake = maxf(_shake, 0.2)
+		"draft":
+			hud.show_trick(Loc.t("سحب هوائي!"), Color("8fe4ff"))
+			Snd.sfx("boost", -5.0)
+		"near":
+			hud.show_trick(Loc.t("إفلات خطير!"), Color("ffe45a"))
+			Snd.sfx("near", -3.0)
+			_buzz(20)
+		"jump":
+			hud.show_trick(Loc.t("قفزة رائعة!"), Color("9dff7a"))
+			Snd.sfx("near", -8.0, 1.25)
+
+
+## تنبيه تغيّر المركز (بعد استقراره لحظة كي لا يومض).
+func _track_rank(delta: float) -> void:
+	_rank_cd = maxf(_rank_cd - delta, 0.0)
+	if phase != Phase.RACING or runner.time < 1.5:
+		return
+	var rk := logic.rank_of(logic.player)
+	if _last_rank == 0:
+		_last_rank = rk
+	if rk != _last_rank and _rank_cd <= 0.0:
+		var up := rk < _last_rank
+		hud.pulse_rank(up)
+		Snd.sfx("rankup" if up else "rankdown", -9.0 if up else -13.0, 1.0, 0.0)
+		if up and rk == 1:
+			hud.show_banner(Loc.t("أنت في الصدارة!"), Color("ffd54a"))
+		_last_rank = rk
+		_rank_cd = 0.8
+
+
+## رذاذ ماء: عند السقوط في النهر وعلى المنحدر المائي.
+func _splash_at(pos: Vector3, big := true) -> void:
+	for p in _splash:
+		if not (p as CPUParticles3D).emitting:
+			p.global_position = pos
+			p.scale_amount_max = 1.5 if big else 0.7
+			p.restart()
+			p.emitting = true
+			return
+
+
+func _build_pro_fx() -> void:
+	for i in range(3):
+		var p := CPUParticles3D.new()
+		p.amount = 34
+		p.lifetime = 0.9
+		p.one_shot = true
+		p.explosiveness = 0.92
+		p.emitting = false
+		p.local_coords = false
+		p.direction = Vector3.UP
+		p.spread = 38.0
+		p.initial_velocity_min = 4.0
+		p.initial_velocity_max = 9.5
+		p.gravity = Vector3(0, -17.0, 0)
+		p.scale_amount_min = 0.5
+		var q := AbilityFx.quad("soft", false)
+		q.size = Vector2(0.55, 0.55)
+		p.mesh = q
+		p.color = Color(0.86, 0.98, 1.0, 0.9)
+		add_child(p)
+		_splash.append(p)
+	for i in range(logic.runners.size()):
+		var r: Runner = logic.runners[i]
+		r.fell.connect(func():
+			if absf(r.s - runner.s) < 45.0 and TrackData.layout == 4 and not ValleyArt.gorge_at(r.s).is_empty():
+				var wy := data.world(r.s, r.x, 0.0)
+				wy.y = data.center(r.s).y - 2.8
+				_splash_at(wy)
+				Snd.sfx("splash", -3.0 if i == logic.player else -12.0))
+	# قصاصات ملونة على جانبي بوابة النهاية
+	for sd in [-1.0, 1.0]:
+		var c := CPUParticles3D.new()
+		c.amount = 70 if Settings.quality != Settings.Quality.LOW else 30
+		c.lifetime = 3.2
+		c.one_shot = true
+		c.explosiveness = 0.8
+		c.emitting = false
+		c.local_coords = false
+		c.direction = (data.right(TrackData.FINISH_S) * -sd * 0.55 + Vector3.UP + data.forward(TrackData.FINISH_S) * 0.5).normalized()
+		c.spread = 26.0
+		c.initial_velocity_min = 7.0
+		c.initial_velocity_max = 15.0
+		c.gravity = Vector3(0, -5.0, 0)
+		c.damping_min = 1.5
+		c.damping_max = 3.0
+		c.angular_velocity_min = -500.0
+		c.angular_velocity_max = 500.0
+		var cm := QuadMesh.new()
+		cm.size = Vector2(0.20, 0.12)
+		var mt := StandardMaterial3D.new()
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.vertex_color_use_as_albedo = true
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mt.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mt.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_OBJECT_DITHER
+		mt.distance_fade_min_distance = 1.6
+		mt.distance_fade_max_distance = 3.2
+		cm.material = mt
+		c.mesh = cm
+		var g := Gradient.new()
+		g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+		g.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8])
+		g.colors = PackedColorArray([Color("ff4a4a"), Color("ffd23a"), Color("4ae07a"), Color("4ab0ff"), Color("ff7ad0")])
+		c.color_initial_ramp = g
+		add_child(c)
+		c.global_position = data.world(TrackData.FINISH_S + 1.0, sd * 6.2, data.deck_h(TrackData.FINISH_S, 0.0) + 0.8)
+		_confetti.append(c)
+	# الجمهور: من شخصيات اللعبة التي لا تتسابق الآن
+	if TrackData.layout == 4 and Settings.quality != Settings.Quality.LOW:
+		var ids: Array = Characters.ROSTER.filter(func(c2): return c2 != player_id and not rival_ids.has(c2))
+		var spots := [[1003.0, -7.9], [1006.0, 8.0], [1009.5, -8.1], [1012.5, 8.2]]
+		for k in range(mini(spots.size(), ids.size())):
+			var f := Foxy.create(false, ids[k])
+			add_child(f)
+			var ss: float = spots[k][0]
+			var sx: float = spots[k][1]
+			var pos := data.world(ss, sx, data.deck_h(ss, sx) + ValleyArt.hill(ss, signf(sx), absf(sx)))
+			var to := data.world(ss - 9.0, 0.0, 0.0)
+			f.global_position = pos
+			f.look_at(Vector3(to.x, pos.y, to.z), Vector3.UP)
+			f.scale = Vector3.ONE * Foxy.SCALE_FACTOR
+			f.visible = false
+			f.set_process(false)
+			crowd.append(f)
+
+
+func _update_pro_fx(delta: float) -> void:
+	_rocket_wait = maxf(_rocket_wait - delta, 0.0)
+	_countdown_t += delta if phase == Phase.RACING and _rocket_wait > 0.0 else 0.0
+	_track_rank(delta)
+	var near := runner.s > 880.0
+	for f in crowd:
+		if f.visible != near:
+			f.visible = near
+			f.set_process(near)
+		if near and (f.emote_t < 0.0 or f.emote_t > 2.3):
+			f.anim = Foxy.Anim.IDLE
+			f.start_emote()
+	# على المنحدر المائي يتحول الغبار إلى رذاذ
+	var wet := TrackData.layout == 4 and runner.s > ValleyArt.SLIDE[0] and runner.s < ValleyArt.SLIDE[1]
+	if wet != _wet:
+		_wet = wet
+		var g := Gradient.new()
+		g.set_color(0, Color(0.88, 0.98, 1.0, 0.95) if wet else Color(1, 0.95, 0.85, 0.7))
+		g.set_color(1, Color(0.7, 0.92, 1.0, 0.0) if wet else Color(1, 0.95, 0.85, 0.0))
+		_dust.color_ramp = g
+		_dust.initial_velocity_max = 4.6 if wet else 2.2
+		_dust.gravity = Vector3(0, -7.0, 0) if wet else Vector3(0, 1.0, 0)
 
 
 func _show_result() -> void:
@@ -724,10 +923,15 @@ func _standings_rows() -> Array:
 			names[i] = Characters.short_name(rival_ids[k])
 			ids[i] = rival_ids[k]
 			k += 1
+	# من لم يصل بعد يُحسب زمنه من المسافة الباقية بسرعته المتوسطة، والترتيب يتبع الأزمنة
+	var tm := {}
 	for i in _final_standings:
 		var r := logic.runners[i]
-		var done: bool = r.state == Runner.State.FINISHED and (i == logic.player or r.finish_time <= runner.finish_time)
-		var tt := Hud._fmt(r.finish_time) if done else Loc.t("لم ينهِ")
+		tm[i] = r.finish_time if r.state == Runner.State.FINISHED else r.time + maxf(TrackData.FINISH_S - r.s, 0.0) / (maxf(r.s, 1.0) / maxf(r.time, 1.0))
+	var order: Array = _final_standings.duplicate()
+	order.sort_custom(func(a, b): return tm[a] < tm[b])
+	for i in order:
+		var tt := Hud._fmt(tm[i])
 		rows.append({"name": names[i], "player": i == logic.player, "time_text": tt, "character": ids[i]})
 	return rows
 
@@ -888,7 +1092,31 @@ func _reset_camera() -> void:
 	cam.look_at(_cam_look, Vector3.UP)
 
 
+## بعد خط النهاية تلتف الكاميرا إلى أمام اللاعب وهو يحتفل.
+func _finish_camera(delta: float) -> void:
+	var p := foxy.global_position
+	var k := smoothstep(0.0, 1.0, clampf((_finish_t - 0.45) / 1.7, 0.0, 1.0))
+	var fw := data.forward(runner.s)
+	var side := 1.0 if runner.x < 0.0 else -1.0
+	var back := atan2(-fw.x, -fw.z)
+	var an := back + side * (PI * 0.86) * k + side * maxf(_finish_t - 2.1, 0.0) * 0.10
+	var r := lerpf(4.9, 3.7, k)
+	var want := p + Vector3(sin(an) * r, lerpf(2.3, 1.25, k) + sin(k * PI) * 0.5, cos(an) * r)
+	_cam_pos = _cam_pos.lerp(want, 1.0 - exp(-delta * 9.0))
+	_cam_look = _cam_look.lerp(p + Vector3.UP * 1.15, 1.0 - exp(-delta * 9.0))
+	cam.global_position = _cam_pos
+	cam.look_at(_cam_look, Vector3.UP)
+	cam.fov = lerpf(cam.fov, 50.0, 1.0 - exp(-delta * 3.0))
+	sun.global_position = p + Vector3(0, 30, 0)
+	if _speed_mat:
+		_speed_i = lerpf(_speed_i, 0.0, 1.0 - exp(-delta * 5.0))
+		_speed_mat.set_shader_parameter("intensity", _speed_i)
+
+
 func _update_camera(delta: float) -> void:
+	if phase == Phase.FINISHED and _finish_t > 0.45:
+		_finish_camera(delta)
+		return
 	var s_use := runner.s
 	var fw := data.forward(s_use)
 	# دوران سلس مع المنعطف + ميل جانبي (Roll) يتناسب مع سرعة الانعطاف
@@ -960,6 +1188,7 @@ func _place_blob(b: MeshInstance3D, r: Runner, show: bool) -> void:
 
 func _update_fx(delta: float) -> void:
 	fx.update(delta, logic, data, cam)
+	_update_pro_fx(delta)
 	ab_fx.showcase = intro.focus if intro != null else -1
 	ab_fx.update(delta, logic, data, runner.s)
 	var no_real_shadows := not bool(Settings.profile().shadows)

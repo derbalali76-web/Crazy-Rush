@@ -269,10 +269,6 @@ func _build_advanced() -> void:
 	var items := [
 		[Loc.t("عرض عدّاد الأداء (FPS)"), "show_fps"],
 		[Loc.t("تخفيف الرسومات تلقائيًا عند الثقل"), "auto_quality"],
-		[Loc.t("حلبة الغابة التجريبية (بريميوم)"), "premium_track"],
-		[Loc.t("حلبة التفرعات متعددة الارتفاعات (تجريبي)"), "branch_track"],
-		[Loc.t("حلبة الشلالات الجديدة (تجريبي)"), "waterfall_track"],
-		[Loc.t("أشجار وصخور ثلاثية الأبعاد (اختبار)"), "nature3d"],
 	]
 	var y := 232.0
 	for it in items:

@@ -66,9 +66,16 @@ static func _grid() -> Array:
 	return out
 
 
+func hash_skill(i: int) -> float:
+	return fposmod(sin(float(i) * 12.9 + float(ais[i].skill) * 157.0) * 43758.5, 1.0)
+
+
 func start() -> void:
-	for r in runners:
-		r.start_race()
+	for i in range(RACERS):
+		runners[i].start_race()
+		# المنافس الماهر يصيب توقيت الانطلاق أحيانًا
+		if ais[i] != null and hash_skill(i) < float(ais[i].skill) * 0.45:
+			runners[i].rocket_start()
 
 
 func step(dt: float) -> void:
@@ -89,6 +96,21 @@ func step(dt: float) -> void:
 		runners[i].step(dt)
 	_separate(dt)
 	_update_traps(dt)
+	_update_draft(dt)
+
+
+func _update_draft(dt: float) -> void:
+	for i in range(RACERS):
+		var a := runners[i]
+		if a.state == Runner.State.FINISHED or a.state == Runner.State.WAIT:
+			continue
+		var behind := false
+		for j in range(RACERS):
+			var b := runners[j]
+			var ds := b.s - a.s
+			if j != i and ds > 1.6 and ds < 8.5 and absf(b.x - a.x) < 1.1 and b.state != Runner.State.FALLING:
+				behind = true
+		a.draft_step(behind, dt)
 
 
 func _on_ability(i: int) -> void:

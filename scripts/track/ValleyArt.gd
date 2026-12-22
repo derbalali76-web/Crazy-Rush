@@ -270,7 +270,12 @@ static func _ledge_walls(d: TrackData, node: Node3D, s0: float, s1: float) -> vo
 				rocks.append(Transform3D(bs, _p0(d, r, sg * 2.45, h2 - 5.9 * (0.94 + 0.10 * hr) + 0.15)))
 			r += 3.6
 	_commit(node, st, _flat_rock())
-	ValleyKit.many("wall_a", rocks, node, "", true, 120.0)
+	var wa: Array = []
+	var wb: Array = []
+	for i in range(rocks.size()):
+		(wa if hash1((rocks[i] as Transform3D).origin.x, 1.0) > 0.5 else wb).append(rocks[i])
+	ValleyKit.many("wall_a", wa, node, "", true, 120.0)
+	ValleyKit.many("wall_b", wb, node, "", true, 120.0)
 
 
 static func _flat_rock() -> Material:
@@ -552,6 +557,10 @@ static func _side(d: TrackData, rng: RandomNumberGenerator, s: float, sd: float,
 	return Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(scl, scl * rng.randf_range(0.92, 1.1), scl)), _p(d, s, sd * ax, h - sink))
 
 
+static func forest_beams(s0: float, s1: float) -> bool:
+	return s1 <= 181.0 or (s0 >= 280.0 and s1 <= 481.0)
+
+
 static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -> void:
 	var d := tv.data
 	var rng := RandomNumberGenerator.new()
@@ -587,7 +596,7 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 				elif r2 < 0.42:
 					_add(b, "shroom_b", _side(d, rng, s, sd, rng.randf_range(10.5, 13.0), rng.randf_range(0.7, 1.0)))
 				elif r2 < 0.75:
-					_add(b, ["rock_a", "rock_b", "rock_d"][rng.randi() % 3], _side(d, rng, s, sd, rng.randf_range(9.6, 13.0), rng.randf_range(0.7, 1.15), 0.3))
+					_add(b, ["rock_a", "rock_b", "rock_d", "rock_e", "rock_f"][rng.randi() % 5], _side(d, rng, s, sd, rng.randf_range(9.6, 13.0), rng.randf_range(0.7, 1.15), 0.3))
 				else:
 					_add(b, "bush_a", _side(d, rng, s, sd, rng.randf_range(9.0, 12.0), rng.randf_range(1.0, 1.6), 0.2))
 			s += rng.randf_range(4.5, 8.0) / dn
@@ -600,7 +609,7 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 			if not g2.is_empty():
 				near = 23.0 + rng.randf() * 4.0
 			if not (_in(CAVE, s, 5.0) and near < 16.0) and not (_in(RUINS, s) and near < 14.0) and s > -40.0 and float(g2[3] if not g2.is_empty() else 0.0) < 100.0:
-				var tk: String = ["tree_a", "tree_b", "tree_c", "pine_b"][rng.randi() % 4] if forest else ["tree_a", "pine_a", "pine_b", "tree_c", "pine_a"][rng.randi() % 5]
+				var tk: String = ["tree_a", "tree_b", "tree_d", "tree_c", "pine_b"][rng.randi() % 5] if forest else ["tree_a", "pine_a", "pine_b", "tree_c", "pine_a"][rng.randi() % 5]
 				_add(b, tk, _side(d, rng, s, sd, near, rng.randf_range(0.85, 1.15), 0.25))
 			s += rng.randf_range(8.5, 12.5) if forest else rng.randf_range(11.0, 18.0)
 		# خلفية قريبة
@@ -611,6 +620,27 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 				if tv._dist_to_track(_p(d, s, sd * ax)) > 15.0:
 					_add(b, ["pine_a", "pine_b", "pine_a", "tree_a", "tree_c"][rng.randi() % 5], _side(d, rng, s, sd, maxf(ax, 26.0 if not gorge_at(s).is_empty() else 0.0), rng.randf_range(1.0, 1.5), 0.3))
 			s += rng.randf_range(6.0, 10.0) / dn
+	# ظل تلامس ناعم تحت الأشجار والصخور: يثبتها على الأرض حتى مع إيقاف الظلال
+	var cs: Array = []
+	const SW := {"tree_a": 5.6, "tree_b": 6.6, "tree_d": 6.2, "tree_c": 3.6, "pine_a": 4.2, "pine_b": 5.0, "rock_a": 3.6, "rock_b": 5.0, "rock_d": 4.2, "rock_e": 4.6, "rock_f": 3.8, "shroom_a": 2.6, "shroom_b": 4.0, "bush_a": 3.2, "bush_b": 3.6, "bush_c": 3.0}
+	for k in SW.keys():
+		for xf in b.get(k, []):
+			var t: Transform3D = xf
+			var w: float = float(SW[k]) * t.basis.get_scale().x
+			if t.origin.distance_to(d.center(clampf(0.5 * (s0 + s1), 0.0, 1050.0))) < 48.0:
+				cs.append(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(w, w, 1.0)), t.origin + Vector3(0, 0.36, 0)))
+	if not cs.is_empty():
+		var cq := QuadMesh.new()
+		cq.size = Vector2.ONE
+		tv._mmi(cq, cs, [], WaterfallArt.shadow_mat(), node, false)
+	# أشعة شمس مائلة بين الأشجار
+	if forest_beams(s0, s1) and tv.density >= 0.5:
+		var bs := ceilf(s0 / 19.0) * 19.0
+		while bs < s1:
+			var sdb := 1.0 if int(bs / 19.0) % 2 == 0 else -1.0
+			if gorge_at(bs).is_empty() and bs > 4.0:
+				_beam(node, _p(d, bs, sdb * 4.5, 0.1), _p(d, bs - 3.0, sdb * 10.0, 13.0), 1.9)
+			bs += 19.0
 	for k in b.keys():
 		var xs: Array = b[k]
 		var far: bool = k.begins_with("tree") or k.begins_with("pine")
@@ -625,7 +655,7 @@ static func _face(d: TrackData, s: float, sd: float) -> float:
 static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 	var d := tv.data
 	var inr := func(s: float) -> bool: return s >= s0 and s < s1
-	var cl := {"cliff_a": [], "cliff_b": [], "cliff_c": []}
+	var cl := {"cliff_a": [], "cliff_b": [], "cliff_c": [], "cliff_d": [], "cliff_e": []}
 	# ضفتا الوادي: جروف متراصة، والشلالات بينها
 	var falls := [[190.0, -1.0, 11.0], [190.0, 1.0, 11.0], [224.0, 1.0, 9.0], [232.0, -1.0, 13.0], [290.0, -1.0, 9.0], [764.0, 1.0, 12.0], [780.0, -1.0, 10.0], [803.0, 1.0, 9.0]]
 	for g in GORGE:
@@ -637,7 +667,7 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 			while s < float(g[1]) + 4.0:
 				if inr.call(s):
 					var skip: bool = sd < 0.0 and _in(OVERHANG, s, 2.0)
-					var kn: String = ["cliff_a", "cliff_c", "cliff_a", "cliff_b"][(k + (1 if sd > 0.0 else 0)) % 4]
+					var kn: String = ["cliff_a", "cliff_d", "cliff_c", "cliff_e", "cliff_b"][(k * 2 + (1 if sd > 0.0 else 0)) % 5]
 					var near_fall := false
 					for f in falls:
 						if f[1] == sd and absf(f[0] - s) < float(f[2]) * 0.5 + 2.0:
@@ -650,7 +680,8 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 						var ref := d.center(0.5 * (float(g[0]) + float(g[1]))).y + float(g[2])
 						var p: Vector3 = d.center(s) + d.right(s) * (sd * (float(g[3]) + (3.4 if near_fall else (4.5 if skip else 1.5))))
 						p.y = ref
-						cl[kn].append(Transform3D(Basis(Vector3.UP, _face(d, s, sd)), p))
+						var hc := hash1(s, sd * 3.0)
+						cl[kn].append(Transform3D(Basis(Vector3.UP, _face(d, s, sd) + (hc - 0.5) * 0.22).scaled(Vector3(1.0, 0.88 + 0.26 * hc, 1.0)), p))
 				s += 7.0
 				k += 1
 	for f in falls:
@@ -896,11 +927,85 @@ static func build_far(tv: TrackView) -> void:
 		pp.y = d.center(s2).y + rng.randf_range(62.0, 105.0)
 		cl["cloud_a" if i % 2 else "cloud_b"].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, 0.62, 1.0) * rng.randf_range(2.2, 3.8)), pp))
 	for k in cl.keys():
-		ValleyKit.many(k, cl[k], far, "cloud", false)
+		ValleyKit.many(k, cl[k], far, "sky_cloud", false)
+	# مناطيد وقوس قزح
+	for q in [[70.0, 48.0, 30.0], [330.0, -60.0, 38.0], [560.0, 70.0, 34.0], [700.0, -46.0, 40.0], [905.0, 52.0, 30.0], [985.0, -44.0, 34.0]]:
+		var pb := d.center(q[0]) + d.right(q[0]) * float(q[1]) + d.forward(q[0]) * 60.0
+		pb.y = d.center(q[0]).y + float(q[2])
+		ValleyKit.node("balloon_a" if int(q[1]) % 4 == 0 else "balloon_b", Transform3D(Basis(Vector3.UP, float(q[0])).scaled(Vector3.ONE * 1.7), pb), far, "clean", false)
+	_rainbow(d, far)
+	# أوراق متطايرة حول اللاعب
+	var lf := CPUParticles3D.new()
+	lf.amount = int(26 * clampf(tv.density, 0.4, 1.0))
+	lf.lifetime = 7.0
+	lf.preprocess = 7.0
+	lf.local_coords = false
+	lf.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	lf.emission_box_extents = Vector3(16, 4, 26)
+	lf.direction = Vector3(0.6, -0.5, 0.3)
+	lf.spread = 30.0
+	lf.gravity = Vector3(0, -0.12, 0)
+	lf.initial_velocity_min = 0.5
+	lf.initial_velocity_max = 1.4
+	lf.angular_velocity_min = -160.0
+	lf.angular_velocity_max = 160.0
+	lf.scale_amount_min = 0.7
+	lf.scale_amount_max = 1.3
+	lf.mesh = _leaf_mesh()
+	var lg := Gradient.new()
+	lg.colors = PackedColorArray([Color("d8e85a"), Color("7cc243"), Color("f2b544"), Color("ff9fc4")])
+	lg.offsets = PackedFloat32Array([0.0, 0.4, 0.75, 1.0])
+	lf.color_initial_ramp = lg
+	lf.extra_cull_margin = 200.0
+	far.add_child(lf)
+	tv.set_meta("leaves", lf)
+
+
+static func _leaf_mesh() -> ArrayMesh:
+	var st := _st()
+	for tri in [[Vector3(-0.10, 0, 0), Vector3(0, 0.05, -0.05), Vector3(0.12, 0, 0)], [Vector3(-0.10, 0, 0), Vector3(0.12, 0, 0), Vector3(0, 0.05, 0.05)]]:
+		for v in tri:
+			st.add_vertex(v)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var am := st.commit()
+	am.surface_set_material(0, m)
+	return am
+
+
+static func _rainbow(d: TrackData, far: Node3D) -> void:
+	var st := _st()
+	var c := d.center(960.0) + d.forward(960.0) * 60.0 + Vector3(0, -14.0, 0)
+	var rt := d.right(930.0)
+	var cols := [Color("ff5a5a"), Color("ffb03a"), Color("fff05a"), Color("5ae07a"), Color("4ab0ff"), Color("a070ff")]
+	for i in range(40):
+		var a := PI * i / 40.0
+		var b := PI * (i + 1) / 40.0
+		for k in range(6):
+			var r0 := 78.0 - k * 1.7
+			var r1 := r0 - 1.7
+			var co: Color = cols[k]
+			var fa := sin(a) * 0.26 + 0.02
+			for q in [[a, r0], [b, r0], [b, r1], [a, r0], [b, r1], [a, r1]]:
+				st.set_color(Color(co.r, co.g, co.b, fa))
+				st.add_vertex(c + rt * (cos(q[0]) * q[1]) + Vector3(0, sin(q[0]) * q[1], 0))
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.disable_fog = true
+	_commit(far, st, m, false, false)
 
 
 static func follow(tv: TrackView, s: float) -> void:
 	var c := tv.data.center(s)
+	if tv.has_meta("leaves"):
+		var a := s + 14.0
+		(tv.get_meta("leaves") as Node3D).global_position = _p0(tv.data, a, 0.0, 5.5)
+		(tv.get_meta("leaves") as CPUParticles3D).emitting = not _in(CAVE, s, 6.0)
 	if tv.art_ring:
 		tv.art_ring.position = Vector3(c.x, lerpf(tv.art_ring.position.y, c.y, 0.05) if tv.art_ring.position != Vector3.ZERO else c.y, c.z)
 	if tv.art_plane:

@@ -10,6 +10,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 varying vec3 v_wp;
 varying vec3 v_wn;
 varying float v_r;
+varying float v_leaf;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	v_r = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
@@ -20,6 +21,7 @@ void vertex() {
 		vec3 d = vec3(w, w * 0.35, w * 0.7) * k * 2.4;
 		VERTEX += (inverse(mat3(MODEL_MATRIX)) * d);
 	}
+	v_leaf = clamp((1.0 - COLOR.a) * 5.0, 0.0, 1.0);
 	v_wp = p;
 	v_wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
@@ -43,4 +45,7 @@ void light() {
 	float core = smoothstep(0.08, 0.72, w) * mix(0.0, 1.0, ATTENUATION);
 	vec3 shade = vec3(0.30, 0.36, 0.52);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(shade, vec3(1.0, 0.97, 0.88), core) + vec3(0.26, 0.21, 0.10) * smoothstep(0.70, 1.0, w) * ATTENUATION);
+	// ورقة أمام الشمس تتوهج: ضوء يعبرها
+	float tr = pow(clamp(dot(VIEW, -LIGHT) * 0.5 + 0.5, 0.0, 1.0), 2.0) * v_leaf;
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * vec3(0.55, 0.62, 0.12) * tr * (0.35 + 0.65 * ATTENUATION);
 }

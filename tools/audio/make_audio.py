@@ -185,6 +185,11 @@ def sfx():
     t = T(.9); fx["rocket"] = filt(ns(t), [150, 2600], "band") * np.clip(t*14, 0, 1) * np.exp(-t*2.8) + .3*w(t, 120 + 500*t)*np.exp(-t*3)
     t = T(.8); fx["shield"] = sum(w(t, f)*a for f, a in ((392, 1), (587, .7), (1046, .4), (1580, .25))) * np.exp(-t*5)
     t = T(.35); fx["card"] = filt(ns(t), [900, 7000], "band") * (t/.35)**2 * .8 
+    t = T(.9); fx["splash"] = filt(ns(t), [350, 5200], "band") * (np.exp(-t*5) + .5*np.exp(-((t-.22)/.07)**2)) * np.clip(t*60, 0, 1) + .4*w(t, 240*np.exp(-t*9))*np.exp(-t*12)
+    t = T(.42); fx["rankup"] = sum(np.where(t > i*.075, w(t, f)*np.exp(-np.maximum(t - i*.075, 0)*11), 0) for i, f in enumerate((784, 1047, 1319)))
+    t = T(.36); fx["rankdown"] = sum(np.where(t > i*.09, w(t, f)*np.exp(-np.maximum(t - i*.09, 0)*11), 0) for i, f in enumerate((587, 440)))
+    t = T(.35); fx["near"] = filt(ns(t), [1200, 8000], "band") * np.exp(-((t-.12)/.06)**2) + .25*w(t, 1500 + 1500*t)*np.exp(-t*12)
+    t = T(3.4); vo = sum(filt(ns(t), [f*.85, f*1.18], "band")*a for f, a in ((620, 1), (1150, .8), (2500, .4))); fx["cheer"] = vo * np.clip(t*3, 0, 1) * np.clip((3.4-t)*1.1, 0, 1) * (1 + .35*np.sin(2*np.pi*5.3*t) * np.sin(2*np.pi*1.7*t)) + .25*sum(np.where((t*7.3 + p) % 1 < .06, ns(t), 0) for p in (0, .31, .63)) * np.clip((3.4-t), 0, 1) * .3
     for k, y in fx.items(): n = min(len(y)//2, 220); y = np.array(y, float); y[-n:] *= np.linspace(1, 0, n); y[:40] *= np.linspace(0, 1, 40); save("s_" + k, y / np.abs(y).max() * .85, 3)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

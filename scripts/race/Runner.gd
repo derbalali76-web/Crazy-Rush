@@ -17,6 +17,7 @@ signal fell
 signal respawned
 signal finished(time: float)
 signal dashed
+signal trick(kind: String)      # start | draft | near | jump: مكافآت السباق
 
 enum State { WAIT, RUN, AIR, SLIDE, STUMBLE, FALLING, FINISHED }
 
@@ -50,12 +51,12 @@ const ABILITIES := {
 	"robo": {"time": 1.0, "cd": 7.0, "mul": 1.12},
 	"bombo": {"time": 0.45, "cd": 7.0, "mul": 1.10},
 	"lulu": {"time": 0.60, "cd": 7.0, "mul": 1.12},     # فخ زلق خلفها
-	"dino": {"time": 0.45, "cd": 8.0, "mul": 1.05},     # دوسة تبطئ القريبين
+	"dino": {"time": 0.60, "cd": 7.5, "mul": 1.14},     # دوسة تبطئ القريبين
 	"bibo": {"time": 1.60, "cd": 6.0, "mul": 1.08},     # قفزة ثانية في الهواء
 	"batboot": {"time": 0.90, "cd": 7.0, "mul": 1.36},  # انزلاق صاروخي لا يُدفع أثناءه
 	"kung": {"time": 1.80, "cd": 8.0, "mul": 1.04},     # يرد الضربة على صاحبها
 	"sosu": {"time": 0.85, "cd": 6.5, "mul": 1.46},     # اندفاع ناري
-	"zain": {"time": 0.95, "cd": 7.5, "mul": 1.26},     # يعبر PHASE_TYPES دون تعثر
+	"zain": {"time": 0.90, "cd": 8.5, "mul": 1.22},     # يعبر PHASE_TYPES دون تعثر
 	"arthur": {"time": 0.60, "cd": 8.5, "mul": 1.05},   # عاصفة تبطئ القريبين
 }
 const ROCKET_V := 15.5
@@ -79,6 +80,15 @@ var k_speed := 1.0
 var k_accel := 1.0
 var k_control := 1.0
 var k_power := 1.0              # قوة الدفع باللكمة وسرعة شحن القدرة
+# مكافآت السباق (متساوية للاعب والمنافسين)
+const COIN_SPEED := 0.0035     # كل عملة ترفع السرعة القصوى، حتى COIN_CAP عملة
+const COIN_CAP := 12
+const DRAFT_TIME := 0.9        # ثوانٍ خلف خصم حتى تكتمل دفعة السحب الهوائي
+var draft := 0.0               # 0..1
+var t_draft_cd := 0.0
+var t_near_cd := 0.0
+var _pit_jump := false
+var _jump_rw_t := -99.0         # آخر مكافأة قفز: لا تتكرر إلا كل 9 ثوانٍ
 var super_punch := false        # اللكمة الجارية خارقة (بومبو)
 
 var state: int = State.WAIT
@@ -194,6 +204,7 @@ func step(dt: float) -> void:
 	_punch_update(dt)
 	_check_pads()
 	_check_coins()
+	_check_near(dt)
 	if state != State.FALLING and state != State.FINISHED:
 		_check_obstacles()
 	if s >= TrackData.FINISH_S and state != State.FINISHED:
@@ -212,6 +223,8 @@ func _tick_timers(dt: float) -> void:
 	t_boost = maxf(t_boost - dt, 0.0)
 	t_slow = maxf(t_slow - dt, 0.0)
 	t_slip = maxf(t_slip - dt, 0.0)
+	t_draft_cd = maxf(t_draft_cd - dt, 0.0)
+	t_near_cd = maxf(t_near_cd - dt, 0.0)
 	if t_dash <= 0.0:
 		air_jumps = 0
 	t_coyote = maxf(t_coyote - dt, 0.0)
@@ -352,8 +365,64 @@ func _steer(dt: float) -> void:
 		lat_v = 0.0
 
 
+## دفعة قصيرة مع إشارة للعرض.
+func reward(kind: String, secs: float) -> void:
+	t_boost = maxf(t_boost, secs)
+	trick.emit(kind)
+
+
+## انطلاقة صاروخية: لمسة في لحظة «انطلق!».
+func rocket_start() -> void:
+	speed = BASE_SPEED * 1.15
+	reward("start", 1.1)
+
+
+## السحب الهوائي: يستدعيه RaceLogic كل خطوة (behind = خلف خصم مباشرة).
+func draft_step(behind: bool, dt: float) -> void:
+	if behind and t_draft_cd <= 0.0 and state != State.STUMBLE and state != State.FALLING:
+		draft = minf(draft + dt / DRAFT_TIME, 1.0)
+		if draft >= 1.0:
+			draft = 0.0
+			t_draft_cd = 3.0
+			reward("draft", 1.0)
+	else:
+		draft = maxf(draft - dt * 2.0, 0.0)
+
+
+## إفلات خطير: مرور ملاصق لعائق دون لمسه، وقفزة كاملة فوق ثغرة.
+func _check_near(dt: float) -> void:
+	if not _grounded and state == State.AIR and not track.solid_at(s, x):
+		var jp := track.pit_at(s, x)
+		if not jp.is_empty() and float(jp.s1) - float(jp.s0) >= 4.0:
+			_pit_jump = true
+	elif _grounded:
+		if _pit_jump and state != State.FALLING and state != State.STUMBLE and time - _jump_rw_t > 9.0:
+			_jump_rw_t = time
+			reward("jump", 0.45)
+		_pit_jump = false
+	if t_near_cd > 0.0 or t_invuln > 0.0 or state == State.STUMBLE or state == State.FALLING:
+		return
+	var step_s := speed * dt
+	for o in track.obstacles:
+		if not o.alive or s < float(o.s) or s - step_s >= float(o.s):
+			continue
+		var gap := 99.0
+		match o.type:
+			"crate":
+				gap = absf(x - float(o.x)) - 0.65 - HALF_X
+			"hammer":
+				var h := hammer_head(o, time)
+				gap = Vector2(h.y - x, h.z - (y + 0.8)).length() - float(o.radius) - 0.5
+			"roller":
+				gap = absf(roller_x(o, time) - x) - float(o.radius) - HALF_X
+		if gap > 0.0 and gap < 0.55:
+			t_near_cd = 1.2
+			reward("near", 0.55)
+			return
+
+
 func _speed_update(dt: float) -> void:
-	var tgt := BASE_SPEED * speed_scale * k_speed
+	var tgt := BASE_SPEED * speed_scale * k_speed * (1.0 + COIN_SPEED * mini(coins_got, COIN_CAP))
 	if t_dash > 0.0:
 		tgt *= float(ability_def().mul)
 	if t_boost > 0.0:
@@ -446,6 +515,7 @@ func _respawn() -> void:
 	vy = 0.0
 	lat_v = 0.0
 	speed = BASE_SPEED * 0.6
+	_pit_jump = false
 	_grounded = true
 	state = State.RUN
 	t_invuln = INVULN_TIME
