@@ -110,6 +110,8 @@ func _idx(s: float) -> Array:
 
 
 func center(s: float) -> Vector3:
+	if s < 0.0:      # خلف خط الانطلاق: امتداد مستقيم (بصري فقط)
+		return pos[0] + fwd[0] * s
 	var a := _idx(s)
 	return pos[a[0]].lerp(pos[a[0] + 1], a[1])
 

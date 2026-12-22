@@ -5,7 +5,7 @@ extends Node3D
 signal exit_to_menu
 signal restart_requested
 
-enum Phase { LOADING, COUNTDOWN, RACING, FINISHED }
+enum Phase { LOADING, COUNTDOWN, RACING, FINISHED, INTRO }
 
 const FOLLOW_DIST := 4.9
 const FOLLOW_HEIGHT := 2.35
@@ -62,6 +62,10 @@ var player_id := "fox"           # شخصية اللاعب في هذا السب�
 static var forced_rivals: Array = []   # للتطوير فقط: منافسون محددون
 var fx: RaceFx
 var ab_fx: AbilityFx
+var loading: LoadingScreen
+var intro: IntroCinema
+var short_intro := false         # عند إعادة السباق: الالتفاف الأخير فقط
+var skip_intro := false          # لأدوات التطوير
 var _slow_t := 0.0               # لقطة بطيئة قصيرة عند اللكمة (بالزمن الحقيقي)
 var rival_ids: Array = []         # شخصيات المنافسين بترتيب خاناتهم
 
@@ -75,7 +79,7 @@ func _ready() -> void:
 	hud.resume_pressed.connect(_on_resume)
 	hud.restart_pressed.connect(func(): restart_requested.emit())
 	hud.home_pressed.connect(func(): exit_to_menu.emit())
-	hud.show_toast(Loc.t("جارٍ تجهيز المسار..."))
+	hud.visible = false
 	_load()
 
 
@@ -93,6 +97,9 @@ func _load() -> void:
 		if i != logic.player:
 			logic.runners[i].set_character(rival_ids[ri])
 			ri += 1
+	loading = LoadingScreen.new()
+	add_child(loading)
+	loading.setup([player_id] + rival_ids, player_id)
 	_connect_runner()
 	logic.racer_hit.connect(_on_racer_hit)
 	logic.ability_used.connect(_on_ability_used)
@@ -105,7 +112,9 @@ func _load() -> void:
 	view = TrackView.new()
 	add_child(view)
 	var prof := Settings.profile()
-	await view.build(data, float(prof.density), func(_p: float): await get_tree().process_frame)
+	await view.build(data, float(prof.density), func(p: float):
+		loading.set_progress(p * 0.9)
+		await get_tree().process_frame)
 	_build_player()
 	_build_rivals()
 	_build_fx()
@@ -114,10 +123,34 @@ func _load() -> void:
 	hud.set_coins(0)
 	_reset_camera()
 	view.update_visibility(runner.s, float(prof.view))
-	phase = Phase.COUNTDOWN
 	_countdown_t = 0.0
 	_count_stage = 4
+	if skip_intro:
+		loading.queue_free()
+		_begin_countdown()
+		return
+	# إطارات إحماء خلف شاشة التحميل: تُجمَّع الشيدرات ولا يتقطع أول مشهد
+	intro = IntroCinema.new()
+	add_child(intro)
+	intro.visible = false
+	intro.setup(self, short_intro)
+	_sync_foxy(0.0)
+	for i in range(8):
+		await get_tree().process_frame
+	loading.finish()
+	intro.visible = true
+	phase = Phase.INTRO
+
+
+func _begin_countdown() -> void:
+	phase = Phase.COUNTDOWN
+	hud.visible = true
 	Perf_reset()
+
+
+## شخصية المتسابق في الخانة i.
+func char_of(i: int) -> String:
+	return logic.runners[i].ability
 
 
 func Perf_reset() -> void:
@@ -525,6 +558,18 @@ func _process(delta: float) -> void:
 		Engine.time_scale = 1.0 if _slow_t <= 0.0 else (0.12 if _slow_t > 0.16 else 0.45)
 	delta = minf(delta, 0.05)
 	_track_perf(delta)
+	if phase == Phase.INTRO:
+		_sync_foxy(delta)
+		intro.step(delta)
+		_update_fx(delta)
+		view.update_visibility(runner.s, float(Settings.profile().view))
+		sun.global_position = foxy.global_position + Vector3(0, 30, 0)
+		if intro.done:
+			intro.queue_free()
+			intro = null
+			_begin_countdown()
+			_sync_foxy(0.0)
+		return
 	match phase:
 		Phase.COUNTDOWN:
 			_update_countdown(delta)
@@ -709,8 +754,8 @@ func _sync_foxy(delta: float) -> void:
 			var d := f.global_position.distance_to(cam.global_position)
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
 			# ومن هو خلف اللاعب وقريب من الكاميرا (يملأ الشاشة) يُخفى أيضًا
-			f.visible = d > 3.7 and not (rr.s < runner.s - 0.8 and d < 5.4)
-			rv.label.visible = d > 7.0 and d < 38.0
+			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or d > 3.7 and not (rr.s < runner.s - 0.8 and d < 5.4)
+			rv.label.visible = phase != Phase.INTRO and d > 7.0 and d < 38.0
 
 
 func _pose_foxy(f: Foxy, r: Runner) -> void:
@@ -724,7 +769,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	f.set_flash(r.is_invulnerable() and r.state != Runner.State.FALLING and f._hit_t < 0.0)   # لا وميض أثناء الطيران من اللكمة
 	match r.state:
 		Runner.State.WAIT:
-			f.anim = Foxy.Anim.IDLE
+			f.anim = Foxy.Anim.CHEER if intro != null and f == _foxy_of(intro.focus) and intro.focus >= 0 else Foxy.Anim.IDLE
 		Runner.State.RUN:
 			f.anim = Foxy.Anim.DASH if r.t_dash > 0.0 and r.ability != "bombo" else Foxy.Anim.RUN
 		Runner.State.AIR:
@@ -846,7 +891,7 @@ func _update_fx(delta: float) -> void:
 		var rv: Dictionary = rivals[i]
 		_place_blob(_rival_blobs[i], logic.runners[rv.idx], no_real_shadows and rv.foxy.visible)
 	_dust.global_position = foxy.global_position + Vector3(0, 0.1, 0)
-	_dust.emitting = runner.state == Runner.State.RUN or runner.state == Runner.State.SLIDE
+	_dust.emitting = phase != Phase.INTRO and runner.state == Runner.State.RUN or runner.state == Runner.State.SLIDE
 	_dust.amount = 26 if runner.state == Runner.State.SLIDE else 14
 	for d in _debris:
 		if d.t <= 0.0:

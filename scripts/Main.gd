@@ -17,12 +17,12 @@ func _clear() -> void:
 func _show_menu() -> void:
 	_clear()
 	var m := Menu.new()
-	m.play_pressed.connect(_start_race)
+	m.play_pressed.connect(func(): _start_race())
 	add_child(m)
 	current = m
 
 
-func _start_race() -> void:
+func _start_race(again := false) -> void:
 	_clear()
 	await get_tree().process_frame
 	# الحلبة التجريبية (بريميوم) اختيارية من الإعدادات؛ الافتراضي هو الحلبة المستقرة بلا تغيير.
@@ -33,7 +33,8 @@ func _start_race() -> void:
 	Toon.use_normal_maps = Settings.quality == Settings.Quality.HIGH
 	TrackData.layout = 3 if Settings.waterfall_track else (2 if Settings.branch_track else (1 if Settings.premium_track else 0))
 	var r := Race.new()
+	r.short_intro = again
 	r.exit_to_menu.connect(_show_menu)
-	r.restart_requested.connect(_start_race)
+	r.restart_requested.connect(func(): _start_race(true))
 	add_child(r)
 	current = r

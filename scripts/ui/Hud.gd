@@ -381,7 +381,7 @@ func _show_fx(key: String, height: float, hold: float) -> void:
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.size = tex.get_size() * sc
-	t.position = (vp - t.size) * 0.5 + Vector2(0, -vp.y * 0.05)
+	t.position = (vp - t.size) * 0.5 + Vector2(0, -vp.y * (0.17 if key != "خط النهاية!" else 0.05))
 	t.pivot_offset = t.size * 0.5
 	t.scale = Vector2.ONE * 1.4
 	root.add_child(t)
@@ -396,7 +396,7 @@ func _show_fx(key: String, height: float, hold: float) -> void:
 
 func show_countdown(text: String, color := Color("ffd23a")) -> void:
 	if FX.has(text):
-		_show_fx(text, get_viewport().get_visible_rect().size.y * 0.6, 0.55)
+		_show_fx(text, get_viewport().get_visible_rect().size.y * 0.36, 0.55)
 		return
 	countdown.text = text
 	countdown.add_theme_color_override("font_color", color)

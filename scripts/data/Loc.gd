@@ -248,6 +248,7 @@ const T := {
 	"أُصبتَ بضربة!": ["You got hit!", "Tu es touché !", "¡Te golpearon!", "你被击中了!"],
 	"تسارع!": ["Boost!", "Turbo !", "¡Impulso!", "加速!"],
 	"سقطت!": ["You fell!", "Tu es tombé !", "¡Te caíste!", "你掉下去了!"],
+	"المس الشاشة للتخطي": ["Tap to skip", "Touchez pour passer", "Toca para saltar", "点击跳过"],
 	"بوم!": ["BAM!", "BAM !", "¡PUM!", "砰!"],
 	"أُبطئت!": ["Slowed!", "Ralenti !", "¡Ralentizado!", "被减速!"],
 	"أرض زلقة!": ["Slippery!", "Ça glisse !", "¡Resbaladizo!", "地面湿滑!"],

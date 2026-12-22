@@ -46,6 +46,7 @@ func _ready() -> void:
 			ts._select(int(args.get("sel", "0")))
 		"fx":
 			var fr := Race.new()
+			fr.skip_intro = true
 			add_child(fr)
 			while fr.phase == Race.Phase.LOADING:
 				await get_tree().process_frame
@@ -85,6 +86,24 @@ func _ready() -> void:
 				cs._set_focus(int(args.get("sel", "0")))
 		"race":
 			await _scene_race()
+		"intro":     # شاشة التحميل + المقدمة + العدّ
+			var ir := Race.new()
+			ir.short_intro = args.get("short", "0") == "1"
+			add_child(ir)
+			if args.get("tap", "0") == "1":
+				while ir.phase != Race.Phase.INTRO:
+					await get_tree().process_frame
+				for w in range(20):
+					await get_tree().process_frame
+				var te := InputEventScreenTouch.new()
+				te.pressed = true
+				te.position = Vector2(400, 300)
+				Input.parse_input_event(te)
+				var nf := 0
+				while ir.phase == Race.Phase.INTRO:
+					nf += 1
+					await get_tree().process_frame
+				print("SKIP frames=", nf, " phase=", ir.phase, " hud=", ir.hud.visible, " cam=", ir.cam.global_position.distance_to(ir._cam_pos))
 		"touch":
 			await _touch_test()
 		"measure":
@@ -101,6 +120,7 @@ func _ready() -> void:
 				sp._adv.visible = true
 		"result":
 			var rr := Race.new()
+			rr.skip_intro = true
 			add_child(rr)
 			while rr.phase == Race.Phase.LOADING:
 				await get_tree().process_frame
@@ -112,6 +132,7 @@ func _ready() -> void:
 			rr.hud.show_result({"rank": int(args.get("rank", "1")), "total": nn, "time": 88.4, "coins": 23, "coins_total": 60, "best": 79.9, "new_best": true, "standings": rows, "avg_fps": 28.0, "p95_ms": 41.0, "quality": "عالية"})
 		"pause":
 			var pr := Race.new()
+			pr.skip_intro = true
 			add_child(pr)
 			while pr.phase == Race.Phase.LOADING:
 				await get_tree().process_frame
@@ -211,6 +232,7 @@ func _scene_fox() -> void:
 ## يشغّل السباق فعليًا: يبدأ مباشرة ويقفز الزمن إلى موضع s المطلوب بمحاكاة حقيقية.
 func _scene_race() -> void:
 	var r := Race.new()
+	r.skip_intro = true
 	add_child(r)
 	while r.phase == Race.Phase.LOADING:
 		await get_tree().process_frame
@@ -306,6 +328,7 @@ func _scene_race() -> void:
 
 func _touch_test() -> void:
 	var r := Race.new()
+	r.skip_intro = true
 	add_child(r)
 	while r.phase == Race.Phase.LOADING:
 		await get_tree().process_frame
@@ -361,6 +384,7 @@ func _touch_test() -> void:
 func _measure() -> void:
 	Settings.quality = int(args.get("q", "1"))
 	var r := Race.new()
+	r.skip_intro = true
 	add_child(r)
 	while r.phase == Race.Phase.LOADING:
 		await get_tree().process_frame

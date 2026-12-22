@@ -100,6 +100,12 @@ func _build_chunk(ci: int, node: Node3D) -> void:
 	var s1 := minf(s0 + CHUNK, TrackData.LENGTH + 20.0)
 	if art:
 		WaterfallArt.build_chunk(self, node, s0, s1, ci)
+		if ci == 0:
+			# الطريق والغابة خلف خط الانطلاق (عقدة مستقلة: تُستبعد من الرسم فور الانطلاق)
+			var pre := Node3D.new()
+			pre.name = "Behind"
+			node.add_child(pre)
+			WaterfallArt.build_chunk(self, pre, -56.0, 0.0, -1)
 		WaterfallArt.relief(self, node, s0, s1)
 		_build_obstacles(s0, s1, node)
 		return

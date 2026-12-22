@@ -825,8 +825,18 @@ static func _props(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -
 					buckets["boulder1"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 1.0)), _p(data, sp2, sd * rng.randf_range(8.4, 10.0), -0.1)))
 				buckets["bush"].append(Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 0.9)), _p(data, sp2 + 2.5, sd * rng.randf_range(7.8, 9.0), -0.05)))
 			sr += 9.0
-	if NatureKit.enabled and s0 < SLICE_END:
+	if NatureKit.enabled and s0 < SLICE_END:   # يشمل ما خلف الانطلاق
 		_slice_forest(data, buckets, s0, minf(s1, SLICE_END), rng)
+	# لا شجيرة داخل فطر أو خيمة أو جذع أو فانوس (كانت تقطع اللوحات)
+	for bk in ["bush", "boulder1", "boulder2", "flower_pink", "flower_white", "grass_tall"]:
+		var big: bool = bk in ["bush", "boulder1", "boulder2"]
+		buckets[bk] = buckets[bk].filter(func(xf: Transform3D) -> bool:
+			for ok in ["mushroom1", "mushroom2", "tent", "log", "lamp"]:
+				var rad: float = {"tent": 4.2, "log": 4.0, "lamp": 1.5}.get(ok, 2.7) * (1.0 if big else 0.6)
+				for ox in buckets[ok]:
+					if xf.origin.distance_squared_to((ox as Transform3D).origin) < rad * rad:
+						return false
+			return true)
 	# ظلال ناعمة تحت الأشجار والصخور والشجيرات
 	var shadows: Array = []
 	var shadow_w := {"oak": 0.62, "pink_tree": 0.62, "pine": 0.5, "boulder1": 0.75, "boulder2": 0.75, "boulder3": 0.75, "rock": 0.75, "bush": 0.8, "crystal1": 0.8, "crystal2": 0.8, "mushroom1": 0.75, "mushroom2": 0.75, "plant": 0.7, "fern": 0.7, "tent": 0.7, "lamp": 0.3}
