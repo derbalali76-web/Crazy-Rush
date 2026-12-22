@@ -91,6 +91,8 @@ def tree(seed, H=13., rt=.95, lean=.8, clumps=9, spread=4.6, leaf=.95, per=58):
         t = ph + k * 2.4; q = 0 if k == 0 else spread * (.55 + .45 * (k % 3) / 2); z = H - 2.2 if k == 0 else top + R.uniform(-.6, 2.4) + (1.4 if k % 3 == 0 else 0); c = np.array([E[0] + q * math.cos(t), E[1] + q * math.sin(t), z]); r = R.uniform(2.1, 2.9) * (1.15 if k == 0 else 1) * spread / 4.6; C.append((c, r))
         if 0 < k < 7: s = np.array(P[4 if k % 2 else 5]); tube(m, [s, mix(s, c, .5) + [0, 0, .3], c], [rt * .38, rt * .26, rt * .12], 5, cap=False)
     for i, (c, r) in enumerate(C): blob(m, c, r * .93, 2, (1.12, 1.12, .78), .13, 1.5, (LEAF_D * .55, LEAF_D * .9, LEAF * .85), .75, seed + i); leaves(m, c, r, int(per * 1.35), leaf * 1.12, (1.12, 1.12, .80), a=.72, seed=i)
+    for c, r in C[1:6]: hang(m, c + [R.uniform(-.5, .5) * r, R.uniform(-.5, .5) * r, -r * .55], R.uniform(1.4, 3.0))
+    for i in (1, 3): p, q = C[i][0] - [0, 0, C[i][1] * .6], C[i + 1][0] - [0, 0, C[i + 1][1] * .6]; tube(m, [p, mix(p, q, .25) - [0, 0, 1.3], mix(p, q, .5) - [0, 0, 1.8], mix(p, q, .75) - [0, 0, 1.3], q], [.045] * 5, 4, (MOSS_D,) * 3, .7, cap=False)
     return m
 def pine(seed, H=11., tiers=6, rb=2.9):
     global R; R = np.random.default_rng(seed); m = M(); tube(m, [[0, 0, -.3], [0, 0, H * .4], [0, 0, H * .8]], [.42, .30, .12], 7)
@@ -126,6 +128,12 @@ def grass(seed, n=16, h=.55, flowers=()):
     for i in range(n):
         p = np.r_[R.normal(0, .26, 2), -.03]; t = R.uniform(0, 6.28); d = np.array([math.cos(t), math.sin(t), 0]); w = d[[1, 0, 2]] * [1, -1, 1] * .055; H = h * R.uniform(.6, 1.2); b = d * H * .45; c = mix(MOSS_D, MOSS, R.uniform(0, 1)); m.add([p - w, p + w, p + w * .7 + b * .35 + [0, 0, H * .6], p - w * .7 + b * .35 + [0, 0, H * .6], p + b + [0, 0, H]], [[0, 1, 2, 3], [3, 2, 4]], np.array([c * .6, c * .6, c, c, MOSS_L]), .7)
     for i, col in enumerate(flowers): p = np.r_[R.normal(0, .34, 2), R.uniform(.28, .55)]; m.add([p * [1, 1, 0] - [.012, 0, 0], p * [1, 1, 0] + [.012, 0, 0], p], [[0, 1, 2]], MOSS_D, .8); bloom(m, p, R.uniform(.11, .16), col, .7)
+    return m
+def patch(seed, cols, n=9):
+    """بقعة زهور كبيرة بأوراق عريضة"""
+    global R; R = np.random.default_rng(seed); m = M()
+    for k, (x, y, q) in enumerate(((0, 0, .62), (.75, .25, .45), (-.6, -.3, .48))): c = np.array([x, y, q * .35]); blob(m, c, q * .8, 1, (1.1, 1.1, .75), .1, 1.5, (LEAF_D * .5, LEAF_D * .9, LEAF), .85, seed + k); leaves(m, c, q, 16, .36, (1.1, 1.1, .8), a=.8, zlo=-.2, seed=seed + k)
+    for i in range(n + 4): t = R.uniform(0, 6.28); u = R.uniform(.1, .95); q = (((0, 0, .62), (.75, .25, .45), (-.6, -.3, .48))[i % 3]); bloom(m, [q[0] + math.cos(t) * u * q[2] * 1.15, q[1] + math.sin(t) * u * q[2] * 1.15, q[2] * (.35 + 1.02 * math.sqrt(1 - u * u * .8))], R.uniform(.17, .25), cols[i % len(cols)], .8)
     return m
 def shroom(seed, big=1.6, k=3):
     global R; R = np.random.default_rng(seed); m = M(); red, wh, cr = hx("d8341f"), hx("fff3df"), hx("f0dcb8")
@@ -344,6 +352,7 @@ def export(n, m, angle=38, aod=2.6, aok=.62, smooth=True):
 F_ = [hx("b05be0"), hx("ffffff"), hx("ffd53a"), hx("ff7fb5"), hx("6aa8ff")]
 KIT = {"tree_a": lambda: (tree(1), 70), "tree_b": lambda: (tree(2, 15, 1.15, 1.2, 10, 5.4, 1.05, 56), 70), "tree_c": lambda: (tree(3, 8.5, .55, .5, 6, 2.9, .72, 46), 70), "pine_a": lambda: (pine(1), 50), "pine_b": lambda: (pine(2, 14, 7, 3.4), 50),
        "bush_a": lambda: (bush(1), 70), "bush_b": lambda: (bush(2, 1.15, F_[3]), 70), "bush_c": lambda: (bush(4, .9, F_[1]), 70), "fern_a": lambda: (fern(1), 80), "fern_b": lambda: (fern(2, 1.35, 11), 80), "grass_a": lambda: (grass(1), 80), "grass_b": lambda: (grass(2, 11, .5, F_[:2] * 3), 80), "grass_c": lambda: (grass(3, 11, .5, [F_[2], F_[3], F_[4]] * 2), 80),
+       "flowers_a": lambda: (patch(31, [F_[0], F_[3], F_[0]]), 80), "flowers_b": lambda: (patch(32, [F_[1], F_[2], F_[1]]), 80), "flowers_c": lambda: (patch(33, [F_[3], F_[4], F_[1]]), 80),
        "shroom_a": lambda: (shroom(1), 50), "shroom_b": lambda: (shroom(2, 2.7, 4), 50), "rock_a": lambda: (boulder(1), 34), "rock_b": lambda: (boulder(2, (3.4, 2.8, 2.6)), 34), "rock_c": lambda: (boulder(3, (1.5, 1.3, 1.0), .7, 3), 34), "rock_d": lambda: (boulder(6, (2.6, 2.4, 3.8), .5, 3), 34),
        "cliff_a": lambda: (cliff(1), 34), "cliff_b": lambda: (cliff(2, 8, 12.5, 4.8, 4), 34), "cliff_c": lambda: (cliff(3, 8, 6.0, 4.4, 3), 34), "cliff_d": lambda: (cliff_ivy(11, 8, 9.2, 4.6, 3), 34), "cliff_e": lambda: (cliff_ivy(12, 8, 11.0, 4.4, 4), 34), "wall_b": lambda: (cliff(17, 8, 5.4, 3.4, 5, False), 34), "rock_e": lambda: (boulder(21, (3.0, 2.0, 1.4), .8, 4), 34), "rock_f": lambda: (boulder(23, (2.0, 2.2, 2.9), .6, 2), 34),
        "tree_d": lambda: (tree(8, 14, 1.05, 2.0, 9, 5.0, 1.0, 58), 70), "balloon_a": lambda: (balloon(hx("e8402f"), hx("ffd23a")), 60), "balloon_b": lambda: (balloon(hx("2f8fe8"), hx("ffffff")), 60),

@@ -204,6 +204,11 @@ func _setup_environment() -> void:
 	elif TrackData.layout == 4:
 		_apply_waterfall_look(pm, prof)
 		_apply_valley_look(pm)
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = load("res://assets/valley/sky.webp")
+		sky.sky_material = pano
+		sky.process_mode = Sky.PROCESS_MODE_QUALITY
+		sky.radiance_size = Sky.RADIANCE_SIZE_32
 	_sky_node = WorldEnvironment.new()
 	_sky_node.environment = env
 	add_child(_sky_node)
@@ -224,8 +229,8 @@ func _setup_environment() -> void:
 	sun.shadow_normal_bias = 1.2
 	if TrackData.layout == 4:
 		sun.rotation_degrees = Vector3(-50, 38, 0)
-		sun.light_color = Color("ffefcf")
-		sun.light_energy = 0.95
+		sun.light_color = Color("ffe9c0")
+		sun.light_energy = 1.02
 	if Toon.premium_enabled:
 		sun.rotation_degrees = Vector3(-38, 28, 0)
 		sun.light_color = Color("ffe6c4")
@@ -275,13 +280,17 @@ func _apply_valley_look(pm: ProceduralSkyMaterial) -> void:
 	pm.sky_horizon_color = Color("bfe6ff")
 	pm.ground_horizon_color = Color("bfe6ff")
 	pm.sky_curve = 0.16
-	env.ambient_light_color = Color("b9cdf2")
-	env.ambient_light_energy = 0.52
-	env.fog_light_color = Color("bfe2f7")
-	env.fog_density = 0.0034
+	env.ambient_light_color = Color("a9c2f2")
+	env.ambient_light_energy = 0.50
+	env.fog_light_color = Color("a9d8f2")
+	env.fog_mode = Environment.FOG_MODE_DEPTH      # القريب صافٍ والبعيد يذوب في زرقة، كما في المرجع
+	env.fog_depth_begin = 26.0
+	env.fog_depth_end = 240.0
+	env.fog_depth_curve = 0.85
+	env.fog_density = 0.86
 	env.fog_sky_affect = 0.0
 	env.adjustment_contrast = 1.05
-	env.adjustment_saturation = 1.06
+	env.adjustment_saturation = 1.07
 	_quality_look()
 	if not Settings.quality_changed.is_connected(_quality_look):
 		Settings.quality_changed.connect(_quality_look)
@@ -745,6 +754,13 @@ func _on_trick(kind: String) -> void:
 			hud.show_trick(Loc.t("إفلات خطير!"), Color("ffe45a"))
 			Snd.sfx("near", -3.0)
 			_buzz(20)
+		"trait":
+			hud.show_trick(Characters.trait_of(player_id)[0], Color("ffb0f0"))
+			Snd.sfx("boost", -8.0, 1.2)
+		"shield":
+			hud.show_trick(Characters.trait_of(player_id)[0], Color("a8f0ff"))
+			Snd.sfx("shield", -2.0)
+			_buzz(30)
 		"jump":
 			hud.show_trick(Loc.t("قفزة رائعة!"), Color("9dff7a"))
 			Snd.sfx("near", -8.0, 1.25)

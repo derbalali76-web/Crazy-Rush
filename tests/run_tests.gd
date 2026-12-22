@@ -718,16 +718,32 @@ func _ability_pair(pid: String, ds: float, dx := 0.0) -> RaceLogic:
 
 
 func _test_new_abilities() -> void:
+	# أشرطة السرعة صادقة: من شريطه أطول أسرع فعلًا
 	var sp := {}
-	for pid in ["fox", "dino", "batboot"]:
+	for pid in Characters.LIST:
 		var rs := Runner.new(TrackData.new())
 		rs.set_character(pid)
-		rs.track.obstacles.clear()
-		rs.start_race()
-		for i in range(240):
-			rs.step(1.0 / 120.0)
-		sp[pid] = rs.speed
-	check(sp["dino"] < sp["fox"] and sp["fox"] < sp["batboot"], "speed stat changes real speed: %s" % sp)
+		sp[pid] = rs.k_speed
+	var honest := true
+	for a in sp:
+		for b in sp:
+			if int(Characters.stats(a)[0]) > int(Characters.stats(b)[0]) and sp[a] <= sp[b]:
+				honest = false
+	check(honest, "speed bars match real speed: %s" % sp)
+	# الميزات الدائمة
+	var ar := Runner.new(TrackData.new())
+	ar.set_character("arthur")
+	ar.start_race()
+	check(not ar.take_hit() and ar.state != Runner.State.STUMBLE, "arthur shield blocks first hit")
+	ar.t_invuln = 0.0
+	check(ar.take_hit() and ar.state == Runner.State.STUMBLE, "arthur shield is spent after one hit")
+	var bm := Runner.new(TrackData.new())
+	bm.set_character("bombo")
+	bm.start_race()
+	bm.take_hit()
+	check(bm.t_stumble < Runner.STUMBLE_TIME * 0.6, "bombo recovers faster")
+	for pid in Characters.LIST:
+		check(Characters.TRAIT.has(pid), "trait for %s" % pid)
 	for pid in ["dino", "arthur"]:
 		var lg := _ability_pair(pid, 5.0)
 		lg.runners[0].input.special = true

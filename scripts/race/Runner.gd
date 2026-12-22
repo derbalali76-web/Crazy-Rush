@@ -48,17 +48,22 @@ const BOOST_TIME := 1.8
 const ABILITIES := {
 	"fox": {"time": 1.0, "cd": 7.0, "mul": 1.38},
 	"ziko": {"time": 0.65, "cd": 5.0, "mul": 1.55},
-	"robo": {"time": 1.0, "cd": 7.0, "mul": 1.12},
-	"bombo": {"time": 0.45, "cd": 7.0, "mul": 1.10},
-	"lulu": {"time": 0.60, "cd": 7.0, "mul": 1.12},     # فخ زلق خلفها
+	"robo": {"time": 1.0, "cd": 7.0, "mul": 1.18},
+	"bombo": {"time": 0.60, "cd": 7.0, "mul": 1.22},
+	"lulu": {"time": 0.70, "cd": 6.5, "mul": 1.22},     # فخ زلق خلفها
 	"dino": {"time": 0.60, "cd": 7.5, "mul": 1.14},     # دوسة تبطئ القريبين
 	"bibo": {"time": 1.60, "cd": 6.0, "mul": 1.08},     # قفزة ثانية في الهواء
-	"batboot": {"time": 0.90, "cd": 7.0, "mul": 1.36},  # انزلاق صاروخي لا يُدفع أثناءه
+	"batboot": {"time": 0.90, "cd": 7.0, "mul": 1.30},  # انزلاق صاروخي لا يُدفع أثناءه
 	"kung": {"time": 1.80, "cd": 8.0, "mul": 1.04},     # يرد الضربة على صاحبها
-	"sosu": {"time": 0.85, "cd": 6.5, "mul": 1.46},     # اندفاع ناري
+	"sosu": {"time": 0.85, "cd": 6.5, "mul": 1.38},     # اندفاع ناري
 	"zain": {"time": 0.90, "cd": 8.5, "mul": 1.22},     # يعبر PHASE_TYPES دون تعثر
 	"arthur": {"time": 0.60, "cd": 8.5, "mul": 1.05},   # عاصفة تبطئ القريبين
 }
+## موازنة دقيقة للسرعة، مضبوطة بالمحاكاة (tools/balance.gd) حتى تتساوى متوسطات أزمنة الجميع.
+static var trim := {}
+const TRIM := {"fox": 0.9990, "bombo": 1.0050, "ziko": 0.9990, "robo": 1.0170, "lulu": 1.0068, "dino": 0.9979, "bibo": 1.0079, "batboot": 0.9947, "kung": 0.9959, "sosu": 0.9889, "zain": 1.0050, "arthur": 1.0019}
+const SHIELD_CD := 13.0        # تجدد درع آرثر
+const FOCUS_T := 9.0           # ثوانٍ حتى يكتمل تركيز كونغ
 const ROCKET_V := 15.5
 const PHASE_TYPES := ["log", "vine", "crate"]   # ما يعبره زين؛ المطارق والأسطوانات تصيبه
 const SLOW_MUL := 0.62
@@ -89,6 +94,8 @@ var t_draft_cd := 0.0
 var t_near_cd := 0.0
 var _pit_jump := false
 var _jump_rw_t := -99.0         # آخر مكافأة قفز: لا تتكرر إلا كل 9 ثوانٍ
+var t_shield := 0.0             # درع آرثر: جاهز عند 0
+var focus := 0.0                # تركيز كونغ 0..1
 var super_punch := false        # اللكمة الجارية خارقة (بومبو)
 
 var state: int = State.WAIT
@@ -141,7 +148,7 @@ func _init(p_track: TrackData) -> void:
 func set_character(id: String) -> void:
 	ability = id if ABILITIES.has(id) else "fox"
 	var st := Characters.stats(ability)      # [السرعة، التسارع، التحكم، الطاقة] من 6
-	k_speed = 1.0 + (float(st[0]) - 5.0) * 0.010
+	k_speed = (1.0 + (float(st[0]) - 5.0) * 0.010) * float(trim.get(ability, TRIM.get(ability, 1.0)))
 	k_accel = 1.0 + (float(st[1]) - 5.0) * 0.18
 	k_control = 1.0 + (float(st[2]) - 5.0) * 0.10
 	k_power = 1.0 + (float(st[3]) - 5.0) * 0.10
@@ -225,6 +232,12 @@ func _tick_timers(dt: float) -> void:
 	t_slip = maxf(t_slip - dt, 0.0)
 	t_draft_cd = maxf(t_draft_cd - dt, 0.0)
 	t_near_cd = maxf(t_near_cd - dt, 0.0)
+	t_shield = maxf(t_shield - dt, 0.0)
+	if ability == "kung" and state != State.STUMBLE and state != State.FALLING:
+		var was := focus
+		focus = minf(focus + dt / FOCUS_T, 1.0)
+		if was < 1.0 and focus >= 1.0:
+			trick.emit("trait")
 	if t_dash <= 0.0:
 		air_jumps = 0
 	t_coyote = maxf(t_coyote - dt, 0.0)
@@ -238,6 +251,7 @@ func _tick_timers(dt: float) -> void:
 		t_stumble -= dt
 		if t_stumble <= 0.0:
 			state = State.RUN if _grounded else State.AIR
+			_rise()
 
 
 func _handle_actions() -> void:
@@ -380,11 +394,11 @@ func rocket_start() -> void:
 ## السحب الهوائي: يستدعيه RaceLogic كل خطوة (behind = خلف خصم مباشرة).
 func draft_step(behind: bool, dt: float) -> void:
 	if behind and t_draft_cd <= 0.0 and state != State.STUMBLE and state != State.FALLING:
-		draft = minf(draft + dt / DRAFT_TIME, 1.0)
+		draft = minf(draft + dt / (DRAFT_TIME * (0.6 if ability == "lulu" else 1.0)), 1.0)
 		if draft >= 1.0:
 			draft = 0.0
 			t_draft_cd = 3.0
-			reward("draft", 1.0)
+			reward("draft", 1.4 if ability == "lulu" else 1.0)
 	else:
 		draft = maxf(draft - dt * 2.0, 0.0)
 
@@ -396,9 +410,9 @@ func _check_near(dt: float) -> void:
 		if not jp.is_empty() and float(jp.s1) - float(jp.s0) >= 4.0:
 			_pit_jump = true
 	elif _grounded:
-		if _pit_jump and state != State.FALLING and state != State.STUMBLE and time - _jump_rw_t > 9.0:
+		if _pit_jump and state != State.FALLING and state != State.STUMBLE and time - _jump_rw_t > (1.0 if ability == "bibo" else 9.0):
 			_jump_rw_t = time
-			reward("jump", 0.45)
+			reward("jump", 0.80 if ability == "bibo" else 0.45)
 		_pit_jump = false
 	if t_near_cd > 0.0 or t_invuln > 0.0 or state == State.STUMBLE or state == State.FALLING:
 		return
@@ -415,9 +429,9 @@ func _check_near(dt: float) -> void:
 				gap = Vector2(h.y - x, h.z - (y + 0.8)).length() - float(o.radius) - 0.5
 			"roller":
 				gap = absf(roller_x(o, time) - x) - float(o.radius) - HALF_X
-		if gap > 0.0 and gap < 0.55:
+		if gap > 0.0 and gap < (0.80 if ability == "ziko" else 0.55):
 			t_near_cd = 1.2
-			reward("near", 0.55)
+			reward("near", 1.0 if ability == "ziko" else 0.55)
 			return
 
 
@@ -427,6 +441,10 @@ func _speed_update(dt: float) -> void:
 		tgt *= float(ability_def().mul)
 	if t_boost > 0.0:
 		tgt *= 1.30
+	if ability == "kung":
+		tgt *= 1.0 + 0.05 * focus
+	elif ability == "batboot" and track.is_wet(s):
+		tgt *= 1.10
 	if t_slow > 0.0:
 		tgt *= SLOW_MUL
 	if t_slip > 0.0:
@@ -483,7 +501,8 @@ func _physics_vertical(dt: float) -> void:
 		elif y < track.abyss_y(s, x):   # حتى لو صار تحت ألواح صلبة: كان يعلق أسفل الجسر دون أن يُحسب سقوطًا
 			if state != State.FALLING and state != State.FINISHED:
 				state = State.FALLING
-				t_fall = FALL_RESPAWN
+				t_fall = FALL_RESPAWN * (0.6 if ability == "batboot" else 1.0)
+				focus = 0.0
 				falls += 1
 				_find_respawn()
 				fell.emit()
@@ -519,6 +538,7 @@ func _respawn() -> void:
 	_grounded = true
 	state = State.RUN
 	t_invuln = INVULN_TIME
+	_rise()
 	respawned.emit()
 
 
@@ -557,7 +577,7 @@ func _check_pads() -> void:
 	for p in track.pads:
 		var near: bool = absf(p.s - s) < 1.6 and absf(p.x - x) < 1.8
 		if near and not p.get("hit_now", false):
-			t_boost = BOOST_TIME
+			t_boost = BOOST_TIME * (1.45 if ability == "robo" else 1.0)
 			p["hit_now"] = true
 			boosted.emit()
 		elif not near and absf(p.s - s) > 3.0:
@@ -573,12 +593,14 @@ func _check_coins() -> void:
 		var c: Vector3 = track.coins[i]
 		if absf(c.x - s) > 0.9:
 			continue
-		if absf(c.y - x) > 1.0:
+		if absf(c.y - x) > (2.4 if ability == "fox" else 1.0):
 			continue
 		if c.z + 0.3 < py0 or c.z - 0.3 > py1:
 			continue
 		coin_alive[i] = 0
 		coins_got += 1
+		if ability == "zain":
+			t_dash_cd = maxf(t_dash_cd - 0.30, 0.0)
 		coin_collected.emit(i)
 
 
@@ -639,6 +661,10 @@ func _check_obstacles() -> void:
 			o.alive = false
 			crates_broken += 1
 			punch_hit.emit(o)
+			if ability == "dino":
+				speed *= 0.92
+				trick.emit("trait")
+				continue
 		_stumble(o.type)
 		return
 
@@ -646,6 +672,9 @@ func _check_obstacles() -> void:
 ## إصابة من منافس: تعثّر قصير ثم حماية مؤقتة (لا تُصاب مرتين متتاليتين).
 func take_hit() -> bool:
 	if t_invuln > 0.0 or state == State.FALLING or state == State.FINISHED or state == State.WAIT or shove_proof():
+		return false
+	if ability == "arthur" and t_shield <= 0.0:
+		_stumble("hit")
 		return false
 	times_hit += 1
 	_stumble("hit")
@@ -665,9 +694,22 @@ func mark_rival_hit() -> void:
 	t_punch_cd = RIVAL_COOLDOWN
 
 
+## سوسو: دفعة نارية بعد النهوض
+func _rise() -> void:
+	if ability == "sosu":
+		t_boost = maxf(t_boost, 1.1)
+		trick.emit("trait")
+
+
 func _stumble(kind: String) -> void:
+	if ability == "arthur" and t_shield <= 0.0:
+		t_shield = SHIELD_CD
+		t_invuln = 0.9
+		trick.emit("shield")
+		return
+	focus = 0.0
 	state = State.STUMBLE
-	t_stumble = STUMBLE_TIME
+	t_stumble = STUMBLE_TIME * (0.5 if ability == "bombo" else 1.0)
 	t_invuln = INVULN_TIME
 	t_slide = 0.0
 	stumbles += 1

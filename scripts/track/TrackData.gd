@@ -161,6 +161,11 @@ func deck_h(s: float, x: float) -> float:
 
 
 ## مستوى السقوط (الهاوية) تحت العمود: يُعدّ اللاعب ساقطًا إن نزل عنه فوق فراغ.
+## سطح مائي يُركض عليه (المنحدر المائي وحوض المنصات في وادي الشلالات).
+func is_wet(s: float) -> bool:
+	return layout == 4 and ((s > 590.0 and s < 742.0) or (s > 752.0 and s < 812.0))
+
+
 func abyss_y(s: float, x: float) -> float:
 	return deck_h(s, x) - 2.2
 

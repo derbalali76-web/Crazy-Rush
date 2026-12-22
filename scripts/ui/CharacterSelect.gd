@@ -112,6 +112,14 @@ func _refresh() -> void:
 			poly.polygon = PackedVector2Array([Vector2(x0 + 7, cy - 13), Vector2(x0 + 27, cy - 13), Vector2(x0 + 20, cy + 13), Vector2(x0, cy + 13)])
 			poly.color = cols[row] if on else Color(0.25, 0.28, 0.4, 0.9)
 			_dyn.add_child(poly)
+	# القدرة (بالزر) والميزة الدائمة التي تعوّض ضعف الشخصية
+	var pn := box(Rect2(1222, 772, 432, 156), Color(0.02, 0.06, 0.32, 0.94), Color("f3b63a"), 22, 4)
+	pn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ab := Characters.ability(id)
+	var tv := Characters.trait_of(id)
+	for q in [[ab, 0.0, Color("ffe45a"), "⚡"], [tv, 74.0, Color("7dffb0"), "★"]]:
+		txt("%s: %s" % [Loc.t("القدرة") if q[1] == 0.0 else Loc.t("الميزة"), q[0][0]], Rect2(1236, 778 + q[1], 404, 36), 25, q[2], Color("0a1a4a"), 5)
+		txt(q[0][1], Rect2(1236, 812 + q[1], 404, 34), 20, Color.WHITE, Color("0a1a4a"), 4)
 	var fr := _card_rect(_focus)
 	# بطاقة فوكسي مرسومة «مختارة» في الخلفية: نغطيها حين يُختار غيره، ونضع العلامة على المختار فعلًا
 	var fi := ORDER.find("fox")

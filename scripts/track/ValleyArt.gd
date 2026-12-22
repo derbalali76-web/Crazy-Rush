@@ -536,8 +536,8 @@ static func _beam(node: Node3D, a: Vector3, b: Vector3, w: float) -> void:
 
 
 # ------------------------------------------------------------------ توزيع النباتات والصخور
-const NOSHADOW := ["grass_a", "grass_b", "grass_c", "fern_a", "fern_b", "rock_c", "lily"]
-const VIS := {"grass_a": 42.0, "grass_b": 46.0, "grass_c": 46.0, "fern_a": 60.0, "fern_b": 62.0, "bush_a": 95.0, "bush_b": 95.0, "bush_c": 95.0, "rock_c": 85.0, "shroom_a": 100.0}
+const NOSHADOW := ["grass_a", "grass_b", "grass_c", "fern_a", "fern_b", "rock_c", "lily", "flowers_a", "flowers_b", "flowers_c"]
+const VIS := {"grass_a": 42.0, "grass_b": 46.0, "grass_c": 46.0, "flowers_a": 75.0, "flowers_b": 75.0, "flowers_c": 75.0, "fern_a": 60.0, "fern_b": 62.0, "bush_a": 95.0, "bush_b": 95.0, "bush_c": 95.0, "rock_c": 85.0, "shroom_a": 100.0}
 
 
 static func _add(b: Dictionary, k: String, xf: Transform3D) -> void:
@@ -575,12 +575,14 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 			if g.is_empty() and not _in(CAVE, s):
 				var r := rng.randf()
 				var x := rng.randf_range(6.7, 8.8)
-				if r < 0.46:
+				if r < 0.10:
+					_add(b, ["flowers_a", "flowers_b", "flowers_c"][rng.randi() % 3], _side(d, rng, s, sd, x + 0.5, rng.randf_range(0.8, 1.2)))
+				elif r < 0.46:
 					_add(b, "grass_a", _side(d, rng, s, sd, x, rng.randf_range(0.9, 1.5)))
 				elif r < 0.62:
 					_add(b, "grass_b" if rng.randf() < 0.5 else "grass_c", _side(d, rng, s, sd, x, rng.randf_range(1.0, 1.4)))
 				elif r < 0.80:
-					_add(b, "fern_a" if rng.randf() < 0.6 else "fern_b", _side(d, rng, s, sd, x + 0.9, rng.randf_range(0.8, 1.15)))
+					_add(b, "fern_a" if rng.randf() < 0.6 else "fern_b", _side(d, rng, s, sd, x + 1.0, rng.randf_range(1.0, 1.6)))
 				elif r < 0.90:
 					_add(b, "rock_c", _side(d, rng, s, sd, x + 0.7, rng.randf_range(0.6, 1.0), 0.2))
 				else:
@@ -644,7 +646,7 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 	for k in b.keys():
 		var xs: Array = b[k]
 		var far: bool = k.begins_with("tree") or k.begins_with("pine")
-		ValleyKit.many(k, xs, node, "", k not in NOSHADOW, float(VIS.get(k, 0.0 if far else 130.0)))
+		ValleyKit.many(k, xs, node, "", k not in NOSHADOW, float(VIS.get(k, 175.0 if far else 110.0)))
 
 
 # ------------------------------------------------------------------ معالم المناطق

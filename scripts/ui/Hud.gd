@@ -426,7 +426,7 @@ func show_trick(text: String, color := Color("ffe45a")) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var l := UiKit.bold_label(text, int(vp.y * 0.050), color, Color("1a1040"), int(vp.y * 0.013))
 	l.size = Vector2(vp.x * 0.6, vp.y * 0.09)
-	l.position = Vector2(vp.x * 0.2, vp.y * 0.235)
+	l.position = Vector2(vp.x * 0.2, vp.y * 0.125)
 	l.pivot_offset = l.size * 0.5
 	l.scale = Vector2.ONE * 0.4
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -436,7 +436,7 @@ func show_trick(text: String, color := Color("ffe45a")) -> void:
 	tw.tween_property(l, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.45)
 	tw.tween_property(l, "modulate:a", 0.0, 0.25)
-	tw.parallel().tween_property(l, "position:y", vp.y * 0.19, 0.25)
+	tw.parallel().tween_property(l, "position:y", vp.y * 0.09, 0.25)
 	tw.tween_callback(l.queue_free)
 
 

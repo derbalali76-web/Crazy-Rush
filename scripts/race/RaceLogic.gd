@@ -10,7 +10,7 @@ signal trap_sprung(victim: int)
 const RACERS := 4  # مبدئيًا 4 (للأداء)؛ نرفعها لاحقًا
 const PUNCH_SHOVE := 8.0         # ≈1.8 م: دفعة واضحة للعين
 const STOMP_R := 9.0            # دوسة دينو
-const STORM_R := 13.0           # عاصفة آرثر
+const STORM_R := 10.0           # عاصفة آرثر
 const TRAP_LIFE := 9.0
 const TRAP_X := 1.5
 const HUES := [2.1, -2.0, 1.0, -0.9, 3.1, 0.45, -1.45]   # دوران صبغة فراء كل منافس (راديان)
@@ -18,6 +18,7 @@ const HUES := [2.1, -2.0, 1.0, -0.9, 3.1, 0.45, -1.45]   # دوران صبغة �
 var runners: Array[Runner] = []
 var ais: Array = []            # RacerAI أو null للاعب
 var player := 0
+var fair := false               # للموازنة: بلا تعويض ولا فرق مهارة
 var _order_cache: Array = []
 var traps: Array = []          # {s, x, owner, t} فخاخ لولو
 
@@ -91,7 +92,7 @@ func step(dt: float) -> void:
 				rubber = 0.965
 			elif gap < -14.0:
 				rubber = 1.05
-			r.speed_scale = clampf(lerpf(0.965, 1.0, ai.skill) * rubber * (1.03 if ai.chasing else 1.0), 0.9, 1.08)
+			r.speed_scale = 1.0 if fair else clampf(lerpf(0.965, 1.0, ai.skill) * rubber * (1.03 if ai.chasing else 1.0), 0.9, 1.08)
 			ai.update(dt, r, runners)
 		runners[i].step(dt)
 	_separate(dt)
@@ -119,7 +120,7 @@ func _on_ability(i: int) -> void:
 		"dino":
 			_slow_near(i, STOMP_R, 1.3)
 		"arthur":
-			_slow_near(i, STORM_R, 1.7)
+			_slow_near(i, STORM_R, 1.1)
 		"lulu":
 			var ts := a.s - 1.6
 			if a.track.solid_at(ts, a.x):
@@ -133,7 +134,7 @@ func _slow_near(i: int, radius: float, dur: float) -> void:
 		if j == i or v.state == Runner.State.FINISHED or v.state == Runner.State.FALLING or v.shove_proof():
 			continue
 		if absf(v.s - runners[i].s) < radius:
-			v.t_slow = maxf(v.t_slow, dur)
+			v.t_slow = maxf(v.t_slow, dur * (0.4 if v.ability == "arthur" else 1.0))
 			racer_slowed.emit(j, i)
 
 
