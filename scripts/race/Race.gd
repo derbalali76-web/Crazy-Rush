@@ -61,6 +61,7 @@ var _rival_blobs: Array = []
 var player_id := "fox"           # شخصية اللاعب في هذا السباق
 static var forced_rivals: Array = []   # للتطوير فقط: منافسون محددون
 var fx: RaceFx
+var ab_fx: AbilityFx
 var _slow_t := 0.0               # لقطة بطيئة قصيرة عند اللكمة (بالزمن الحقيقي)
 var rival_ids: Array = []         # شخصيات المنافسين بترتيب خاناتهم
 
@@ -84,13 +85,13 @@ func _load() -> void:
 	runner = Runner.new(data)
 	logic = RaceLogic.new(runner, randi() % RaceLogic.RACERS, randi())
 	player_id = Settings.selected_character if Characters.is_playable(Settings.selected_character) else Characters.DEFAULT
-	runner.ability = player_id
+	runner.set_character(player_id)
 	hud.set_player(player_id)
 	rival_ids = Characters.rivals_for(player_id, RaceLogic.RACERS - 1, randi() & 0x7fffffff) if forced_rivals.is_empty() else forced_rivals
 	var ri := 0
 	for i in range(RaceLogic.RACERS):
 		if i != logic.player:
-			logic.runners[i].ability = rival_ids[ri] if Characters.is_playable(rival_ids[ri]) else Characters.DEFAULT
+			logic.runners[i].set_character(rival_ids[ri])
 			ri += 1
 	_connect_runner()
 	logic.racer_hit.connect(_on_racer_hit)
@@ -266,6 +267,8 @@ func _build_rivals() -> void:
 func _build_fx() -> void:
 	fx = RaceFx.new()
 	add_child(fx)
+	ab_fx = AbilityFx.new()
+	add_child(ab_fx)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	add_child(layer)
@@ -312,16 +315,8 @@ func _build_fx() -> void:
 	_dust.gravity = Vector3(0, 1.0, 0)
 	_dust.scale_amount_min = 0.5
 	_dust.scale_amount_max = 1.2
-	var sm := SphereMesh.new()
-	sm.radius = 0.16
-	sm.height = 0.32
-	sm.radial_segments = 6
-	sm.rings = 3
-	var dm := StandardMaterial3D.new()
-	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dm.vertex_color_use_as_albedo = true
-	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.material = dm
+	var sm := AbilityFx.quad("soft", false)
+	sm.size = Vector2(0.62, 0.62)
 	_dust.mesh = sm
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 0.95, 0.85, 0.7))
@@ -341,15 +336,9 @@ func _build_fx() -> void:
 		p.initial_velocity_min = 2.0
 		p.initial_velocity_max = 4.5
 		p.gravity = Vector3(0, -6, 0)
-		var q := SphereMesh.new()
-		q.radius = 0.09
-		q.height = 0.18
-		q.radial_segments = 5
-		q.rings = 3
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color("ffe14a")
-		q.material = m
+		var q := AbilityFx.quad("star", true)
+		q.size = Vector2(0.42, 0.42)
+		p.color = Color(1.0, 0.84, 0.35)
 		p.mesh = q
 		add_child(p)
 		_sparks.append(p)
@@ -495,6 +484,7 @@ func _on_ability_used(i: int) -> void:
 	var rad: float = {"dino": RaceLogic.STOMP_R, "arthur": RaceLogic.STORM_R}.get(a.ability, 2.6)
 	var xf := Transform3D(data.frame(a.s).basis, data.world(a.s, a.x, data.deck_h(a.s, a.x)))
 	fx.ring(xf, RaceFx.COLORS.get(a.ability, Color.WHITE), minf(rad, TrackData.HALF_W * 1.1))
+	ab_fx.burst(i, a.ability)
 	if a.ability == "dino":
 		if i == logic.player or absf(a.s - runner.s) < RaceLogic.STOMP_R:
 			_shake = maxf(_shake, 0.35)
@@ -702,7 +692,7 @@ func _update_hud() -> void:
 # ------------------------------------------------------------------ مزامنة فوكسي
 func _sync_foxy(delta: float) -> void:
 	_pose_foxy(foxy, runner)
-	if runner.t_dash > 0.0 and player_id in ["fox", "sosu", "zain"]:   # أثر خلف قدرات الاندفاع
+	if runner.t_dash > 0.0 and player_id in ["fox", "zain"]:   # أثر خلف قدرات الاندفاع
 		_ghost_timer -= delta
 		if _ghost_timer <= 0.0:
 			_ghost_timer = 0.11
@@ -849,6 +839,7 @@ func _place_blob(b: MeshInstance3D, r: Runner, show: bool) -> void:
 
 func _update_fx(delta: float) -> void:
 	fx.update(delta, logic, data, cam)
+	ab_fx.update(delta, logic, data, runner.s)
 	var no_real_shadows := not bool(Settings.profile().shadows)
 	_place_blob(_blob, runner, no_real_shadows)
 	for i in range(rivals.size()):

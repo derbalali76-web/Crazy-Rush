@@ -15,10 +15,14 @@ void fragment() {
 	// تلاشٍ قرب الكاميرا (لا تملأ عملةٌ عابرة الشاشة)
 	float fd = clamp((length(VERTEX) - 1.6) / 1.8, 0.0, 1.0);
 	if (fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
-	ALBEDO = v_col;
+	vec3 g = v_col * vec3(1.0, 0.80, 0.42);
+	float fr = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	ALBEDO = mix(g, g * vec3(0.85, 0.55, 0.25), smoothstep(0.35, 0.95, fr));   // حافة ذهبية أغمق
 	METALLIC = 0.0;
 	ROUGHNESS = 0.6;
-	EMISSION = v_col * 0.55;
+	// بريق يمر على الوجه
+	float sw = fract(UV.x * 0.0 + TIME * 0.45 + dot(FRAGCOORD.xy, vec2(0.0016, 0.0011)));
+	EMISSION = g * 0.22 + vec3(1.0, 0.92, 0.6) * smoothstep(0.93, 1.0, sw) * 0.35;
 }
 void light() {
 	float nl = max(dot(NORMAL, LIGHT), 0.0);

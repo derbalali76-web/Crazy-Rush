@@ -38,6 +38,15 @@ const TINT := {
 	"MapleTree_Leaves_Green": Color(0.78, 0.9, 0.7), "MapleTree_Bark": Color(1.0, 0.78, 0.58),
 }
 
+## خامات الأوراق: [لون القاعدة، لون القمة، الارتفاع بالمتر، الاهتزاز]
+const LEAF := {
+	"Bush_Leaves": [Color(0.44, 0.60, 0.36), Color(0.88, 0.98, 0.52), 1.5, 0.03],
+	"Grass": [Color(0.40, 0.58, 0.34), Color(0.92, 1.0, 0.56), 1.0, 0.07],
+	"PineTree_Leaves": [Color(0.34, 0.50, 0.40), Color(0.72, 0.92, 0.50), 9.0, 0.10],
+	"NormalTree_Leaves": [Color(0.40, 0.54, 0.36), Color(0.82, 0.95, 0.56), 7.0, 0.10],
+	"MapleTree_Leaves_Green": [Color(0.40, 0.52, 0.36), Color(0.92, 1.0, 0.60), 7.5, 0.10],
+}
+
 ## مسافة الإخفاء لكل نوع (0 = دائم)
 const VIS := {"grass_tall": 45.0, "grass_short": 40.0, "flower_pink": 45.0, "flower_white": 45.0, "plant": 60.0, "fern": 60.0, "bush": 80.0, "rock": 110.0, "boulder1": 130.0, "boulder2": 130.0, "boulder3": 130.0}
 
@@ -80,6 +89,17 @@ static func _load(n: String) -> Array:
 static func _mat(mn: String) -> Material:
 	if _mats.has(mn):
 		return _mats[mn]
+	if LEAF.has(mn):
+		var lf: Array = LEAF[mn]
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://shaders/leaves.gdshader")
+		sm.set_shader_parameter("tex", load(D + "tex/" + String(TEX.get(mn, mn)) + ".png"))
+		sm.set_shader_parameter("low", lf[0])
+		sm.set_shader_parameter("high", lf[1])
+		sm.set_shader_parameter("height", lf[2])
+		sm.set_shader_parameter("sway", lf[3])
+		_mats[mn] = sm
+		return sm
 	var m := StandardMaterial3D.new()
 	var tn: String = TEX.get(mn, mn if ResourceLoader.exists(D + "tex/" + mn + ".png") else "Rocks_Violet")
 	m.albedo_texture = load(D + "tex/" + tn + ".png")

@@ -171,7 +171,7 @@ func _on_strike(attacker: int) -> void:
 				continue
 			if v.take_hit():
 				got = true
-				v.shove(dir, Runner.SUPER_SHOVE if a.super_punch else PUNCH_SHOVE)
+				v.shove(dir, (Runner.SUPER_SHOVE if a.super_punch else PUNCH_SHOVE) * a.k_power)
 				racer_hit.emit(j, attacker)
 	if got:
 		a.mark_rival_hit()

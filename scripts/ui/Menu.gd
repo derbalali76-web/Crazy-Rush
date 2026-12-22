@@ -150,6 +150,19 @@ func _refresh_char() -> void:
 	var id: String = ORDER[_focus]
 	var keep := _root
 	_root = _dyn
+	# صورة الملف الشخصي (الخلفية فيها فوكسي): نغطيها بالشخصية المختارة
+	var pid := Settings.selected_character
+	if pid != "fox":
+		_box(Rect2(40, 22, 128, 130), Color("1c63d8"), Color("7cc4ff"), 22, 4)
+		var av := TextureRect.new()
+		av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		av.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		av.texture = Characters.icon(pid)
+		av.position = Vector2(45, 27)
+		av.size = Vector2(118, 120)
+		av.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		av.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dyn.add_child(av)
 	# نقاط المؤشر أسفل الشخصية: 4 نقاط، كل نقطة تمثّل 3 شخصيات
 	var page := _focus / 3
 	for i in range(4):
@@ -184,6 +197,8 @@ func _refresh_char() -> void:
 	var pop := create_tween()
 	pop.tween_property(tr, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	pop.tween_callback(func():
+		if not is_instance_valid(tr) or tr.is_queued_for_deletion():
+			return
 		var br := create_tween().set_loops()
 		br.tween_property(tr, "scale", Vector2(1.0, 1.018), 1.2).set_trans(Tween.TRANS_SINE)
 		br.tween_property(tr, "scale", Vector2(1.0, 1.0), 1.2).set_trans(Tween.TRANS_SINE))

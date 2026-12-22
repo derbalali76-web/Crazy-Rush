@@ -685,6 +685,16 @@ func _ability_pair(pid: String, ds: float, dx := 0.0) -> RaceLogic:
 
 
 func _test_new_abilities() -> void:
+	var sp := {}
+	for pid in ["fox", "dino", "batboot"]:
+		var rs := Runner.new(TrackData.new())
+		rs.set_character(pid)
+		rs.track.obstacles.clear()
+		rs.start_race()
+		for i in range(240):
+			rs.step(1.0 / 120.0)
+		sp[pid] = rs.speed
+	check(sp["dino"] < sp["fox"] and sp["fox"] < sp["batboot"], "speed stat changes real speed: %s" % sp)
 	for pid in ["dino", "arthur"]:
 		var lg := _ability_pair(pid, 5.0)
 		lg.runners[0].input.special = true

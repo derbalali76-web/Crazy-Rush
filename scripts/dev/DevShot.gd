@@ -183,6 +183,7 @@ func _scene_fox() -> void:
 		fox.anim = Foxy.Anim.RUN
 		fox.run_speed = 13.0
 	fox.debug_pose(float(args.get("phase", "0.0")))
+	fox.set_process(not args.has("phase"))
 	if a == "punch":
 		fox.punch_t = float(args.get("pt", "0.16"))
 		fox._apply_pose()

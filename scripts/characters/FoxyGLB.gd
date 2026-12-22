@@ -72,11 +72,11 @@ func build(outline := true) -> void:
 			if keep_model_materials:
 				pass
 			elif nm.begins_with("Glossy"):
-				mi.material_override = Toon.glossy(outline, 0.006)
+				mi.material_override = Toon.character(true, outline, 0.006)
 			elif nm.begins_with("Scarf"):
 				mi.material_override = Toon.double_sided(false)
 			else:
-				mi.material_override = Toon.solid(outline, 0.009)
+				mi.material_override = Toon.character(false, outline, 0.009)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			mi.extra_cull_margin = 1.0
 			_meshes.append(mi)
@@ -197,6 +197,8 @@ func _gstate_for_anim() -> String:
 	return "idle"
 
 
+const RUN_SLOW := 2.0          # مقاطع الجري مكتوبة بنصف السرعة (make_clips2.SLOW)
+const DASH_REF := 19.0
 const PUNCH_LEN := 0.50
 var _p_side := 1.0
 var _p_yaw := 0.0
@@ -314,8 +316,8 @@ func _process(delta: float) -> void:
 				_gstate = st
 				_gplayback.travel(st)
 			var ts := clampf(maxf(run_speed, 6.0) / REF_SPEED, 0.45, 2.0)
-			gtree.set("parameters/sm/run/ts/scale", ts)
-			gtree.set("parameters/sm/dash/ts/scale", ts)
+			gtree.set("parameters/sm/run/ts/scale", ts * RUN_SLOW)
+			gtree.set("parameters/sm/dash/ts/scale", clampf(run_speed / DASH_REF, 0.6, 1.4) * RUN_SLOW)
 			gtree.set("parameters/sm/run/turn/blend_position", clampf(_lean_s * 1.25, -1.0, 1.0))
 			gtree.advance(delta)
 	_update_body_fx(delta)

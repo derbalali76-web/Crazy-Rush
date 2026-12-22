@@ -213,7 +213,8 @@ float vn(vec2 p) {
 }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec3 c = texture(tex, UV).rgb;
+	// تكرار معكوس: لا يظهر خط عند التقاء حافتي النسيج
+	vec3 c = texture(tex, 1.0 - abs(mod(UV, 2.0) - 1.0)).rgb;
 	// بقع تدرج منخفضة التردد تكسر تكرار النسيج
 	float n = vn(wp.xz * 0.11) * 0.6 + vn(wp.xz * 0.45) * 0.4;
 	c *= 0.86 + 0.28 * n;
@@ -538,6 +539,41 @@ static func relief(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 				_box(cliff, vc, c0 + r0 * (sgn * 1.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.1, ch + 1.6, 4.1), rock_top)
 			_box(cliff, vc, c0 + r0 * (sgn * 6.9) + Vector3(0, dh2 + ch * 0.5 - 0.2, 0), yaw2, Vector3(1.4, ch + 1.6, 4.1), rock_top)
 			ss += 4.0
+	# الفراغ بين الجسر والنفق: كان يبدو عشبًا صالحًا للجري وهو سقوط. نملؤه بنباتات وصخور ونلين حافتيه
+	var edge := SurfaceTool.new()
+	edge.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fill := {"bush": [], "boulder1": [], "flower_pink": [], "fern": []}
+	for p in data.pits:
+		var bits := int(p.mask)
+		if float(p.s1) - float(p.s0) <= 16.0 or not (bits in [1, 2, 4]) or _in_canyon(data, float(p.s0) + 4.0):
+			continue
+		var px: float = TrackData.COLX[{1: 0, 2: 1, 4: 2}[bits]]
+		for e in [[float(p.s0), 1.0], [float(p.s1), -1.0]]:
+			if e[0] < s0 or e[0] >= s1:
+				continue
+			var ea: float = e[0] - 1.6 * e[1]
+			var eb: float = e[0] + 1.2 * e[1]
+			var hy := data.deck_h(ea, px) + 0.05
+			var w0 := data.center(ea) + data.right(ea) * (px - 2.0) + Vector3(0, hy, 0)
+			var w1 := data.center(ea) + data.right(ea) * (px + 2.0) + Vector3(0, hy, 0)
+			var w2 := data.center(eb) + data.right(eb) * (px + 2.0) + Vector3(0, hy, 0)
+			var w3 := data.center(eb) + data.right(eb) * (px - 2.0) + Vector3(0, hy, 0)
+			_tq(edge, w0, w1, w2, w3, Vector2(0, 1), Vector2(0.4, 1), Vector2(0.4, 0), Vector2(0, 0))
+		var q := 0
+		var gs2 := float(p.s0) + 1.4
+		while gs2 < float(p.s1) - 1.0:
+			if gs2 >= s0 and gs2 < s1:
+				var kd: String = "boulder1" if q == 0 else ["bush", "fern", "bush", "flower_pink"][q % 4]
+				var jx2 := (1.0 if q % 2 == 0 else -1.0) * (0.0 if q == 0 else 0.75)
+				var sc4 := 0.62 if kd == "boulder1" else 0.85
+				var pp := data.center(gs2) + data.right(gs2) * (px + jx2) + Vector3(0, -0.12, 0)
+				fill[kd].append(Transform3D(Basis.from_scale(Vector3.ONE * sc4), pp))
+			gs2 += 2.6
+			q += 1
+	_commit(node, edge, _tile_mat("edge"))
+	for kd2 in fill.keys():
+		if not fill[kd2].is_empty() and NatureKit.handles(kd2):
+			NatureKit.emit(kd2, fill[kd2], node, false)
 	# فوانيس معلّقة داخل النفق مع هالة دافئة
 	for t in data.tunnels:
 		var lx: float = TrackData.COLX[int(t.col)]

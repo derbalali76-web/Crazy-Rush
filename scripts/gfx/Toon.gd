@@ -65,6 +65,20 @@ static func textured(mode: int, amount := 0.35, foliage_wind := -1.0) -> ShaderM
 	return m
 
 
+## خامة الشخصيات: تدرج ناعم بثلاث درجات، ارتداد ضوء الأرض، حافة سماوية ولمعة (بدل لونين مسطحين).
+static func character(shiny: bool, outline := false, thickness := 0.009) -> ShaderMaterial:
+	var key := "char_%s_%s_%.3f" % [shiny, outline, thickness]
+	if _cache.has(key):
+		return _cache[key]
+	var m := _make("res://shaders/character.gdshader")
+	m.set_shader_parameter("gloss", 0.75 if shiny else 0.16)
+	m.set_shader_parameter("gloss_pow", 70.0 if shiny else 14.0)
+	if outline:
+		m.next_pass = outline_material(thickness)
+	_cache[key] = m
+	return m
+
+
 static func double_sided(outline := false) -> ShaderMaterial:
 	return _fetch("double", outline, 0.0)
 

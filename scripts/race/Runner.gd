@@ -74,6 +74,11 @@ const RAIL := TrackData.HALF_W - 0.45
 var track: TrackData
 var input := RunnerInput.new()
 var ability := "fox"            # انظر ABILITIES
+## معاملات الشخصية من إحصاءاتها (فوكسي = 1.0 في الكل)
+var k_speed := 1.0
+var k_accel := 1.0
+var k_control := 1.0
+var k_power := 1.0              # قوة الدفع باللكمة وسرعة شحن القدرة
 var super_punch := false        # اللكمة الجارية خارقة (بومبو)
 
 var state: int = State.WAIT
@@ -121,6 +126,15 @@ func _init(p_track: TrackData) -> void:
 	track = p_track
 	coin_alive.resize(track.coins.size())
 	coin_alive.fill(1)
+
+
+func set_character(id: String) -> void:
+	ability = id if ABILITIES.has(id) else "fox"
+	var st := Characters.stats(ability)      # [السرعة، التسارع، التحكم، الطاقة] من 6
+	k_speed = 1.0 + (float(st[0]) - 5.0) * 0.010
+	k_accel = 1.0 + (float(st[1]) - 5.0) * 0.18
+	k_control = 1.0 + (float(st[2]) - 5.0) * 0.10
+	k_power = 1.0 + (float(st[3]) - 5.0) * 0.10
 
 
 func start_race() -> void:
@@ -257,7 +271,7 @@ func _use_ability() -> void:
 		return
 	var d := ability_def()
 	t_dash = float(d.time)
-	t_dash_cd = float(d.cd)
+	t_dash_cd = float(d.cd) / k_power
 	if ability == "robo":
 		vy = ROCKET_V
 		y = maxf(y, 0.001)
@@ -323,9 +337,9 @@ func punch_reach_x() -> float:
 
 
 func _steer(dt: float) -> void:
-	var lim := MAX_LAT * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
+	var lim := MAX_LAT * k_control * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
 	var target := clampf(input.steer, -1.0, 1.0) * lim
-	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else LAT_ACCEL) * dt)
+	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else LAT_ACCEL * k_control) * dt)
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
 	var nx := clampf(x + (lat_v + shove_v) * dt, -RAIL, RAIL)
 	if track.has_heights and track.solid_at(s, nx) and track.deck_h(s, nx) > y + 0.7:
@@ -339,7 +353,7 @@ func _steer(dt: float) -> void:
 
 
 func _speed_update(dt: float) -> void:
-	var tgt := BASE_SPEED * speed_scale
+	var tgt := BASE_SPEED * speed_scale * k_speed
 	if t_dash > 0.0:
 		tgt *= float(ability_def().mul)
 	if t_boost > 0.0:
@@ -352,7 +366,7 @@ func _speed_update(dt: float) -> void:
 		tgt *= 0.35
 	elif state == State.SLIDE:
 		tgt *= 1.04
-	var rate := 14.0 if tgt > speed else 22.0
+	var rate := 14.0 * k_accel if tgt > speed else 22.0
 	speed = move_toward(speed, tgt, rate * dt)
 
 
