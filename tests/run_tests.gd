@@ -323,7 +323,7 @@ func test_foxy_glb() -> void:
 			check(tp.ends_with(".L"), "left filter only touches left-side bones (%s)" % tp)
 	check(nr == 2 and nl == 2, "punch filters cover arm+forearm on each side (r=%d l=%d)" % [nr, nl])
 	var ghost := f.make_ghost()
-	check(ghost != null and ghost.find_children("*", "MeshInstance3D", true, false).size() == 3, "GLB ghost copy built")
+	check(ghost != null and ghost.find_children("*", "MeshInstance3D", true, false).size() == f._meshes.size(), "GLB ghost copy built")
 	ghost.free()
 	f.queue_free()
 

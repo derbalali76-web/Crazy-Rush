@@ -1,0 +1,11 @@
+partdown 2
+part "باطن الأذن" {
+  material "PLA"
+  color "#f3a08c"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    group([slab(polygon([[-19, 0], [19, 0], [15, 34], [4, 66], [-14, 36]], corner: 5), 9, on: xz, round: 6)], at: [39.6, 1.5, 241], turn: [4 deg, 21 deg, 16 deg], pair: true)
+  ], blend: 5, detail: 1)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

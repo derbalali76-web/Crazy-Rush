@@ -1,0 +1,17 @@
+partdown 2
+part "الوجه الأبيض" {
+  material "PLA"
+  color "#fff4e6"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    ball([0, 0, 208], d: [124, 110, 102]),
+    ball([0, -6, 186], d: [136, 104, 74], blend: 14),
+    ball([0, -50, 181], d: [60, 48, 40], blend: 12),
+    limb([[52, -12, 192], [76, -4, 190], [90, 6, 192]], d: [28, 17, 2], pair: true, blend: 8),
+    limb([[52, -14, 178], [73, -8, 172], [86, 0, 168]], d: [28, 17, 2], pair: true, blend: 8),
+    limb([[44, -18, 166], [58, -14, 157], [67, -8, 151]], d: [26, 15, 2], pair: true, blend: 8),
+    keep(group([ball([0, -58, 164], d: [70, 70, 62]), limb([[14, -50, 172], [40, -42, 176], [62, -22, 180], [92, 4, 178]], d: [44, 38, 28, 12], pair: true), limb([[30, -40, 156], [60, -14, 156], [76, 0, 148]], d: [44, 30, 14], pair: true), limb([[34, -48, 186], [52, -36, 194], [66, -26, 206]], d: [22, 16, 2], pair: true)], blend: 5), blend: 0.5)
+  ], blend: 5, detail: 1.0)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

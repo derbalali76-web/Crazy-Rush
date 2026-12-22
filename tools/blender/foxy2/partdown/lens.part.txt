@@ -1,0 +1,11 @@
+partdown 2
+part "عدسات النظارة" {
+  material "PLA"
+  color "#2f9bff"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    group([slab(polygon([[-19, -8], [-9, -13], [14, -12], [22, -2], [17, 12], [-13, 12], [-19, 3]], corner: 5), 12, on: xz, round: 5)], at: [25.2, -46, 255.8], turn: [-30 deg, 0, 20 deg], pair: true)
+  ], blend: 1, detail: 0.9)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

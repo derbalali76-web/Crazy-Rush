@@ -1,0 +1,13 @@
+partdown 2
+part "إطار النظارة" {
+  material "PLA"
+  color "#cfd8ea"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    group([slab(polygon([[-23, -12], [-13, -17], [18, -16], [26, -2], [21, 16], [-17, 16], [-23, 7]], corner: 5), 16, on: xz, round: 5), cut(slab(polygon([[-18, -7], [-8, -12], [13, -11], [21, -2], [16, 11], [-12, 11], [-18, 2]], corner: 5), 14, on: xz, round: 1.5, at: [0, -9, 0]))], at: [24, -43.5, 254], turn: [-30 deg, 0, 20 deg], pair: true),
+    limb([[-10, -51.5, 255], [0, -54.5, 256], [10, -51.5, 255]], d: 10, blend: 3),
+    group([ball([0, -9, 0], d: [16, 5, 14]), cut(ball([0, -11.5, 0], d: [9, 5, 8]))], at: [0, -26, 99], turn: [-6 deg, 0, 0], blend: 0.6)
+  ], blend: 1, detail: 0.9)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

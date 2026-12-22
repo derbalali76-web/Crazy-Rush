@@ -1,0 +1,11 @@
+partdown 2
+part "الحاجبان" {
+  material "PLA"
+  color "#6b3014"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    limb([[9, -54.5, 236], [20, -53, 240.5], [35, -46.5, 242], [48, -36, 236]], d: [[8, 6, 7.5], [9, 6, 8.5], [8, 6, 7], 2], pair: true)
+  ], blend: 0.5, detail: 0.7)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

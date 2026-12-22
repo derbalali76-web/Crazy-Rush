@@ -68,11 +68,11 @@ func build(outline := true) -> void:
 			if keep_model_materials:
 				pass
 			elif nm.begins_with("Glossy"):
-				mi.material_override = Toon.glossy(outline, 0.012)
+				mi.material_override = Toon.glossy(outline, 0.006)
 			elif nm.begins_with("Scarf"):
 				mi.material_override = Toon.double_sided(false)
 			else:
-				mi.material_override = Toon.solid(outline, 0.016)
+				mi.material_override = Toon.solid(outline, 0.009)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			mi.extra_cull_margin = 1.0
 			_meshes.append(mi)

@@ -1,0 +1,15 @@
+partdown 2
+part "النجمة والأربطة" {
+  material "PLA"
+  color "#ffcb1f"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    slab(polygon([[0.00, 9.00], [2.47, 3.40], [8.56, 2.78], [3.99, -1.30], [5.29, -7.28], [0.00, -4.20], [-5.29, -7.28], [-3.99, -1.30], [-8.56, 2.78], [-2.47, 3.40]], corner: 0.8), 5, on: xz, round: 2, at: [49.6, -12.2, 138.6], turn: [-30 deg, 0, 25 deg], pair: true),
+    slab(polygon([[0.00, 9.00], [2.47, 3.40], [8.56, 2.78], [3.99, -1.30], [5.29, -7.28], [0.00, -4.20], [-5.29, -7.28], [-3.99, -1.30], [-8.56, 2.78], [-2.47, 3.40]], corner: 0.8), 4, on: xz, round: 2, at: [11, -39, 141], turn: [4 deg, 12 deg, 14 deg]),
+    group([limb([[10, -20, 31.5], [23, -25, 34.5], [36, -20, 30.5]], d: 4), limb([[10, -26, 27], [24, -31.5, 29.5], [38, -26, 26]], d: 4), limb([[11, -16, 36.5], [22, -19.5, 39], [34, -16, 36]], d: 4)], pair: true),
+    ball([22, -30, 118], d: 4.5, pair: true),
+    ball([25.5, -28, 109], d: 4.5, pair: true)
+  ], blend: 0.4, detail: 0.8)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

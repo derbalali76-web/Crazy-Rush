@@ -1,0 +1,15 @@
+partdown 2
+part "السواد: العين والأنف والفم" {
+  material "PLA"
+  color "#2e2226"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    ball([24, -50.8, 207], d: [15, 14, 24], turn: [-4 deg, 0, 22 deg], pair: true, blend: 0.4),
+    limb([[11, -54.5, 220], [17, -54.5, 228.5], [29, -50.5, 232], [42, -42.5, 227], [48, -35.5, 219]], d: [2, 5, 5.5, 5, 2], pair: true),
+    ball([0, -71.5, 191], d: [21, 15, 14]),
+    limb([[0, -73.6, 184], [0, -73.6, 176]], d: [2, 2]),
+    limb([[0, -73.6, 176], [10, -72, 172], [20, -64.5, 172.5], [30, -55.5, 181]], d: [2.4, 2.8, 2.8, 1.8], pair: true)
+  ], blend: 0.5, detail: 0.6)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

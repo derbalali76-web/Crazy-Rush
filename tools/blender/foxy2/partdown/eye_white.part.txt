@@ -1,0 +1,13 @@
+partdown 2
+part "بياض العين" {
+  material "PLA"
+  color "#ffffff"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    ball([27, -44.5, 207], d: [37, 20, 46], turn: [-4 deg, 0, 22 deg], pair: true, blend: 0.4),
+    ball([21.5, -57.6, 215], d: [7.5, 3, 9], turn: [-4 deg, 0, 22 deg], pair: true, blend: 0.4),
+    ball([30, -56.2, 200], d: [4, 3, 4.5], turn: [-4 deg, 0, 22 deg], pair: true, blend: 0.4)
+  ], blend: 0.4, detail: 0.6)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

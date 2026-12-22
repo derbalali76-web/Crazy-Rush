@@ -1,0 +1,11 @@
+partdown 2
+part "القزحية" {
+  material "PLA"
+  color "#d9822b"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    ball([24.6, -48.2, 206.5], d: [25, 17, 34], turn: [-4 deg, 0, 22 deg], pair: true, blend: 0.4)
+  ], blend: 0.4, detail: 0.6)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

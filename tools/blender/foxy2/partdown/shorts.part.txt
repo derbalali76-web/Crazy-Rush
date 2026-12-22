@@ -1,0 +1,13 @@
+partdown 2
+part "السروال القصير" {
+  material "PLA"
+  color "#29479c"
+  made by print
+  // Sculpted in the figure's own axes, so all color parts line up
+  shape = sculpt([
+    limb([[0, 1, 92], [0, 1, 82]], d: [[62, 52, 26], [66, 54, 32]]),
+    limb([[17, 0, 82], [21, -1, 66]], d: [[36, 44, 30], [37, 41, 24]], pair: true, blend: 4),
+    limb([[21, -1, 60.5], [21, -1, 58.5]], d: [[40, 44, 7]], pair: true, blend: 0.6)
+  ], blend: 5, detail: 1.1)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+}
