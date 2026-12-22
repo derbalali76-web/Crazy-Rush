@@ -898,6 +898,8 @@ func _update_camera(delta: float) -> void:
 	var tgt_ref := data.deck_h(s_use, runner.x) if data.has_heights else 0.0
 	_cam_ref = lerpf(_cam_ref, tgt_ref, 1.0 - exp(-delta * 3.2))
 	var y_rel := runner.y - _cam_ref
+	if y_rel < 0.0 and (runner.state == Runner.State.FALLING or not runner.is_grounded()):
+		y_rel = maxf(y_rel, -1.6)   # عند السقوط تبقى الكاميرا فوق الطريق تنظر أمامها
 	# القفزة العادية تصل ~2 م؛ ما فوقها (قفزة روبو الصاروخية) تلحقه الكاميرا بالكامل كي لا يخرج من الشاشة
 	var y_follow := _cam_ref + y_rel * 0.55 + maxf(y_rel - 1.6, 0.0) * 0.6
 	if runner.state == Runner.State.FALLING:

@@ -411,7 +411,7 @@ func _physics_vertical(dt: float) -> void:
 				slid.emit()
 			elif t_jump_buf > 0.0:
 				pass
-		elif y < track.abyss_y(s, x) and not solid:
+		elif y < track.abyss_y(s, x):   # حتى لو صار تحت ألواح صلبة: كان يعلق أسفل الجسر دون أن يُحسب سقوطًا
 			if state != State.FALLING and state != State.FINISHED:
 				state = State.FALLING
 				t_fall = FALL_RESPAWN

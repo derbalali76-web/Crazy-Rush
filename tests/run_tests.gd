@@ -436,6 +436,23 @@ func test_grid_and_punch_fixes() -> void:
 
 
 func test_valley_track() -> void:
+	# السقوط في ثغرة الجسر يُحسب سريعًا حتى لو انزلق اللاعب تحت الألواح
+	TrackData.layout = 4
+	var fr := Runner.new(TrackData.new())
+	fr.track.obstacles.clear()
+	fr.start_race()
+	fr.s = 251.5
+	fr.speed = 14.0
+	fr._grounded = false
+	fr.y = -0.7
+	var back := -1.0
+	for i in range(480):
+		fr.step(1.0 / 120.0)
+		if fr.falls == 1 and fr.state == Runner.State.RUN:
+			back = i / 120.0
+			break
+	TrackData.layout = 0
+	check(back > 0.0 and back < 2.6, "fall under the bridge deck respawns fast (%.1f s)" % back)
 	TrackData.layout = 4
 	var d := TrackData.new()
 	TrackData.layout = 0

@@ -293,6 +293,14 @@ func _scene_race() -> void:
 		"jump": r.runner.input.jump = true
 		"slide": r.runner.input.slide = true
 		"punch": r.runner.input.punch = true
+		"fallin":     # سقوط اللاعب في ثغرة الجسر (اختبار الكاميرا)
+			for w in range(40):
+				await get_tree().process_frame
+			r.runner.s = 250.8
+			r.runner.x = 0.0
+			r.runner.y = -0.65
+			r.runner._grounded = false
+			r.runner.vy = 0.0
 		"duel", "duel_in":   # خصم بجانب اللاعب: لكمة من اللاعب (duel) أو من الخصم (duel_in)
 			for w in range(45):
 				await get_tree().process_frame
