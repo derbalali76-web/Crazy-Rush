@@ -23,7 +23,7 @@ func setup(ids: Array, player_id: String) -> void:
 	base.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(base)
 	var bg := TextureRect.new()
-	bg.texture = WaterfallArt.tex("backdrop")
+	bg.texture = load("res://assets/valley/loading.webp") if TrackData.layout == 4 else WaterfallArt.tex("backdrop")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

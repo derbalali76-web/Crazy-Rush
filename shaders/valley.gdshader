@@ -1,0 +1,46 @@
+// عناصر الوادي: لون رأسي مخبوز + ضربات فرشاة إجرائية من نسيج واحد + إضاءة ناعمة دافئة/باردة + تمايل (1-ألفا).
+shader_type spatial;
+render_mode cull_back, specular_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float grain = 0.30;
+uniform float grain_scale = 0.22;
+uniform float sway = 0.10;
+uniform float emit = 0.0;
+uniform vec4 tint : source_color = vec4(1.0);
+varying vec3 v_wp;
+varying vec3 v_wn;
+varying float v_r;
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	v_r = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float k = (1.0 - COLOR.a) * sway;
+	if (k > 0.001) {
+		float w = sin(TIME * 1.5 + o.x * 0.35 + p.y * 0.55 + p.x * 0.4) + 0.45 * sin(TIME * 3.7 + p.z * 1.3 + p.x);
+		vec3 d = vec3(w, w * 0.35, w * 0.7) * k * 2.4;
+		VERTEX += (inverse(mat3(MODEL_MATRIX)) * d);
+	}
+	v_wp = p;
+	v_wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+void fragment() {
+	float fd = clamp((length(VERTEX) - 1.5) / 2.2, 0.0, 1.0);
+	if (fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
+	vec3 n = abs(v_wn);
+	vec2 uv = n.y > max(n.x, n.z) ? v_wp.xz : (n.x > n.z ? v_wp.zy * vec2(1.0, 0.62) : v_wp.xy * vec2(1.0, 0.62));
+	float g = texture(noise_tex, uv * grain_scale).r * 0.65 + texture(noise_tex, uv * grain_scale * 3.7).r * 0.35;
+	vec3 c = COLOR.rgb * tint.rgb;
+	c *= 1.0 + (g - 0.5) * 2.0 * grain;
+	c *= vec3(1.0 + (v_r - 0.5) * 0.10, 1.0, 1.0 - (v_r - 0.5) * 0.12);
+	float up = normalize(v_wn).y;
+	ALBEDO = c * mix(0.80, 1.06, smoothstep(-0.8, 0.9, up));
+	ROUGHNESS = 1.0;
+	// التوهج للأجزاء المضيئة فقط (زجاج الفانوس أصفر ساطع)
+	EMISSION = COLOR.rgb * emit * (emit > 0.9 ? smoothstep(0.42, 0.58, COLOR.g) * step(COLOR.b * 1.7, COLOR.r) : 1.0);
+}
+void light() {
+	float w = clamp(dot(NORMAL, LIGHT) * 0.62 + 0.38, 0.0, 1.0);
+	float core = smoothstep(0.08, 0.72, w) * mix(0.0, 1.0, ATTENUATION);
+	vec3 shade = vec3(0.30, 0.36, 0.52);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(shade, vec3(1.0, 0.97, 0.88), core) + vec3(0.26, 0.21, 0.10) * smoothstep(0.70, 1.0, w) * ATTENUATION);
+}

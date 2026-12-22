@@ -1,0 +1,77 @@
+class_name ValleyKit
+extends RefCounted
+## تحميل عناصر الوادي المجسمة (assets/valley/*.glb) ومادتها المشتركة وتوزيعها عبر MultiMesh.
+
+const D := "res://assets/valley/"
+static var _mesh := {}
+static var _mats := {}
+
+
+static func mesh(n: String) -> Mesh:
+	if not _mesh.has(n):
+		var root := (load(D + n + ".glb") as PackedScene).instantiate()
+		_mesh[n] = (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		root.free()
+	return _mesh[n]
+
+
+static func noise_tex() -> Texture2D:
+	return load("res://assets/valley/grain.png")
+
+
+static func mat(kind := "") -> ShaderMaterial:
+	if not _mats.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/valley.gdshader")
+		m.set_shader_parameter("noise_tex", noise_tex())
+		match kind:
+			"far":
+				m.set_shader_parameter("grain_scale", 0.03)
+				m.set_shader_parameter("grain", 0.22)
+			"cloud":
+				m.set_shader_parameter("grain", 0.0)
+				m.set_shader_parameter("emit", 0.35)
+			"lamp":
+				m.set_shader_parameter("emit", 1.6)
+			"pad":
+				m.set_shader_parameter("grain", 0.0)
+				m.set_shader_parameter("emit", 0.55)
+			"clean":
+				m.set_shader_parameter("grain", 0.08)
+			"cave":
+				m.set_shader_parameter("grain", 0.36)
+				m.set_shader_parameter("tint", Color(0.80, 0.76, 0.72))
+		_mats[kind] = m
+	return _mats[kind]
+
+
+static func node(n: String, xf: Transform3D, parent: Node3D, kind := "", shadow := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh(n)
+	mi.material_override = mat(kind)
+	mi.transform = xf
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static func many(n: String, xfs: Array, parent: Node3D, kind := "", shadow := true, vis := 0.0, cols: Array = []) -> void:
+	if xfs.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not cols.is_empty()
+	mm.mesh = mesh(n)
+	mm.instance_count = xfs.size()
+	for i in range(xfs.size()):
+		mm.set_instance_transform(i, xfs[i])
+		if mm.use_colors:
+			mm.set_instance_color(i, cols[i])
+	var inst := MultiMeshInstance3D.new()
+	inst.multimesh = mm
+	inst.material_override = mat(kind)
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if vis > 0.0:
+		inst.visibility_range_end = vis
+		inst.visibility_range_end_margin = 8.0
+	parent.add_child(inst)

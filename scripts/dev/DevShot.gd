@@ -16,6 +16,9 @@ func _ready() -> void:
 	NatureKit.enabled = args.get("n3d", "1") == "1"
 	if args.has("rivals"):
 		Race.forced_rivals = Array(str(args["rivals"]).split(","))
+	if args.has("ql"):
+		Settings.quality = int(args["ql"])
+		Settings.auto_quality = false
 	if args.has("pc"):
 		Settings.selected_character = args["pc"]
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
@@ -84,6 +87,18 @@ func _ready() -> void:
 			if args.get("sel", "") != "":
 				await get_tree().process_frame
 				cs._set_focus(int(args.get("sel", "0")))
+		"kit":     # معاينة عناصر الوادي: --k=tree_a,rock_a --gap=6
+			_env()
+			var ks: Array = str(args.get("k", "tree_a")).split(",")
+			var gp := float(args.get("gap", "6"))
+			for i in range(ks.size()):
+				ValleyKit.node(ks[i], Transform3D(Basis(Vector3.UP, float(args.get("yaw", "0"))), Vector3((i - (ks.size() - 1) * 0.5) * gp, 0, 0)), self)
+			var kc := Camera3D.new()
+			kc.fov = 40.0
+			add_child(kc)
+			var kd := float(args.get("dist", "20"))
+			kc.position = Vector3(0, float(args.get("h", "3")) + kd * 0.12, kd)
+			kc.look_at(Vector3(0, float(args.get("h", "3")), 0))
 		"emote":     # ورقة: 4 لحظات من حركة كل شخصية  --ch=
 			_env()
 			var ids: Array = str(args.get("ch", "fox")).split(",")
@@ -314,6 +329,8 @@ func _scene_race() -> void:
 			var mi := n as MeshInstance3D
 			if mi.mesh != null and mi.get_aabb().size.x > 30.0 and mi.get_parent().name == "Far":
 				print("BIG ", mi.name, " parent=", mi.get_parent().name, " size=", mi.get_aabb().size, " pos=", mi.global_position, " mat=", mi.material_override)
+	if args.get("nohud", "0") == "1":
+		r.hud.visible = false
 	if args.has("cs"):
 		var cs := float(args.get("cs", "0"))
 		r.set_process(false)

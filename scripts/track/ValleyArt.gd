@@ -1,0 +1,907 @@
+class_name ValleyArt
+extends RefCounted
+## مشهد «وادي الشلالات» المجسم (layout 4): غابة عملاقة، جسر بين شلالين، طريق الجرف، كهف بسقف، منحدر مائي، نهر، أطلال، قفزة كبرى.
+## كل العناصر من ValleyKit (نماذج أصلية) والأرض والماء والكهف تُبنى هنا على انحناء المسار.
+
+const GORGE := [[176.0, 298.0, -3.6, 17.0], [752.0, 812.0, -2.6, 16.0], [913.6, 923.0, -9.5, 999.0]]   # بداية، نهاية، مستوى الماء، نصف العرض
+const CAVE := [476.0, 582.0]
+const OVERHANG := [256.0, 278.0]       # الممر خلف ستارة الشلال
+const SLIDE := [590.0, 742.0]
+const RUINS := [818.0, 902.0]
+const TENTS := [[34.0, 1.0], [946.0, -1.0], [962.0, 1.0], [978.0, -1.0], [1010.0, 1.0]]
+
+static var _m := {}
+static var _tent_pos: Array = []
+
+
+# ------------------------------------------------------------------ خامات
+static func ground_mat() -> ShaderMaterial:
+	if not _m.has("g"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/valley_ground.gdshader")
+		m.set_shader_parameter("dirt", load("res://assets/valley/dirt.png"))
+		m.set_shader_parameter("grass", load("res://assets/valley/grass.png"))
+		m.set_shader_parameter("noise_tex", ValleyKit.noise_tex())
+		_m["g"] = m
+	return _m["g"]
+
+
+static func water_mat(kind := "river") -> ShaderMaterial:
+	if not _m.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/valley_water.gdshader")
+		m.set_shader_parameter("noise_tex", ValleyKit.noise_tex())
+		if kind == "slide":
+			m.set_shader_parameter("alpha", 0.66)
+			m.set_shader_parameter("deep", Color(0.10, 0.60, 0.82))
+			m.set_shader_parameter("light_c", Color(0.42, 0.90, 0.97))
+			m.set_shader_parameter("flow", Vector2(0.0, -7.0))
+			m.set_shader_parameter("cells", 0.55)
+			m.render_priority = 1
+		_m[kind] = m
+	return _m[kind]
+
+
+static func fall_mat(alpha := 1.0) -> ShaderMaterial:
+	var k := "f%.1f" % alpha
+	if not _m.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/valley_fall.gdshader")
+		m.set_shader_parameter("noise_tex", ValleyKit.noise_tex())
+		m.set_shader_parameter("alpha", alpha)
+		_m[k] = m
+	return _m[k]
+
+
+# ------------------------------------------------------------------ أدوات
+static func _p(d: TrackData, s: float, x: float, dy := 0.0) -> Vector3:
+	return d.center(s) + d.right(s) * x + Vector3(0, d.deck_h(s, x) + dy, 0)
+
+
+## موضع بلا ارتفاع الأعمدة (نسبةً للخط المركزي + الفرق المشترك فقط)
+static func _p0(d: TrackData, s: float, x: float, dy := 0.0) -> Vector3:
+	return d.center(s) + d.right(s) * x + Vector3(0, d.deck_h(s, 0.0) + dy, 0)
+
+
+static func yaw_of(d: TrackData, s: float) -> float:
+	return atan2(-d.forward(s).x, -d.forward(s).z)
+
+
+static func gorge_at(s: float) -> Array:
+	for g in GORGE:
+		if s >= g[0] and s <= g[1]:
+			return g
+	return []
+
+
+static func _in(r: Array, s: float, pad := 0.0) -> bool:
+	return s >= float(r[0]) - pad and s <= float(r[1]) + pad
+
+
+static func hash1(a: float, b: float) -> float:
+	return fposmod(sin(a * 12.9898 + b * 78.233) * 43758.5453, 1.0)
+
+
+static func vn(a: float, b: float) -> float:
+	var ia := floorf(a)
+	var ib := floorf(b)
+	var fa := a - ia
+	var fb := b - ib
+	fa = fa * fa * (3.0 - 2.0 * fa)
+	fb = fb * fb * (3.0 - 2.0 * fb)
+	return lerpf(lerpf(hash1(ia, ib), hash1(ia + 1.0, ib), fa), lerpf(hash1(ia, ib + 1.0), hash1(ia + 1.0, ib + 1.0), fa), fb)
+
+
+## ارتفاع التضاريس الجانبية فوق حافة الطريق عند بعد جانبي ax (موجب).
+static func hill(s: float, sd: float, ax: float) -> float:
+	var o := ax - 6.0
+	if o <= 0.0:
+		return 0.0
+	var wob := (vn(s * 0.055 + sd * 9.0, ax * 0.09) - 0.42)
+	var h := smoothstep(1.5, 9.0, o) * (0.9 + 1.5 * wob) + smoothstep(9.0, 34.0, o) * (5.0 + 7.0 * wob) + smoothstep(34.0, 70.0, o) * 6.0
+	if _in(CAVE, s, 0.0):
+		var k := minf(smoothstep(CAVE[0], CAVE[0] + 5.0, s), smoothstep(CAVE[1], CAVE[1] - 5.0, s))
+		h = maxf(h, k * 12.0)
+	if _in(SLIDE, s, 0.0):
+		h += smoothstep(0.6, 6.0, o) * 2.4
+	return h
+
+
+static func _quad(st: SurfaceTool, v: Array, uv: Array, uv2: Array, col := Color.WHITE) -> void:
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_color(col)
+		st.set_uv(uv[i])
+		st.set_uv2(uv2[i])
+		st.add_vertex(v[i])
+
+
+static func _st() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return st
+
+
+static func _commit(node: Node3D, st: SurfaceTool, mat: Material, shadow := false, normals := true) -> MeshInstance3D:
+	if normals:
+		st.index()
+		st.generate_normals()
+	var mesh := st.commit()
+	if mesh == null or mesh.get_surface_count() == 0:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+	return mi
+
+
+# ------------------------------------------------------------------ الشريحة
+static func build_chunk(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -> void:
+	var d := tv.data
+	_tent_pos = []
+	for t in TENTS:
+		_tent_pos.append(_p(d, t[0], t[1] * 11.5))
+	_ground(d, node, s0, s1)
+	_planks(d, node, s0, s1)
+	_ledge_walls(d, node, s0, s1)
+	_water(tv, node, s0, s1)
+	_cave(tv, node, s0, s1)
+	_scatter(tv, node, s0, s1, ci)
+	_landmarks(tv, node, s0, s1)
+
+
+static func _is_wood(s: float) -> bool:
+	return (s >= 176.0 and s <= 298.0) or (s >= 752.0 and s <= 812.0)
+
+
+static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
+	var st := _st()
+	var xs := [6.0, 7.0, 8.6, 11.0, 15.0, 22.0, 34.0, 52.0, 78.0]
+	var s := s0
+	while s < s1 - 0.01:
+		var sn := minf(s + 2.0, s1)
+		var sm := 0.5 * (s + sn)
+		var cave := 1.0 if _in(CAVE, sm) else 0.0
+		if not _is_wood(sm):
+			for col in range(3):
+				var cx: float = TrackData.COLX[col]
+				if not d.solid_at(sm, cx):
+					continue
+				var v := []
+				var uv2 := []
+				for q in [[s, -2.0], [s, 2.0], [sn, 2.0], [sn, -2.0]]:
+					v.append(d.center(q[0]) + d.right(q[0]) * (cx + q[1]) + Vector3(0, d.deck_h(q[0], cx) + 0.02, 0))
+					uv2.append(Vector2(clampf(cx + q[1], -5.9, 5.9), cave))
+				_quad(st, v, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], uv2)
+		var g := gorge_at(sm)
+		for sd in [-1.0, 1.0]:
+			for k in range(xs.size() - 1):
+				var x0: float = xs[k]
+				var x1: float = xs[k + 1]
+				var y_pad := 0.0
+				if not g.is_empty():
+					if x1 <= float(g[3]) + 0.5:
+						continue
+					if x0 < float(g[3]):
+						x0 = float(g[3])
+				var v2 := []
+				var u2 := []
+				for q in [[s, x0], [s, x1], [sn, x1], [sn, x0]]:
+					var h := hill(q[0], sd, q[1])
+					if not g.is_empty():
+						h = maxf(h, 1.2) + 0.6
+					if cave > 0.5 and q[1] < 11.5:
+						h = 0.0
+					v2.append(_p(d, q[0], sd * q[1], h + y_pad))
+					u2.append(Vector2(maxf(q[1], 6.0) if not (cave > 0.5 and q[1] < 11.5) else 3.4, cave if q[1] < 11.5 else 0.0))
+				_quad(st, v2 if sd < 0.0 else [v2[1], v2[0], v2[3], v2[2]], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], u2 if sd < 0.0 else [u2[1], u2[0], u2[3], u2[2]])
+		s = sn
+	_commit(node, st, ground_mat())
+
+
+## ألواح الجسر والمنصات: لوح كل متر، متفاوت اللون والميل، وينقص حيث الحفر.
+static func _planks(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
+	var xfs: Array = []
+	var cols: Array = []
+	var beams: Array = []
+	var s := floorf(s0) + 0.5
+	while s < s1:
+		if _is_wood(s) and s >= s0:
+			var c := 0
+			while c < 3:
+				if not d.solid_at(s, TrackData.COLX[c]):
+					c += 1
+					continue
+				var c1 := c
+				while c1 + 1 < 3 and d.solid_at(s, TrackData.COLX[c1 + 1]):
+					c1 += 1
+				var a: float = TrackData.COLX[c] - 2.0
+				var b: float = TrackData.COLX[c1] + 2.0
+				var j := hash1(s, float(c))
+				var w := (b - a) + (0.5 if c == 0 else 0.0) * j + (0.5 if c1 == 2 else 0.0) * hash1(s, 5.0)
+				var bs := Basis(Vector3.UP, yaw_of(d, s) + (j - 0.5) * 0.035) * Basis(Vector3.BACK, (hash1(s, 9.0) - 0.5) * 0.012) * Basis.from_scale(Vector3(w, 1.0, 1.0))
+				xfs.append(Transform3D(bs, _p(d, s, 0.5 * (a + b), 0.02 + 0.03 * (j - 0.5))))
+				var k := 0.78 + 0.34 * hash1(s, 3.0)
+				cols.append(Color(0.50 * k, 0.325 * k, 0.180 * k, 1.0))
+				c = c1 + 1
+			if int(floorf(s)) % 4 == 0:
+				for bx in [-4.6, 0.0, 4.6]:
+					if d.solid_at(s, bx) and d.solid_at(s + 2.0, bx) and d.solid_at(s - 1.5, bx):
+						beams.append(Transform3D(Basis(Vector3.UP, yaw_of(d, s) + PI * 0.5) * Basis.from_scale(Vector3(1.02, 0.7, 0.7)), _p(d, s, bx, -0.78)))
+		s += 1.0
+	ValleyKit.many("plank", xfs, node, "", true, 0.0, cols)
+	ValleyKit.many("log", beams, node, "", false, 90.0)
+
+
+## الواجهة الصخرية تحت طريق الجرف المرتفع (بين العمود العلوي والطريق السفلي).
+static func _ledge_walls(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
+	var st := _st()
+	var rocks: Array = []
+	for f in d.forks:
+		var sg := -1.0 if int(f.high_col) == 0 else 1.0
+		var cx: float = TrackData.COLX[int(f.high_col)]
+		var s := maxf(s0, float(f.s0))
+		while s < minf(s1, float(f.s1)) - 0.01:
+			var sn := minf(s + 2.0, s1)
+			var sm := 0.5 * (s + sn)
+			var h := d.deck_h(sm, cx) - d.deck_h(sm, 0.0)
+			if h > 0.25 and d.solid_at(sm, cx):
+				var x := sg * 2.0
+				var a := _p0(d, s, x)
+				var b := _p0(d, sn, x)
+				var ha := d.deck_h(s, cx) - d.deck_h(s, 0.0)
+				var hb := d.deck_h(sn, cx) - d.deck_h(sn, 0.0)
+				var cc := Color(0.27, 0.28, 0.29)
+				_quad(st, [a, b, b + Vector3(0, hb, 0), a + Vector3(0, ha, 0)], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], cc)
+				for e in [[s, d.solid_at(s - 0.6, cx)], [sn, d.solid_at(sn + 0.6, cx)]]:
+					if not e[1]:
+						var q0 := _p0(d, e[0], sg * 2.0)
+						var q1 := _p0(d, e[0], sg * 6.0)
+						_quad(st, [q0, q1, q1 + Vector3(0, h, 0), q0 + Vector3(0, h, 0)], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], cc)
+			s = sn
+		var r := ceilf(maxf(s0, float(f.s0)) / 3.6) * 3.6
+		while r < minf(s1, float(f.s1)):
+			var h2 := minf(d.deck_h(r - 1.6, cx), d.deck_h(r + 1.6, cx)) - d.deck_h(r, 0.0)
+			if h2 > 0.7 and d.solid_at(r - 1.7, cx) and d.solid_at(r + 1.7, cx):
+				# واجهة النموذج (+z) نحو الطريق السفلي
+				var hr := hash1(r, 2.0)
+				var bs := Basis(Vector3.UP, yaw_of(d, r) + (PI * 0.5 if sg < 0.0 else -PI * 0.5) + (PI if hr > 0.5 else 0.0) + (hash1(r, 6.0) - 0.5) * 0.24) * Basis.from_scale(Vector3(0.46 + 0.22 * hash1(r, 4.0), 0.92 + 0.10 * hr, 0.56 + 0.14 * hash1(r, 8.0)))
+				rocks.append(Transform3D(bs, _p0(d, r, sg * 2.45, h2 - 5.9 * (0.94 + 0.10 * hr) + 0.15)))
+			r += 3.6
+	_commit(node, st, _flat_rock())
+	ValleyKit.many("wall_a", rocks, node, "", true, 120.0)
+
+
+static func _flat_rock() -> Material:
+	if not _m.has("fr"):
+		var m: ShaderMaterial = ValleyKit.mat("").duplicate()
+		var sh := Shader.new()
+		sh.code = (m.shader as Shader).code.replace("cull_back", "cull_disabled")
+		m.shader = sh
+		_m["fr"] = m
+	return _m["fr"]
+
+
+# ------------------------------------------------------------------ ماء وشلالات
+static func _water(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
+	var d := tv.data
+	var st := _st()
+	var rock := _st()
+	for g in GORGE:
+		if float(g[1]) < s0 or float(g[0]) > s1:
+			continue
+		var wide: bool = float(g[3]) > 100.0
+		var hw: float = 70.0 if wide else float(g[3]) + 1.6
+		var ref := d.center(0.5 * (float(g[0]) + float(g[1]))).y
+		var s := maxf(s0, float(g[0]))
+		while s < minf(s1, float(g[1])) - 0.01:
+			var sn := minf(s + 4.0, minf(s1, float(g[1])))
+			var xs := [-hw, -hw + 2.2, 0.0, hw - 2.2, hw] if not wide else [-hw, -20.0, 0.0, 20.0, hw]
+			for k in range(4):
+				var v := []
+				var uv := []
+				var u2 := []
+				for q in [[s, k], [s, k + 1], [sn, k + 1], [sn, k]]:
+					var x: float = xs[q[1]]
+					var p := d.center(q[0]) + d.right(q[0]) * x
+					p.y = ref + float(g[2])
+					v.append(p)
+					uv.append(Vector2(x, -float(q[0])))
+					u2.append(Vector2(1.0 if (q[1] == 0 or q[1] == 4) and not wide else 0.0, 0.0))
+				_quad(st, v, uv, u2)
+			s = sn
+		# واجهتا نهاية الطريق عند الوادي
+		for e in [float(g[0]), float(g[1])]:
+			if e < s0 or e >= s1:
+				continue
+			var x2 := -hw if wide else -float(g[3]) - 1.0
+			while x2 < (hw if wide else float(g[3]) + 1.0) - 0.1:
+				var a := d.center(e) + d.right(e) * x2 + Vector3(0, d.deck_h(e + (-0.5 if e == float(g[0]) else 0.5), 0.0) + 0.01, 0)
+				var b := a + d.right(e) * 4.0
+				var dn := Vector3(0, float(g[2]) - 1.0 - (a.y - ref), 0)
+				_quad(rock, [a, b, b + dn, a + dn], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Color(0.30, 0.31, 0.32))
+				x2 += 4.0
+	_commit(node, st, water_mat(), false, false)
+	_commit(node, rock, _flat_rock())
+	# طبقة ماء جارية على المنحدر
+	if SLIDE[0] < s1 and SLIDE[1] > s0:
+		var sl := _st()
+		var s := maxf(s0, SLIDE[0])
+		while s < minf(s1, SLIDE[1]) - 0.01:
+			var sn := minf(s + 3.0, minf(s1, SLIDE[1]))
+			var xs := [-6.6, -5.4, 0.0, 5.4, 6.6]
+			for k in range(4):
+				var v := []
+				var uv := []
+				var u2 := []
+				for q in [[s, k], [s, k + 1], [sn, k + 1], [sn, k]]:
+					v.append(_p(d, q[0], xs[q[1]], 0.07))
+					uv.append(Vector2(xs[q[1]], float(q[0])))
+					u2.append(Vector2(0.95 if q[1] == 0 or q[1] == 4 else 0.0, 0.0))
+				_quad(sl, v, uv, u2)
+			s = sn
+		_commit(node, sl, water_mat("slide"), false, false)
+
+
+## شلال مجسم منحنٍ: قمته عند top فوق مستوى القاع، ويبرز نحو الطريق.
+static func fall(tv: TrackView, node: Node3D, base: Vector3, yaw: float, w: float, h: float, bulge := 1.6, alpha := 1.0, foam := true) -> void:
+	var st := _st()
+	var b := Basis(Vector3.UP, yaw)
+	var ny := 8
+	var nx := 4
+	for j in range(ny):
+		for i in range(nx):
+			var v := []
+			var uv := []
+			for q in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
+				var u := float(q[0]) / nx
+				var t := float(q[1]) / ny
+				var z := bulge * (1.0 - pow(1.0 - minf(t * 2.2, 1.0), 2.0)) - bulge * 0.35 * pow(absf(u * 2.0 - 1.0), 2.0)
+				v.append(base + b * Vector3((u - 0.5) * w * (1.0 + 0.10 * t), h * (1.0 - t), z))
+				uv.append(Vector2(u, t))
+			_quad(st, v, uv, [Vector2(w, h), Vector2(w, h), Vector2(w, h), Vector2(w, h)])
+	_commit(node, st, fall_mat(alpha), false, false)
+	if foam:
+		var fx: Array = []
+		var n := maxi(1, int(w / 7.0))
+		for i in range(n):
+			fx.append(Transform3D(b.scaled(Vector3.ONE * 0.95), base + b * Vector3((float(i) - (n - 1) * 0.5) * 7.0, 0.05, bulge + 0.5)))
+		ValleyKit.many("foam", fx, node, "cloud", false)
+		if tv.density >= 0.5:
+			node.add_child(WaterfallArt._spray(base + b * Vector3(0, 0.4, bulge + 1.4), tv.density * 0.7))
+
+
+# ------------------------------------------------------------------ الكهف
+## غلاف صخري متصل على انحناء المسار. a0..a1 زاويتا البداية والنهاية (0 = يمين الأرض، PI = يسارها).
+static func _shell(d: TrackData, st: SurfaceTool, s0: float, s1: float, a0: float, a1: float, rx: float, ry: float, lamps: Array) -> void:
+	var ds := 2.0
+	var n := int(ceil((a1 - a0) / 0.20))
+	var pt := func(s: float, k: int) -> Array:
+		var a := lerpf(a0, a1, float(k) / n)
+		var ca := cos(a)
+		var sa := sin(a)
+		# مقطع أقرب إلى المستطيل المدوّر، مع نتوءات كتلية كبيرة
+		var px := signf(ca) * pow(absf(ca), 0.62)
+		var py := pow(maxf(sa, 0.0), 0.72)
+		var ch := vn(s * 0.27 + 11.0, a * 2.3) * 1.5 + vn(s * 0.62, a * 5.1 + 40.0) * 0.9
+		var r := 1.0 + (ch - 1.0) * 0.16
+		var x := px * rx * maxf(r, 0.90)
+		var y := py * ry * r - 0.35
+		var p := d.center(s) + d.right(s) * x + Vector3(0, d.deck_h(s, 0.0) + y, 0)
+		var c := Color(0.33, 0.315, 0.31).lerp(Color(0.50, 0.47, 0.43), clampf(ch - 0.6, 0.0, 1.0))
+		c = c.lerp(Color(0.20, 0.36, 0.12), clampf((vn(s * 0.16 + 3.0, a * 1.7) - 0.55) * 4.0, 0.0, 0.75))
+		var gl := 0.0
+		for l in lamps:
+			gl += exp(-((l as Vector3) - p).length_squared() / 16.0)
+		c = Color(c.r * (0.72 + gl * 1.5) + gl * 0.16, c.g * (0.70 + gl * 1.0) + gl * 0.07, c.b * (0.78 + gl * 0.35), 1.0)
+		return [p, c]
+	var s := s0
+	while s < s1 - 0.01:
+		var sn := minf(s + ds, s1)
+		for k in range(n):
+			var A: Array = pt.call(s, k)
+			var B: Array = pt.call(sn, k)
+			var C: Array = pt.call(sn, k + 1)
+			var D: Array = pt.call(s, k + 1)
+			# مثلثات مستقلة: أوجه صخرية حادة
+			for tri in [[A, C, B], [A, D, C]]:
+				var nn: Vector3 = ((tri[1][0] - tri[0][0]) as Vector3).cross(tri[2][0] - tri[0][0]).normalized()
+				var mid: Vector3 = (tri[0][0] + tri[1][0] + tri[2][0]) / 3.0
+				if nn.dot(d.center(s) + Vector3(0, 3.0, 0) - mid) < 0.0:
+					nn = -nn
+				for v in tri:
+					st.set_normal(nn)
+					st.set_color(v[1])
+					st.set_uv(Vector2.ZERO)
+					st.set_uv2(Vector2.ZERO)
+					st.add_vertex(v[0])
+		s = sn
+
+
+static func _lamps_in(d: TrackData, a: float, b: float) -> Array:
+	var out: Array = []
+	var s := CAVE[0] + 8.0
+	var k := 0
+	while s < CAVE[1] - 4.0:
+		if s >= a - 16.0 and s <= b + 16.0:
+			var sd := -1.0 if k % 2 == 0 else 1.0
+			out.append({"s": s, "sd": sd, "p": _p0(d, s, sd * 5.9, 2.9)})
+		s += 13.0
+		k += 1
+	return out
+
+
+static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
+	var d := tv.data
+	var glows: Array = []
+	var pools: Array = []
+	if CAVE[0] < s1 and CAVE[1] > s0:
+		var a := maxf(s0, CAVE[0])
+		var b := minf(s1, CAVE[1])
+		var ls := _lamps_in(d, a, b)
+		var ps: Array = []
+		for l in ls:
+			ps.append(l.p)
+		var st := _st()
+		_shell(d, st, a, b, -0.10, PI + 0.10, 8.6, 9.2, ps)
+		_commit(node, st, _cave_mat(), true, false)
+		var lx: Array = []
+		var debris: Array = []
+		for l in ls:
+			if l.s < s0 or l.s >= s1:
+				continue
+			var by := yaw_of(d, l.s) + (0.0 if l.sd < 0.0 else PI)
+			lx.append(Transform3D(Basis(Vector3.UP, by), _p0(d, l.s, l.sd * 7.0)))
+			glows.append(Transform3D(Basis.from_scale(Vector3.ONE * 3.4), l.p))
+			pools.append(Transform3D(Basis(Vector3.UP, yaw_of(d, l.s)) * Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(7.5, 9.0, 1.0)), _p0(d, l.s, l.sd * 4.0, 0.06)))
+		ValleyKit.many("lamp", lx, node, "lamp", false)
+		var r := a
+		while r < b:
+			for sd in [-1.0, 1.0]:
+				var h := hash1(r, sd)
+				debris.append(Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3.ONE * (0.55 + 0.6 * h)), _p0(d, r + h * 2.0, sd * (7.5 + h * 0.6), -0.15)))
+			r += 4.2
+		ValleyKit.many("rock_c", debris, node, "", false, 70.0)
+		# كتل بارزة على الجدران والسقف: تكسر نعومة الغلاف
+		var big: Array = []
+		var top: Array = []
+		r = ceilf(a / 5.0) * 5.0
+		while r < b - 1.0:
+			for sd in [-1.0, 1.0]:
+				var h := hash1(r * 1.7, sd + 3.0)
+				big.append(Transform3D(Basis(Vector3.UP, h * TAU) * Basis(Vector3.BACK, sd * 0.12) * Basis.from_scale(Vector3(0.95, 1.15 + 0.6 * h, 0.95)), _p0(d, r + h * 3.0, sd * (9.0 + 0.4 * h), -0.2)))
+				if h > 0.25:
+					top.append(Transform3D(Basis(Vector3.UP, h * 9.0) * Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3.ONE * (0.75 + 0.5 * h)), _p0(d, r + h * 4.0, sd * (2.0 + 4.0 * h), 9.4)))
+			r += 5.0
+		ValleyKit.many("rock_d", big, node, "cave", false, 110.0)
+		ValleyKit.many("rock_a", top, node, "cave", false, 110.0)
+		# أشعة شمس من فتحات السقف
+		for sb in [496.0, 534.0, 560.0]:
+			if sb >= s0 and sb < s1:
+				var x := -2.5 if int(sb) % 4 == 0 else 2.0
+				_beam(node, _p0(d, sb, x, 0.05), _p0(d, sb - 1.5, x * 1.7, 8.4), 3.0)
+				pools.append(Transform3D(Basis(Vector3.UP, yaw_of(d, sb)) * Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(5.0, 6.5, 1.0)), _p0(d, sb, x, 0.07)))
+	# الممر خلف ستارة الماء: جدار وسقف من اليسار، مفتوح يمينًا
+	if OVERHANG[0] < s1 and OVERHANG[1] > s0:
+		var st2 := _st()
+		_shell(d, st2, maxf(s0, OVERHANG[0]), minf(s1, OVERHANG[1]), PI * 0.36, PI + 0.55, 9.6, 10.2, [])
+		_commit(node, st2, _cave_mat(), true, false)
+	if not glows.is_empty() or not pools.is_empty():
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		tv._mmi(q, glows, [], WaterfallArt.glow_mat(), node, false)
+		tv._mmi(q, pools, [], _pool_mat(), node, false)
+
+
+static func _cave_mat() -> Material:
+	return _flat_rock()
+
+
+static func _pool_mat() -> StandardMaterial3D:
+	if not _m.has("pool"):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_texture = WaterfallArt._radial(Color(1, 1, 1, 1))
+		m.albedo_color = Color(1.0, 0.66, 0.28, 0.62)
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_m["pool"] = m
+	return _m["pool"]
+
+
+static func _beam(node: Node3D, a: Vector3, b: Vector3, w: float) -> void:
+	var st := _st()
+	for k in range(3):
+		var side := Vector3(cos(k * PI / 3.0), 0, sin(k * PI / 3.0))
+		for tri in [[a - side * w, a + side * w, b + side * w * 0.35], [a - side * w, b + side * w * 0.35, b - side * w * 0.35]]:
+			for v in tri:
+				st.set_color(Color(1.0, 0.94, 0.70, 0.17 if absf(v.y - b.y) < 0.01 else 0.0))
+				st.add_vertex(v)
+	if not _m.has("beam"):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_m["beam"] = m
+	_commit(node, st, _m["beam"], false, false)
+
+
+# ------------------------------------------------------------------ توزيع النباتات والصخور
+const NOSHADOW := ["grass_a", "grass_b", "grass_c", "fern_a", "fern_b", "rock_c", "lily"]
+const VIS := {"grass_a": 42.0, "grass_b": 46.0, "grass_c": 46.0, "fern_a": 60.0, "fern_b": 62.0, "bush_a": 95.0, "bush_b": 95.0, "bush_c": 95.0, "rock_c": 85.0, "shroom_a": 100.0}
+
+
+static func _add(b: Dictionary, k: String, xf: Transform3D) -> void:
+	if not k.begins_with("grass"):
+		for t in _tent_pos:      # لا صخرة ولا شجيرة داخل خيمة
+			if Vector2(xf.origin.x - t.x, xf.origin.z - t.z).length() < 5.2:
+				return
+	if not b.has(k):
+		b[k] = []
+	b[k].append(xf)
+
+
+static func _side(d: TrackData, rng: RandomNumberGenerator, s: float, sd: float, ax: float, scl: float, sink := 0.1) -> Transform3D:
+	var h := hill(s, sd, ax)
+	if not gorge_at(s).is_empty():
+		h = maxf(h, 1.2) + 0.6
+	return Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(scl, scl * rng.randf_range(0.92, 1.1), scl)), _p(d, s, sd * ax, h - sink))
+
+
+static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -> void:
+	var d := tv.data
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9100 + ci * 37
+	var dn := clampf(tv.density, 0.35, 1.0)
+	var b := {}
+	for sd in [-1.0, 1.0]:
+		# حافة الطريق: عشب وسرخس وزهور وفطر
+		var s := s0 + rng.randf()
+		while s < s1:
+			var g := gorge_at(s)
+			if g.is_empty() and not _in(CAVE, s):
+				var r := rng.randf()
+				var x := rng.randf_range(6.7, 8.8)
+				if r < 0.46:
+					_add(b, "grass_a", _side(d, rng, s, sd, x, rng.randf_range(0.9, 1.5)))
+				elif r < 0.62:
+					_add(b, "grass_b" if rng.randf() < 0.5 else "grass_c", _side(d, rng, s, sd, x, rng.randf_range(1.0, 1.4)))
+				elif r < 0.80:
+					_add(b, "fern_a" if rng.randf() < 0.6 else "fern_b", _side(d, rng, s, sd, x + 0.9, rng.randf_range(0.8, 1.15)))
+				elif r < 0.90:
+					_add(b, "rock_c", _side(d, rng, s, sd, x + 0.7, rng.randf_range(0.6, 1.0), 0.2))
+				else:
+					_add(b, ["bush_a", "bush_b", "bush_c"][rng.randi() % 3], _side(d, rng, s, sd, x + 1.9, rng.randf_range(0.8, 1.15), 0.15))
+			s += rng.randf_range(0.9, 1.7) / dn
+		# وسط: فطر، صخور، شجيرات
+		s = s0 + rng.randf() * 5.0
+		while s < s1:
+			if gorge_at(s).is_empty() and not _in(CAVE, s, 3.0):
+				var r2 := rng.randf()
+				if r2 < 0.30:
+					_add(b, "shroom_a", _side(d, rng, s, sd, rng.randf_range(8.6, 11.0), rng.randf_range(0.7, 1.1)))
+				elif r2 < 0.42:
+					_add(b, "shroom_b", _side(d, rng, s, sd, rng.randf_range(10.5, 13.0), rng.randf_range(0.7, 1.0)))
+				elif r2 < 0.75:
+					_add(b, ["rock_a", "rock_b", "rock_d"][rng.randi() % 3], _side(d, rng, s, sd, rng.randf_range(9.6, 13.0), rng.randf_range(0.7, 1.15), 0.3))
+				else:
+					_add(b, "bush_a", _side(d, rng, s, sd, rng.randf_range(9.0, 12.0), rng.randf_range(1.0, 1.6), 0.2))
+			s += rng.randf_range(4.5, 8.0) / dn
+		# أشجار: عملاقة ملاصقة في الغابة، وأبعد في غيرها
+		var forest: bool = s1 <= 180.0 or (s0 >= 280.0 and s1 <= 480.0)
+		s = s0 + rng.randf_range(1.0, 6.0)
+		while s < s1:
+			var near := rng.randf_range(10.6, 12.6) if forest else rng.randf_range(12.0, 16.0)
+			var g2 := gorge_at(s)
+			if not g2.is_empty():
+				near = 23.0 + rng.randf() * 4.0
+			if not (_in(CAVE, s, 5.0) and near < 16.0) and not (_in(RUINS, s) and near < 14.0) and s > -40.0 and float(g2[3] if not g2.is_empty() else 0.0) < 100.0:
+				var tk: String = ["tree_a", "tree_b", "tree_c", "pine_b"][rng.randi() % 4] if forest else ["tree_a", "pine_a", "pine_b", "tree_c", "pine_a"][rng.randi() % 5]
+				_add(b, tk, _side(d, rng, s, sd, near, rng.randf_range(0.85, 1.15), 0.25))
+			s += rng.randf_range(8.5, 12.5) if forest else rng.randf_range(11.0, 18.0)
+		# خلفية قريبة
+		s = s0 + rng.randf() * 6.0
+		while s < s1:
+			var ax := rng.randf_range(20.0, 42.0)
+			if gorge_at(s).is_empty() or float(gorge_at(s)[3]) < 100.0:
+				if tv._dist_to_track(_p(d, s, sd * ax)) > 15.0:
+					_add(b, ["pine_a", "pine_b", "pine_a", "tree_a", "tree_c"][rng.randi() % 5], _side(d, rng, s, sd, maxf(ax, 26.0 if not gorge_at(s).is_empty() else 0.0), rng.randf_range(1.0, 1.5), 0.3))
+			s += rng.randf_range(6.0, 10.0) / dn
+	for k in b.keys():
+		var xs: Array = b[k]
+		var far: bool = k.begins_with("tree") or k.begins_with("pine")
+		ValleyKit.many(k, xs, node, "", k not in NOSHADOW, float(VIS.get(k, 0.0 if far else 130.0)))
+
+
+# ------------------------------------------------------------------ معالم المناطق
+static func _face(d: TrackData, s: float, sd: float) -> float:
+	return yaw_of(d, s) + (-PI * 0.5 if sd > 0.0 else PI * 0.5)
+
+
+static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
+	var d := tv.data
+	var inr := func(s: float) -> bool: return s >= s0 and s < s1
+	var cl := {"cliff_a": [], "cliff_b": [], "cliff_c": []}
+	# ضفتا الوادي: جروف متراصة، والشلالات بينها
+	var falls := [[190.0, -1.0, 11.0], [190.0, 1.0, 11.0], [224.0, 1.0, 9.0], [232.0, -1.0, 13.0], [290.0, -1.0, 9.0], [764.0, 1.0, 12.0], [780.0, -1.0, 10.0], [803.0, 1.0, 9.0]]
+	for g in GORGE:
+		if float(g[3]) > 100.0:
+			continue
+		for sd in [-1.0, 1.0]:
+			var s: float = float(g[0]) - 2.0
+			var k := 0
+			while s < float(g[1]) + 4.0:
+				if inr.call(s):
+					var skip: bool = sd < 0.0 and _in(OVERHANG, s, 2.0)
+					var kn: String = ["cliff_a", "cliff_c", "cliff_a", "cliff_b"][(k + (1 if sd > 0.0 else 0)) % 4]
+					var near_fall := false
+					for f in falls:
+						if f[1] == sd and absf(f[0] - s) < float(f[2]) * 0.5 + 2.0:
+							near_fall = true
+					if near_fall:
+						kn = "cliff_b"
+					if skip:
+						kn = "cliff_b"
+					if true:
+						var ref := d.center(0.5 * (float(g[0]) + float(g[1]))).y + float(g[2])
+						var p: Vector3 = d.center(s) + d.right(s) * (sd * (float(g[3]) + (3.4 if near_fall else (4.5 if skip else 1.5))))
+						p.y = ref
+						cl[kn].append(Transform3D(Basis(Vector3.UP, _face(d, s, sd)), p))
+				s += 7.0
+				k += 1
+	for f in falls:
+		if inr.call(f[0]):
+			var gg := gorge_at(f[0])
+			var ref2 := d.center(0.5 * (float(gg[0]) + float(gg[1]))).y + float(gg[2])
+			var p2: Vector3 = d.center(f[0]) + d.right(f[0]) * (f[1] * (float(gg[3]) + 0.7))
+			p2.y = ref2
+			fall(tv, node, p2, _face(d, f[0], f[1]), f[2], 12.2)
+	# ستارة الماء أمام الممر الصخري (يمين الطريق)
+	var ocs := 0.5 * (OVERHANG[0] + OVERHANG[1])
+	if inr.call(ocs):
+		for q in [-7.4, 0.0, 7.4]:
+			var sq := ocs + float(q)
+			var p3 := d.center(sq) + d.right(sq) * 8.1
+			p3.y = d.center(ocs).y - 3.6
+			fall(tv, node, p3, _face(d, sq, 1.0) + PI, 7.8, 12.6, 0.7, 0.55)
+	if inr.call(OVERHANG[0]):
+		for e in [[OVERHANG[0] - 0.5, 0.0], [OVERHANG[1] + 0.5, PI]]:
+			for q in [[-10.6, 5.0, 1.6], [-8.6, 8.6, 1.3], [-4.6, 10.3, 1.2], [-0.2, 10.9, 1.15], [4.0, 10.5, 1.1]]:
+				ValleyKit.node("rock_b", Transform3D(Basis(Vector3.UP, yaw_of(d, e[0]) + float(q[0])).scaled(Vector3.ONE * float(q[2]) * 1.2), _p0(d, e[0], q[0], q[1] - 1.2)), node)
+	# مدخلا الكهف: جدار جرف حول الفتحة وكتل فوقها
+	for e2 in [[CAVE[0], 1.0], [CAVE[1], -1.0]]:
+		if not inr.call(e2[0]):
+			continue
+		var yw := yaw_of(d, e2[0]) + (0.0 if e2[1] > 0.0 else PI)
+		for q in [[12.4, "cliff_b", 0.0], [20.0, "cliff_b", 1.2], [28.0, "cliff_a", 2.5], [36.0, "cliff_a", 3.5]]:
+			for sd in [-1.0, 1.0]:
+				cl[q[1]].append(Transform3D(Basis(Vector3.UP, yw - sd * e2[1] * 0.10), _p0(d, e2[0], sd * float(q[0]), -0.2) + d.forward(e2[0]) * (float(q[2]) + 1.0) * e2[1]))
+		for q in [[-8.2, 7.4, 1.25, "rock_d"], [-6.0, 9.6, 1.35, "rock_b"], [-2.2, 10.7, 1.45, "rock_b"], [2.0, 10.6, 1.5, "rock_b"], [6.0, 9.7, 1.35, "rock_b"], [8.4, 7.2, 1.25, "rock_d"]]:
+			ValleyKit.node(q[3], Transform3D(Basis(Vector3.UP, yw + float(q[0]) * 1.7).scaled(Vector3.ONE * float(q[2])), _p0(d, e2[0], q[0], float(q[1]) - 1.5) + d.forward(e2[0]) * 0.4 * e2[1]), node)
+		for sd in [-1.0, 1.0]:
+			ValleyKit.node("lamp", Transform3D(Basis(Vector3.UP, yaw_of(d, e2[0]) + (0.0 if sd < 0.0 else PI)), _p0(d, e2[0] - 3.5 * e2[1], sd * 7.4)), node, "lamp", false)
+	# حواف القفزة الكبرى: شلالات بعيدة على جانبيها
+	if inr.call(918.8):
+		var y9 := d.center(918.8).y - 9.5
+		for sd in [-1.0, 1.0]:
+			var pc: Vector3 = d.center(934.0) + d.right(934.0) * (sd * 21.0)
+			pc.y = y9
+			for q in [15.0, 23.0, 31.0]:
+				var pq: Vector3 = d.center(926.2) + d.right(926.2) * (sd * float(q))
+				pq.y = y9 - 1.0
+				cl["cliff_b"].append(Transform3D(Basis(Vector3.UP, yaw_of(d, 928.0)), pq))
+				var pr: Vector3 = d.center(910.4) + d.right(910.4) * (sd * float(q))
+				pr.y = y9 - 1.0
+				cl["cliff_b"].append(Transform3D(Basis(Vector3.UP, yaw_of(d, 910.0) + PI), pr))
+			var pf: Vector3 = d.center(923.3) + d.right(923.3) * (sd * 15.0)
+			pf.y = y9
+			fall(tv, node, pf, yaw_of(d, 923.3), 9.0, 10.4, 1.2)
+	for k in cl.keys():
+		ValleyKit.many(k, cl[k], node, "", true)
+	_rails(d, node, s0, s1)
+	# الأطلال
+	for a in [826.0, 860.0, 894.0]:
+		if inr.call(a):
+			ValleyKit.node("ruin_arch", Transform3D(Basis(Vector3.UP, yaw_of(d, a)), _p0(d, a, 0.0, 0.0 if a != 860.0 else 2.0).lerp(_p0(d, a, 0.0), 1.0)), node)
+	var cols: Array = []
+	var colb: Array = []
+	var ban: Array = []
+	var rs := RUINS[0]
+	var rk := 0
+	while rs < RUINS[1]:
+		if inr.call(rs):
+			for sd in [-1.0, 1.0]:
+				var xf := Transform3D(Basis(Vector3.UP, rs), _p(d, rs, sd * 8.4, hill(rs, sd, 8.4) - 0.3))
+				(cols if (rk + (0 if sd > 0.0 else 1)) % 3 != 0 else colb).append(xf)
+				if rk % 2 == 1:
+					ban.append(Transform3D(Basis(Vector3.UP, yaw_of(d, rs) + (0.0 if sd < 0.0 else PI)), _p(d, rs + 4.0, sd * 7.5, 0.0)))
+		rs += 8.0
+		rk += 1
+	# خيام ورايات النهاية والبداية
+	for q in TENTS:
+		if inr.call(q[0]):
+			ValleyKit.node("tent", Transform3D(Basis(Vector3.UP, yaw_of(d, q[0]) + float(q[1]) * 1.2), _p(d, q[0], q[1] * 11.5, hill(q[0], q[1], 11.5) - 0.1)), node, "clean")
+	for q in range(936, 1030, 10):
+		if inr.call(float(q)):
+			for sd in [-1.0, 1.0]:
+				ban.append(Transform3D(Basis(Vector3.UP, yaw_of(d, q) + (0.0 if sd < 0.0 else PI)), _p(d, q, sd * 7.3, 0.0)))
+	ValleyKit.many("ruin_col", cols, node)
+	ValleyKit.many("ruin_colb", colb, node)
+	ValleyKit.many("banner", ban, node, "clean", true, 130.0)
+	# لافتات المنعطفات
+	var ss := ceilf(s0 / 9.0) * 9.0
+	while ss < s1:
+		var tn := WaterfallArt._turn(d, ss)
+		if absf(tn) > 0.10 and gorge_at(ss).is_empty() and not _in(CAVE, ss, 6.0) and int(ss / 9.0) % 2 == 0:
+			var left := tn > 0.0
+			var side := 1.0 if left else -1.0
+			ValleyKit.node("arrow_l" if left else "arrow_r", Transform3D(Basis(Vector3.UP, yaw_of(d, ss) - side * 0.35), _p(d, ss, side * 8.0, 0.1)), node, "clean")
+		ss += 9.0
+	# زنابق على النهر
+	var lil: Array = []
+	for q in range(754, 812, 5):
+		if inr.call(float(q)):
+			for sd in [-1.0, 1.0]:
+				var h := hash1(q, sd)
+				var pl: Vector3 = d.center(q) + d.right(q) * (sd * (8.2 + h * 5.0))
+				pl.y = d.center(782.0).y - 2.55
+				lil.append(Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3.ONE * (0.8 + h * 0.7)), pl))
+	ValleyKit.many("lily", lil, node, "", false)
+
+
+## سياج خشبي على الأرض، وحبال وأعمدة على الجسر.
+static func _rails(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
+	var ropes: Array = []
+	var fences: Array = []
+	var s := ceilf(s0 / 4.0) * 4.0
+	while s < s1:
+		var sm := s + 2.0
+		for sd in [-1.0, 1.0]:
+			var a := _p(d, s, sd * 6.3)
+			var b := _p(d, s + 4.0, sd * 6.3)
+			var xv := (b - a).normalized()
+			var zv := d.right(sm)
+			var yv := zv.cross(xv).normalized()
+			if yv.y < 0.0:
+				yv = -yv
+			zv = xv.cross(yv).normalized()
+			var xf := Transform3D(Basis(xv * (a.distance_to(b) / 4.0), yv, zv), (a + b) * 0.5)
+			if _is_wood(sm):
+				if d.solid_at(sm, sd * 4.0) and d.solid_at(s + 0.3, sd * 4.0) and d.solid_at(s + 3.7, sd * 4.0):
+					ropes.append(xf)
+			elif sm > 600.0 and sm < 745.0 or sm > 930.0 or (sm > 296.0 and sm < 312.0) or (sm > 452.0 and sm < 472.0):
+				fences.append(xf)
+		s += 4.0
+	ValleyKit.many("ropeside", ropes, node, "", true, 150.0)
+	ValleyKit.many("fence", fences, node, "", true, 130.0)
+
+
+# ------------------------------------------------------------------ العقبات والبوابات
+static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -> void:
+	var d := tv.data
+	for o in d.obstacles:
+		var so: float = o.s
+		if so < s0 or so >= s1:
+			continue
+		match o.type:
+			"log", "vine":
+				var ln: float = o.x1 - o.x0
+				var n := maxi(1, int(round(ln / 4.0)))
+				for i in range(n):
+					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
+					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0 * (1.03 if o.type == "log" else 1.0), 1.0, 1.0))
+					ValleyKit.node("log" if o.type == "log" else "lowbeam", f, node)
+			"crate":
+				var arr: Array = []
+				for lv in range(int(o.levels)):
+					var f2 := tv._frame_xf(so, o.x, 1.42 * lv)
+					f2.basis = f2.basis * Basis(Vector3.UP, (hash1(so, lv) - 0.5) * 0.5) * Basis.from_scale(Vector3.ONE * 1.16)
+					arr.append(ValleyKit.node("crate", f2, node))
+				tv.crate_nodes[tv.crate_key(o)] = arr
+			"roller":
+				var rn := Node3D.new()
+				rn.transform = tv._frame_xf(so, o.cx, 0.0)
+				node.add_child(rn)
+				var mi := ValleyKit.node("ball", Transform3D(Basis(), Vector3(0, 1.0, 0)), rn)
+				tv.roller_nodes.append({"node": rn, "o": o, "ball": mi})
+			"hammer":
+				if o.px < 0.0:
+					ValleyKit.node("gantry", tv._frame_xf(so, 0.0, 0.0), node)
+				var pv := Node3D.new()
+				pv.transform = tv._frame_xf(so, o.px, o.pivot_y)
+				node.add_child(pv)
+				ValleyKit.node("barrel", Transform3D(Basis(), Vector3(0, -float(o.len), 0)), pv)
+				tv.hammer_pivots.append({"node": pv, "o": o})
+	for p in d.pads:
+		if p.s >= s0 and p.s < s1:
+			var pf := tv._frame_xf(p.s, p.x, 0.0)
+			pf.basis = pf.basis * Basis(Vector3.UP, PI)
+			ValleyKit.node("pad", pf, node, "pad", false)
+	for g in [26.0, TrackData.FINISH_S]:
+		if g >= s0 and g < s1:
+			ValleyKit.node("gate", tv._frame_xf(g, 0.0, 0.0), node, "clean")
+
+
+# ------------------------------------------------------------------ البعيد
+static func build_far(tv: TrackView) -> void:
+	var d := tv.data
+	var far := Node3D.new()
+	far.name = "Far"
+	tv.add_child(far)
+	tv.far_nodes = far
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	# أفق مرسوم على أسطوانة تتبع اللاعب
+	var st := _st()
+	var n := 40
+	for i in range(n):
+		var a := TAU * i / n
+		var b := TAU * (i + 1) / n
+		var r := 340.0
+		_quad(st, [Vector3(cos(a) * r, -34, sin(a) * r), Vector3(cos(b) * r, -34, sin(b) * r), Vector3(cos(b) * r, 92, sin(b) * r), Vector3(cos(a) * r, 92, sin(a) * r)],
+			[Vector2(2.0 * i / n, 1), Vector2(2.0 * (i + 1) / n, 1), Vector2(2.0 * (i + 1) / n, 0), Vector2(2.0 * i / n, 0)], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.albedo_texture = load("res://assets/valley/horizon.png")
+	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hm.disable_fog = true
+	hm.render_priority = -10
+	var ring := _commit(far, st, hm, false, false)
+	ring.extra_cull_margin = 4096.0
+	tv.art_ring = ring
+	# أرض بعيدة
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(700, 700)
+	var pl := MeshInstance3D.new()
+	pl.mesh = pm
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color("5fae5a")
+	pl.material_override = gm
+	pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pl.extra_cull_margin = 4096.0
+	far.add_child(pl)
+	tv.art_plane = pl
+	# هضاب صخرية بشلالاتها، وقلعة، وغيوم
+	var ms := {"mesa_a": [], "mesa_b": []}
+	for i in range(26):
+		var s := float(i) * 42.0
+		var sd := -1.0 if i % 2 == 0 else 1.0
+		for mult in [1.0, 1.4, 1.9]:
+			var p: Vector3 = d.center(s) + d.right(s) * (sd * rng.randf_range(88.0, 120.0) * mult)
+			if tv._dist_to_track(p) > 72.0:
+				p.y = d.center(s).y - 4.0
+				var yw := atan2((d.center(s) - p).x, (d.center(s) - p).z)
+				var sc := rng.randf_range(0.8, 1.15)
+				ms["mesa_a" if i % 3 else "mesa_b"].append(Transform3D(Basis(Vector3.UP, yw).scaled(Vector3.ONE * sc), p))
+				if i % 3 == 1:
+					fall(tv, far, p + Basis(Vector3.UP, yw) * Vector3(2, 1.0, 21.0 * sc), yw, 13.0, 25.0 * sc, 3.0, 1.0, false)
+				break
+	for k in ms.keys():
+		ValleyKit.many(k, ms[k], far, "far", false)
+	for q in [[130.0, 1.0], [640.0, -1.0]]:
+		var pc: Vector3 = d.center(q[0]) + d.right(q[0]) * (q[1] * 175.0) + d.forward(q[0]) * 120.0
+		if tv._dist_to_track(pc) > 90.0:
+			pc.y = d.center(q[0]).y + 16.0
+			ValleyKit.node("castle", Transform3D(Basis().scaled(Vector3.ONE * 1.3), pc), far, "far", false)
+	var cl := {"cloud_a": [], "cloud_b": []}
+	for i in range(18):
+		var s2 := rng.randf_range(0.0, TrackData.LENGTH)
+		var pp := d.center(s2) + d.right(s2) * rng.randf_range(-190.0, 190.0)
+		pp.y = d.center(s2).y + rng.randf_range(62.0, 105.0)
+		cl["cloud_a" if i % 2 else "cloud_b"].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, 0.62, 1.0) * rng.randf_range(2.2, 3.8)), pp))
+	for k in cl.keys():
+		ValleyKit.many(k, cl[k], far, "cloud", false)
+
+
+static func follow(tv: TrackView, s: float) -> void:
+	var c := tv.data.center(s)
+	if tv.art_ring:
+		tv.art_ring.position = Vector3(c.x, lerpf(tv.art_ring.position.y, c.y, 0.05) if tv.art_ring.position != Vector3.ZERO else c.y, c.z)
+	if tv.art_plane:
+		tv.art_plane.position = Vector3(c.x, c.y - 26.0, c.z)

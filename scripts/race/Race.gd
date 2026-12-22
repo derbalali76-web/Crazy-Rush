@@ -192,6 +192,9 @@ func _setup_environment() -> void:
 		_apply_jungle_look(pm)
 	if TrackData.layout == 3:
 		_apply_waterfall_look(pm, prof)
+	elif TrackData.layout == 4:
+		_apply_waterfall_look(pm, prof)
+		_apply_valley_look(pm)
 	_sky_node = WorldEnvironment.new()
 	_sky_node.environment = env
 	add_child(_sky_node)
@@ -210,6 +213,10 @@ func _setup_environment() -> void:
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_blur = 1.6
 	sun.shadow_normal_bias = 1.2
+	if TrackData.layout == 4:
+		sun.rotation_degrees = Vector3(-50, 38, 0)
+		sun.light_color = Color("ffefcf")
+		sun.light_energy = 0.95
 	if Toon.premium_enabled:
 		sun.rotation_degrees = Vector3(-38, 28, 0)
 		sun.light_color = Color("ffe6c4")
@@ -241,6 +248,34 @@ func _apply_waterfall_look(pm: ProceduralSkyMaterial, prof: Dictionary) -> void:
 		env.glow_bloom = 0.14
 		env.glow_hdr_threshold = 0.92
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+
+
+## التوهج يفتّح الصورة؛ في الجودة المنخفضة يُطفأ فنعوضه بالسطوع كي لا تعتم الحلبة (يعمل أيضًا عند التخفيض أثناء السباق).
+func _quality_look() -> void:
+	if env == null or TrackData.layout != 4:
+		return
+	var low := Settings.quality == Settings.Quality.LOW
+	env.glow_enabled = not low
+	env.adjustment_brightness = 1.30 if low else 1.0
+	env.adjustment_contrast = 1.0 if low else 1.05
+
+
+## وادي الشلالات: شمس دافئة، ظلال زرقاء ناعمة، وضباب سماوي يفصل العمق.
+func _apply_valley_look(pm: ProceduralSkyMaterial) -> void:
+	pm.sky_top_color = Color("2f8cf0")
+	pm.sky_horizon_color = Color("bfe6ff")
+	pm.ground_horizon_color = Color("bfe6ff")
+	pm.sky_curve = 0.16
+	env.ambient_light_color = Color("b9cdf2")
+	env.ambient_light_energy = 0.52
+	env.fog_light_color = Color("bfe2f7")
+	env.fog_density = 0.0034
+	env.fog_sky_affect = 0.0
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.06
+	_quality_look()
+	if not Settings.quality_changed.is_connected(_quality_look):
+		Settings.quality_changed.connect(_quality_look)
 
 
 ## مظهر الغابة الواقعي (وضع premium): سماء أقل تشبعًا، ضباب أخضر مزرق للعمق، إضاءة دافئة، تحويل ألوان سينمائي.

@@ -26,6 +26,7 @@ func _init() -> void:
 	test_grid_and_punch_fixes()
 	test_branch_track()
 	test_waterfall_track()
+	test_valley_track()
 	test_abilities()
 	test_prop_clearance()
 	await test_foxy_clips()
@@ -432,6 +433,21 @@ func test_grid_and_punch_fixes() -> void:
 	check(hs.last <= 910.0, "jungle final straight is hazard-free (last %.0f)" % hs.last)
 	check(hs.max_pit <= 8.0, "jungle pits jumpable (max %.0f m)" % hs.max_pit)
 	check(jd.coins.size() >= 100, "jungle has coins (%d)" % jd.coins.size())
+
+
+func test_valley_track() -> void:
+	TrackData.layout = 4
+	var d := TrackData.new()
+	TrackData.layout = 0
+	check(d.max_curvature() <= 1.0 / 45.0, "valley radius >= 45 m (k=%.4f)" % d.max_curvature())
+	check(d.min_self_distance() >= 60.0, "valley never nears itself (%.1f m)" % d.min_self_distance())
+	var hs := d.hazard_stats()
+	check(hs.last <= 935.0, "valley final straight is hazard-free (last %.0f)" % hs.last)
+	var rl := _bot_route(false, false, 1.0, 7, 4)
+	var rh := _bot_route(true, true, 1.0, 7, 4)
+	check(rl.finish > 0.0 and rl.falls <= 1, "valley low route finishes (t=%.1f, falls=%d)" % [rl.finish, rl.falls])
+	check(rh.finish > 0.0 and rh.falls <= 1, "valley high route finishes (t=%.1f, falls=%d)" % [rh.finish, rh.falls])
+	check(rh.finish < rl.finish - 0.3, "valley cliff path is faster (%.1f vs %.1f)" % [rh.finish, rl.finish])
 
 
 # ------------------------------------------------------------------ حلبة التفرعات (layout 2، تجريبية)

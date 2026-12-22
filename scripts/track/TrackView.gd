@@ -16,6 +16,7 @@ var roller_nodes: Array = []         # [{node, o}]
 var hammer_pivots: Array = []        # [{node, o}]
 var far_nodes: Node3D
 var water: MeshInstance3D
+var valley := false                  # وادي الشلالات المجسم (التخطيط 4)
 var art := false                     # حلبة الشلالات الفنية (التخطيط 3)
 var art_ring: MeshInstance3D
 var art_plane: MeshInstance3D
@@ -26,6 +27,7 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 	data = p_data
 	density = p_density
 	art = TrackData.layout == 3
+	valley = TrackData.layout == 4
 	_rng.seed = 20261122
 	var n_chunks := int(ceil(TrackData.LENGTH / CHUNK))
 	for ci in range(n_chunks):
@@ -37,7 +39,9 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 		if progress.is_valid():
 			await progress.call(float(ci + 1) / float(n_chunks + 2))
 	_build_coins()
-	if art:
+	if valley:
+		ValleyArt.build_far(self)
+	elif art:
 		WaterfallArt.build_far(self)
 	else:
 		_build_far()
@@ -98,6 +102,15 @@ func _in_canyon(s: float) -> bool:
 func _build_chunk(ci: int, node: Node3D) -> void:
 	var s0 := float(ci) * CHUNK
 	var s1 := minf(s0 + CHUNK, TrackData.LENGTH + 20.0)
+	if valley:
+		ValleyArt.build_chunk(self, node, s0, s1, ci)
+		ValleyArt.build_obstacles(self, s0, s1, node)
+		if ci == 0:
+			var pre2 := Node3D.new()
+			pre2.name = "Behind"
+			node.add_child(pre2)
+			ValleyArt.build_chunk(self, pre2, -56.0, 0.0, -1)
+		return
 	if art:
 		WaterfallArt.build_chunk(self, node, s0, s1, ci)
 		if ci == 0:
@@ -817,7 +830,9 @@ func update_visibility(s: float, view_dist: float) -> void:
 	var ahead := int(ceil(view_dist / CHUNK))
 	for i in range(chunks.size()):
 		chunks[i].visible = i >= ci - 1 and i <= ci + ahead
-	if art:
+	if valley:
+		ValleyArt.follow(self, s)
+	elif art:
 		WaterfallArt.follow(self, s)
 	if water:
 		var c := data.center(s)
@@ -830,6 +845,10 @@ func update_hammers(t: float) -> void:
 		var rnode := rr.node as Node3D
 		if is_instance_valid(rnode):
 			var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
+			if rr.has("ball"):
+				rnode.transform = _frame_xf(ro.s, rxx, 0.0)
+				(rr.ball as Node3D).rotation.z = -rxx / 1.0
+				continue
 			rnode.transform = _frame_xf(ro.s, rxx, -0.18)
 			var fr := posmod(int(floorf(rxx / (TAU * 1.15) * 8.0)), 8)
 			(rr.mi as MeshInstance3D).material_override = WaterfallArt.sprite_mat("roller%d" % fr, false)
