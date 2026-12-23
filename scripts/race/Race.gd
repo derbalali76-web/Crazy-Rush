@@ -955,9 +955,16 @@ func _on_trick(kind: String) -> void:
 			if runner.time > 0.0 and Settings.races_played < 8:
 				hud.show_trick(Loc.t("اسحب لأعلى للشقلبة!"), Color("fff2b0"))
 		"flip":
-			hud.show_trick(Loc.t("شقلبة رائعة!") if runner.trick_n < 2 else Loc.t("شقلبة مزدوجة!"), Color("ffd23a"))
+			hud.show_trick(Loc.t(["شقلبة رائعة!", "دوران 360!", "لفة برغي!"][runner.trick_k]), Color("ffd23a"))
+			hud.set_coins(runner.coins_got)
 			Snd.sfx("rankup", -4.0, 1.1)
 			_buzz(30)
+		"grind":
+			hud.show_trick(Loc.t("انزلاق على السكة!"), Color("8ff0ff"))
+			Snd.sfx("ice", -5.0, 1.2)
+			_buzz(40)
+		"grind_end":
+			Snd.sfx("near", -5.0, 1.15)
 		"wobble":
 			hud.show_trick(Loc.t("هبوط مهتز!"), Color("ff9a8a"))
 			Snd.sfx("hurt", -10.0)
@@ -1321,6 +1328,8 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	f.vy = r.vy
 	f.riding = r.riding and r.state != Runner.State.FALLING and r.state != Runner.State.FINISHED
 	f.spin = r.t_trick / Runner.TRICK_TIME if r.t_trick >= 0.0 else 0.0
+	f.spin_k = r.trick_k
+	f.grinding = r.grind >= 0
 	f.height_above = r.y - data.deck_h(r.s, r.x)
 	f.set_flash(r.is_invulnerable() and r.state != Runner.State.FALLING and f._hit_t < 0.0)   # لا وميض أثناء الطيران من اللكمة
 	match r.state:

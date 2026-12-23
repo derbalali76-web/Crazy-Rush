@@ -809,9 +809,112 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 			gq.transform = qf
 			gq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(gq)
+	for q in d.rails_ice:
+		if q.s0 >= s0 and q.s0 < s1:
+			_rail_mesh(d, node, q)
 	for g in [26.0, TrackData.FINISH_S]:
 		if g >= s0 and g < s1:
 			ValleyKit.node("s_gate", tv._frame_xf(g, 0.0, 0.0), node, "snow")
+
+
+## سكة الانزلاق: أنبوب جليد مضيء فوق قوائم خشبية، يبدأ من الأرض.
+static func _rail_mesh(d: TrackData, node: Node3D, q: Dictionary) -> void:
+	var st := ValleyArt._st()
+	var n := 8
+	var posts: Array = []
+	var s: float = q.s0
+	var pt := func(sv: float) -> Vector3: return d.world(sv, q.x, d.base_h(sv, q.x) + TrackData.rail_y(q, sv) - 0.10)
+	while s < float(q.s1) - 0.01:
+		var sn := minf(s + 1.0, q.s1)
+		var a: Vector3 = pt.call(s)
+		var b: Vector3 = pt.call(sn)
+		var r := d.right(s)
+		for k in range(n):
+			var v := []
+			for e in [[a, k], [b, k], [b, k + 1], [a, k + 1]]:
+				var an := TAU * float(e[1]) / n
+				v.append((e[0] as Vector3) + r * cos(an) * 0.15 + Vector3.UP * sin(an) * 0.15)
+			var stripe := int(floorf(s)) % 4 < 2
+			ValleyArt._quad(st, v, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Color(0.35, 0.85, 1.0) if stripe else Color(0.92, 0.99, 1.0))
+		if int(roundf(s - float(q.s0))) % 4 == 3:
+			posts.append(ValleyArt._strut(a, a - Vector3(0, TrackData.rail_y(q, s) + 0.3, 0), 0.12))
+		s = sn
+	ValleyArt._commit(node, st, _rail_mat(), true)
+	ValleyKit.many("pole", posts, node, "snow", true, 110.0)
+	for e in [q.s0, q.s1]:
+		ValleyKit.node("s_ball", Transform3D(Basis.from_scale(Vector3.ONE * 0.24), pt.call(e)), node, "snow_glow", false)
+
+
+static func _rail_mat() -> Material:
+	if not _m.has("rail"):
+		var m: ShaderMaterial = _rock_mat().duplicate()
+		m.set_shader_parameter("emit", 0.55)
+		m.set_shader_parameter("grain", 0.05)
+		_m["rail"] = m
+	return _m["rail"]
+
+
+# ------------------------------------------------------------------ التلفريك والشفق
+const LIFTS := [[52.0, 332.0, 30.0], [900.0, 1140.0, -31.0]]       # [من s، إلى s، الجانب]
+
+
+static func _lift(tv: TrackView, far: Node3D) -> void:
+	var d := tv.data
+	var list: Array = []
+	for l in LIFTS:
+		var tops: Array = []
+		var a := d.center(l[0]) + d.right_flat(l[0]) * float(l[2])
+		var b := d.center(l[1]) + d.right_flat(l[1]) * float(l[2])
+		var n := int(ceil(a.distance_to(b) / 48.0))
+		var yw := atan2((a - b).x, (a - b).z)
+		var tw: Array = []
+		for i in range(n + 1):
+			var p := a.lerp(b, float(i) / n)
+			if ValleyTerrain.sample(p, 1) < 12.0:      # برج على الطريق: أزحه جانبًا
+				continue
+			p.y = ValleyTerrain.sample(p)
+			tops.append(p + Vector3(0, 20.0, 0))
+			tw.append(Transform3D(Basis(Vector3.UP, yw), p))
+		ValleyKit.many("s_tower", tw, far, "snow", false, 260.0)
+		var st := ValleyArt._st()
+		var z := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+		var side := Vector3(cos(yw), 0, -sin(yw))
+		for i in range(tops.size() - 1):
+			for sd in [-2.1, 2.1]:
+				var o: Vector3 = side * float(sd)
+				var u := Vector3(0, 0.10, 0)
+				ValleyArt._quad(st, [tops[i] + o, tops[i + 1] + o, tops[i + 1] + o + u, tops[i] + o + u], z, z, Color(0.08, 0.11, 0.22))
+		ValleyArt._commit(far, st, _rock_mat())
+		for i in range(5):
+			for sd in [-2.1, 2.1]:
+				var g := ValleyKit.node("s_gondola", Transform3D(Basis(Vector3.UP, yw), tops[0]), far, "snow", false)
+				g.visibility_range_end = 230.0
+				list.append({"n": g, "tops": tops, "o": side * float(sd), "u": (i + (0.5 if sd > 0.0 else 0.0)) / 5.0, "dir": signf(sd)})
+	tv.set_meta("lift", list)
+
+
+static func _aurora(tv: TrackView, far: Node3D) -> void:
+	var root := Node3D.new()
+	far.add_child(root)
+	for q in [[300.0, 62.0, 95.0, 0.4, 2.3, 0.0], [330.0, 92.0, 110.0, 3.4, 2.1, 4.0]]:
+		var st := ValleyArt._st()
+		var n := 44
+		for i in range(n):
+			var v := []
+			var uv := []
+			for e in [[i, 0], [i + 1, 0], [i + 1, 1], [i, 1]]:
+				var u := float(e[0]) / n
+				var an: float = q[3] + q[4] * u
+				v.append(Vector3(cos(an) * q[0], q[1] + q[2] * float(e[1]), sin(an) * q[0]))
+				uv.append(Vector2(u, 1.0 - float(e[1])))
+			ValleyArt._quad(st, v, uv, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/aurora.gdshader")
+		m.set_shader_parameter("noise_tex", ValleyKit.noise_tex())
+		m.set_shader_parameter("seed", q[5])
+		var mi := ValleyArt._commit(root, st, m, false, false)
+		mi.extra_cull_margin = 4096.0
+	tv.set_meta("aurora", root)
 
 
 # ------------------------------------------------------------------ البعيد
@@ -849,6 +952,9 @@ static func build_far(tv: TrackView) -> void:
 	for k in ms.keys():
 		ValleyKit.many(k, ms[k], far, "snow_far", false)
 	ValleyTerrain.build(tv, far)
+	_lift(tv, far)
+	if Settings.quality != Settings.Quality.LOW:
+		_aurora(tv, far)
 	# ندف ثلج حول اللاعب
 	var sn := CPUParticles3D.new()
 	sn.amount = int(90 * clampf(tv.density, 0.4, 1.0))
@@ -885,5 +991,15 @@ static func follow(tv: TrackView, s: float) -> void:
 	if tv.has_meta("leaves"):
 		(tv.get_meta("leaves") as Node3D).global_position = _p0(tv.data, s + 14.0, 0.0, 6.0)
 		(tv.get_meta("leaves") as CPUParticles3D).emitting = not _in(CAVE, s, 6.0)
+	if tv.has_meta("aurora"):
+		(tv.get_meta("aurora") as Node3D).position = c
+	if tv.has_meta("lift"):
+		var t := Time.get_ticks_msec() * 0.001
+		for g in tv.get_meta("lift"):
+			var tops: Array = g.tops
+			var u := fposmod(float(g.u) + t * 0.022 * float(g.dir), 1.0) * (tops.size() - 1)
+			var i := mini(int(u), tops.size() - 2)
+			(g.n as Node3D).position = (tops[i] as Vector3).lerp(tops[i + 1], u - i) + g.o
+			(g.n as Node3D).rotation.z = sin(t * 1.3 + float(g.u) * 20.0) * 0.05
 	if tv.art_plane:
 		tv.art_plane.position = Vector3(c.x, c.y - 48.0, c.z)

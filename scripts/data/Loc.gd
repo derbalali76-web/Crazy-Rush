@@ -409,4 +409,7 @@ const T := {
 	"القدرة الخاصة جاهزة: المس البرق": ["Special ready: tap the bolt", "Pouvoir prêt : touchez l'éclair", "Poder listo: toca el rayo", "特技就绪:点击闪电"],
 	"منافس قريب: الكمه": ["Rival nearby: punch!", "Rival proche : frappe !", "Rival cerca: ¡golpea!", "对手靠近:出拳!"],
 	"السباق التدريبي": ["Tutorial race", "Course d'essai", "Carrera tutorial", "教学赛"],
+	"دوران 360!": ["360 spin!", "Rotation 360 !", "¡Giro 360!", "旋转360!"],
+	"لفة برغي!": ["Corkscrew!", "Vrille !", "¡Tirabuzón!", "螺旋翻转!"],
+	"انزلاق على السكة!": ["Rail grind!", "Glisse sur le rail !", "¡Deslizamiento en riel!", "轨道滑行!"],
 }

@@ -183,18 +183,32 @@ def drift(seed=1):
     m = M(); q = rs(seed)
     for i in range(4): cap(m, [q.uniform(-1.2, 1.2), q.uniform(-1.0, 1.0), .0], [q.uniform(2.2, 3.4), q.uniform(1.8, 2.8)], q.uniform(.45, .85), seed * 5 + i)
     return m
-def mountain(seed, W_=150., H=78.):
-    """قمة بعيدة مثلجة بأوجه حادة"""
-    q = rs(seed); m = M(); n = 13; Z = [0, .22, .45, .68, .86, 1.0]; V = []; C = []
-    dx = q.uniform(-.1, .1, (len(Z), 2)) * W_
-    for j, z in enumerate(Z):
-        for k in range(n): t = 6.2832 * k / n; ridge = 1 + .28 * math.sin(t * 3 + seed) * (1 - z) + q.uniform(-.12, .12); r = W_ / 2 * (1 - z) ** .85 * ridge + (.5 if j == len(Z) - 1 else 0); V.append([r * math.cos(t) + dx[j][0] * z * (1 - z), r * math.sin(t) * .8 + dx[j][1] * z * (1 - z), z * H * (1 + q.uniform(-.05, .05)) - 8]); C.append(None)
-    lo, hi = hx("5d78bc"), hx("8fb0e6")
-    for j in range(len(Z) - 1):
-        for k in range(n):
-            a, b = j * n + k, j * n + (k + 1) % n; c, d = a + n, b + n
-            for tri in ([a, b, d], [a, d, c]): p = np.array([V[i] for i in tri]); nn = np.cross(p[1] - p[0], p[2] - p[0]); nn /= np.linalg.norm(nn) + 1e-9; sn = Z[j] + q.uniform(-.08, .08) > .12; li = .5 + .5 * (nn @ np.array([-.55, -.35, .75])); cc = mix(hx("7ea0dc"), SN_L, np.clip(li, 0, 1)) if sn else mix(lo, hi, li) * .85; m.add(p, [[0, 1, 2]], cc)
-    return m
+def mountain(seed, W_=150., H=78., G=26):
+    """قمة بعيدة: حقل ارتفاع بحواف متفرعة (ضجيج حافّي)، صخر على المنحدر الحاد وثلج على ما عداه"""
+    m = M(); s = np.linspace(-1, 1, G); P = np.zeros((G, G, 3)); nz = lambda x, y, f, o: K.noise.noise(K.Vector((x * f + seed * 3.7, y * f + o, seed * 1.9)))
+    for i, x in enumerate(s):
+        for j, y in enumerate(s):
+            wx, wy = x + .16 * nz(x, y, 2.1, 5), y + .16 * nz(x, y, 2.1, 9); r = math.hypot(wx, wy * 1.15); b = max(0, 1 - r) ** 1.25; rg = (1 - abs(nz(x, y, 2.6, 1)) * 2) * .55 + (1 - abs(nz(x, y, 5.6, 2)) * 2) * .28 + nz(x, y, 11, 3) * .16
+            P[i, j] = [x * W_ * .62, y * W_ * .5, H * (b * (.80 + .42 * rg) + .05 * rg * min(1, b * 4)) - 8]
+    V = P.reshape(-1, 3); F = []
+    for i in range(G - 1):
+        for j in range(G - 1):
+            a, b, c, d = i * G + j, (i + 1) * G + j, (i + 1) * G + j + 1, i * G + j + 1
+            if max(V[q][2] for q in (a, b, c, d)) > -5: F += [[a, b, c], [a, c, d]] if (i + j) % 2 else [[a, b, d], [b, c, d]]
+    n = np.zeros_like(V)
+    for f in F: q = np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]); n[f] += q
+    n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; li = np.clip(.5 + .75 * (n @ np.array([-.62, -.38, .45])), 0, 1)[:, None]; st = np.clip((.60 - n[:, 2]) * 6 + .35 * np.array([nz(*(p[:2] / 40), 3, 7) for p in V]), 0, 1)[:, None] * np.clip((V[:, 2:3] + 2) / 10, 0, 1)
+    C = mix(mix(hx("7c9ddc"), SN_L, li), mix(hx("44598f"), hx("8fa6d8"), li), st); m.add(V, F, C); return m
+def gondola():
+    m = M(); c = hx("e8403a"); g = hx("ffcf6a"); dk = hx("2a3350"); box(m, [0, 0, -2.9], [2.0, 2.6, .5], c, bev=.2, grain=False); box(m, [0, 0, -1.45], [2.0, 2.6, .55], c, bev=.2, grain=False); box(m, [0, 0, -2.2], [1.8, 2.4, 1.1], g * 1.2, bev=.05, grain=False)
+    for x in (-.94, .94):
+        for y in (-1.2, 0, 1.2): box(m, [x, y, -2.2], [.12, .14, 1.1], c, bev=0, grain=False)
+    cap(m, [0, 0, -1.18], [2.3, 2.9], .30, 2); tube(m, [[0, 0, -1.2], [0, 0, 0]], [.09, .09], 6, (dk,) * 3, rough=0); box(m, [0, 0, .02], [.3, .9, .22], dk, bev=.1, grain=False); return m
+def tower(H=20.):
+    m = M(); c = (hx("3a4668"), hx("5d6d98"), hx("8d9cc4"))
+    for sx in (-1, 1): tube(m, [[sx * 1.5, 0, -4], [sx * .35, 0, H]], [.30, .20], 6, c, rough=0)
+    for k in range(5): z = k * H / 5.5; w = 1.35 - 1.05 * z / H; box(m, [0, 0, z], [w * 2.1, .16, .2], c[1], bev=0)
+    box(m, [0, 0, H], [4.6, .5, .5], c[1], bev=.1); cap(m, [0, 0, H + .28], [4.6, .8], .25, 1); cap(m, [0, 0, 0], [5, 3.4], .5, 4); return m
 def snowsign(sg):
     m = K.arrow(sg); [cap(m, [-.95 + i * .95, .02, 2.5], [1.15, .34], .13, i) for i in range(3)]; return m
 KIT = {"s_fir_a": lambda: (fir(1), 50), "s_fir_b": lambda: (fir(2, 12.5, 6, 3.7), 50), "s_fir_c": lambda: (fir(5, 6., 4, 2.2), 50),
@@ -203,7 +217,7 @@ KIT = {"s_fir_a": lambda: (fir(1), 50), "s_fir_b": lambda: (fir(2, 12.5, 6, 3.7)
   "s_snowman": lambda: (snowman(), 60), "s_kicker": lambda: (kicker(), 30), "s_ball": lambda: (snowball(), 60), "s_flag_r": lambda: (flagpole(hx("ff3b30")), 50), "s_flag_b": lambda: (flagpole(hx("2f8bff")), 50), "s_ice": lambda: (iceblock(), 34),
   "s_log": lambda: (snowlog(), 45), "s_beam": lambda: (icebeam(), 45), "s_iceball": lambda: (iceball(), 34), "s_gantry": lambda: (snowgantry(), 45), "s_gate": lambda: (snowgate(), 45), "s_fence": lambda: (snowfence(), 45), "s_lamp": lambda: (snowlamp(), 40), "s_banner": lambda: (snowbanner(), 40),
   "s_pier": lambda: (pier(), 34), "s_parapet": lambda: (parapet(), 34), "s_cabin_a": lambda: (cabin(1), 34), "s_cabin_b": lambda: (cabin(2, "2f6fb8"), 34), "s_ark": lambda: (caveark(), 34), "s_shard": lambda: (shard(), 20), "s_ices": lambda: (ices(), 40), "s_board": lambda: (board(), 40), "s_drift": lambda: (drift(), 70),
-  "s_mount_a": lambda: (mountain(3), 10), "s_mount_b": lambda: (mountain(8, 190., 96.), 10), "s_arrow_r": lambda: (snowsign(1), 30), "s_arrow_l": lambda: (snowsign(-1), 30)}
+  "s_mount_a": lambda: (mountain(3), 60), "s_mount_b": lambda: (mountain(8, 190., 96.), 60), "s_gondola": lambda: (gondola(), 34), "s_tower": lambda: (tower(), 34), "s_arrow_r": lambda: (snowsign(1), 30), "s_arrow_l": lambda: (snowsign(-1), 30)}
 if __name__ == "__main__":
     os.makedirs(K.OUT, exist_ok=True)
     for n in sys.argv[1:] or list(KIT) + [q + "_lo" for q in KIT if q.startswith("s_fir")]:

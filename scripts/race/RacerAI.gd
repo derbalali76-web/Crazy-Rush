@@ -24,7 +24,7 @@ func _init(p_skill: float, p_aggr: float, seed_v: int) -> void:
 ## أهداف التزلج: بوابة التعرج أو منحدر القفز القادم، والشقلبة في الهواء.
 func _ride_goals(r: Runner, free: bool) -> void:
 	if free:
-		for list in [r.track.gates, r.track.kickers]:
+		for list in [r.track.gates, r.track.kickers, r.track.rails_ice]:
 			for g in list:
 				var d := float(g.s) - r.s
 				if d > 0.5 and d < 24.0:
@@ -40,6 +40,7 @@ func _ride_goals(r: Runner, free: bool) -> void:
 		if not _routes.has(k2):
 			_routes[k2] = _rng.randf() < 0.2 + 0.6 * skill
 		if _routes[k2]:
+			r.input.steer = [0.0, 1.0, -1.0][int(r.s) % 3]
 			r.input.jump = true
 
 

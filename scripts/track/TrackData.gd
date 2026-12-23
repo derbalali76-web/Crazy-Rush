@@ -80,6 +80,8 @@ const KICK_H := 1.5
 const KICK_W := 1.9
 var kickers: Array = []                # منحدرات قفز على مسار واحد {s, x, v}
 var gates: Array = []                  # بوابات التعرج {s, x}: المرور بين العلمين دفعة وسلسلة
+var rails_ice: Array = []              # سكك الانزلاق {s0, s1, x}
+const RAIL_H := 0.95
 var rides: Array = []                  # مقاطع التزلج [s0, s1]
 var launches: Array = []               # منصات إطلاق {s, v, g1}: كل من يعبرها يطير فوق فجوة كبيرة
 
@@ -529,6 +531,19 @@ static func ball_s(o: Dictionary, t: float) -> float:
 
 func _gate(s: float, x: float) -> void:
 	gates.append({"s": s, "x": x})
+
+
+## سكة جليدية يُنزلق فوقها: تبدأ من الأرض وترتفع، وعملات على طولها.
+func _rail(s0: float, s1: float, x: float) -> void:
+	rails_ice.append({"s": s0, "s0": s0, "s1": s1, "x": x})
+	var s := s0 + 4.0
+	while s <= s1:
+		coins.append(Vector3(s, x, RAIL_H + 0.9))
+		s += 2.5
+
+
+static func rail_y(g: Dictionary, s: float) -> float:
+	return RAIL_H * smoothstep(float(g.s0) - 0.5, float(g.s0) + 3.0, s)
 
 
 func _kick(s: float, x: float, v := 12.5) -> void:

@@ -603,6 +603,19 @@ func test_snow_track() -> void:
 			if lr.is_grounded() and lr.s > float(l.g1):
 				break
 		check(lr.falls == 0 and lr.s > float(l.g1), "snow launch at %.0f always lands (s=%.0f)" % [l.s, lr.s])
+	# القفزة العادية ترتفع ~2 م فوق السطح أينما كان، حتى بعد هبوط كبير (كانت تقذف المتسابق 9 أمتار)
+	for sj in [100.0, 430.0, 800.0, 1410.0]:
+		var jr := Runner.new(TrackData.new())
+		jr.track.obstacles.clear()
+		jr.start_race()
+		jr.s = sj
+		jr.y = jr.track.deck_h(sj, 0.0)
+		jr.input.jump = true
+		var top := 0.0
+		for k4 in range(80):
+			jr.step(1.0 / 120.0)
+			top = maxf(top, jr.y - jr.track.base_h(jr.s, jr.x))
+		check(top > 1.6 and top < 2.6, "a jump at s=%.0f rises normally (%.2f m)" % [sj, top])
 	for q in [["flip", 0.0], ["wobble", 0.62], ["", -1.0]]:      # شقلبة مبكرة تنجح، ومتأخرة تهتز
 		var r := Runner.new(TrackData.new())
 		r.track.obstacles.clear()
@@ -634,6 +647,28 @@ func test_snow_track() -> void:
 	for i in range(60):
 		g.step(1.0 / 120.0)
 	check(pass_n[0] == 1 and g.t_boost > 0.0, "slalom gate gives a boost")
+	# السكك: من يدخلها من بدايتها ينزلق حتى آخرها ثم يطير، ومن يقفز عنها ينفصل
+	for i in range(d.rails_ice.size()):
+		for hop in [false, true]:
+			var rr := Runner.new(TrackData.new())
+			rr.start_race()
+			rr.speed = 17.0
+			var q2: Dictionary = rr.track.rails_ice[i]
+			rr.s = float(q2.s0) - 2.0
+			rr.x = float(q2.x) + 0.5
+			rr.y = rr.track.deck_h(rr.s, rr.x)
+			var ev2: Array = []
+			rr.trick.connect(func(n): ev2.append(n))
+			var rode := 0.0
+			for k3 in range(200):
+				if hop and rode > 5.0:
+					rr.input.jump = true
+				var s_b := rr.s
+				rr.step(1.0 / 120.0)
+				if rr.grind >= 0:
+					rode += rr.s - s_b
+			check("grind" in ev2 and rr.grind < 0 and rr.stumbles == 0 and rr.falls == 0, "rail %d %s: clean (stumbles %d, %s)" % [i, "hop" if hop else "ride", rr.stumbles, ev2])
+			check(hop or rode > float(q2.s1) - float(q2.s0) - 2.0 and "grind_end" in ev2, "rail %d ridden to its end (%.1f m)" % [i, rode])
 	# سباق كامل: الجميع يصل، والانهيار يحمل الجميع
 	var pr := Runner.new(TrackData.new())
 	var lg := RaceLogic.new(pr, 0, 77)

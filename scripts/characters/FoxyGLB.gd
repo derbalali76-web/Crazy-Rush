@@ -300,6 +300,7 @@ func _apply_emote(delta: float) -> void:
 
 var _em_last := 0.0
 var _ride_w := 0.0
+var _grind_w := 0.0
 var _board: MeshInstance3D
 const BOARD_COLORS := {"fox": Color("ff7a1e"), "bombo": Color("e23a3a"), "ziko": Color("3a6ae2"), "robo": Color("8fd0ff"), "lulu": Color("ff7ad0"), "dino": Color("5ac84a"), "bibo": Color("ffd23a"), "batboot": Color("7a5ae0"), "kung": Color("3ab88a"), "sosu": Color("ff5a2a"), "zain": Color("ffe04a"), "arthur": Color("5ad0ff")}
 
@@ -329,10 +330,15 @@ func _apply_ride(delta: float) -> void:
 	var flip := smoothstep(0.0, 1.0, spin) * TAU
 	var yaw := 1.05
 	var carve := Basis(Vector3.BACK, -ln * 0.42)                       # يميل إلى داخل المنعطف
-	var turn := Basis(Vector3.UP, -ln * 0.45 + flip)
+	_grind_w = move_toward(_grind_w, 1.0 if grinding else 0.0, delta * 8.0)
+	var turn := Basis(Vector3.UP, -ln * 0.45 + flip + _grind_w * 1.35)      # على السكة: اللوح بالعرض
+	if grinding:
+		carve = Basis(Vector3.BACK, sin(_time * 9.0) * 0.10)
 	var frame := carve * turn
-	if spin > 0.0 and int(_time * 0.7) % 2 == 0:
+	if spin > 0.0 and spin_k == 0:
 		frame = carve * Basis(Vector3.UP, -ln * 0.45) * Basis(Vector3.RIGHT, flip)
+	elif spin > 0.0 and spin_k == 2:
+		frame = carve * Basis(Vector3(0.6, 0.55, -0.6).normalized(), flip)
 	var c := Vector3(0, 0.95, 0) if spin > 0.0 else Vector3.ZERO
 	var lift := 0.10 - 0.16 - 0.20 * duck + 0.06 * air
 	_board.transform = Transform3D(Basis.IDENTITY.slerp((frame).orthonormalized(), 1.0) * Basis.from_scale(Vector3.ONE * minf(w * 1.3, 1.0) * 1.06), c - frame * c + Vector3(0, 0.02, 0))
@@ -351,6 +357,10 @@ func _apply_ride(delta: float) -> void:
 		_aim_bone(_limbs["r"][1], Vector3(0.9, up + 0.25, -0.55).normalized(), w, 1.0, body)
 		_aim_bone(_limbs["l"][0], Vector3(-1.0, up + ln * 0.35, -0.15).normalized(), w, 1.0, body)
 		_aim_bone(_limbs["l"][1], Vector3(-0.9, up + 0.25, -0.55).normalized(), w, 1.0, body)
+		if spin > 0.0:      # يمسك طرف اللوح أثناء الحركة
+			var gk := sin(clampf(spin, 0.0, 1.0) * PI) * w
+			_aim_bone(_limbs["r"][0], Vector3(0.35, -1.0, -0.35).normalized(), gk, 1.0, body)
+			_aim_bone(_limbs["r"][1], Vector3(0.25, -1.0, -0.10).normalized(), gk, 1.0, body)
 	var hb := skeleton.find_bone("head")
 	if hb >= 0:
 		var to_skel := skeleton.global_transform.basis.orthonormalized().inverse() * body.global_transform.basis.orthonormalized()

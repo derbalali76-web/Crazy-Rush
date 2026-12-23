@@ -107,9 +107,13 @@ const TRICK_TIME := 0.52         # مدة الشقلبة الهوائية
 var riding := false
 var t_trick := -1.0              # ≥0 شقلبة جارية
 var trick_n := 0                 # كم شقلبة اكتملت في هذه القفزة
+var flying := false              # فوق هاوية بعد منصة إطلاق: لا تصيبه ضربة (كانت توقفه في الجو فيسقط ظلمًا)
 var _air_big := false            # طيران من منحدر أو منصة (المكافأة كاملة)
 var gate_combo := 0
 var _gate_i := 0
+const GRIND_X := 1.0
+var grind := -1                  # رقم السكة التي ينزلق فوقها
+var trick_k := 0                 # 0 شقلبة، 1 دوران 360، 2 برغي
 var t_surf := 0.0                # يحمله الانهيار الثلجي
 var surfed := false
 var t_shield := 0.0             # درع آرثر: جاهز عند 0
@@ -234,7 +238,10 @@ func step(dt: float) -> void:
 	if input.swipe != 0:
 		choose_route(track.choice_at(s), input.swipe)
 	_handle_actions()
-	_steer(dt)
+	if grind >= 0:
+		_grind_step(dt)
+	else:
+		_steer(dt)
 	_speed_update(dt)
 	var s_was := s
 	s += speed * dt * line_gain()
@@ -242,7 +249,8 @@ func step(dt: float) -> void:
 		_ride_step(dt, s_was)
 	_check_launch(s_was)
 	_check_route(s_was)
-	_physics_vertical(dt)
+	if grind < 0:
+		_physics_vertical(dt)
 	_punch_update(dt)
 	_check_pads()
 	_check_coins()
@@ -294,7 +302,7 @@ func _handle_actions() -> void:
 		t_jump_buf = JUMP_BUFFER
 	if t_jump_buf > 0.0 and (_grounded or t_coyote > 0.0) and state != State.STUMBLE:
 		vy = JUMP_V
-		y = maxf(y, 0.001)
+		y = maxf(y, track.deck_h(s, x) + 0.001)
 		_grounded = false
 		t_coyote = 0.0
 		t_jump_buf = 0.0
@@ -303,7 +311,8 @@ func _handle_actions() -> void:
 	elif input.jump and air_jumps > 0 and not _grounded and state == State.AIR:
 		_air_jump()
 	elif input.jump and riding and not _grounded and state == State.AIR and t_trick < 0.0 and trick_n < 2:
-		t_trick = 0.0          # سحبة ثانية لأعلى في الهواء = شقلبة
+		t_trick = 0.0          # سحبة ثانية لأعلى في الهواء: شقلبة، ومع التوجيه يمينًا أو يسارًا دوران، والثانية برغي
+		trick_k = 2 if trick_n > 0 else (1 if absf(input.steer) > 0.4 else 0)
 		trick.emit("spin")
 	if input.slide:
 		if _grounded and state != State.STUMBLE:
@@ -339,7 +348,7 @@ func _use_ability() -> void:
 	t_dash_cd = float(d.cd) / k_power
 	if ability == "robo":
 		vy = ROCKET_V
-		y = maxf(y, 0.001)
+		y = maxf(y, track.deck_h(s, x) + 0.001)
 		_grounded = false
 		t_coyote = 0.0
 		t_jump_buf = 0.0
@@ -357,7 +366,7 @@ func _use_ability() -> void:
 		if _grounded or t_coyote > 0.0:
 			air_jumps = 1
 			vy = JUMP_V
-			y = maxf(y, 0.001)
+			y = maxf(y, track.deck_h(s, x) + 0.001)
 			_grounded = false
 			t_coyote = 0.0
 			t_jump_buf = 0.0
@@ -566,6 +575,7 @@ func _check_launch(s_was: float) -> void:
 			t_jump_buf = 0.0
 			state = State.AIR
 			_air_big = true
+			flying = true
 			trick.emit("launch")
 			return
 
@@ -579,6 +589,23 @@ func _ride_step(dt: float, s_was: float) -> void:
 		if t_trick >= TRICK_TIME:
 			t_trick = -1.0
 			trick_n += 1
+	if grind < 0 and riding and state in [State.RUN, State.AIR, State.SLIDE]:
+		for i in range(track.rails_ice.size()):
+			var q: Dictionary = track.rails_ice[i]
+			if s < float(q.s0) or s > float(q.s1) - 2.0 or absf(x - float(q.x)) > GRIND_X:
+				continue
+			var ry := track.base_h(s, x) + TrackData.rail_y(q, s)
+			# من الأرض: عند بدايتها فقط. ومن الجو: حين يهبط عليها في أي موضع
+			if (_grounded and s_was < float(q.s0)) or (not _grounded and vy <= 0.0 and y <= ry + 0.35 and y > ry - 0.7):
+				if not _grounded:
+					_land_trick()
+				grind = i
+				_grounded = true
+				t_trick = -1.0
+				vy = 0.0
+				state = State.RUN
+				trick.emit("grind")
+				break
 	for k in track.kickers:
 		if s_was < float(k.s) and s >= float(k.s) and _grounded and absf(x - float(k.x)) < TrackData.KICK_W:
 			vy = float(k.v)
@@ -608,15 +635,42 @@ func _ride_step(dt: float, s_was: float) -> void:
 		_gate_i += 1
 
 
+## فوق السكة: الموضع مثبت عليها، والقفز ينهيها بطيران كامل، ونهايتها تقذفك.
+func _grind_step(dt: float) -> void:
+	var q: Dictionary = track.rails_ice[grind]
+	if not _grounded:                # قفز عنها
+		grind = -1
+		_air_big = true
+		return
+	if state == State.STUMBLE or absf(shove_v) > 3.0:
+		grind = -1
+		_grounded = false
+		return
+	lat_v = 0.0
+	x = lerpf(x, float(q.x), 1.0 - exp(-dt * 14.0))
+	y = track.base_h(s, x) + TrackData.rail_y(q, s)
+	_respawn_s = s
+	if s >= float(q.s1):
+		grind = -1
+		_grounded = false
+		_air_big = true
+		vy = 7.5
+		t_coyote = 0.0
+		state = State.AIR
+		reward("grind_end", 0.7)
+
+
 ## الهبوط: شقلبة مكتملة = دفعة، وشقلبة ناقصة = ترنح.
 func _land_trick() -> void:
 	if t_trick > 0.10:
 		speed *= 0.82
 		trick.emit("wobble")
 	elif trick_n > 0:
+		coins_got += 2 * trick_n          # نقاط الأسلوب: عملتان لكل حركة
 		reward("flip", (0.9 if _air_big else 0.30) + 0.25 * (trick_n - 1))
 	t_trick = -1.0
 	trick_n = 0
+	grind = -1
 	_air_big = false
 
 
@@ -690,6 +744,8 @@ func _speed_update(dt: float) -> void:
 		tgt *= track.ride_mul(s)
 	if t_surf > 0.0:
 		tgt *= 1.12
+	if grind >= 0:
+		tgt *= 1.13
 	if s >= TrackData.BR:
 		tgt *= float(track.branches[TrackData.br_of(s)].mul)
 	if t_slow > 0.0:
@@ -738,6 +794,7 @@ func _physics_vertical(dt: float) -> void:
 			if state == State.AIR:
 				state = State.RUN
 			landed.emit(hard)
+			flying = false
 			if TrackData.is_snow():
 				_land_trick()
 			if _queued_slide:
@@ -789,6 +846,8 @@ func _respawn() -> void:
 	t_trick = -1.0
 	trick_n = 0
 	_air_big = false
+	flying = false
+	grind = -1
 	_grounded = true
 	state = State.RUN
 	t_invuln = INVULN_TIME
@@ -943,7 +1002,7 @@ func _check_obstacles() -> void:
 
 ## إصابة من منافس: تعثّر قصير ثم حماية مؤقتة (لا تُصاب مرتين متتاليتين).
 func take_hit() -> bool:
-	if t_invuln > 0.0 or state == State.FALLING or state == State.FINISHED or state == State.WAIT or shove_proof():
+	if flying or t_invuln > 0.0 or state == State.FALLING or state == State.FINISHED or state == State.WAIT or shove_proof():
 		return false
 	if t_bubble > 0.0:
 		t_bubble = 0.0

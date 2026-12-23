@@ -145,6 +145,12 @@ def rumble():
     """هدير الانهيار الثلجي"""
     t = np.arange(int(3.6 * SR)) / SR; r = np.random.default_rng(9); x = filt(r.normal(size=len(t)), 130) * 3.2 + filt(r.normal(size=len(t)), [250, 1400], "band") * .35 * (1 + .6 * np.sin(2*np.pi*7*t)); x *= np.minimum(t / .5, 1) * np.clip((3.6 - t) / 1.8, 0, 1); x = np.tanh(x * 1.4); save("s_rumble", x * .85 / np.abs(x).max(), 3)
 
+def carve():
+    """حفّ اللوح على الثلج (حلقة متصلة) وفرقعة ألعاب نارية"""
+    n = int(2.4 * SR); k = int(.3 * SR); r = np.random.default_rng(21); x = filt(r.normal(size=n + k), [700, 5200], "band") + .5 * filt(r.normal(size=n + k), [180, 700], "band"); t = np.arange(n + k) / SR
+    x *= 1 + .28 * np.sin(2*np.pi*t*5/2.4) + .16 * np.sin(2*np.pi*t*13/2.4 + 1); w = np.linspace(0, 1, k); y = x[:n].copy(); y[:k] = x[:k] * np.sqrt(w) + x[n:] * np.sqrt(1 - w); save("s_carve", y * .6 / np.abs(y).max(), 3)
+    t = np.arange(int(1.1 * SR)) / SR; b = np.sin(2*np.pi*(62*t + 60/16*(1-np.exp(-16*t)))) * np.exp(-t*8) + .8*filt(r.normal(size=len(t)), 1100)*np.exp(-t*9); c = filt(r.normal(size=len(t)), 3500, "high") * (r.random(len(t)) > .985) * np.exp(-np.abs(t - .35)*6) * 2.2; y = np.tanh(1.5*(b + c)); save("s_firework", y * .8 / np.abs(y).max(), 3)
+
 def menu():
     """108 نبضة/د، صول كبير: لحن قافز مرح، 16 مازورة"""
     M = Mix(64, 108); prog = "G D Em C G D C D Em C G D Em C D G".split(); CH["Em"] = "E G B"; CH["D"] = "D F# A"
@@ -227,4 +233,4 @@ def sfx():
     for k, y in fx.items(): n = min(len(y)//2, 220); y = np.array(y, float); y[-n:] *= np.linspace(1, 0, n); y[:40] *= np.linspace(0, 1, 40); save("s_" + k, y / np.abs(y).max() * .85, 3)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "intro", "finish", "sfx"]: globals()[k]()
+    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "carve", "intro", "finish", "sfx"]: globals()[k]()
