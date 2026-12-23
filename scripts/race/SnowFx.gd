@@ -121,11 +121,11 @@ func _make_burst(c: Color) -> CPUParticles3D:
 	p.gravity = Vector3(0, -4.0, 0)
 	p.damping_min = 3.0
 	p.damping_max = 5.0
-	var q := AbilityFx.quad("star", true)
+	var q := AbilityFx.quad("star", false)
 	q.size = Vector2(1.9, 1.9)
 	p.mesh = q
 	var g := Gradient.new()
-	g.set_color(0, Color.WHITE.lerp(c, 0.5))
+	g.set_color(0, Color.WHITE.lerp(c, 0.8))
 	g.set_color(1, Color(c, 0.0))
 	g.add_point(0.55, c)
 	p.color_ramp = g
