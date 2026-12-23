@@ -154,6 +154,7 @@ func apply_to_viewport(vp: Viewport, light: DirectionalLight3D = null) -> void:
 	var p := profile()
 	vp.scaling_3d_scale = p.scale
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.mesh_lod_threshold = 6.0 if quality == Quality.LOW else 3.0 if quality != Quality.HIGH else 1.0      # تبسيط المجسمات البعيدة بالبكسل
 	match int(p.msaa):
 		2: vp.msaa_3d = Viewport.MSAA_2X
 		4: vp.msaa_3d = Viewport.MSAA_4X

@@ -150,10 +150,34 @@ def volcano(R0=120., H=118., G=44):
             C.append(mix(c, HOT_L if heat > .55 else HOT, 1.) if heat > .15 and z > .10 else mix(c, HOT_D, .35 * max(0, heat + .5)) if heat > -.5 else c)
     F = [[i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k] for i in range(len(Z) - 1) for k in range(n)]; V.append([0, 0, H * .93 - 8]); C.append(HOT_L); F += [[len(V) - 1, (len(Z) - 1) * n + k, (len(Z) - 1) * n + (k + 1) % n] for k in range(n)]
     m = M(); m.add(V, F, np.array(C)); return m
+def tie():
+    """عارضة سكة واحدة"""
+    m = M(); box(m, [0, 0, .06], [2.15, .36, .16], WD[1], bev=.1); return m
+def lamp():
+    """فانوس يتدلى من عارضة السقف (نقطة التعليق z=0)"""
+    m = M(); K.R = rs(9); tube(m, [[0, 0, 0], [.03, 0, -.5], [0, 0, -.95]], [.035] * 3, 5, IR, rough=0)
+    lathe(m, [(.02, .42), (.30, .24), (.34, .16), (.22, .14), (.25, -.02), (.27, -.26), (.20, -.34), (.30, -.38), (.28, -.48), (.02, -.52)], 9, [IR[1], IR[2], IR[2], IR[1], HOT_L, HOT, HOT_L, IR[1], IR[2], IR[0]], [0, 0, -1.3]); return m
+def ore(seed=1):
+    """كومة خام: حجارة داكنة وبينها قطع ذهب"""
+    m = M(); q = rs(seed); go = (hx("b06a10"), hx("e8a020"), hx("ffcf50"))
+    for i in range(9): a = q.uniform(0, 6.28); r = q.uniform(0, 1.15); h = 1.0 - r * .62; w = q.uniform(.55, .95); rock(m, [r * math.cos(a), r * math.sin(a), h * .55], [w, w, w * .85], seed * 11 + i, 5, .08, .2, q.uniform(0, 6), col=ST)
+    for i in range(8): a = q.uniform(0, 6.28); r = q.uniform(.1, 1.25); h = 1.18 - r * .66; w = q.uniform(.22, .40); rock(m, [r * math.cos(a), r * math.sin(a), h], [w, w, w * .8], seed * 17 + i, 3, .08, 0, q.uniform(0, 6), col=go)
+    return m
+def stal(seed=1):
+    """هوابط صخرية تتدلى من السقف (z=0)"""
+    m = M(); q = rs(seed)
+    for i in range(5): x, y, h = q.uniform(-1.3, 1.3), q.uniform(-.8, .8), q.uniform(.8, 2.4); w = .30 + .18 * h; lathe(m, [(w * 1.5, .5), (w, 0), (w * .62, -h * .38), (w * .30, -h * .75), (.02, -h)], 7, [ST[0], ST[1], ST[1], ST[2], ST[2]], [x, y, 0])
+    return m
+def vein(seed=1):
+    """عرق ذهب في الجدار: صخور ناتئة تتخللها كتل ذهبية (الوجه نحو -y)"""
+    m = M(); q = rs(seed); go = (hx("b06a10"), hx("e8a020"), hx("ffcf50"))
+    for i in range(6): rock(m, [q.uniform(-1.7, 1.7), .25, .4 + i * .75], [q.uniform(1.3, 2.2), .9, q.uniform(.8, 1.2)], seed * 13 + i, 5, .08, .3, 0, col=ST)
+    for i in range(11): k = i / 10; w = q.uniform(.24, .52); rock(m, [-1.3 + 2.6 * k + q.uniform(-.25, .25), -.24, .6 + 3.6 * k + q.uniform(-.3, .3)], [w * 1.3, .42, w], seed * 19 + i, 3, .10, 0, 0, col=go)
+    return m
 def sign(sg): m = K.arrow(sg); return m
 KIT = {"v_cliff_a": lambda: (vcliff(1), 34), "v_cliff_b": lambda: (vcliff(2, 8, 13., 4.8, 4, 7), 34), "v_cliff_c": lambda: (vcliff(3, 8, 7., 4.4, 3, 3), 34), "v_rock_a": lambda: (boulder(1, (2.6, 2.2, 1.9), .4), 34), "v_rock_b": lambda: (boulder(2, (3.4, 2.8, 2.6), .4), 34), "v_rock_c": lambda: (boulder(3, (1.6, 1.4, 1.1), .4, 3), 34),
-  "v_ball": lambda: (magma_ball(), 34), "v_torch": lambda: (torch(), 40), "v_banner": lambda: (banner(), 40), "v_arch": lambda: (arch(), 34), "v_pier": lambda: (pier(), 34), "v_railing": lambda: (railing(), 45), "v_rail": lambda: (railtrack(), 30), "v_cart": lambda: (cart(), 35), "v_beam": lambda: (beam(), 45), "v_trestle": lambda: (trestle(), 45),
-  "v_log": lambda: (clog(), 45), "v_gantry": lambda: (gantry(), 40), "v_iron": lambda: (ironball(), 34), "v_gate": lambda: (gate(), 34), "v_ribs": lambda: (ribs(), 50), "v_tree": lambda: (deadtree(), 45), "v_spikes": lambda: (spikes(), 30), "v_volcano": lambda: (volcano(), 60)}
+  "v_ball": lambda: (magma_ball(), 34), "v_torch": lambda: (torch(), 40), "v_banner": lambda: (banner(), 40), "v_arch": lambda: (arch(), 34), "v_pier": lambda: (pier(), 34), "v_railing": lambda: (railing(), 45), "v_cart": lambda: (cart(), 35), "v_beam": lambda: (beam(), 45), "v_trestle": lambda: (trestle(), 45),
+  "v_log": lambda: (clog(), 45), "v_gantry": lambda: (gantry(), 40), "v_iron": lambda: (ironball(), 34), "v_gate": lambda: (gate(), 34), "v_ribs": lambda: (ribs(), 50), "v_tree": lambda: (deadtree(), 45), "v_spikes": lambda: (spikes(), 30), "v_volcano": lambda: (volcano(), 60), "v_tie": lambda: (tie(), 30), "v_lamp": lambda: (lamp(), 40), "v_ore": lambda: (ore(), 30), "v_stal": lambda: (stal(), 40), "v_vein": lambda: (vein(), 30)}
 if __name__ == "__main__":
     os.makedirs(K.OUT, exist_ok=True)
     for n in sys.argv[1:] or list(KIT): m, an = KIT[n](); K.export(n, m, an, 2.6, 0 if n in ("v_volcano",) else .45)

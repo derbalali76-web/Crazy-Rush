@@ -137,7 +137,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 	var pit := track.pit_at(r.s + lead, r.x)
 	if not pit.is_empty() and r.is_grounded():
 		var key := "pit%d_%d" % [int(pit.s0), TrackData.col_of(r.x)]
-		if _decide(key, 1.0 - (1.0 - skill) * 0.5):
+		if _decide(key, 1.0 - (1.0 - skill) * (0.22 if TrackData.is_volcano() else 0.5)):
 			r.input.jump = true
 	for o in track.obstacles:
 		if not o.alive:

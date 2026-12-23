@@ -453,26 +453,86 @@ static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 			fr.append(ValleyArt._strut(_p0(d, s, q[2], q[3]), _p0(d, s, q[0], q[1]), 0.30))
 		s += 9.0
 	ValleyKit.many("pole", fr, node, "volc_wood", true)
+	_cave_props(tv, node, a, b)
+
+
+## أثاث المنجم: فوانيس، عروق ذهب، أكوام خام، هوابط، عربات متوقفة وصناديق.
+static func _cave_props(tv: TrackView, node: Node3D, a: float, b: float) -> void:
+	var d := tv.data
+	var P := {"v_lamp": [], "v_ore": [], "v_stal": [], "v_vein": [], "v_rock_c": [], "v_cart": []}
+	var glow: Array = []
+	var pool: Array = []
+	var s := ceilf(a / 9.0) * 9.0
+	while s < b:      # فانوسان في كل إطار خشبي
+		if u(s) > CAVE[0] + 3.0 and u(s) < CAVE[1] - 3.0:
+			for sd in [-1.0, 1.0]:
+				var p := _p0(d, s, sd * 2.6, 7.0)
+				P["v_lamp"].append(Transform3D(Basis(Vector3.UP, s), p))
+				glow.append(Transform3D(Basis.from_scale(Vector3.ONE * 3.4), p + Vector3(0, -1.4, 0)))
+			pool.append(Transform3D(d.frame(s).basis * Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(11.0, 7.0, 1.0)), _p(d, s, 0.0, 0.14)))
+		s += 9.0
+	s = ceilf(a / 3.0) * 3.0
+	while s < b:
+		var v := u(s)
+		if v > CAVE[0] + 3.5 and v < CAVE[1] - 3.5:
+			for sd in [-1.0, 1.0]:
+				var h := hash1(v, sd * 3.0)
+				var yw := ValleyArt._face(d, s, sd)
+				var an := 0.30 if sd > 0.0 else PI - 0.30
+				var wx := 8.45 * maxf(1.0 + (vn(v * 0.23 + 11.0, an * 2.1) * 1.4 + vn(v * 0.7, an * 5.0 + 40.0) * 0.8 - 1.0) * 0.14, 0.92)      # موضع الجدار هنا
+				var k := int(v / 3.0 + (1.0 if sd > 0.0 else 0.0)) % 6
+				match k:
+					0:
+						P["v_vein"].append(Transform3D(Basis(Vector3.UP, yw).scaled(Vector3.ONE * (0.92 + 0.2 * h)), _p0(d, s, sd * wx, -0.2)))
+					2:
+						P["v_ore"].append(Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3.ONE * (0.8 + 0.3 * h)), _p0(d, s, sd * 7.25, -0.1)))
+					3:
+						P["v_stal"].append(Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3.ONE * (0.8 + 0.4 * h)), _p0(d, s, sd * (4.0 + h), 8.0)))
+					4:
+						if h > 0.5:
+							P["v_cart"].append(Transform3D(Basis(Vector3.UP, yaw_of(d, s) + (h - 0.5) * 0.8), _p0(d, s, sd * 7.3, 0.0)))
+							P["v_ore"].append(Transform3D(Basis(Vector3.UP, h * 9.0).scaled(Vector3.ONE * 0.52), _p0(d, s, sd * 7.3, 0.78)))
+						else:
+							P["v_vein"].append(Transform3D(Basis(Vector3.UP, yw).scaled(Vector3.ONE * 0.8), _p0(d, s, sd * wx, 0.3)))
+					_:
+						P["v_rock_c"].append(Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3.ONE * (0.7 + 0.5 * h)), _p0(d, s, sd * 7.5, -0.15)))
+		s += 3.0
+	for k in P.keys():
+		ValleyKit.many(k, P[k], node, "volc" if k in ["v_lamp", "v_cart"] else "volc_cave", false, 56.0)
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	tv._mmi(q, glow, [], SnowArt._glow_mat("vt", Color(1.0, 0.52, 0.16, 0.62), true), node, false)
+	tv._mmi(q, pool, [], SnowArt._glow_mat("vp", Color(1.0, 0.42, 0.12, 0.42), false), node, false)
 
 
 static func _rails(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
-	var xfs: Array = []
-	var s := ceilf(s0 / 4.0) * 4.0
-	while s < s1:
-		var sm := s + 2.0
+	var ties: Array = []
+	var st := ValleyArt._st()
+	var z := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var top := Color(0.66, 0.62, 0.74)
+	var sid := Color(0.30, 0.28, 0.36)
+	var any := false
+	var s := s0
+	while s < s1 - 0.01:
+		var sn := minf(s + 1.0, s1)
+		var sm := 0.5 * (s + sn)
 		if d.is_ride(sm):
 			for i in range(3):
 				var x: float = TrackData.COLX[i] if s < TrackData.BR else [-2.8, 0.0, 2.8][i]
 				if not d.solid_at(sm, x):
 					continue
-				var a := _p(d, s, x, 0.02)
-				var b := _p(d, s + 4.0, x, 0.02)
-				var z := (a - b).normalized()
-				var r := d.right(sm)
-				var y := z.cross(r).normalized()
-				xfs.append(Transform3D(Basis(y.cross(z).normalized(), y, z * (a.distance_to(b) / 4.0)), (a + b) * 0.5))
-		s += 4.0
-	ValleyKit.many("v_rail", xfs, node, "volc", false, 130.0)
+				any = true
+				ties.append(Transform3D(d.frame(sm).basis * Basis(Vector3.UP, (hash1(sm, x) - 0.5) * 0.10), _p(d, sm, x, 0.02)))
+				for e in [-0.72, 0.72]:      # قضيب متصل: وجه علوي وجانبان
+					var a: float = x + e - 0.09
+					var b: float = x + e + 0.09
+					ValleyArt._quad(st, [_p(d, s, a, 0.33), _p(d, s, b, 0.33), _p(d, sn, b, 0.33), _p(d, sn, a, 0.33)], z, z, top)
+					ValleyArt._quad(st, [_p(d, s, a, 0.10), _p(d, s, a, 0.33), _p(d, sn, a, 0.33), _p(d, sn, a, 0.10)], z, z, sid)
+					ValleyArt._quad(st, [_p(d, s, b, 0.33), _p(d, s, b, 0.10), _p(d, sn, b, 0.10), _p(d, sn, b, 0.33)], z, z, sid)
+		s = sn
+	if any:
+		ValleyArt._commit(node, st, _rock_mat())
+		ValleyKit.many("v_tie", ties, node, "volc", false, 90.0)
 
 
 # ------------------------------------------------------------------ توزيع الصخور والأشجار (نفسه في كل لفة)
@@ -542,7 +602,7 @@ static func _edges(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 			if is_sky(sm) or (v > 118.0 and v < 332.0 and sd > 0.0) or absf(cv) > 0.012 and signf(cv) != sd or v >= 0.0 and v < 22.0 or s >= TrackData.BR and TrackData.br_of(s) == 0 and sd < 0.0:
 				rail.append(SnowArt._edge_xf(d, s, sd, 0.42))
 		s += 4.0
-	ValleyKit.many("v_railing", rail, node, "volc", true, 150.0)
+	ValleyKit.many("v_railing", rail, node, "volc", true, 100.0)
 
 
 # ------------------------------------------------------------------ معالم
@@ -568,7 +628,7 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 				if not is_sky(s):
 					pool.append(Transform3D(d.frame(s).basis * Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(9.0, 10.0, 1.0)), _p(d, s, sd * (d.half_w(s) - 1.6), 0.13)))
 		s += 14.0
-	ValleyKit.many("v_torch", tor, node, "volc", false, 140.0)
+	ValleyKit.many("v_torch", tor, node, "volc", false, 110.0)
 	var q1 := QuadMesh.new()
 	q1.size = Vector2.ONE
 	tv._mmi(q1, gl, [], SnowArt._glow_mat("vt", Color(1.0, 0.52, 0.16, 0.62), true), node, false)
@@ -615,7 +675,7 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 			var pq := _g(d, base + f[0], f[1] * 11.4, 0.0)
 			gl.append(Transform3D(Basis.from_scale(Vector3.ONE * 9.0), pq))
 	for k in cl.keys():
-		ValleyKit.many(k, cl[k], node, "volc", true, 125.0)
+		ValleyKit.many(k, cl[k], node, "volc", tv.density > 0.8, 110.0)
 	# الأقواس الحجرية، وضلوع الكائن المتحجر، ومدخلا المنجم
 	for v in ARCHES:
 		if inr.call(v):
@@ -633,7 +693,8 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 					var pw: Vector3 = _p0(d, es, sd * float(q), -1.0) + d.forward(es) * (2.0 + float(q) * 0.07) * float(e[1])
 					if ValleyTerrain.sample(pw, 1) > 10.5:
 						w.append(Transform3D(Basis(Vector3.UP, yaw_of(d, es) + (0.0 if e[1] > 0.0 else PI)), pw))
-			ValleyKit.many("v_cliff_b", w, node, "volc", true)
+			ValleyKit.many("v_cliff_c", w.filter(func(x2): return hash1(x2.origin.x, x2.origin.z) < 0.6), node, "volc", false, 110.0)
+			ValleyKit.many("v_cliff_b", w.filter(func(x2): return hash1(x2.origin.x, x2.origin.z) >= 0.6), node, "volc", false, 110.0)
 	# لافتات المنعطفات
 	s = ceilf(s0 / 9.0) * 9.0
 	while s < s1:

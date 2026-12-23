@@ -28,13 +28,15 @@ static func mat(kind := "") -> ShaderMaterial:
 		var vm := ShaderMaterial.new()
 		vm.shader = load("res://shaders/volc.gdshader")
 		vm.set_shader_parameter("noise_tex", noise_tex())
-		vm.set_shader_parameter("emit", {"volc_far": 0.10, "volc_sign": 0.12}.get(kind, 0.0))
+		vm.set_shader_parameter("emit", {"volc_far": 0.10, "volc_sign": 0.12, "volc_cave": 0.22}.get(kind, 0.0))
 		vm.set_shader_parameter("under", {"volc_far": 0.0, "volc_sign": 0.0, "volc_wood": 0.2}.get(kind, 0.35))
 		if kind == "volc_far":      # أبعد من الضباب: يحتفظ بألوانه
 			var fs := Shader.new()
 			fs.code = (vm.shader as Shader).code.replace("cull_back,", "cull_back, fog_disabled,")
 			vm.shader = fs
 			vm.set_shader_parameter("tint", Color(0.92, 0.66, 0.92))
+		if kind == "volc_cave":
+			vm.set_shader_parameter("hot_k", 0.30)
 		if kind == "volc_stone":
 			vm.set_shader_parameter("tint", Color(1.05, 0.98, 1.45))
 		if kind == "volc_wood":

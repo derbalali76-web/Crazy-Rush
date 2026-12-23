@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dyuial62rpkl3"
-path="res://.godot/imported/v_rail.glb-f4582b5067f235e43b58f7df3007cc10.scn"
+uid="uid://b11htdjtp16qe"
+path="res://.godot/imported/v_lamp.glb-fbc6609d51d33aa46a5c4fc961be6353.scn"
 
 [deps]
 
-source_file="res://assets/volcano/v_rail.glb"
-dest_files=["res://.godot/imported/v_rail.glb-f4582b5067f235e43b58f7df3007cc10.scn"]
+source_file="res://assets/volcano/v_lamp.glb"
+dest_files=["res://.godot/imported/v_lamp.glb-fbc6609d51d33aa46a5c4fc961be6353.scn"]
 
 [params]
 
