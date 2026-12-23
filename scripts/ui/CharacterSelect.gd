@@ -96,7 +96,7 @@ func _refresh() -> void:
 			var hv := HeroView.new()
 			_dyn.add_child(hv)
 			hv.setup(Rect2(44, 138, 352, 400), 2.15)
-			hv.add_hero(id, kw, 0.0, 0.0, 1.0, 0.4).start_emote()
+			hv.run(hv.add_hero(id, kw, 0.0, 0.03, 1.0, 0.55))
 		if not playable:
 			unavailable(Rect2(34, 128, 372, 420), 22, true, 0.2)
 		for a in [[Rect2(38, 412, 64, 76), "‹"], [Rect2(328, 412, 64, 76), "›"]]:

@@ -147,6 +147,8 @@ func _ready() -> void:
 			Rewards.save()
 			get_tree().quit()
 			return
+		"uitour":      # فيديو: القائمة ثم المتجر والشراء ثم المكافآت
+			_ui_tour()
 		"results":     # --rank=1 --chests=0
 			Rewards.reset_for_tests()
 			Rewards._d.stars = int(args.get("stars", "4"))
@@ -251,13 +253,15 @@ func _ready() -> void:
 		"costumeshots":      # صور الشخصيات بأزيائها للواجهة (بلا خلفية) إلى /tmp/chars/shot_<id>_<k>.png
 			var ids2 := str(args.get("ch", ",".join(PackedStringArray(Characters.LIST.keys())))).split(",")
 			for pid in ids2:
-				for pk in range(1, 7):
+				for pk in range(int(args.get("k0", "1")), int(args.get("k1", "7"))):
 					var hv2 := HeroView.new()
 					add_child(hv2)
 					hv2.setup(Rect2(0, 0, 400, 480), 2.2)
 					hv2.vp.msaa_3d = Viewport.MSAA_4X
-					hv2.add_hero(pid, pk, 0.0, 0.0, 1.0, 0.42)
-					for q in 14:
+					var hf2 := hv2.add_hero(pid, pk, 0.0, 0.0, 1.0, float(args.get("yaw", "0.62")))
+					hf2.anim = Foxy.Anim.RUN
+					hf2.run_speed = 11.0
+					for q in int(args.get("fr", "18")):
 						await get_tree().process_frame
 					hv2.vp.get_texture().get_image().save_png("/tmp/chars/shot_%s_%d.png" % [pid, pk])
 					hv2.queue_free()
@@ -798,3 +802,60 @@ func args_lang() -> String:
 		if a.begins_with("--lang="):
 			return a.substr(7)
 	return ""
+
+
+func _ui_tour() -> void:
+	var w := func(s: float): await get_tree().create_timer(s).timeout
+	Rewards.reset_for_tests()
+	Rewards._d.streak = 2
+	Rewards._d.day = Rewards.today() - 1
+	Rewards._d.stars = 0
+	Rewards._d.chests = 1
+	Rewards._d.level = 3
+	Settings.xp = 1720
+	Settings.total_coins = 9850
+	Settings.gems = 6
+	Settings.selected_character = "kung"
+	var m := Menu.new()
+	add_child(m)
+	await w.call(1.6)
+	m._open_costumes()
+	var cs: CostumeStoreScreen = m._settings
+	await w.call(0.8)
+	for k in [1, 2, 6, 5, 3]:
+		cs._pick(k)
+		await w.call(0.85)
+	cs._view.emote(cs._view.foxy())
+	await w.call(2.2)
+	Rewards.buy("kung", 3)
+	var p := RewardPopup.open(cs, [{"t": "costume", "id": "kung", "k": 3}], Loc.t("مبروك!"), false)
+	p.finished.connect(cs._reset)
+	await w.call(3.0)
+	p._press()
+	await w.call(1.2)
+	cs._switch("lulu")
+	for k in [3, 5, 6]:
+		cs._pick(k)
+		await w.call(0.9)
+	cs._switch("arthur")
+	for k in [1, 5]:
+		cs._pick(k)
+		await w.call(0.9)
+	cs._close()
+	await w.call(1.6)
+	m.open_rewards()
+	var rs: RewardsScreen = m._settings
+	await w.call(1.4)
+	rs._pop(Rewards.claim_daily(), Loc.t("هدية اليوم"), false)
+	await w.call(2.0)
+	(rs.get_child(rs.get_child_count() - 1) as RewardPopup)._press()
+	await w.call(0.8)
+	Rewards._d.chests = 0
+	Rewards.unlock("zain", 5)
+	var q := RewardPopup.open(rs, [{"t": "costume", "id": "zain", "k": 5}, {"t": "coins", "n": 240}, {"t": "gems", "n": 3}], Loc.t("صندوق النجوم"), true)
+	q.finished.connect(rs._rebuild)
+	await w.call(1.2)
+	q._press()
+	await w.call(4.0)
+	q._press()
+	await w.call(1.0)

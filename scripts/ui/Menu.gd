@@ -175,8 +175,8 @@ func _refresh_char() -> void:
 		var hv := HeroView.new()
 		_dyn.add_child(hv)
 		hv.setup(Rect2(560, 240, 470, 490), 2.09)
-		var hf := hv.add_hero(id, k_worn, 0.0, 0.0, 1.0, 0.40)
-		hf.start_emote()
+		var hf := hv.add_hero(id, k_worn, 0.0, 0.03, 1.0, 0.55)
+		hv.run(hf)
 	# الشخصية واقفة على المنصة (بلا بطاقة): ظل + حركة تنفّس خفيفة
 	var tex := load("res://assets/characters/fox_menu.png") as Texture2D if id == "fox" else Characters.portrait(id)
 	var ts := tex.get_size()

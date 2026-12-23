@@ -102,7 +102,7 @@ static func face(id: String, costume := 0) -> Texture2D:
 		return icon(id)
 	var a := AtlasTexture.new()
 	a.atlas = look(id, costume)
-	a.region = Rect2(62, 14, 206, 206)
+	a.region = Rect2(76, 14, 206, 206)
 	return a
 
 

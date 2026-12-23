@@ -21,7 +21,10 @@ static var punch_left := ["arm.L", "forearm.L"]
 
 ## ملف نموذج هذه الشخصية (فارغ = فوكسي). كل الشخصيات تشترك في الهيكل نفسه والحركات نفسها.
 var glb_path := ""
-const HERO_SCALE := 1.12      # أبطال برأس كبير وجسم قصير: يُكبَّرون ليظهروا بوضوح من كاميرا الخلف
+## نسب الصور المرسومة: رأس كبير وقبضتان وحذاء أكبر من الطبيعي (تُطبَّق على العظام، والحركات لا تحوي مقياسًا)
+static var CHIBI := {"head": Vector3(1.22, 1.22, 1.22), "forearm.L": Vector3(1.16, 1.10, 1.16), "forearm.R": Vector3(1.16, 1.10, 1.16), "shin.L": Vector3(1.18, 1.0, 1.18), "shin.R": Vector3(1.18, 1.0, 1.18)}
+var _base_sc := {}
+const HERO_SCALE := 1.0      # أبطال برأس كبير وجسم قصير: يُكبَّرون ليظهروا بوضوح من كاميرا الخلف
 var model: Node3D
 var skeleton: Skeleton3D
 var gplayer: AnimationPlayer
@@ -96,6 +99,12 @@ func build(outline := true) -> void:
 		var an_name := cn(logical)
 		if gplayer.has_animation(an_name):
 			gplayer.get_animation(an_name).loop_mode = Animation.LOOP_LINEAR if logical in LOOPED else Animation.LOOP_NONE
+	if mm != null:
+		for bn in CHIBI:
+			var bi := skeleton.find_bone(bn)
+			if bi >= 0:
+				_base_sc[bi] = CHIBI[bn]
+				skeleton.set_bone_pose_scale(bi, CHIBI[bn])
 	_setup_gtree()
 
 
@@ -255,7 +264,7 @@ func _aim_bone(bone: int, dir: Vector3, w: float, sc: float, frame: Node3D = nul
 	var par := skeleton.get_bone_parent(bone)
 	var pb := skeleton.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis()
 	skeleton.set_bone_pose_rotation(bone, (pb.inverse() * gp).get_rotation_quaternion())
-	skeleton.set_bone_pose_scale(bone, Vector3.ONE * sc)
+	skeleton.set_bone_pose_scale(bone, _base_sc.get(bone, Vector3.ONE) * sc)
 
 
 ## 0..1: كم اكتملت الضربة (مدّ الذراع). السحب للخلف 0–0.10 ث، الضرب حتى 0.18، ثبات حتى 0.36.
@@ -271,7 +280,7 @@ func _apply_punch() -> void:
 		if _p_dirty:
 			_p_dirty = false
 			for b in arms:
-				skeleton.set_bone_pose_scale(b, Vector3.ONE)
+				skeleton.set_bone_pose_scale(b, _base_sc.get(b, Vector3.ONE))
 		return
 	_p_dirty = true
 	var w := smoothstep(0.0, 0.06, punch_t) * (1.0 - smoothstep(0.40, PUNCH_LEN, punch_t))
@@ -642,6 +651,8 @@ func make_ghost(color := Color(0.45, 0.9, 1.0)) -> Node3D:
 			for b in range(c.get_bone_count()):
 				c.set_bone_pose(b, skeleton.get_bone_pose(b))
 		elif c is MeshInstance3D:
+			if not _meshes.is_empty() and CharMeshes.has(char_id):      # ملف الهيكل فيه مثلث وهمي
+				c.mesh = _meshes[0].mesh
 			c.material_override = gm
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.global_transform = global_transform

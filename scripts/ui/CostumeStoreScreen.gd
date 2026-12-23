@@ -19,6 +19,20 @@ const LAYOUT := {
 	"zain": {"cx": [943, 1317, 1685], "y": [408, 654], "coin": true, "plus": [Rect2(1337, 31, 55, 48), Rect2(1628, 30, 56, 49)]},
 	"arthur": {"cx": [920, 1283, 1653], "y": [445, 708], "coin": false, "plus": [Rect2(1353, 29, 60, 46), Rect2(1631, 26, 60, 49)]},
 }
+## إطارات البطاقات المرسومة: [[x، العرض] لكل عمود، [y، الارتفاع] لكل صف]
+const CARDS := {
+	"bombo": [[[720, 359], [1091, 357], [1459, 361]], [[215, 242], [468, 232]]],
+	"ziko": [[[747, 330], [1107, 332], [1468, 345]], [[200, 246], [457, 236]]],
+	"robo": [[[732, 343], [1101, 342], [1469, 348]], [[207, 243], [461, 233]]],
+	"lulu": [[[726, 354], [1095, 347], [1461, 355]], [[206, 245], [462, 235]]],
+	"dino": [[[754, 337], [1115, 337], [1475, 340]], [[203, 239], [453, 229]]],
+	"bibo": [[[738, 344], [1104, 341], [1465, 359]], [[199, 250], [460, 240]]],
+	"batboot": [[[747, 338], [1105, 346], [1469, 355]], [[202, 251], [464, 241]]],
+	"kung": [[[729, 349], [1098, 344], [1464, 357]], [[208, 248], [467, 238]]],
+	"sosu": [[[745, 331], [1100, 351], [1475, 345]], [[223, 247], [481, 237]]],
+	"zain": [[[719, 365], [1095, 355], [1462, 361]], [[205, 245], [461, 235]]],
+	"arthur": [[[742, 351], [1102, 360], [1473, 352]], [[203, 275], [489, 248]]],
+}
 const BAR_DY := {"arthur": 14, "sosu": 8, "zain": 4, "bombo": 2}
 const FOX_CX := [873, 1146, 1415, 1688]
 const FOX_Y := [412, 648]
@@ -92,8 +106,9 @@ func _step(d: int) -> void:
 func _card(k: int) -> Rect2:
 	if char_id == "fox":
 		return Rect2(float(FOX_CX[k % 4]) - 124, float(FOX_Y[k / 4]) - 190, 248, 236)
-	var L: Dictionary = LAYOUT[char_id]
-	return Rect2(float(L["cx"][(k - 1) % 3]) - 170, float(L["y"][(k - 1) / 3]) - 206, 340, 244)
+	var c: Array = CARDS[char_id][0][(k - 1) % 3]
+	var q: Array = CARDS[char_id][1][(k - 1) / 3]
+	return Rect2(c[0], q[0], c[1], q[1])
 
 
 func _price_at(k: int) -> Vector2:
@@ -128,11 +143,11 @@ func _build() -> void:
 	hit(Rect2(30, 130, 130, 60), func(): _step(-1))
 	hit(Rect2(30, 735, 130, 70), func(): _step(1))
 	# معاينة: الشخصية تؤدي حركتها الخاصة بالزي
-	txt(Loc.t("معاينة"), Rect2(870, 742, 180, 66), 36, Color.WHITE, Color("3a0a70"), 7)
+	txt(Loc.t("معاينة"), Rect2(870, 742 + float(BAR_DY.get(char_id, 0)), 180, 66), 36, Color.WHITE, Color("3a0a70"), 7)
 	hit(Rect2(735, 725, 420, 110), func():
 		if _view and _view.foxy():
 			Snd.sfx("boost", -6.0)
-			_view.foxy().start_emote())
+			_view.emote(_view.foxy()))
 	_dyn = Control.new()
 	_dyn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_dyn)
@@ -201,7 +216,8 @@ func _refresh(new_model := true) -> void:
 	# المجسم
 	if new_model:
 		_view.clear()
-		var f := _view.add_hero(char_id, _sel, 0.0, 0.16, 1.0, 0.35)
+		var f := _view.add_hero(char_id, _sel, 0.0, 0.20, 1.0, 0.55)
+		_view.run(f)
 		var h: Node3D = f.get_parent()
 		h.scale = Vector3.ONE * 0.86
 		var tw := h.create_tween()
@@ -211,8 +227,8 @@ func _refresh(new_model := true) -> void:
 		var r := _card(k)
 		var p := _price_at(k)
 		if k == int(LIT.get(char_id, 1)) and _sel != k:
-			box(r.grow(8), Color(0.06, 0.16, 0.66, 0.34), Color("2a5ad8"), 32, 10)
-		var pill := Rect2(p.x - 96, p.y - 16, 192, 40)
+			box(r.grow(9), Color(0.06, 0.16, 0.66, 0.34), Color("2a5ad8"), 38, 11)
+		var pill := Rect2(p.x - 96, p.y - 16, 192, 40) if fox else Rect2(r.get_center().x - 112, p.y - 18, 224, 42)
 		if k == worn:
 			box(pill, Color("ffb61e"), Color("fff0a0"), 20, 2)
 			txt(Loc.t("ترتديه"), pill, 25, Color.WHITE, Color("6a3a00"), 5)
@@ -225,7 +241,7 @@ func _refresh(new_model := true) -> void:
 				_coin(Vector2(p.x - dx, p.y))
 			num(UiKit.fmt_int(Rewards.price(k)), Rect2(p.x - dx + 22, p.y - 20, 104, 40), 26 if fox else 30)
 		if k == _sel:
-			box(r.grow(7), Color(0, 0, 0, 0), Color("ffe45a"), 32, 8)
+			box(r.grow(5), Color(0, 0, 0, 0), Color("ffe45a"), 36, 9)
 	# الاسم
 	var dy := float(BAR_DY.get(char_id, 0))
 	txt(Characters.character_name(char_id), Rect2(245, 728 + dy, 330, 44), 30, Color.WHITE, Color("0a1a5a"), 6)
@@ -242,7 +258,8 @@ func _refresh(new_model := true) -> void:
 
 
 func _buy_bar(worn: int) -> void:
-	var bar := Rect2(1196, 730, 636, 104)
+	var dy := float(BAR_DY.get(char_id, 0))
+	var bar := Rect2(1196, 730 + dy, 636, 104)
 	if _sel == worn:
 		box(bar, Color("39427e"), Color("8a9ae0"), 50, 5)
 		txt(Loc.t("ترتديه الآن ✓"), bar, 44, Color("dfe8ff"), Color("131a45"), 8)
@@ -253,13 +270,13 @@ func _buy_bar(worn: int) -> void:
 		hit(bar, func():
 			Rewards.wear(char_id, _sel)
 			Snd.sfx("magic", -3.0)
-			_view.foxy().start_emote()
+			_view.emote(_view.foxy())
 			_refresh(false))
 		return
 	var pr := Rewards.price(_sel)
 	var short: int = pr - int(Settings.total_coins)
-	txt(Loc.t("تأكيد؟") if _asked else Loc.t("شراء"), Rect2(1355, 744, 165, 72), 42, Color.WHITE, Color("6a3a00"), 8)
-	var n := num(UiKit.fmt_int(pr), Rect2(1585, 758, 170, 52), 36)
+	txt(Loc.t("تأكيد؟") if _asked else Loc.t("شراء"), Rect2(1355, 744 + dy, 165, 72), 42, Color.WHITE, Color("6a3a00"), 8)
+	var n := num(UiKit.fmt_int(pr), Rect2(1585, 758 + dy, 170, 52), 36)
 	if short > 0:
 		n.modulate = Color("ff8a7a")
 	hit(bar, func():

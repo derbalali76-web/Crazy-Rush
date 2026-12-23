@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Crazy Rush"
-config/version="0.9"
+config/version="0.95"
 config/name_localized={
 "ar": "كريزي راش"
 }

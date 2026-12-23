@@ -60,6 +60,23 @@ func add_hero(id: String, costume := 0, x := 0.0, floor_ := 0.0, scale_ := 1.0, 
 	return f
 
 
+## يركض في مكانه كما في الصور المرسومة.
+func run(f: Foxy, speed := 8.5) -> void:
+	f.anim = Foxy.Anim.RUN
+	f.run_speed = speed
+
+
+## يقف ويؤدي حركته الخاصة ثم يعود للركض.
+func emote(f: Foxy, sec := 2.6, back := true) -> void:
+	f.anim = Foxy.Anim.IDLE
+	f.start_emote()
+	get_tree().create_timer(sec).timeout.connect(func():
+		if is_instance_valid(f):
+			f.stop_emote()
+			if back:
+				run(f))
+
+
 ## قطعة جوائز عند (x, y) بالمتر.
 func add_prop(n: String, x := 0.0, y := 0.0, scale_ := 1.0, yaw := 0.0) -> Node3D:
 	var hold := Node3D.new()
