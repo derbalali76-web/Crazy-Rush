@@ -23,6 +23,8 @@ func _ready() -> void:
 		Settings.selected_character = args["pc"]
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
 	TrackData.layout = int(args.get("layout", "0"))
+	Race.forced_gold = true
+	TrackData.gold = int(args.get("gold", "-1"))
 	var mode: String = args.get("mode", "fox")
 	var out: String = args.get("out", "/tmp/shot.png")
 	var frames := int(args.get("frames", "20"))
@@ -297,11 +299,24 @@ func _scene_race() -> void:
 	if args.has("route"):
 		var rt: String = args.get("route", "HH")
 		pai._routes = {"A": rt[0] == "H", "B": rt[1] == "H"}
+	for q in r.data.branches.size():      # --br=رقم الطريق البديل الذي يسلكه اللاعب
+		pai._routes[r.data.branches[q].id + "*"] = str(q) in str(args.get("br", "-"))
 	while r.runner.s < target_s and guard < 60000:
 		pai.update(1.0 / 120.0, r.runner, r.logic.runners)
 		r.logic.step(1.0 / 120.0)
 		guard += 1
 	r.autopilot = pai
+	if r.logic.items:
+		r.logic.items.auto_player = true
+	if args.has("item"):        # --item=coconut: أداة في يد اللاعب، و--use=1 يطلقها فورًا، و--foe=1 يطلقها عليه خصم
+		var who: int = r.logic.player
+		if args.has("foe"):
+			who = r.logic.standings().filter(func(q): return q != r.logic.player)[-1]
+			if args.item in ["cloud", "bees"]:
+				r.logic.runners[who].s = r.runner.s - 9.0
+		r.logic.runners[who].item = args.item
+		if args.has("use"):
+			r.logic.items.use(who)
 	match act:
 		"jump": r.runner.input.jump = true
 		"slide": r.runner.input.slide = true

@@ -3,13 +3,15 @@ extends RefCounted
 ## مشهد «وادي الشلالات» المجسم (layout 4): غابة عملاقة، جسر بين شلالين، طريق الجرف، كهف بسقف، منحدر مائي، نهر، أطلال، قفزة كبرى.
 ## كل العناصر من ValleyKit (نماذج أصلية) والأرض والماء والكهف تُبنى هنا على انحناء المسار.
 
-const GORGE := [[219.0, 330.0, -3.6, 17.0], [1149.0, 1232.0, -2.6, 16.0], [1345.0, 1364.0, -9.5, 999.0]]   # بداية، نهاية، مستوى الماء، نصف العرض
-const CAVE := [880.0, 990.0]
-const OVERHANG := [292.0, 314.0]       # الممر خلف ستارة الشلال
+const GORGE := [[219.0, 330.0, -3.6, 17.0], [1149.0, 1232.0, -2.6, 16.0], [1345.0, 1364.0, -9.5, 999.0],
+	[10089.0, 10099.0, -3.0, 12.0], [10163.0, 10174.0, -3.0, 12.0], [20135.0, 20145.0, -5.0, 11.0]]   # بداية، نهاية، مستوى الماء، نصف العرض
+const CAVE := [892.0, 966.0]
+const OVERHANG := [248.0, 268.0]       # الممر خلف ستارة الشلال
 const SLIDE := [1000.0, 1149.0]
 const RUINS := [1238.0, 1322.0]
 const TENTS := [[34.0, 1.0], [1376.0, -1.0], [1392.0, 1.0], [1408.0, -1.0], [1440.0, 1.0]]
 const SKY := [338.0, 708.0]            # طريق خشبي معلق: اللولب حول الشجرة العملاقة ثم قمم الأشجار
+const SKY_BR := [200.0, 172.0, 1e9, 30.0]   # من هذا الموضع المحلي يصير الطريق البديل خشبًا معلقًا
 const SPIRAL := [338.0, 566.0]
 const SKY_BASE := -9.0                 # أرض الغابة تحت الطريق المعلق
 const VISTA := [[708.0, 872.0, -1.0], [1364.0, 1372.0, 1.0]]   # جانب مفتوح على الوادي (إطلالة)
@@ -75,13 +77,16 @@ static func _g(d: TrackData, s: float, x: float, dy := 0.0) -> Vector3:
 	if s < -56.0:
 		return p
 	var t := ValleyTerrain.sample(p)
-	if ax < 12.0 and gorge_at(s).is_empty() and not is_sky(s):
-		t = lerpf(d.center(s).y + d.lateral(s, x).y + d.deck_h(s, signf(x) * 5.0) + hill(s, signf(x), ax), t, smoothstep(9.0, 12.0, ax))
+	var hw := d.half_w(s)
+	if ax < hw + 6.0 and gorge_at(s).is_empty() and not is_sky(s):
+		t = lerpf(d.center(s).y + d.lateral(s, x).y + d.deck_h(s, signf(x) * 5.0) + hill(s, signf(x), ax), t, smoothstep(hw + 3.0, hw + 6.0, ax))
 	p.y = t + dy
 	return p
 
 
 static func is_sky(s: float) -> bool:
+	if s >= TrackData.BR:
+		return fposmod(s, TrackData.BR) >= float(SKY_BR[TrackData.br_of(s)])
 	return s >= SKY[0] and s <= SKY[1]
 
 
@@ -134,7 +139,7 @@ static func vn(a: float, b: float) -> float:
 
 ## ارتفاع التضاريس الجانبية فوق حافة الطريق عند بعد جانبي ax (موجب).
 static func hill(s: float, sd: float, ax: float) -> float:
-	var o := ax - 6.0
+	var o := ax - (6.0 if s < TrackData.BR else TrackData.BR_HALF)
 	if o <= 0.0:
 		return 0.0
 	var wob := (vn(s * 0.055 + sd * 9.0, ax * 0.09) - 0.42)
@@ -204,7 +209,8 @@ static func _is_wood(s: float) -> bool:
 
 static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	var st := _st()
-	var xs := [6.0, 7.2, 9.4, 12.6]
+	var hw := d.half_w(s0)
+	var kx := 6.0 / hw            # الشيدر يتوقع حافة الطريق عند 6
 	var s := s0
 	while s < s1 - 0.01:
 		var sn := minf(s + 2.0, s1)
@@ -217,13 +223,20 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 					continue
 				var v := []
 				var uv2 := []
-				for q in [[s, -2.0], [s, 2.0], [sn, 2.0], [sn, -2.0]]:
+				var qa := maxf(-2.0, -hw - cx)
+				var qb := minf(2.0, hw - cx)
+				for q in [[s, qa], [s, qb], [sn, qb], [sn, qa]]:
 					v.append(d.center(q[0]) + d.right(q[0]) * (cx + q[1]) + Vector3(0, d.deck_h(q[0], cx) + 0.02, 0))
-					uv2.append(Vector2(clampf(cx + q[1], -5.9, 5.9), cave))
+					uv2.append(Vector2(clampf((cx + q[1]) * kx, -5.9, 5.9), cave))
 				_quad(st, v, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], uv2)
 		for sd in [-1.0, 1.0]:
 			if not gorge_at(sm).is_empty() or is_sky(sm):
 				break
+			var room := d.side_room(sm, sd)
+			if room < 0.7:
+				continue
+			var kr := minf(room / 6.6, 1.0)
+			var xs := [hw, hw + 1.2 * kr, hw + 3.4 * kr, hw + 6.6 * kr]
 			for k in range(xs.size() - 1):
 				var x0: float = xs[k]
 				var x1: float = xs[k + 1]
@@ -232,11 +245,11 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				for q in [[s, x0], [s, x1], [sn, x1], [sn, x0]]:
 					if cave > 0.5:
 						v2.append(_p(d, q[0], sd * q[1]))
-					elif q[1] < 6.5:
+					elif q[1] < hw + 0.01:
 						v2.append(_p(d, q[0], sd * q[1], 0.02))
 					else:
-						v2.append(_g(d, q[0], sd * q[1], -0.7 if q[1] > 12.0 else 0.0))
-					u2.append(Vector2(maxf(q[1], 6.0) if cave < 0.5 else 3.4, cave))
+						v2.append(_g(d, q[0], sd * q[1], (-0.7 if kr > 0.99 else -0.25) if q[1] > hw + 6.5 * kr else 0.0))
+					u2.append(Vector2(maxf(q[1] + 6.0 - hw, 6.0) if cave < 0.5 else 3.4, cave))
 				_quad(st, v2 if sd < 0.0 else [v2[1], v2[0], v2[3], v2[2]], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], u2 if sd < 0.0 else [u2[1], u2[0], u2[3], u2[2]])
 		s = sn
 	_commit(node, st, ground_mat())
@@ -258,8 +271,8 @@ static func _planks(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				var c1 := c
 				while c1 + 1 < 3 and d.solid_at(s, TrackData.COLX[c1 + 1]):
 					c1 += 1
-				var a: float = TrackData.COLX[c] - 2.0
-				var b: float = TrackData.COLX[c1] + 2.0
+				var a: float = maxf(TrackData.COLX[c] - 2.0, -d.half_w(s))
+				var b: float = minf(TrackData.COLX[c1] + 2.0, d.half_w(s))
 				var j := hash1(s, float(c))
 				var w := (b - a) + (0.5 if c == 0 else 0.0) * j + (0.5 if c1 == 2 else 0.0) * hash1(s, 5.0)
 				var bs := d.frame(s).basis * Basis(Vector3.UP, (j - 0.5) * 0.035) * Basis(Vector3.BACK, (hash1(s, 9.0) - 0.5) * 0.012) * Basis.from_scale(Vector3(w, 1.0, 1.0 + absf(d.curve_at(s)) * 6.8))
@@ -268,7 +281,7 @@ static func _planks(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				cols.append(Color(0.50 * k, 0.325 * k, 0.180 * k, 1.0))
 				c = c1 + 1
 			if int(floorf(s)) % 4 == 0:
-				for bx in [-4.6, 0.0, 4.6]:
+				for bx in ([-4.6, 0.0, 4.6] if s < TrackData.BR else [-3.2, 3.2]):
 					if d.solid_at(s, bx) and d.solid_at(s + 2.0, bx) and d.solid_at(s - 1.5, bx):
 						beams.append(Transform3D(d.frame(s).basis * Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(1.02, 0.7, 0.7)), _p(d, s, bx, -0.78)))
 		s += 1.0
@@ -524,7 +537,7 @@ static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 		ValleyKit.many("rock_d", big, node, "cave", false, 110.0)
 		ValleyKit.many("rock_a", top, node, "cave", false, 110.0)
 		# أشعة شمس من فتحات السقف
-		for sb in [CAVE[0] + 20.0, CAVE[0] + 58.0, CAVE[0] + 84.0]:
+		for sb in [CAVE[0] + 12.0, CAVE[0] + 36.0, CAVE[0] + 60.0]:
 			if sb >= s0 and sb < s1:
 				var x := -2.5 if int(sb) % 4 == 0 else 2.0
 				_beam(node, _p0(d, sb, x, 0.05), _p0(d, sb - 1.5, x * 1.7, 8.4), 3.0)
@@ -586,7 +599,8 @@ const VIS := {"grass_a": 42.0, "grass_b": 46.0, "grass_c": 46.0, "flowers_a": 75
 static func _add(b: Dictionary, k: String, xf: Transform3D) -> void:
 	var big := k.begins_with("tree") or k.begins_with("pine")
 	var near := ValleyTerrain.sample(xf.origin, 1)
-	if near < (10.0 if big else 6.6):
+	var br: bool = ValleyTerrain.sample(xf.origin, 2) >= TrackData.BR
+	if near < ((8.4 if br else 10.0) if big else (5.0 if br else 6.6)):
 		return
 	if big and _tree_c != Vector3.ZERO and Vector2(xf.origin.x - _tree_c.x, xf.origin.z - _tree_c.z).length() < 21.0:
 		return
@@ -604,14 +618,14 @@ static func _side(d: TrackData, rng: RandomNumberGenerator, s: float, sd: float,
 
 
 static func forest_beams(s0: float, s1: float) -> bool:
-	return s1 <= 181.0 or (s0 >= 720.0 and s1 <= 841.0)
+	return s1 <= 181.0 or (s0 >= 10040.0 and s1 <= 10230.0) or (s0 >= 720.0 and s1 <= 841.0)
 
 
 static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -> void:
 	var d := tv.data
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9100 + ci * 37
-	var dn := clampf(tv.density, 0.35, 1.0)
+	var dn := clampf(tv.density, 0.35, 1.0) * (0.72 if s0 >= TrackData.BR else 1.0)
 	var b := {}
 	for sd in [-1.0, 1.0]:
 		# حافة الطريق: عشب وسرخس وزهور وفطر
@@ -620,7 +634,7 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 			var g := gorge_at(s)
 			if g.is_empty() and not _in(CAVE, s) and not is_sky(s):
 				var r := rng.randf()
-				var x := rng.randf_range(6.7, 8.8)
+				var x := rng.randf_range(6.7, 8.8) - 6.0 + d.half_w(s)
 				if r < 0.10:
 					_add(b, ["flowers_a", "flowers_b", "flowers_c"][rng.randi() % 3], _side(d, rng, s, sd, x + 0.5, rng.randf_range(0.8, 1.2)))
 				elif r < 0.46:
@@ -649,10 +663,10 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 					_add(b, "bush_a", _side(d, rng, s, sd, rng.randf_range(9.0, 12.0), rng.randf_range(1.0, 1.6), 0.2))
 			s += rng.randf_range(4.5, 8.0) / dn
 		# أشجار: عملاقة ملاصقة في الغابة، وأبعد في غيرها
-		var forest: bool = s1 <= 240.0 or (s0 >= 300.0 and s1 <= 900.0)
+		var forest: bool = s1 <= 240.0 or (s0 >= 300.0 and s1 <= 900.0) or (s0 >= 10000.0 and s1 <= 20240.0)
 		s = s0 + rng.randf_range(1.0, 6.0)
 		while s < s1:
-			var near := rng.randf_range(10.6, 12.6) if forest else rng.randf_range(12.0, 16.0)
+			var near := rng.randf_range(9.0, 11.0) if forest and s0 >= TrackData.BR else rng.randf_range(10.6, 12.6) if forest else rng.randf_range(12.0, 16.0)
 			var g2 := gorge_at(s)
 			if not g2.is_empty():
 				near = 23.0 + rng.randf() * 4.0
@@ -664,7 +678,7 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 				_add(b, tk, _side(d, rng, s, sd, near, sc_t, 0.25))
 			s += rng.randf_range(6.0, 9.0) if is_sky(s) else rng.randf_range(8.5, 12.5) if forest else rng.randf_range(11.0, 18.0)
 		# خلفية قريبة
-		s = s0 + rng.randf() * 6.0
+		s = s0 + rng.randf() * 6.0 if s0 < TrackData.BR else 1e9      # الطريق الرئيسي يملأ الخلفية للجميع
 		while s < s1:
 			var ax := rng.randf_range(20.0, 42.0)
 			if gorge_at(s).is_empty() or float(gorge_at(s)[3]) < 100.0:
@@ -712,7 +726,7 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 	var inr := func(s: float) -> bool: return s >= s0 and s < s1
 	var cl := {"cliff_a": [], "cliff_b": [], "cliff_c": [], "cliff_d": [], "cliff_e": []}
 	# ضفتا الوادي: جروف متراصة، والشلالات بينها
-	var falls := [[238.0, -1.0, 11.0], [238.0, 1.0, 11.0], [270.0, 1.0, 9.0], [276.0, -1.0, 13.0], [324.0, -1.0, 9.0], [1170.0, 1.0, 12.0], [1192.0, -1.0, 10.0], [1218.0, 1.0, 9.0]]
+	var falls := [[238.0, -1.0, 11.0], [238.0, 1.0, 11.0], [304.0, 1.0, 11.0], [324.0, 1.0, 8.0], [1170.0, 1.0, 12.0], [1192.0, -1.0, 10.0], [1218.0, 1.0, 9.0]]
 	for g in GORGE:
 		if float(g[3]) > 100.0:
 			continue
@@ -736,7 +750,8 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 						var p: Vector3 = d.center(s) + d.right_flat(s) * (sd * (float(g[3]) + (3.4 if near_fall else (4.5 if skip else 1.5))))
 						p.y = ref
 						var hc := hash1(s, sd * 3.0)
-						cl[kn].append(Transform3D(Basis(Vector3.UP, _face(d, s, sd) + (hc - 0.5) * 0.22).scaled(Vector3(1.0, 0.88 + 0.26 * hc, 1.0)), p))
+						if ValleyTerrain.sample(p, 1) > 7.5:
+							cl[kn].append(Transform3D(Basis(Vector3.UP, _face(d, s, sd) + (hc - 0.5) * 0.22).scaled(Vector3(1.0, 0.88 + 0.26 * hc, 1.0)), p))
 				s += 7.0
 				k += 1
 	for f in falls:
@@ -766,11 +781,13 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 		for q in [[12.4, "cliff_b", 0.0], [20.0, "cliff_b", 1.2], [28.0, "cliff_a", 2.5], [36.0, "cliff_a", 3.5]]:
 			for sd in [-1.0, 1.0]:
 				var pw2: Vector3 = _p0(d, e2[0], sd * float(q[0]), -0.2) + d.forward(e2[0]) * (float(q[2]) + 1.0) * e2[1]
-				if _clear_of_road(d, pw2, e2[0], 10.5):
+				if _clear_of_road(d, pw2, e2[0], 10.5) and ValleyTerrain.sample(pw2, 1) > 9.5:
 					cl[q[1]].append(Transform3D(Basis(Vector3.UP, yw - sd * e2[1] * 0.10), pw2))
 		for q in [[-8.2, 7.4, 1.25, "rock_d"], [-6.0, 9.6, 1.35, "rock_b"], [-2.2, 10.7, 1.45, "rock_b"], [2.0, 10.6, 1.5, "rock_b"], [6.0, 9.7, 1.35, "rock_b"], [8.4, 7.2, 1.25, "rock_d"]]:
 			ValleyKit.node(q[3], Transform3D(Basis(Vector3.UP, yw + float(q[0]) * 1.7).scaled(Vector3.ONE * float(q[2])), _p0(d, e2[0], q[0], float(q[1]) - 1.5) + d.forward(e2[0]) * 0.4 * e2[1]), node)
 		for sd in [-1.0, 1.0]:
+			if d.side_room(e2[0] - 3.5 * e2[1], sd) < 4.0:
+				continue
 			ValleyKit.node("lamp", Transform3D(Basis(Vector3.UP, yaw_of(d, e2[0]) + (0.0 if sd < 0.0 else PI)), _p0(d, e2[0] - 3.5 * e2[1], sd * 7.4)), node, "lamp", false)
 	# وجوه الجروف عند القفزات الكبرى: [s، الاتجاه (1 = تواجه القادم)، أخفض مستوى، يبدأ من x، شلالات]
 	for e in [[709.6, 1.0, SKY_BASE, 0.0, 0.0], [1343.6, -1.0, d.road_y(1366.0) - 11.0, 0.0, 0.0], [1366.0, 1.0, d.road_y(1366.0) - 11.0, 0.0, 15.0]]:
@@ -833,10 +850,10 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 	var ss := ceilf(s0 / 9.0) * 9.0
 	while ss < s1:
 		var tn := WaterfallArt._turn(d, ss)
-		if absf(tn) > 0.10 and (gorge_at(ss).is_empty() or absf(d.curve_at(ss)) > 0.02) and not _in(CAVE, ss, 6.0) and not _in([722.0, 866.0], ss) and d.solid_at(ss, 0.0):
+		if absf(tn) > 0.10 and (gorge_at(ss).is_empty() or absf(d.curve_at(ss)) > 0.02) and not _in(CAVE, ss, 6.0) and not _in([722.0, 866.0], ss) and d.solid_at(ss, 0.0) and d.side_room(ss, 1.0 if tn > 0.0 else -1.0) > 2.5:
 			var left := tn > 0.0
 			var side := 1.0 if left else -1.0
-			ValleyKit.node("arrow_l" if left else "arrow_r", Transform3D(Basis(Vector3.UP, yaw_of(d, ss) - side * 0.35), _p(d, ss, side * 7.5, 0.1)), node, "clean")
+			ValleyKit.node("arrow_l" if left else "arrow_r", Transform3D(Basis(Vector3.UP, yaw_of(d, ss) - side * 0.35), _p(d, ss, side * (d.half_w(ss) + 1.5), 0.1)), node, "clean")
 		ss += 9.0
 	# زنابق على النهر
 	var lil: Array = []
@@ -857,9 +874,12 @@ static func _rails(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	var s := ceilf(s0 / 4.0) * 4.0
 	while s < s1:
 		var sm := s + 2.0
+		var rx := d.half_w(sm) + 0.3
 		for sd in [-1.0, 1.0]:
-			var a := _p(d, s, sd * 6.3)
-			var b := _p(d, s + 4.0, sd * 6.3)
+			if d.side_room(sm, sd) < 0.5 or s + 4.0 > s1 + 0.1 and s >= TrackData.BR:
+				continue
+			var a := _p(d, s, sd * rx)
+			var b := _p(d, s + 4.0, sd * rx)
 			var xv := (b - a).normalized()
 			var zv := d.right(sm)
 			var yv := zv.cross(xv).normalized()
@@ -1083,9 +1103,10 @@ static func follow(tv: TrackView, s: float) -> void:
 static func _sky_frame(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	var poles: Array = []
 	var bars: Array = []
-	var s := ceilf(maxf(s0, SKY[0] + 8.0) / 12.0) * 12.0
-	while s < minf(s1, SKY[1]):
-		if d.solid_at(s - 1.0, 0.0) and d.solid_at(s + 1.0, 0.0) or _in(SPIRAL, s):
+	var s := ceilf(s0 / 12.0) * 12.0
+	var hw := d.half_w(s0)
+	while s < s1:
+		if is_sky(s) and s > SKY[0] + 8.0 and (d.solid_at(s - 1.0, 0.0) and d.solid_at(s + 1.0, 0.0) or _in(SPIRAL, s)):
 			var spiral := _in(SPIRAL, s)
 			for sd in [-1.0, 1.0]:
 				if spiral and sd < 0.0:
@@ -1095,13 +1116,15 @@ static func _sky_frame(d: TrackData, node: Node3D, s0: float, s1: float) -> void
 					b = b.lerp(Vector3(a.x, b.y, a.z), 0.24)
 					poles.append(_strut(a, b, 0.42))
 					continue
-				var top := _p(d, s, sd * 7.0, 0.0 if not spiral else 0.4)
+				var top := _p(d, s, sd * (hw + 1.0), 0.0 if not spiral else 0.4)
+				if not _post_free(d, top, s):
+					continue
 				var gy := ValleyTerrain.sample(top) - 0.5
 				if top.y - gy > 1.0:
 					poles.append(_strut(top, Vector3(top.x, gy, top.z), 0.40))
 			var f := d.frame(s)
 			f.origin = _p(d, s, 0.0, -1.15)
-			f.basis = f.basis * Basis.from_scale(Vector3(3.55, 0.8, 0.8))
+			f.basis = f.basis * Basis.from_scale(Vector3(3.55 * (hw + 0.6) / 6.6, 0.8, 0.8))
 			bars.append(f)
 		s += 12.0
 	ValleyKit.many("pole", poles, node, "", true, 170.0)
@@ -1114,6 +1137,19 @@ static func _clear_of_road(d: TrackData, p: Vector3, s: float, r: float) -> bool
 		var c := d.center(clampf(s + k * 2.0, 0.0, TrackData.LENGTH))
 		if Vector2(c.x - p.x, c.z - p.z).length() < r:
 			return false
+	return true
+
+
+## لا ينزل عمود على طريق يمر أسفله
+static func _post_free(d: TrackData, p: Vector3, s: float) -> bool:
+	for rg in [[0.0, 1500.0]] + d.branches.map(func(b): return [TrackData.br_s(d.branches.find(b), 0.0), TrackData.br_s(d.branches.find(b), b.len)]):
+		var q: float = rg[0]
+		while q < float(rg[1]):
+			if absf(q - s) > 14.0:
+				var c := d.center(q)
+				if Vector2(c.x - p.x, c.z - p.z).length() < d.half_w(q) + 0.5:
+					return false
+			q += 3.0
 	return true
 
 
@@ -1133,9 +1169,9 @@ static func _curbs(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	while s < s1:
 		if s > 4.0 and absf(d.curve_at(s)) > 0.009 and not _is_wood(s) and not _in(CAVE, s, 2.0) and not _in(SLIDE, s, 0.0):
 			for sd in [-1.0, 1.0]:
-				if d.solid_at(s, sd * 4.0):
+				if d.solid_at(s, sd * 4.0) and d.side_room(s, sd) > 0.4:
 					var f := d.frame(s)
-					f.origin = _p(d, s, sd * 6.05, 0.10)
+					f.origin = _p(d, s, sd * (d.half_w(s) + 0.05), 0.10)
 					f.basis = f.basis * Basis(Vector3.BACK, -sd * 0.22) * Basis.from_scale(Vector3(0.75, 1.5, 1.70 * (1.0 - d.curve_at(s) * sd * 6.0)))
 					xfs.append(f)
 					cols.append(Color(0.80, 0.07, 0.05) if int(roundf(s / 1.6)) % 2 == 0 else Color(0.88, 0.86, 0.80))

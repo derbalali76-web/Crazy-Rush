@@ -23,6 +23,7 @@ func _init():
 			for i in range(4):
 				if i != g % 4: lg.runners[i].set_character(four[k]); k += 1
 			lg.fair = true
+			TrackData.gold = g % 4
 			lg.start()
 			var t := 0.0
 			while t < 160.0:

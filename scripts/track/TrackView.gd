@@ -10,7 +10,6 @@ var data: TrackData
 var density := 1.0
 var chunks: Array[Node3D] = []
 var _rng := RandomNumberGenerator.new()
-var coin_mm: MultiMesh
 var crate_nodes: Dictionary = {}     # id(obstacle) -> Array[Node3D]
 var roller_nodes: Array = []         # [{node, o}]
 var hammer_pivots: Array = []        # [{node, o}]
@@ -18,6 +17,7 @@ var far_nodes: Node3D
 var water: MeshInstance3D
 var valley := false                  # وادي الشلالات المجسم (التخطيط 4)
 var tiles: Array = []                # مربعات تضاريس الوادي {n, c}
+var _ranges: Array = []              # [s0, s1] لكل شريحة
 var _ch_pts: Array = []              # نقاط كل شريحة لحساب بعدها الحقيقي (المسار يمر فوق نفسه)
 var art := false                     # حلبة الشلالات الفنية (التخطيط 3)
 var art_ring: MeshInstance3D
@@ -32,6 +32,16 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 	valley = TrackData.layout == 4
 	_rng.seed = 20261122
 	var n_chunks := int(ceil(TrackData.LENGTH / CHUNK))
+	for ci in range(n_chunks):
+		_ranges.append(Vector2(ci * CHUNK, minf((ci + 1) * CHUNK, TrackData.LENGTH + 20.0)))
+	for k in range(data.branches.size()):      # الطرق البديلة: شرائح خاصة بها
+		var bl := float(data.branches[k].len)
+		var q := 0.0
+		while q < bl - 1.0:
+			var e := bl if bl - q < CHUNK * 1.4 else q + CHUNK
+			_ranges.append(Vector2(TrackData.br_s(k, q), TrackData.br_s(k, e)))
+			q = e
+	n_chunks = _ranges.size()
 	for ci in range(n_chunks):
 		var node := Node3D.new()
 		node.name = "Chunk%d" % ci
@@ -102,8 +112,8 @@ func _in_canyon(s: float) -> bool:
 
 # ------------------------------------------------------------------ جزء المسار
 func _build_chunk(ci: int, node: Node3D) -> void:
-	var s0 := float(ci) * CHUNK
-	var s1 := minf(s0 + CHUNK, TrackData.LENGTH + 20.0)
+	var s0: float = _ranges[ci].x
+	var s1: float = _ranges[ci].y
 	if valley:
 		ValleyArt.build_chunk(self, node, s0, s1, ci)
 		ValleyArt.build_obstacles(self, s0, s1, node)
@@ -695,27 +705,44 @@ func _arch(s: float, node: Node3D, label: String) -> void:
 
 
 # ------------------------------------------------------------------ عملات
+## عملات كل شريحة في مجموعة مستقلة: تختفي مع شريحتها بدل رسم مئات العملات البعيدة كل إطار.
+var _coin_at: Array = []        # رقم العملة -> [MultiMesh، موضعها فيه]
+
+
 func _build_coins() -> void:
-	coin_mm = MultiMesh.new()
-	coin_mm.transform_format = MultiMesh.TRANSFORM_3D
-	coin_mm.mesh = TrackProtos.get_mesh("coin")
-	coin_mm.instance_count = data.coins.size()
+	var by := {}
 	for i in range(data.coins.size()):
 		var c: Vector3 = data.coins[i]
-		var f := _frame_xf(c.x, c.y, c.z)
-		_coin_xf.append(f)
-		coin_mm.set_instance_transform(i, f)
-	var inst := MultiMeshInstance3D.new()
-	inst.multimesh = coin_mm
-	inst.material_override = Toon.coin()
-	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	inst.custom_aabb = AABB(Vector3(-2000, -300, -2000), Vector3(4000, 800, 4000))
-	add_child(inst)
+		_coin_xf.append(_frame_xf(c.x, c.y, c.z))
+		var ci := 0
+		for q in range(_ranges.size()):
+			if c.x >= _ranges[q].x and c.x < _ranges[q].y + 0.01:
+				ci = q
+				break
+		if not by.has(ci):
+			by[ci] = []
+		by[ci].append(i)
+	_coin_at.resize(data.coins.size())
+	for ci in by:
+		var ids: Array = by[ci]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = TrackProtos.get_mesh("coin")
+		mm.instance_count = ids.size()
+		for k in range(ids.size()):
+			mm.set_instance_transform(k, _coin_xf[ids[k]])
+			_coin_at[ids[k]] = [mm, k]
+		var inst := MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.material_override = Toon.coin()
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		inst.extra_cull_margin = 3.0
+		inst.visibility_range_end = 120.0
+		chunks[ci].add_child(inst)
 
 
 func hide_coin(i: int) -> void:
-	var t := Transform3D(Basis.from_scale(Vector3.ZERO), _coin_xf[i].origin)
-	coin_mm.set_instance_transform(i, t)
+	(_coin_at[i][0] as MultiMesh).set_instance_transform(_coin_at[i][1], Transform3D(Basis.from_scale(Vector3.ZERO), _coin_xf[i].origin))
 
 
 func crate_key(o: Dictionary) -> int:
@@ -850,11 +877,11 @@ func _visible_by_distance(s: float, view_dist: float) -> void:
 		for i in range(chunks.size()):
 			var pts := PackedVector3Array()
 			for k in range(5):
-				pts.append(data.center(minf((i + k * 0.25) * CHUNK, TrackData.LENGTH)))
+				pts.append(data.center(lerpf(_ranges[i].x, _ranges[i].y, k * 0.25)))
 			_ch_pts.append(pts)
 	var c := data.center(s)
 	var f := data.forward(s)
-	var vd := minf(view_dist, 230.0)
+	var vd := minf(view_dist, 175.0)
 	for i in range(chunks.size()):
 		var on := false
 		for p in _ch_pts[i]:

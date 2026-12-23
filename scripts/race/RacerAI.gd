@@ -40,6 +40,25 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		var col: int = fk.high_col if _routes[fid] else fk.low_col
 		lane_x = TrackData.COLX[col]
 		_lane_t = 1.0
+	# مفترق طرق: قرر مرة واحدة (الطريق الذهبي أكثر إغراءً) والزم جانبك
+	var jn := r.track.junction_ahead(r.s, 48.0)
+	if jn >= 0:
+		var b: Dictionary = r.track.branches[jn]
+		if not _routes.has(b.id + "*"):
+			_routes[b.id + "*"] = _rng.randf() < (0.62 if TrackData.gold == jn else 0.34)
+		var sg := signf(b.x0)
+		lane_x = sg * 4.4 if _routes[b.id + "*"] else (lane_x if lane_x * sg < 0.4 else -sg * 1.2)
+		_lane_t = 0.3
+	elif r.s >= TrackData.BR:
+		lane_x = clampf(lane_x, -3.4, 3.4)
+	# صندوق أداة قريب ويده فارغة: مِل إليه
+	if r.item == "" and r.t_roll <= 0.0 and jn < 0 and fk.is_empty():
+		for b2 in r.track.boxes:
+			var db: float = float(b2.s) - r.s
+			if db > 2.0 and db < 16.0 and absf(float(b2.x) - lane_x) < 1.5:
+				lane_x = float(b2.x)
+				_lane_t = 0.2
+				break
 	if _lane_t <= 0.0:
 		_lane_t = _rng.randf_range(1.5, 3.5)
 		lane_x = clampf(lane_x + _rng.randf_range(-2.5, 2.5), -4.8, 4.8)
@@ -103,7 +122,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 					break
 	chasing = false
 	# هجوم: توجّه نحو أقرب منافس أمامك خلال 7 أمتار
-	if aggression > 0.3 and fk.is_empty():
+	if aggression > 0.3 and fk.is_empty() and jn < 0:
 		for other in others:
 			if other == r:
 				continue

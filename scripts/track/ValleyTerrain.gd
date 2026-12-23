@@ -43,6 +43,8 @@ static func sample(p: Vector3, ch := 0) -> float:
 ## ارتفاع الأرض كما يراه مقطع واحد من المسار عند بعد جانبي ax على الجانب sd.
 static func profile(d: TrackData, s: float, sd: float, ax: float) -> float:
 	var far := smoothstep(44.0, REACH, ax)
+	if s >= TrackData.BR and ValleyArt.is_sky(s):      # جسر معلق: وادٍ تحته
+		return d.road_y(s) - (12.0 if TrackData.br_of(s) == 3 else 3.5) + ValleyArt.vn(s * 0.05, ax * 0.08) * 1.6 + far * 20.0
 	if s > ValleyArt.SKY[0] + 4.0 and s < ValleyArt.SKY[1]:
 		return ValleyArt.SKY_BASE + ValleyArt.vn(s * 0.05, ax * 0.08) * 1.6 + far * 20.0
 	if ValleyArt._in(ValleyArt.CAVE, s):      # الجبل فوق الكهف: لا يقطع الممر أبدًا
@@ -65,8 +67,16 @@ static func bake() -> Image:
 	var ss := PackedFloat32Array()
 	var lo := Vector2(1e9, 1e9)
 	var hi := Vector2(-1e9, -1e9)
+	var all: Array = []
 	var s := -57.0
 	while s < TrackData.LENGTH + 36.0:
+		all.append(s)
+		s += 3.0
+	for k in range(d.branches.size()):
+		for i in range(0, int(d.branches[k].len) + 1, 3):
+			all.append(TrackData.br_s(k, i))
+	for sv in all:
+		s = sv
 		var p := d.center(s)
 		c.append(p)
 		rt.append(d.right_flat(maxf(s, 0.0)))
@@ -74,7 +84,6 @@ static func bake() -> Image:
 		ss.append(s)
 		lo = lo.min(Vector2(p.x, p.z))
 		hi = hi.max(Vector2(p.x, p.z))
-		s += 3.0
 	lo -= Vector2.ONE * (REACH + 14.0)
 	hi += Vector2.ONE * (REACH + 14.0)
 	var w := int((hi.x - lo.x) / CELL) + 1
@@ -86,6 +95,11 @@ static func bake() -> Image:
 			var px := lo.x + ix * CELL
 			var pz := lo.y + iz * CELL
 			var best := 1e9
+			var sky := 1e9
+			var ground_ax := 1e9
+			var cap := 1e9          # لا ترتفع الأرض فوق جسر معلق
+			var roof := -1e9        # ولا تنخفض داخل الكهف
+			var road_ax := 1e9
 			var bd := 1e9
 			var bs := 0.0
 			for j in range(c.size()):
@@ -105,11 +119,30 @@ static func bake() -> Image:
 				var sd := signf(lat) if lat != 0.0 else 1.0
 				if ks[j] * sd > 0.0 and ax > 1.0 / absf(ks[j]) - 1.0:
 					continue
-				best = minf(best, profile(d, ss[j], sd, ax))
+				var pv := profile(d, ss[j], sd, ax)
+				if ValleyArt.is_sky(ss[j]):
+					if ax < d.half_w(ss[j]) + 3.0:
+						cap = minf(cap, d.road_y(ss[j]) - 1.6)
+					sky = minf(sky, pv)
+				elif ValleyArt._in(ValleyArt.CAVE, ss[j]):
+					best = minf(best, pv)
+					ground_ax = minf(ground_ax, ax)
+					if ax < 12.0:
+						roof = maxf(roof, pv)
+				else:
+					best = minf(best, pv)
+					ground_ax = minf(ground_ax, ax)
+					road_ax = minf(road_ax, ax)
+			# قرب طريق أرضي تتبعه الأرض، وبعيدًا عنه تنحدر إلى الوادي تحت الطرق المعلقة
+			if sky < best:
+				best = sky if best > 1e8 else lerpf(best, sky, smoothstep(9.0, 26.0, ground_ax))
+			best = minf(best, cap)
+			if roof > -1e8 and road_ax > 7.0:
+				best = maxf(best, roof)
 			var o := (iz * w + ix) * 3
 			var near := sqrt(bd)
 			if best > 1e8:
-				best = d.road_y(maxf(bs, 0.0)) + 12.0
+				best = d.road_y(maxf(bs, 0.0)) + (12.0 if not ValleyArt.is_sky(bs) else -8.0)
 			out[o] = best
 			out[o + 1] = near
 			out[o + 2] = bs
@@ -127,6 +160,10 @@ static func signature(d: TrackData) -> float:
 	for i in range(0, 1500, 25):
 		var p := d.center(float(i))
 		v += p.x * 0.31 + p.z * 0.17 + d.road_y(float(i))
+	for b in d.branches:
+		for i in range(0, int(b.len), 20):
+			var q: Vector3 = d.pos[int(b.base) + i]
+			v += q.x * 0.21 + q.y + q.z * 0.13
 	return snappedf(v, 0.01)
 
 
@@ -134,6 +171,9 @@ static func signature(d: TrackData) -> float:
 static func build(tv: TrackView, parent: Node3D) -> void:
 	load_map()
 	const T := 12
+	var gates: Array = []
+	for e in ValleyArt.CAVE:
+		gates.append(Vector2(tv.data.center(e).x, tv.data.center(e).z))
 	for tz in range(0, nz - 1, T):
 		for tx in range(0, nx - 1, T):
 			var v := PackedVector3Array()
@@ -169,6 +209,9 @@ static func build(tv: TrackView, parent: Node3D) -> void:
 					if mn > REACH + 6.0:
 						continue
 					# فتحتا الكهف، وما تحت الطريق مباشرة
+					var cc := Vector2(x0 + (tx + ix + 0.5) * CELL, z0 + (tz + iz + 0.5) * CELL)
+					if cc.distance_to(gates[0]) < 17.0 or cc.distance_to(gates[1]) < 12.0:
+						continue
 					if mn < 9.0 and (absf(sm - ValleyArt.CAVE[0]) < 7.0 or absf(sm - ValleyArt.CAVE[1]) < 7.0):
 						continue
 					if mx < 5.5 and not ValleyArt.is_sky(sm) and ValleyArt.gorge_at(sm).is_empty() and not ValleyArt._in(ValleyArt.CAVE, sm):

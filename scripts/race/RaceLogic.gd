@@ -19,6 +19,7 @@ var runners: Array[Runner] = []
 var ais: Array = []            # RacerAI أو null للاعب
 var player := 0
 var fair := false               # للموازنة: بلا تعويض ولا فرق مهارة
+var items: ItemLogic            # أدوات السباق (null في الحلبات القديمة)
 var _order_cache: Array = []
 var traps: Array = []          # {s, x, owner, t} فخاخ لولو
 
@@ -49,6 +50,8 @@ func _init(player_runner: Runner, player_slot := 3, seed_v := 1234) -> void:
 	for i in range(RACERS):
 		runners[i].punch_strike.connect(_on_strike.bind(i))
 		runners[i].dashed.connect(_on_ability.bind(i))
+	if not runners[player].track.boxes.is_empty():
+		items = ItemLogic.new(self, seed_v)
 
 
 ## شبكة انطلاق بصفّين: 4 أعمدة بتباعد 3 م، والصف الأمامي أمام الخلفي بـ ROW_GAP.
@@ -86,7 +89,7 @@ func step(dt: float) -> void:
 		if ai != null:
 			var r := runners[i]
 			# تعويض خفيف: المتأخر يلحق والمتقدم جدًا يهدأ
-			var gap := r.s - player_r.s
+			var gap := r.prog() - player_r.prog()
 			var rubber := 1.0
 			if gap > 14.0:
 				rubber = 0.965
@@ -94,7 +97,11 @@ func step(dt: float) -> void:
 				rubber = 1.05
 			r.speed_scale = 1.0 if fair else clampf(lerpf(0.965, 1.0, ai.skill) * rubber * (1.03 if ai.chasing else 1.0), 0.9, 1.08)
 			ai.update(dt, r, runners)
+		if items:
+			items.pre_step(i, dt)
 		runners[i].step(dt)
+	if items:
+		items.step(dt)
 	_separate(dt)
 	_update_traps(dt)
 	_update_draft(dt)
@@ -144,6 +151,8 @@ func _update_traps(dt: float) -> void:
 		tr.t -= dt
 		for j in range(RACERS):
 			var v := runners[j]
+			if v.t_bubble > 0.0:
+				continue
 			if j != int(tr.owner) and v.is_grounded() and v.t_slip <= 0.0 and absf(v.s - float(tr.s)) < 1.0 and absf(v.x - float(tr.x)) < TRAP_X:
 				v.t_slip = 1.3
 				v.shove(1.0 if (j + int(tr.s)) % 2 == 0 else -1.0, 5.0)
@@ -171,8 +180,8 @@ func _separate(dt: float) -> void:
 				if dir == 0.0:
 					dir = 1.0 if (i + j) % 2 == 0 else -1.0
 				var push := (SEP_DX - absf(a.x - b.x)) * minf(1.0, SEP_SPEED * dt) * 0.5
-				a.x = clampf(a.x + dir * push, -Runner.RAIL, Runner.RAIL)
-				b.x = clampf(b.x - dir * push, -Runner.RAIL, Runner.RAIL)
+				a.x = clampf(a.x + dir * push, a.track.rails(a.s).x, a.track.rails(a.s).y)
+				b.x = clampf(b.x - dir * push, b.track.rails(b.s).x, b.track.rails(b.s).y)
 
 
 func _on_strike(attacker: int) -> void:
@@ -245,7 +254,7 @@ func standings() -> Array:
 			return ra.finish_time < rb.finish_time
 		if fa != fb:
 			return fa
-		return ra.s > rb.s)
+		return ra.prog() > rb.prog())
 	return idx
 
 

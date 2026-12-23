@@ -9,6 +9,9 @@ var special_cd := 0.0        # 0..1 المتبقي
 var punch_total := 0.5       # مدة انتظار اللكمة الكاملة بالثواني (لعرض الثواني المتبقية)
 var special_total := 7.0     # مدة انتظار القدرة الخاصة بالثواني
 var special_enabled := true
+var items_on := false        # زر الأداة (حلبة الوادي)
+var item := ""
+var item_roll := 0.0
 var sensitivity := 1.0
 var enabled := true
 
@@ -40,10 +43,13 @@ func _vp() -> Vector2:
 
 func _btn_defs() -> Dictionary:
 	var sz := _vp()
-	return {
+	var d := {
 		"punch": {"c": Vector2(sz.x - 120, sz.y - 120), "r": 78.0},
 		"special": {"c": Vector2(sz.x - 290, sz.y - 96), "r": 60.0},
 	}
+	if items_on:
+		d["item"] = {"c": Vector2(sz.x - 108, sz.y - 292), "r": 68.0}
+	return d
 
 
 # ------------------------------------------------------------------ إدخال
@@ -65,6 +71,8 @@ func _input(event: InputEvent) -> void:
 				input.slide = true
 			KEY_J, KEY_X, KEY_F:
 				input.punch = true
+			KEY_L, KEY_Q:
+				input.item = item != ""
 			KEY_K, KEY_E, KEY_SHIFT:
 				if special_cd <= 0.0 and special_enabled:
 					input.special = true
@@ -79,6 +87,9 @@ func _down(idx: int, pos: Vector2) -> void:
 			_pressed[name] = int(_pressed.get(name, 0)) + 1
 			match name:
 				"punch": input.punch = true
+				"item":
+					if item != "":
+						input.item = true
 				"special":
 					if special_cd <= 0.0 and special_enabled:
 						input.special = true
@@ -187,6 +198,8 @@ func _draw_button(name: String, d: Dictionary) -> void:
 			accent = Color("ff6b5e")
 		"special":
 			accent = Color("b98cff")
+		"item":
+			accent = Color("ffd23a")
 	var cd := 0.0
 	var usable := true
 	if name == "punch":
@@ -194,6 +207,8 @@ func _draw_button(name: String, d: Dictionary) -> void:
 	elif name == "special":
 		cd = special_cd
 		usable = special_enabled
+	elif name == "item":
+		usable = item != "" or item_roll > 0.0
 	var alpha := 1.0 if usable else 0.5
 	var ready := usable and cd <= 0.0
 	var tm := float(Time.get_ticks_msec()) / 1000.0
@@ -235,7 +250,22 @@ func _tex(path: String) -> Texture2D:
 	return _tex_cache[path]
 
 
+const ITEM_KEYS := ["coconut", "bees", "balloon", "slime", "chili", "bubble", "cloud"]
+
+
 func _draw_icon(name: String, c: Vector2, r: float, a: float) -> void:
+	if name == "item":
+		var k := item
+		if item_roll > 0.0:      # دوران سريع قبل ظهور الأداة
+			k = ITEM_KEYS[int(Time.get_ticks_msec() / 70) % ITEM_KEYS.size()]
+		if k == "":
+			return
+		var pop := 1.0 + 0.07 * sin(Time.get_ticks_msec() * 0.007) if item_roll <= 0.0 else 0.9
+		var it := _tex("res://assets/ui/items/%s.webp" % k)
+		if it != null:
+			var sd := r * 1.75 * pop
+			draw_texture_rect(it, Rect2(c - Vector2(sd, sd) * 0.5, Vector2(sd, sd)), false, Color(1, 1, 1, 0.75 if item_roll > 0.0 else 1.0))
+		return
 	# أيقونات مصوّرة (assets/ui) للّكمة والقدرة الخاصة؛ الرسم بالكود احتياطي إن غابت.
 	if name == "punch" or name == "special":
 		var tex := _tex("res://assets/ui/icon_%s.png" % name)

@@ -63,6 +63,7 @@ static var forced_rivals: Array = []   # للتطوير فقط: منافسون �
 var fx: RaceFx
 var _last_leg := false
 var ab_fx: AbilityFx
+var item_fx: ItemFx
 var _last_rank := 0
 var _rank_cd := 0.0
 var _tap_t := -9.0              # آخر لمسة أثناء العد (لانطلاقة صاروخية)
@@ -94,6 +95,8 @@ func _ready() -> void:
 
 
 func _load() -> void:
+	if TrackData.layout == 4 and not forced_gold:
+		TrackData.gold = randi() % TrackData.BR_NAMES.size()
 	data = TrackData.new()
 	_total_coins = data.coins.size()
 	runner = Runner.new(data)
@@ -359,6 +362,16 @@ func _build_fx() -> void:
 	fx = RaceFx.new()
 	add_child(fx)
 	_build_pro_fx()
+	if logic.items:
+		item_fx = ItemFx.new()
+		add_child(item_fx)
+		item_fx.setup(logic)
+		logic.items.picked.connect(_on_item_picked)
+		logic.items.used.connect(_on_item_used)
+		logic.items.hit.connect(_on_item_hit)
+		logic.items.blocked.connect(_on_item_blocked)
+		logic.items.splashed.connect(_on_item_splash)
+		hud.controls.items_on = true
 	ab_fx = AbilityFx.new()
 	add_child(ab_fx)
 	var layer := CanvasLayer.new()
@@ -476,6 +489,7 @@ func _connect_runner() -> void:
 			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
 	runner.punch_hit.connect(_on_punch_hit)
 	runner.trick.connect(_on_trick)
+	runner.rerouted.connect(_on_reroute)
 	runner.coin_collected.connect(func(i: int):
 		Snd.sfx("coin", -11.0, 1.0 + 0.04 * float(runner.coins_got % 6), 0.0)
 		Missions.add("coins")
@@ -693,7 +707,7 @@ func _run_sim(delta: float) -> void:
 	var ab_cd := float(runner.ability_def().cd)
 	hud.controls.special_total = ab_cd
 	hud.controls.special_cd = runner.t_dash_cd / ab_cd
-	if phase == Phase.RACING and not _last_leg and runner.s > TrackData.FINISH_S * 0.86:
+	if phase == Phase.RACING and not _last_leg and runner.prog() > TrackData.FINISH_S * 0.86:
 		_last_leg = true
 		hud.show_banner(Loc.t("المقطع الأخير!"), Color("ff9a3a"))
 		Snd.music_pitch(1.06)
@@ -740,8 +754,115 @@ func _try_rocket() -> void:
 	runner.rocket_start()
 
 
+const ITEM_COLORS := {"coconut": Color("c98a50"), "bees": Color("ffd23a"), "balloon": Color("5ab8ff"), "slime": Color("8cf04a"), "chili": Color("ff6a3a"), "bubble": Color("a8f0ff"), "cloud": Color("b0c0ff")}
+const ITEM_SFX := {"coconut": "throw", "bees": "bees", "balloon": "throw", "slime": "splash", "chili": "fire", "bubble": "shield", "cloud": "thunder"}
+var _bee_warn := false
+
+
+func _racer_name(i: int) -> String:
+	if i == logic.player:
+		return Loc.t("أنت")
+	for q in range(rivals.size()):
+		if rivals[q].idx == i:
+			return Characters.short_name(logic.runners[i].ability)
+	return ""
+
+
+func _near_db(i: int, base: float) -> float:
+	return base if i == logic.player else base - 6.0 - minf(absf(logic.runners[i].prog() - runner.prog()) * 0.35, 40.0)
+
+
+func _on_item_picked(i: int, k: String) -> void:
+	if i == logic.player:
+		Snd.sfx("gift" if k == "" else "click", -3.0)
+		_buzz(15)
+		if k != "":
+			hud.show_item_msg(k, Loc.t(ItemLogic.NAMES[k]), ITEM_COLORS[k])
+	if k == "":
+		var r := logic.runners[i]
+		if absf(r.s - runner.s) < 60.0:
+			item_fx.pop(data.world(r.s, r.x, r.y + 1.2), Color("ffd23a"))
+
+
+func _on_item_used(i: int, k: String) -> void:
+	Snd.sfx(ITEM_SFX[k], _near_db(i, -3.0))
+	var f := _foxy_of(i)
+	if k in ["coconut", "balloon", "bees"]:
+		f.start_punch(1.0)
+	if k == "cloud" and i != logic.player and runner.prog() > logic.runners[i].prog():
+		hud.show_banner(Loc.t("سحابة رعد فوقك!"), ITEM_COLORS[k])
+
+
+func _on_item_hit(v: int, by: int, k: String) -> void:
+	var r := logic.runners[v]
+	if absf(r.s - runner.s) < 90.0:
+		item_fx.pop(data.world(r.s, r.x, r.y + 1.1), ITEM_COLORS[k])
+	if k == "cloud":
+		item_fx.strike(v)
+	Snd.sfx({"coconut": "hurt", "bees": "bees", "balloon": "splash", "cloud": "zap"}.get(k, "hurt"), _near_db(v, -3.0) if by != logic.player else -6.0)
+	if v == logic.player:
+		hud.show_item_msg(k, "%s %s" % [_racer_name(by), Loc.t("أصابك!")], Color("ff8a7a"))
+		hud.splat(k)
+		_shake = maxf(_shake, 0.35)
+		_buzz(70)
+	elif by == logic.player:
+		hud.show_item_msg(k, "%s %s" % [Loc.t("أصبت"), _racer_name(v)], Color("9dff7a"))
+		_buzz(30)
+
+
+func _on_item_blocked(v: int, k: String) -> void:
+	var r := logic.runners[v]
+	if absf(r.s - runner.s) < 90.0:
+		item_fx.pop(data.world(r.s, r.x, r.y + 1.0), ITEM_COLORS["bubble"])
+	if v == logic.player:
+		hud.show_item_msg("bubble", Loc.t("صددتها!"), Color("a8f0ff"))
+		Snd.sfx("shield", -2.0)
+
+
+func _on_item_splash(s: float, x: float) -> void:
+	if absf(s - runner.s) < 90.0:
+		_splash_at(data.world(s, x, data.deck_h(s, x) + 0.2))
+		Snd.sfx("splash", -8.0)
+
+
+## إنذار: سرب نحل يطاردك.
+func _warn_bees() -> void:
+	var on := false
+	for q in logic.items.shots:
+		if q.k == "bees" and int(q.target) == logic.player:
+			on = true
+	if on and not _bee_warn:
+		hud.show_item_msg("bees", Loc.t("سرب نحل يطاردك!"), Color("ffd23a"))
+		Snd.sfx("bees", -6.0)
+	_bee_warn = on
+
+
+static var forced_gold := false        # لأدوات التصوير والاختبار
+var _hint_j := -1
+
+
+## قبل المفترق: لافتة على جهة الطريق البديل باسمه، وبعد الدخول تأكيد.
+func _junction_hint() -> void:
+	var j := data.junction_ahead(runner.s, 46.0) if runner.s < TrackData.BR else -1
+	if j == _hint_j:
+		return
+	_hint_j = j
+	if j >= 0:
+		hud.show_route(Loc.t(TrackData.BR_NAMES[j]), float(data.branches[j].x0) > 0.0, TrackData.gold == j)
+
+
+func _on_reroute(k: int, dy: float) -> void:
+	_cam_ref += dy
+	if k >= 0:
+		hud.hide_route()
+		hud.show_trick(Loc.t("الطريق الذهبي!") if TrackData.gold == k else Loc.t(TrackData.BR_NAMES[k]), Color("ffd23a") if TrackData.gold == k else Color("9dff7a"))
+		Snd.sfx("rankup" if TrackData.gold == k else "near", -4.0)
+
+
 func _on_trick(kind: String) -> void:
 	match kind:
+		"bubble":
+			_on_item_blocked(logic.player, "bubble")
 		"start":
 			hud.show_trick(Loc.t("انطلاقة صاروخية!"), Color("ff9a3a"))
 			Snd.sfx("rocket", -3.0)
@@ -891,7 +1012,9 @@ func _update_pro_fx(delta: float) -> void:
 	_rocket_wait = maxf(_rocket_wait - delta, 0.0)
 	_countdown_t += delta if phase == Phase.RACING and _rocket_wait > 0.0 else 0.0
 	_track_rank(delta)
-	var near := runner.s > TrackData.FINISH_S - 120.0
+	if phase == Phase.RACING and not data.branches.is_empty():
+		_junction_hint()
+	var near := runner.prog() > TrackData.FINISH_S - 120.0
 	for f in crowd:
 		if f.visible != near:
 			f.visible = near
@@ -949,7 +1072,7 @@ func _standings_rows() -> Array:
 	var tm := {}
 	for i in _final_standings:
 		var r := logic.runners[i]
-		tm[i] = r.finish_time if r.state == Runner.State.FINISHED else r.time + maxf(TrackData.FINISH_S - r.s, 0.0) / (maxf(r.s, 1.0) / maxf(r.time, 1.0))
+		tm[i] = r.finish_time if r.state == Runner.State.FINISHED else r.time + maxf(TrackData.FINISH_S - r.prog(), 0.0) / (maxf(r.prog(), 1.0) / maxf(r.time, 1.0))
 	var order: Array = _final_standings.duplicate()
 	order.sort_custom(func(a, b): return tm[a] < tm[b])
 	for i in order:
@@ -1023,11 +1146,11 @@ func _update_hud() -> void:
 	var cols := []
 	for rv in rivals:
 		var rr := logic.runners[rv.idx]
-		vals.append((rr.s - TrackData.START_S) / (TrackData.FINISH_S - TrackData.START_S))
+		vals.append((rr.prog() - TrackData.START_S) / (TrackData.FINISH_S - TrackData.START_S))
 		cols.append(rv.color)
 	hud.set_rivals(vals, cols)
 	hud.set_time(runner.time if phase != Phase.FINISHED else runner.finish_time)
-	hud.progress_view.value = clampf((runner.s - TrackData.START_S) / (TrackData.FINISH_S - TrackData.START_S), 0.0, 1.0)
+	hud.progress_view.value = clampf((runner.prog() - TrackData.START_S) / (TrackData.FINISH_S - TrackData.START_S), 0.0, 1.0)
 	hud.progress_view.queue_redraw()
 
 
@@ -1216,6 +1339,11 @@ func _place_blob(b: MeshInstance3D, r: Runner, show: bool) -> void:
 func _update_fx(delta: float) -> void:
 	fx.update(delta, logic, data, cam)
 	_update_pro_fx(delta)
+	if item_fx:
+		item_fx.update(delta, logic, data, runner.s)
+		hud.controls.item = runner.item
+		hud.controls.item_roll = runner.t_roll
+		_warn_bees()
 	ab_fx.showcase = intro.focus if intro != null else -1
 	ab_fx.update(delta, logic, data, runner.s)
 	var no_real_shadows := not bool(Settings.profile().shadows)

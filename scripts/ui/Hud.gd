@@ -441,6 +441,99 @@ func show_trick(text: String, color := Color("ffe45a")) -> void:
 
 
 var _trick: Label
+var _route: Control
+var _imsg: Control
+
+
+## رسالة أداة مع أيقونتها أعلى منتصف الشاشة.
+func show_item_msg(k: String, text: String, color: Color) -> void:
+	if _imsg and is_instance_valid(_imsg):
+		_imsg.queue_free()
+	banner.text = ""
+	_banner_t = 0.0
+	var vp := get_viewport().get_visible_rect().size
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.size = Vector2(vp.x * 0.6, vp.y * 0.11)
+	h.position = Vector2(vp.x * 0.2, vp.y * 0.285)
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/ui/items/%s.webp" % k)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2.ONE * vp.y * 0.11
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(ic)
+	h.add_child(UiKit.bold_label(text, int(vp.y * 0.050), color, Color("1a1040"), int(vp.y * 0.013)))
+	root.add_child(h)
+	_imsg = h
+	var tw := h.create_tween()
+	tw.tween_interval(1.1)
+	tw.tween_property(h, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(h.queue_free)
+
+
+## لطخات على الشاشة حين يصاب اللاعب (ماء أو نحل).
+func splat(k: String) -> void:
+	if k != "balloon" and k != "bees":
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var g := Control.new()
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(g)
+	root.move_child(g, 0)
+	for i in range(11 if k == "balloon" else 4):
+		var t := TextureRect.new()
+		t.texture = AbilityFx.texture("soft") if k == "balloon" else load("res://assets/ui/items/bees.webp")
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var s := vp.y * randf_range(0.16, 0.42)
+		t.size = Vector2(s, s * randf_range(0.8, 1.2))
+		t.position = Vector2(randf_range(0.05, 0.85) * vp.x, randf_range(0.0, 0.75) * vp.y)
+		t.modulate = Color(0.75, 0.92, 1.0, 0.75) if k == "balloon" else Color(1, 1, 1, 0.9)
+		g.add_child(t)
+		var tw := t.create_tween()
+		tw.tween_property(t, "position", t.position + (Vector2(0, vp.y * 0.22) if k == "balloon" else Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.2)) * vp), 1.5)
+	var tg := g.create_tween()
+	tg.tween_interval(0.7)
+	tg.tween_property(g, "modulate:a", 0.0, 0.8)
+	tg.tween_callback(g.queue_free)
+
+
+## لافتة المفترق على جهة الطريق البديل.
+func show_route(name_: String, right: bool, golden: bool) -> void:
+	hide_route()
+	var vp := get_viewport().get_visible_rect().size
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("c98a00") if golden else Color(0.05, 0.12, 0.42, 0.88)
+	sb.border_color = Color("fff2a0") if golden else Color("8fe4ff")
+	sb.set_border_width_all(int(vp.y * 0.006))
+	sb.set_corner_radius_all(int(vp.y * 0.03))
+	sb.set_content_margin_all(vp.y * 0.014)
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tx := ("★ " if golden else "") + name_
+	var l := UiKit.bold_label((tx + "  ▶▶") if right else ("◀◀  " + tx), int(vp.y * 0.044), Color.WHITE, Color("1a1040"), int(vp.y * 0.010))
+	l.text_direction = Control.TEXT_DIRECTION_LTR
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	root.add_child(p)
+	_route = p
+	p.reset_size()
+	p.position = Vector2(vp.x * 0.70 - p.size.x * 0.5 if right else vp.x * 0.32 - p.size.x * 0.5, vp.y * 0.27)
+	p.pivot_offset = p.size * 0.5
+	var tw := p.create_tween()
+	tw.set_loops(5)
+	tw.tween_property(p, "scale", Vector2.ONE * 1.09, 0.22)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.22)
+	tw.finished.connect(hide_route)
+
+
+func hide_route() -> void:
+	if _route and is_instance_valid(_route):
+		_route.queue_free()
+	_route = null
 
 
 ## نبضة رقم المركز عند التقدم أو التراجع.

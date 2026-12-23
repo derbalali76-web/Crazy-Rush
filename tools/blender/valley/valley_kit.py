@@ -126,6 +126,39 @@ def giant_tree():
     for i in range(34): c, r = B[R.integers(1, len(B))]; a = R.uniform(0, 6.28); hang(m, c + [math.cos(a) * r * .7, math.sin(a) * r * .7, -r * .42], R.uniform(3, 8))
     return m
 def pole(): m = M(); tube(m, [[0, 0, 0], [0, 0, .5], [0, 0, 1]], [1.05, 1, .95], 8, (WOOD_D, WOOD, WOOD), rough=.03); return m
+# ================================================================ أدوات السباق (كرتونية أصلية)
+def ball_(m, c, r, col, sub=2, sq=(1, 1, 1), a=1.): return blob(m, c, r, sub, sq, 0., 1., col, a)
+def giftbox():
+    m = M(); a, b = hx("2f8fe8"), hx("7cc8ff"); y = hx("ffd23a"); box(m, [0, 0, 0], [1.25, 1.25, 1.05], a, bev=.16, grain=False); box(m, [0, 0, .60], [1.42, 1.42, .30], b, bev=.12, grain=False)
+    for s in ((.30, 1.46, 1.38), (1.46, .30, 1.38)): box(m, [0, 0, .10], list(s), y, bev=.05, grain=False)
+    for sg in (-1, 1): tube(m, [[0, 0, .78], [sg * .28, 0, 1.12], [sg * .52, 0, 1.02], [sg * .40, 0, .80], [0, 0, .78]], [.10, .13, .13, .11, .08], 7, (y * .8, y, y * 1.1), rough=0)
+    for sg in (-1, 1): star(m, [sg * .74, 0, -.02], .36, sg)
+    return m
+def coconut():
+    global R; R = np.random.default_rng(2); m = M(); br = hx("8a5a34"); ball_(m, [0, 0, 0], .62, (br * .55, br, br * 1.25), 3, (1, 1, 1.08))
+    for k in range(46): t = R.uniform(0, 6.28); z = R.uniform(-.9, .9); q = math.sqrt(1 - z * z); d = np.array([q * math.cos(t), q * math.sin(t), z]); tube(m, [d * .60, d * .70 + [0, 0, .05]], [.022, .006], 3, (br * 1.3,) * 3, cap=False)
+    for t in (0, 2.09, 4.19): ball_(m, [.17 * math.cos(t), -.57, .20 + .17 * math.sin(t)], .085, (hx("2a1810"),) * 3, 1)
+    return m
+def bee():
+    m = M(); y, k, w = hx("ffc928"), hx("2a2018"), hx("eaf6ff")
+    prof = [(.01, -.42), (.16, -.34), (.27, -.18), (.30, 0), (.26, .16), (.17, .27)]; V0 = len(m.v); lathe(m, prof, 12, [k, y, k, y, k, y]); v = np.array(m.v); v = np.stack([v[:, 0], v[:, 2], v[:, 1]], 1); m.v = v.tolist(); m.f = [f[::-1] for f in m.f]
+    ball_(m, [0, .40, .03], .21, (y * .8, y, y * 1.1), 2)
+    for s in (-1, 1): ball_(m, [s * .11, .56, .09], .075, (w, w, w), 1); ball_(m, [s * .12, .62, .09], .04, (k, k, k), 1); tube(m, [[s * .08, .46, .2], [s * .16, .56, .40]], [.02, .035], 4, (k, k, k)); ball_(m, [s * .34, -.02, .30], .30, (w, w, w), 1, (1, .55, .12))
+    return m
+def wballoon():
+    m = M(); b = hx("3fb4ff") * 1.7; lathe(m, [(.01, .62), (.30, .56), (.52, .34), (.60, .04), (.50, -.28), (.28, -.52), (.10, -.66), (.17, -.76), (.01, -.74)], 16, [b * 1.5, b * 1.4, b * 1.2, b, b * .85, b * .7, b * .6, b * .7, b * .6]); ball_(m, [-.24, -.40, .28], .11, (np.ones(3),) * 3, 1, (1, .4, 1.5)); return m
+def stormcloud():
+    m = M(); c = (hx("5a6688"), hx("8f9cc0"), hx("c6d0ea"))
+    for p, r in (([0, 0, 0], .62), ([-.62, 0, -.08], .44), ([.62, .02, -.06], .47), ([-.28, .1, .32], .42), ([.32, -.05, .30], .40)): ball_(m, p, r, c, 2, (1.1, .85, .85))
+    z = hx("ffe14a"); P = [(.10, -.35), (-.22, -.95), (.02, -.95), (-.12, -1.55), (.34, -.80), (.10, -.80), (.30, -.35)]
+    for y, sg in ((-.10, 1), (.10, -1)): m.add([[x, y, q] for x, q in P], [[0, 1, 2, 5, 6][::sg], [2, 3, 4, 5][::sg]], z * 1.1)
+    return m
+def chili():
+    m = M(); r = hx("e8261c"); g = hx("3f9a35"); tube(m, [[.34, 0, .62], [.30, 0, .30], [.16, 0, -.05], [-.10, 0, -.36], [-.42, 0, -.55], [-.66, 0, -.55]], [.20, .27, .26, .20, .11, .02], 12, (r * .8, r, r * 1.35), rough=0); ball_(m, [.35, 0, .64], .22, (g * .8, g, g * 1.2), 2, (1, 1, .5)); tube(m, [[.35, 0, .68], [.38, 0, .86], [.52, 0, .98]], [.07, .06, .05], 6, (g, g, g), rough=0); return m
+def slime():
+    m = M(); g = hx("6fe03a"); prof = [(1.0, 0), (.92, .10), (.6, .17), (.01, .20)]; lathe(m, prof, 18, [g * .6, g * .9, g, g * 1.15]); v = np.array(m.v); t = np.arctan2(v[:, 1], v[:, 0]); k = 1 + .16 * np.sin(t * 5) + .10 * np.sin(t * 3 + 1); v[:, 0] *= k; v[:, 1] *= k; m.v = v.tolist()
+    for x, y, r in ((.4, .2, .16), (-.35, -.3, .20), (-.1, .45, .12)): ball_(m, [x, y, .18], r, (g * .9, g * 1.2, g * 1.5), 1, (1, 1, .7))
+    return m
 def pine(seed, H=11., tiers=6, rb=2.9):
     global R; R = np.random.default_rng(seed); m = M(); tube(m, [[0, 0, -.3], [0, 0, H * .4], [0, 0, H * .8]], [.42, .30, .12], 7)
     for k in range(tiers):
@@ -390,6 +423,7 @@ KIT = {"tree_a": lambda: (tree(1), 70), "tree_b": lambda: (tree(2, 15, 1.15, 1.2
        "cliff_a": lambda: (cliff(1), 34), "cliff_b": lambda: (cliff(2, 8, 12.5, 4.8, 4), 34), "cliff_c": lambda: (cliff(3, 8, 6.0, 4.4, 3), 34), "cliff_d": lambda: (cliff_ivy(11, 8, 9.2, 4.6, 3), 34), "cliff_e": lambda: (cliff_ivy(12, 8, 11.0, 4.4, 4), 34), "wall_b": lambda: (cliff(17, 8, 5.4, 3.4, 5, False), 34), "rock_e": lambda: (boulder(21, (3.0, 2.0, 1.4), .8, 4), 34), "rock_f": lambda: (boulder(23, (2.0, 2.2, 2.9), .6, 2), 34),
        "tree_d": lambda: (tree(8, 14, 1.05, 2.0, 9, 5.0, 1.0, 58), 70), "balloon_a": lambda: (balloon(hx("e8402f"), hx("ffd23a")), 60), "balloon_b": lambda: (balloon(hx("2f8fe8"), hx("ffffff")), 60),
        "giant_tree": lambda: (giant_tree(), 60), "pole": lambda: (pole(), 60),
+       "giftbox": lambda: (giftbox(), 40), "coconut": lambda: (coconut(), 60), "bee": lambda: (bee(), 60), "wballoon": lambda: (wballoon(), 60), "stormcloud": lambda: (stormcloud(), 60), "chili": lambda: (chili(), 60), "slime": lambda: (slime(), 60),
        "wall_a": lambda: (cliff(7, 8, 5.4, 3.4, 4, False), 34),
        "crate": lambda: (crate(), 30), "log": lambda: (logob(), 45), "barrel": lambda: (barrel(), 40), "ball": lambda: (ball(), 34), "gate": lambda: (gate(), 45), "lowbeam": lambda: (lowbeam(), 45), "gantry": lambda: (gantry(), 45), "lamp": lambda: (lamp(), 40), "fence": lambda: (fence(), 45), "ropeside": lambda: (ropeside(), 45), "plank": lambda: (plank(), 30), "pad": lambda: (pad(), 30),
        "disc": lambda: (disc(), 40), "lily": lambda: (lily(), 60), "ruin_col": lambda: (ruin_col(1), 40), "ruin_colb": lambda: (ruin_col(2, 3.0, True), 40), "ruin_arch": lambda: (ruin_arch(), 34), "banner": lambda: (banner(), 40), "tent": lambda: (tent(), 30), "arrow_r": lambda: (arrow(1), 30), "arrow_l": lambda: (arrow(-1), 30), "mesa_a": lambda: (mesa(1), 40), "mesa_b": lambda: (mesa(2, 60, 26), 40), "castle": lambda: (castle(), 40), "cloud_a": lambda: (cloud(1), 180), "cloud_b": lambda: (cloud(2), 180), "foam": lambda: (foam(), 180)}

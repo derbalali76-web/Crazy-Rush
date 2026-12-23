@@ -16,6 +16,7 @@ signal boosted
 signal fell
 signal respawned
 signal finished(time: float)
+signal rerouted(branch: int, dy: float)   # دخل طريقًا بديلًا (رقمه) أو عاد إلى الرئيسي (-1)
 signal dashed
 signal trick(kind: String)      # start | draft | near | jump: مكافآت السباق
 
@@ -28,6 +29,7 @@ const LAT_ACCEL := 46.0
 const GRAVITY := 29.0
 const JUMP_V := 10.8
 const CURVE_DRIFT := 48.0       # م/ث لكل وحدة انحناء (منعطف نصف قطره 28 م يدفع 1.7 م/ث)
+const ROUTE_X := 1.8           # أبعد من هذا عن المنتصف عند المفترق = دخول الطريق البديل
 const COYOTE := 0.10
 const JUMP_BUFFER := 0.14
 const SLIDE_TIME := 0.80
@@ -97,6 +99,12 @@ var _pit_jump := false
 var _jump_rw_t := -99.0         # آخر مكافأة قفز: لا تتكرر إلا كل 9 ثوانٍ
 var t_shield := 0.0             # درع آرثر: جاهز عند 0
 var focus := 0.0                # تركيز كونغ 0..1
+var item := ""                  # الأداة في اليد (ItemLogic)
+var next_item := ""
+var t_roll := 0.0
+var t_bubble := 0.0             # فقاعة واقية
+var t_chili := 0.0
+var t_item_safe := 0.0
 var super_punch := false        # اللكمة الجارية خارقة (بومبو)
 
 var state: int = State.WAIT
@@ -210,6 +218,7 @@ func step(dt: float) -> void:
 	var s_was := s
 	s += speed * dt * line_gain()
 	_check_launch(s_was)
+	_check_route(s_was)
 	_physics_vertical(dt)
 	_punch_update(dt)
 	_check_pads()
@@ -217,7 +226,7 @@ func step(dt: float) -> void:
 	_check_near(dt)
 	if state != State.FALLING and state != State.FINISHED:
 		_check_obstacles()
-	if s >= TrackData.FINISH_S and state != State.FINISHED:
+	if s >= TrackData.FINISH_S and s < TrackData.BR and state != State.FINISHED:
 		state = State.FINISHED
 		finish_time = time
 		y = maxf(y, track.deck_h(s, x))
@@ -371,18 +380,19 @@ func _steer(dt: float) -> void:
 	var target := clampf(input.steer, -1.0, 1.0) * lim
 	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else LAT_ACCEL * k_control) * dt)
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
+	var rl := track.rails(s)
 	# المنعطف يدفعك إلى الخارج: عليك أن تتمسك بالداخل
 	var drift := 0.0
 	if TrackData.layout == 4 and state != State.STUMBLE:
 		drift = clampf(-track.curve_at(s) * CURVE_DRIFT, -1.7, 1.7) * (speed / BASE_SPEED)
-	var nx := clampf(x + (lat_v + shove_v + drift) * dt, -RAIL, RAIL)
+	var nx := clampf(x + (lat_v + shove_v + drift) * dt, rl.x, rl.y)
 	if track.has_heights and track.solid_at(s, nx) and track.deck_h(s, nx) > y + 0.7:
 		# جدار: العمود المجاور أعلى من قدميك (لا تسلق جانبي)
 		nx = x
 		lat_v = 0.0
 		shove_v = 0.0
 	x = nx
-	if absf(x) >= RAIL - 0.001 and signf(lat_v) == signf(x):
+	if (x >= rl.y - 0.001 and lat_v > 0.0) or (x <= rl.x + 0.001 and lat_v < 0.0):
 		lat_v = 0.0
 
 
@@ -391,6 +401,41 @@ func line_gain() -> float:
 	if TrackData.layout != 4:
 		return 1.0
 	return clampf(1.0 / maxf(1.0 - track.curve_at(s) * x, 0.5), 0.86, 1.18)
+
+
+func prog() -> float:
+	return track.prog(s)
+
+
+## المفترق: من يعبر خطه وهو على جانب الطريق البديل يدخله، ومن يبلغ نهاية البديل يعود إلى الرئيسي.
+func _check_route(s_was: float) -> void:
+	if track.branches.is_empty():
+		return
+	var h0 := track.center(s).y + track.deck_h(s, x)
+	if s < TrackData.BR:
+		for k in range(track.branches.size()):
+			var b: Dictionary = track.branches[k]
+			if s_was < float(b.s0) and s >= float(b.s0) and x * signf(b.x0) > ROUTE_X:
+				h0 = track.deck_h(s, x)
+				s = TrackData.br_s(k, s - float(b.s0))
+				x -= float(b.x0)
+				_reroute(k, h0)
+				return
+	else:
+		var b2: Dictionary = track.branches[TrackData.br_of(s)]
+		var l := fposmod(s, TrackData.BR)
+		if l >= float(b2.len):
+			h0 = track.deck_h(s, x)
+			s = float(b2.s1) + l - float(b2.len)
+			x = clampf(x + float(b2.x1), -RAIL, RAIL)
+			_reroute(-1, h0)
+
+
+func _reroute(k: int, h0: float) -> void:
+	var dy := track.deck_h(s, x) - h0
+	y += dy
+	_respawn_s = s
+	rerouted.emit(k, dy)
 
 
 ## منصة إطلاق: طيران عالٍ مضمون فوق الفجوة لكل من يعبرها.
@@ -475,6 +520,8 @@ func _speed_update(dt: float) -> void:
 		tgt *= 1.0 + 0.05 * focus
 	elif ability == "batboot" and track.is_wet(s):
 		tgt *= 1.10
+	if s >= TrackData.BR:
+		tgt *= float(track.branches[TrackData.br_of(s)].mul)
 	if t_slow > 0.0:
 		tgt *= SLOW_MUL
 	if t_slip > 0.0:
@@ -547,6 +594,8 @@ func _find_respawn() -> void:
 		_respawn_s = p.s0 - 3.0
 	else:
 		_respawn_s = maxf(_respawn_s - 2.0, TrackData.START_S)
+	if s >= TrackData.BR:      # لا تعد إلى ما قبل المفترق
+		_respawn_s = maxf(_respawn_s, TrackData.br_s(TrackData.br_of(s), 1.0))
 
 
 func _respawn() -> void:
@@ -704,6 +753,11 @@ func _check_obstacles() -> void:
 ## إصابة من منافس: تعثّر قصير ثم حماية مؤقتة (لا تُصاب مرتين متتاليتين).
 func take_hit() -> bool:
 	if t_invuln > 0.0 or state == State.FALLING or state == State.FINISHED or state == State.WAIT or shove_proof():
+		return false
+	if t_bubble > 0.0:
+		t_bubble = 0.0
+		t_invuln = 0.6
+		trick.emit("bubble")
 		return false
 	if ability == "arthur" and t_shield <= 0.0:
 		_stumble("hit")

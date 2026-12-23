@@ -164,9 +164,10 @@ func update(delta: float, logic: RaceLogic, data: TrackData, cam: Camera3D) -> v
 		_shields[i].visible = a.guarding()
 		if a.guarding():
 			_shields[i].global_position = data.world(a.s, a.x, a.y + 0.9)
+	var tl := logic.traps.filter(func(q): return q.get("k", "") != "slime")
 	for i in range(_traps.size()):
 		var tn: Node3D = _traps[i]
-		tn.visible = i < logic.traps.size()
+		tn.visible = i < tl.size()
 		if tn.visible:
-			var tr: Dictionary = logic.traps[i]
+			var tr: Dictionary = tl[i]
 			tn.global_transform = Transform3D(data.frame(tr.s).basis * Basis.from_scale(Vector3.ONE * clampf((RaceLogic.TRAP_LIFE - float(tr.t)) * 5.0, 0.05, 1.0)), data.world(tr.s, tr.x, data.deck_h(tr.s, tr.x) + 0.06))

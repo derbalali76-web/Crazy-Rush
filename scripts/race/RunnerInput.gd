@@ -7,6 +7,7 @@ var jump := false
 var slide := false
 var punch := false
 var special := false
+var item := false
 
 
 func clear_events() -> void:

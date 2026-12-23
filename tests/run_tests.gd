@@ -27,6 +27,8 @@ func _init() -> void:
 	test_branch_track()
 	test_waterfall_track()
 	test_valley_track()
+	_test_routes()
+	_test_items()
 	test_abilities()
 	test_prop_clearance()
 	await test_foxy_clips()
@@ -435,6 +437,93 @@ func test_grid_and_punch_fixes() -> void:
 	check(jd.coins.size() >= 100, "jungle has coins (%d)" % jd.coins.size())
 
 
+## الطرق البديلة: كل طريق يُدخل من جانبه، يلتحم بلا قفزة في الموضع، والأزمنة متقاربة.
+func _test_routes() -> void:
+	TrackData.layout = 4
+	TrackData.gold = -1
+	var d := TrackData.new()
+	check(d.branches.size() == 4, "four alternative routes")
+	var times: Array = []
+	for k in range(-1, 4):
+		var T := 0.0
+		var jump := 0.0
+		var done := 0
+		for sd in range(4):
+			var r := Runner.new(TrackData.new())
+			var ai := RacerAI.new(1.0, 0.0, sd)
+			for q in range(4):
+				ai._routes[d.branches[q].id + "*"] = q == k
+			ai._routes["A"] = false
+			ai._routes["B"] = false
+			r.start_race()
+			var t := 0.0
+			var last := d.world(r.s, r.x, r.y)
+			var pr := r.prog()
+			while t < 170.0 and r.state != Runner.State.FINISHED:
+				ai.update(1.0 / 120.0, r, [])
+				var was := r.s
+				r.step(1.0 / 120.0)
+				t += 1.0 / 120.0
+				var now := d.world(r.s, r.x, r.y)
+				if absf(r.s - was) > 1000.0:
+					jump = maxf(jump, now.distance_to(last))
+				last = now
+				pr = r.prog()
+			T += t
+			done += 1 if r.state == Runner.State.FINISHED else 0
+		check(done == 4, "route %d always finishes" % k)
+		check(jump < 1.3, "route %d joins without a visible jump (%.2f m)" % [k, jump])
+		times.append(T / 4.0)
+	check(times.max() - times.min() < 6.5, "routes take similar time: %s" % [times])
+	TrackData.layout = 0
+
+
+func _test_items() -> void:
+	TrackData.layout = 4
+	TrackData.gold = 1
+	var lg := RaceLogic.new(Runner.new(TrackData.new()), 0, 9)
+	check(lg.items != null and lg.items.boxes.size() > 40, "item boxes on the valley track")
+	for r in lg.runners:
+		r.track.obstacles.clear()
+	lg.start()
+	var a := lg.runners[0]
+	var b := lg.runners[1]
+	for q in ["coconut", "bees", "balloon"]:
+		for r in lg.runners:
+			r.s = 20.0
+			r.x = 0.0
+			r.y = 0.0
+			r.speed = 0.0
+			r.t_invuln = 0.0
+			r.t_item_safe = 0.0
+			r.t_bubble = 0.0
+			r.state = Runner.State.RUN
+		b.s = 32.0
+		lg.runners[2].s = 300.0
+		lg.runners[3].s = 300.0
+		a.item = q
+		var hits := [0]
+		var cb := func(v, _by, _k): hits[0] += 1 if v == 1 else 0
+		lg.items.hit.connect(cb)
+		lg.items.use(0)
+		for i in range(90):
+			lg.items.step(1.0 / 60.0)
+		check(hits[0] == 1 and a.item == "", "%s hits the racer ahead" % q)
+		b.t_invuln = 0.0
+		b.t_item_safe = 0.0
+		b.state = Runner.State.RUN
+		b.t_bubble = 5.0
+		lg.items._strike(1, 0, q)
+		check(hits[0] == 1 and b.t_bubble == 0.0, "bubble blocks %s" % q)
+		lg.items.hit.disconnect(cb)
+	var rng := RandomNumberGenerator.new()
+	for rk in range(4):
+		for i in range(40):
+			check(ItemLogic.NAMES.has(ItemLogic.pick(rk, rng)), "valid item")
+	TrackData.gold = -1
+	TrackData.layout = 0
+
+
 func test_valley_track() -> void:
 	# السقوط في ثغرة الجسر يُحسب سريعًا حتى لو انزلق اللاعب تحت الألواح
 	TrackData.layout = 4
@@ -499,7 +588,7 @@ func _bot_route(high_a: bool, high_b: bool, skill: float, seed_v: int, lay := 2)
 	var tr := TrackData.new()
 	var r := Runner.new(tr)
 	var ai := RacerAI.new(skill, 0.0, seed_v)
-	ai._routes = {"A": high_a, "B": high_b}
+	ai._routes = {"A": high_a, "B": high_b, "A*": false, "B*": false, "C*": false, "D*": false}
 	r.start_race()
 	var t := 0.0
 	var max_y := -99.0

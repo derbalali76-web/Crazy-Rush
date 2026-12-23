@@ -190,6 +190,10 @@ def sfx():
     t = T(.36); fx["rankdown"] = sum(np.where(t > i*.09, w(t, f)*np.exp(-np.maximum(t - i*.09, 0)*11), 0) for i, f in enumerate((587, 440)))
     t = T(.35); fx["near"] = filt(ns(t), [1200, 8000], "band") * np.exp(-((t-.12)/.06)**2) + .25*w(t, 1500 + 1500*t)*np.exp(-t*12)
     t = T(3.4); vo = sum(filt(ns(t), [f*.85, f*1.18], "band")*a for f, a in ((620, 1), (1150, .8), (2500, .4))); fx["cheer"] = vo * np.clip(t*3, 0, 1) * np.clip((3.4-t)*1.1, 0, 1) * (1 + .35*np.sin(2*np.pi*5.3*t) * np.sin(2*np.pi*1.7*t)) + .25*sum(np.where((t*7.3 + p) % 1 < .06, ns(t), 0) for p in (0, .31, .63)) * np.clip((3.4-t), 0, 1) * .3
+    t = T(1.1); fx["bees"] = (.6*np.sign(w(t, 205 + 22*np.sin(2*np.pi*7*t))) + .5*np.sign(w(t, 251 + 18*np.sin(2*np.pi*9*t))))*np.clip(t*12, 0, 1)*np.clip((1.1-t)*4, 0, 1); fx["bees"] = filt(fx["bees"], [260, 2600], "band")
+    t = T(.30); fx["throw"] = filt(ns(t), [500, 3600], "band")*np.exp(-((t-.09)/.06)**2) + .35*w(t, 420 + 900*t)*np.exp(-t*11)
+    t = T(.28); fx["gift"] = sum(np.where(t > i*.05, w(t, f)*np.exp(-np.maximum(t - i*.05, 0)*14), 0) for i, f in enumerate((659, 880, 1175, 1568)))
+    t = T(.9); fx["thunder"] = filt(ns(t), [40, 900], "band")*np.exp(-t*4.5)*1.6 + filt(ns(t), [1500, 9000], "band")*np.exp(-t*26)
     for k, y in fx.items(): n = min(len(y)//2, 220); y = np.array(y, float); y[-n:] *= np.linspace(1, 0, n); y[:40] *= np.linspace(0, 1, 40); save("s_" + k, y / np.abs(y).max() * .85, 3)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
