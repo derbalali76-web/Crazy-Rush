@@ -20,3 +20,16 @@ func _build() -> void:
 		txt(Loc.t(c[1]), c[0], 46, Color.WHITE, Color("0a1a5a"), 8, true)
 	txt(Loc.t("فهمت"), Rect2(700, 726, 460, 100), 66, Color.WHITE, Color("0b4a12"), 8)
 	hit(Rect2(635, 722, 605, 108), _close)
+	# إعادة السباق التدريبي في أي وقت
+	var r := Rect2(1330, 734, 400, 84)
+	box(r, Color("2f6fe8"), Color.WHITE, 40, 4)
+	txt(Loc.t("السباق التدريبي"), r, 40, Color.WHITE, Color("0a1a5a"), 7)
+	hit(r, _train)
+
+
+func _train() -> void:
+	Settings.tutorial_done = false
+	Settings.save_settings()
+	var main := get_tree().current_scene
+	if main.has_method("_start_race"):
+		main._start_race()

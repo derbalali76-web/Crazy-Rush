@@ -408,4 +408,5 @@ const T := {
 	"التقطت أداة! المس زرها لاستعمالها": ["You got an item! Tap its button", "Objet obtenu ! Touchez son bouton", "¡Objeto! Toca su botón", "获得道具!点击按钮使用"],
 	"القدرة الخاصة جاهزة: المس البرق": ["Special ready: tap the bolt", "Pouvoir prêt : touchez l'éclair", "Poder listo: toca el rayo", "特技就绪:点击闪电"],
 	"منافس قريب: الكمه": ["Rival nearby: punch!", "Rival proche : frappe !", "Rival cerca: ¡golpea!", "对手靠近:出拳!"],
+	"السباق التدريبي": ["Tutorial race", "Course d'essai", "Carrera tutorial", "教学赛"],
 }
