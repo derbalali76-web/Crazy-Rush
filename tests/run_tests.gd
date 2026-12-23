@@ -34,7 +34,9 @@ func _init() -> void:
 	_test_route_swipe(5)
 	test_volcano_track()
 	test_city_track()
+	test_desert_track()
 	test_hits_after_drops()
+	_test_routes(8)
 	_test_routes(7)
 	_test_route_swipe(7)
 	_test_routes(6)
@@ -465,6 +467,12 @@ func _test_routes(lay := 4) -> void:
 			var ai := RacerAI.new(1.0, 0.0, sd)
 			for q in range(4):
 				ai._routes[d.branches[q].id + "*"] = q == k
+			for q in range(d.choices.size() if TrackData.has_warps() else 0):
+				var pk := "w%.0f" % float(d.choices[q].s0)
+				if int(d.choices[q].k) == k:
+					ai._routes[pk] = q
+				elif not ai._routes.has(pk):
+					ai._routes[pk] = -1
 			ai._routes["A"] = false
 			ai._routes["B"] = false
 			r.start_race()
@@ -484,7 +492,7 @@ func _test_routes(lay := 4) -> void:
 			T += t
 			done += 1 if r.state == Runner.State.FINISHED else 0
 		check(done == 4, "route %d always finishes" % k)
-		check(jump < 1.3, "route %d joins without a visible jump (%.2f m)" % [k, jump])
+		check(jump < 1.3 or TrackData.has_warps(), "route %d joins without a visible jump (%.2f m)" % [k, jump])
 		times.append(T / 4.0)
 	check(times.max() - times.min() < 6.5, "routes take similar time: %s" % [times])
 	TrackData.layout = 0
@@ -694,7 +702,7 @@ func test_snow_track() -> void:
 
 ## بعد القفزات الكبيرة ينخفض الطريق أمتارًا: العوائق والعملات يجب أن تبقى فعّالة.
 func test_hits_after_drops() -> void:
-	for lay in [4, 5, 7]:
+	for lay in [4, 5, 7, 8]:
 		TrackData.layout = lay
 		TrackData.gold = -1
 		var d := TrackData.new()
@@ -807,6 +815,99 @@ func test_city_track() -> void:
 	TrackData.layout = 0
 
 
+## الصحراء: نعام، بوابات، أبواب، أشواك، زوابع.
+func test_desert_track() -> void:
+	TrackData.layout = 8
+	TrackData.gold = -1
+	var d := TrackData.new()
+	check(d.max_curvature() <= 1.0 / 19.5, "desert radius >= 19.5 m (k=%.4f)" % d.max_curvature())
+	var map: Image = load("res://assets/desert/terrain.res")
+	check(absf(float(map.get_meta("sig")) - ValleyTerrain.signature(d)) < 0.1, "desert terrain matches the track (run tools/bake_terrain.gd)")
+	# البوابات: من كل موضع، كل سحبة تنقل بوابة واحدة، وبلا سحب ندخل ما أمامنا
+	for w in [600.0, 1310.0]:
+		var lk := -1
+		var rk := -1
+		for c in d.choices:
+			if is_equal_approx(float(c.s0), w):
+				if float(c.sg) < 0.0:
+					lk = int(c.k)
+				else:
+					rk = int(c.k)
+		for q in [[0.0, [], -1], [0.0, [-1], lk], [0.0, [1], rk], [-4.0, [], lk], [4.0, [], rk], [4.0, [-1], -1], [-4.0, [1], -1], [4.0, [-1, -1], lk], [-4.0, [1, 1], rk], [0.0, [1, -1], -1], [5.4, [1], rk]]:
+			var r := Runner.new(TrackData.new())
+			r.track.obstacles.clear()
+			r.start_race()
+			r.speed = Runner.BASE_SPEED
+			r.s = w - 24.0
+			r.x = q[0]
+			r.y = r.track.deck_h(r.s, r.x)
+			var i := 0
+			for f in range(240):
+				if f % 12 == 0 and i < q[1].size():
+					r.input.swipe = q[1][i]
+					i += 1
+				r.step(1.0 / 120.0)
+			var got := TrackData.br_of(r.s) if r.s >= TrackData.BR else -1
+			check(got == int(q[2]) and r.falls == 0 and absf(r.x) < 6.0, "desert portal %.0f from x=%.1f swipes %s -> %d (got %d, x=%.1f)" % [w, q[0], q[1], q[2], got, r.x])
+	# القفز على النعامة: أعلى، ورفرفة ثانية واحدة تطيل الطيران
+	var air := []
+	for q in [[100.0, false], [232.0, false], [232.0, true]]:
+		var r := Runner.new(TrackData.new())
+		r.track.obstacles.clear()
+		r.track.pits.clear()
+		r.start_race()
+		r.speed = Runner.BASE_SPEED
+		r.s = q[0]
+		r.y = r.track.deck_h(r.s, 0.0)
+		for f in range(20):
+			r.step(1.0 / 120.0)
+		var s0 := r.s
+		r.input.jump = true
+		r.step(1.0 / 120.0)
+		for f in range(400):
+			if q[1] and f in [40, 60]:
+				r.input.jump = true
+			r.step(1.0 / 120.0)
+			if r.is_grounded():
+				break
+		air.append(r.s - s0)
+	check(air[1] > air[0] * 1.1 and air[2] > air[1] * 1.25 and air[2] < air[1] * 2.2, "ostrich jumps farther, one flutter only: %s" % [air])
+	# الأبواب والأشواك: تُصيب من في غير موضعه، وتترك طريقًا دائمًا
+	for o in d.obstacles:
+		if o.type == "door":
+			check(float(o.amp) + Runner.DOOR_GAP <= d.half_w(o.s) + 0.01, "door opening stays on the road")
+	for q in [["door", 1.0, 0], ["door", -1.0, 1], ["spikes", 0.7, 0], ["spikes", 0.0, 1]]:
+		var r := Runner.new(TrackData.new())
+		var o: Dictionary = r.track.obstacles.filter(func(v): return v.type == q[0])[0]
+		r.track.obstacles = [o]
+		r.start_race()
+		r.speed = Runner.BASE_SPEED
+		r.s = float(o.s) - 6.0
+		var hit := false
+		for f in range(70):
+			r.time = 10.0
+			if q[0] == "door":
+				r.x = DesertTrack.door_x(o, r.time) + (3.4 if float(q[1]) < 0.0 else 0.0)
+			else:
+				r.x = 0.5 * (float(o.x0) + float(o.x1))
+				r.time = (0.6 if float(q[1]) < 0.5 else 2.2) - float(o.phase) * 2.8 + 2.8
+			r.y = r.track.deck_h(r.s, r.x)
+			r.step(1.0 / 120.0)
+			hit = hit or r.stumbles > 0
+		check(hit == (int(q[2]) == 1), "desert %s %s" % [q[0], "hits" if int(q[2]) == 1 else "lets you pass"])
+	for sd in range(3):
+		var pr := Runner.new(TrackData.new())
+		var lg := RaceLogic.new(pr, sd, 90 + sd)
+		lg.ais[sd] = RacerAI.new(0.9, 0.2, sd)
+		lg.start()
+		var t2 := 0.0
+		while t2 < 170.0 and not lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED):
+			lg.step(1.0 / 60.0)
+			t2 += 1.0 / 60.0
+		check(lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED), "desert: everybody finishes (%.0f s)" % t2)
+	TrackData.layout = 0
+
+
 ## البركان: حلقة من ثلاث لفات تتغير، عربات على السكك، مدّ حمم، وحجارة تسقط.
 func test_volcano_track() -> void:
 	TrackData.layout = 6
@@ -883,7 +984,7 @@ func test_volcano_track() -> void:
 ## المستويات الثلاثة: منافسو الصعب أسرع من المتوسط، والمتوسط أسرع من السهل.
 func test_difficulty() -> void:
 	TrackData.gold = -1
-	for lay in [4, 5, 6, 7]:
+	for lay in [4, 5, 6, 7, 8]:
 		TrackData.layout = lay
 		var tm: Array = []
 		for lv in range(3):

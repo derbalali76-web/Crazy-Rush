@@ -206,6 +206,34 @@ def cityfx():
     """محرك الأجنحة النفاثة (حلقة)"""
     r = np.random.default_rng(41); n = int(2.0 * SR); t = np.arange(n) / SR; x = filt(r.normal(size=n + 8820), [180, 2600], "band"); k = 8820; w = np.linspace(0, 1, k); x[:k] = x[:k] * w + x[n:n + k] * (1 - w); x = x[:n] * (.85 + .15 * np.sin(2*np.pi*t*3)); x = x / np.abs(x).max() * .6 + .22 * np.sin(2*np.pi*110*t) + .12 * np.sin(2*np.pi*220.5*t) * (1 + .3*np.sin(2*np.pi*4*t)); save("s_jet", x * .7 / np.abs(x).max(), 3)
 
+def desert():
+    """الصحراء: 138 نبضة/د، مقام حجاز على ري (ري مي♭ فا# صول لا سي♭ دو)، إيقاع مقسوم — 32 مازورة"""
+    CH["D"] = "D F# A"; CH["Eb"] = "Eb G Bb"; CH["Gm"] = "G Bb D"; CH["Cm"] = "C Eb G"; M = Mix(128, 138); prog = "D D Eb D D Cm Eb D".split() * 2 + "Gm Gm D D Cm Gm Eb D".split() + "D Eb D Cm Gm Eb Cm D".split()
+    A_ = ["D5:.75 Eb5:.25 F#5:.5 G5:.5 A5:1 G5:.5 F#5:.5", "G5:.5 F#5:.5 Eb5:.5 F#5:.5 D5:1.5 -:.5", "Bb5:.5 A5:.5 G5:.5 A5:.5 Bb5:.5 C6:.5 Bb5:1", "A5:.75 Bb5:.25 A5:.25 G5:.25 F#5:.5 A5:1.5 -:.5", "D6:.75 C6:.25 Bb5:.5 A5:.5 C6:1 Bb5:.5 A5:.5", "G5:.5 A5:.5 Bb5:.5 G5:.5 Eb5:1 G5:1", "Bb5:.5 A5:.25 G5:.25 F#5:.5 G5:.5 Eb5:1 F#5:1", "Eb5:.5 F#5:.25 G5:.25 F#5:.5 Eb5:.5 D5:1.5 -:.5"]
+    B = ["D6:1.5 C6:.5 Bb5:1 G5:1", "Bb5:.5 C6:.5 D6:1 Bb5:1 G5:1", "A5:1.5 Bb5:.5 A5:.5 G5:.5 F#5:1", "F#5:.5 G5:.5 A5:.5 Bb5:.5 A5:1.5 -:.5", "Eb6:1.5 D6:.5 C6:1 G5:1", "D6:1.5 C6:.5 Bb5:1 D6:1", "Eb6:.5 D6:.5 C6:.5 Bb5:.5 G5:1 Bb5:1", "A5:.5 F#5:.5 G5:.5 Eb5:.5 D5:1.5 -:.5"]
+    for k, l in enumerate(A_): M.seq("pluck", l, k * 4, .30, 0, .25); M.seq("lead", l, 32 + k * 4, .25, .1, .3); M.seq("pluck", l, 32 + k * 4, .18, -.25, .25)
+    for k, l in enumerate(B): M.seq("lead", l, 64 + k * 4, .26, 0, .35); M.seq("brass", l, 64 + k * 4, .14, .2, .3, -12)
+    for k in range(8): M.seq("lead", A_[k], 96 + k * 4, .25, 0, .3); M.seq("pluck", A_[k], 96 + k * 4, .20, -.3, .3, 12)
+    for k, c in enumerate(prog):
+        b = k * 4; q = chord(c, 4); root = m(CH[c].split()[0] + "2"); big = k >= 8
+        for x in q: M.note("pad", x, b, 4, .08, (x % 3 - 1) * .5, .4, 1.0)
+        for h, o in ((0, 0), (.75, 0), (1.5, 7), (2, 0), (2.75, 0), (3.5, 12)): M.note("bass", root + o, b + h, .5, .24, 0, .02, .75)
+        for h, d, g in ((0, "tom3", .55), (.5, "tom1", .30), (1, "shk", .3), (1.5, "tom1", .42), (2, "tom3", .50), (2.5, "shk", .3), (3, "tom1", .40), (3.25, "tom1", .22), (3.5, "tom2", .28)): M.put(drum(d), b + h, g, (h - 2) * .2, .15)
+        for h in (0, 2): M.put(drum("kick"), b + h, .5 if big else .35, 0, .02)
+        if big:
+            for h in (1, 3): M.put(drum("clap"), b + h, .32, .1, .3)
+        for h in range(16): M.put(drum("shk"), b + h * .25, .16 if h % 2 else .24, .4, .1)
+        if k % 8 == 0: M.put(drum("crash"), b, .28, -.2, .3)
+    M.out("desert")
+
+def desertfx():
+    """خطوات النعامة (حلقة)، صيحتها، وعبور البوابة"""
+    r = np.random.default_rng(51); n = int(.72 * SR); x = np.zeros(n)
+    for i in range(4): j = int(i * .18 * SR); L = min(int(.10 * SR), n - j); tt = np.arange(L) / SR; x[j:j + L] += (np.sin(2*np.pi*(95 - 200*tt)*tt) * np.exp(-tt*46) + .5 * filt(r.normal(size=L), [500, 2600], "band") * np.exp(-tt*70)) * (1 if i % 2 == 0 else .8)
+    save("s_hoof", x * .7 / np.abs(x).max(), 3)
+    t = np.arange(int(.55 * SR)) / SR; f = 420 + 260 * np.sin(np.minimum(t * 9, 3.1)) + 40 * np.sin(2*np.pi*28*t); p = np.cumsum(f) / SR * 2 * np.pi; y = np.tanh(2.2 * (np.sin(p) + .6 * np.sin(2*p) + .3 * np.sin(3*p))) * np.sin(np.pi * np.minimum(t / .55, 1)) ** .5 * (.7 + .3 * np.sign(np.sin(2*np.pi*13*t))); save("s_squawk", filt(y, [350, 3800], "band") * .6, 3)
+    t = np.arange(int(.9 * SR)) / SR; p = 2*np.pi*(220*t + 900*t*t); y = (np.sin(p) + .5*np.sin(1.5*p) + .35*np.sin(2.01*p)) * np.exp(-t*4.2) + .5 * filt(r.normal(size=len(t)), [800, 6000], "band") * np.sin(np.pi * np.minimum(t/.5, 1)) * np.exp(-t*2) + .6 * sum(np.sin(2*np.pi*q*t) * np.exp(-np.maximum(t-d, 0)*6) * (t > d) for q, d in ((880, .12), (1108, .2), (1318, .28), (1760, .36))) * .5; save("s_warp", y * .7 / np.abs(y).max(), 3)
+
 def menu():
     """108 نبضة/د، صول كبير: لحن قافز مرح، 16 مازورة"""
     M = Mix(64, 108); prog = "G D Em C G D C D Em C G D Em C D G".split(); CH["Em"] = "E G B"; CH["D"] = "D F# A"
@@ -288,4 +316,4 @@ def sfx():
     for k, y in fx.items(): n = min(len(y)//2, 220); y = np.array(y, float); y[-n:] *= np.linspace(1, 0, n); y[:40] *= np.linspace(0, 1, 40); save("s_" + k, y / np.abs(y).max() * .85, 3)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "carve", "volcano", "volcfx", "city", "cityfx", "intro", "finish", "sfx"]: globals()[k]()
+    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "carve", "volcano", "volcfx", "city", "cityfx", "desert", "desertfx", "intro", "finish", "sfx"]: globals()[k]()

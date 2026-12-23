@@ -5,6 +5,7 @@ extends Node3D
 const POOL := 5
 static var _bm: ShaderMaterial
 var _boxes: MultiMesh
+var _halo: MultiMesh
 var _coco: Array = []
 var _bees: Array = []
 var _balloon: Array = []
@@ -29,16 +30,32 @@ static func bubble_mat() -> ShaderMaterial:
 func setup(logic: RaceLogic) -> void:
 	_boxes = MultiMesh.new()
 	_boxes.transform_format = MultiMesh.TRANSFORM_3D
-	_boxes.mesh = ValleyKit.mesh("giftbox")
+	_boxes.mesh = ValleyKit.mesh("prize")
 	_boxes.instance_count = logic.items.boxes.size()
 	for i in range(_boxes.instance_count):
 		_boxes.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	var bi := MultiMeshInstance3D.new()
 	bi.multimesh = _boxes
-	bi.material_override = ValleyKit.mat("pad")
+	var pm := ShaderMaterial.new()
+	pm.shader = load("res://shaders/prize.gdshader")
+	bi.material_override = pm
 	bi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	bi.custom_aabb = AABB(Vector3(-2000, -300, -2000), Vector3(4000, 800, 4000))
 	add_child(bi)
+	# هالة خفيفة خلف كل علبة
+	_halo = MultiMesh.new()
+	_halo.transform_format = MultiMesh.TRANSFORM_3D
+	var hq := QuadMesh.new()
+	hq.size = Vector2.ONE
+	_halo.mesh = hq
+	_halo.instance_count = _boxes.instance_count
+	_halo.visible_instance_count = 0
+	var hi := MultiMeshInstance3D.new()
+	hi.multimesh = _halo
+	hi.material_override = SnowArt._glow_mat("prize", Color(1.0, 0.80, 0.42, 0.42), true)
+	hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hi.custom_aabb = bi.custom_aabb
+	add_child(hi)
 	for i in range(POOL):
 		_coco.append(_kit("coconut", 1.15))
 		_balloon.append(_kit("wballoon", 1.1))
@@ -139,10 +156,12 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 		var on := clampf(1.0 - float(b.off) * 4.0, 0.0, 1.0)
 		if not near or on <= 0.0:
 			continue
-		var p := data.world(b.s, b.x, data.deck_h(b.s, b.x) + (1.05 if float(b.y) < 0.0 else float(b.y)) + sin(_t * 2.6 + i) * 0.12)
-		_boxes.set_instance_transform(nb, Transform3D(Basis(Vector3.UP, _t * 1.7 + i).scaled(Vector3.ONE * on * 0.92), p))
+		var p := data.world(b.s, b.x, data.deck_h(b.s, b.x) + (0.95 if float(b.y) < 0.0 else float(b.y)) + sin(_t * 2.6 + i) * 0.12)
+		_boxes.set_instance_transform(nb, Transform3D((Basis(Vector3.UP, _t * 1.3 + i * 0.7) * Basis(Vector3.RIGHT, sin(_t * 1.9 + i) * 0.10)).scaled(Vector3.ONE * on * 1.06), p))
+		_halo.set_instance_transform(nb, Transform3D(Basis.from_scale(Vector3.ONE * on * 1.75), p))
 		nb += 1
 	_boxes.visible_instance_count = nb
+	_halo.visible_instance_count = nb
 	var n := {"coconut": 0, "bees": 0, "balloon": 0}
 	var pools := {"coconut": _coco, "bees": _bees, "balloon": _balloon}
 	for q in it.shots:

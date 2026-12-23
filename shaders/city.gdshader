@@ -4,6 +4,7 @@ render_mode cull_back, specular_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float emit = 0.0;
 uniform float win = 1.0;
+uniform float fade0 = 1.5;
 uniform vec4 tint : source_color = vec4(1.0);
 varying vec3 v_l;
 varying vec3 v_n;
@@ -21,7 +22,7 @@ void vertex() {
 }
 void fragment() {
 	float dist = length(VERTEX);
-	float fd = clamp((dist - 1.5) / 2.2, 0.0, 1.0);
+	float fd = clamp((dist - fade0) / 2.4, 0.0, 1.0);
 	if (fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
 	vec3 c = COLOR.rgb * tint.rgb;
 	vec3 e = c * emit;

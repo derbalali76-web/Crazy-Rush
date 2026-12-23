@@ -25,11 +25,11 @@ static func is_snow() -> bool:
 
 
 static func art() -> GDScript:
-	return CityArt if layout == 7 else VolcArt if layout == 6 else SnowArt if layout == 5 else ValleyArt
+	return DesertArt if layout == 8 else CityArt if layout == 7 else VolcArt if layout == 6 else SnowArt if layout == 5 else ValleyArt
 
 
 static func br_name(k: int) -> String:
-	return (CityTrack.NAMES if layout == 7 else VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
+	return (DesertTrack.NAMES if layout == 8 else CityTrack.NAMES if layout == 7 else VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
 
 
 ## البركان (6): حلقة تُقطع ثلاث مرات.
@@ -40,6 +40,16 @@ static func is_volcano() -> bool:
 ## المدينة (7): طيران، أنبوب، وجسور ضوئية.
 static func is_city() -> bool:
 	return layout == 7
+
+
+## الصحراء (8): قطع منفصلة تصلها بوابات، ونعام.
+static func is_desert() -> bool:
+	return layout == 8
+
+
+## حلبات البوابات: المسار قطع منفصلة في العالم.
+static func has_warps() -> bool:
+	return layout == 8
 
 
 var count := 0
@@ -102,8 +112,8 @@ var launches: Array = []               # منصات إطلاق {s, v, g1}: كل 
 
 
 func _init() -> void:
-	LENGTH = VolcTrack.L * VolcTrack.LAPS + 56.0 if layout == 6 else 1660.0 if layout == 7 else 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
-	FINISH_S = VolcTrack.L * VolcTrack.LAPS + 26.0 if layout == 6 else 1590.0 if layout == 7 else 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
+	LENGTH = VolcTrack.L * VolcTrack.LAPS + 56.0 if layout == 6 else 1660.0 if layout == 7 else 1680.0 if layout == 8 else 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
+	FINISH_S = VolcTrack.L * VolcTrack.LAPS + 26.0 if layout == 6 else 1590.0 if layout == 7 else 1570.0 if layout == 8 else 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
 	if short_end > 0.0:
 		FINISH_S = short_end
 	_build_centerline()
@@ -181,7 +191,41 @@ func _build_loop() -> void:
 		bank[i] = b
 
 
+## قطع جاهزة (نقطة كل متر) بلا وصل بينها.
+var warps: Array = []                  # مواضع s التي ينتقل عندها المتسابق
+var _cut := {}                         # آخر نقطة في كل قطعة: لا يُقطع بينها وبين التالية خط
+
+
+func _build_pieces(pieces: Array) -> void:
+	for pc in pieces:
+		var q: Array = pc.pts
+		var n: int = pc.len
+		var o := pos.size()
+		if o > 0:
+			warps.append(float(pc.s0))
+			_cut[o - 1] = true
+		var last: bool = int(pc.s0) + n >= int(LENGTH)
+		var pp := PackedVector3Array()
+		for i in range(n + 1):
+			pp.append(Vector3(q[i * 3], q[i * 3 + 1], q[i * 3 + 2]))
+		var ex := 41 if last else 0      # امتداد بعد النهاية
+		for i in range(n + ex):
+			pos.append(pp[i] if i <= n else pp[n] + (pp[n] - pp[n - 1]) * float(i - n))
+			var a := pp[clampi(i - 1, 0, n)]
+			var b := pp[clampi(i + 1, 0, n)]
+			fwd.append((b - a).normalized())
+			var u := pp[clampi(i - 2, 1, n) - 0] - pp[clampi(i - 3, 0, n - 1)]
+			var v := pp[clampi(i + 4, 1, n)] - pp[clampi(i + 3, 0, n - 1)]
+			var k := Vector2(u.x, u.z).angle_to(Vector2(v.x, v.z)) / 6.0
+			curv_a.append(k)
+			bank.append(clampf(k * 7.5, -0.26, 0.26) * smoothstep(0.0, 14.0, float(i)) * smoothstep(float(n), float(n) - 14.0, float(i)))
+	count = pos.size()
+
+
 func _build_centerline() -> void:
+	if layout == 8:
+		_build_pieces(DesertPath.PIECES)
+		return
 	if layout == 6:
 		_build_loop()
 		return
@@ -286,13 +330,13 @@ func junction_ahead(s: float, lead: float) -> int:
 
 
 func _build_branches() -> void:
-	var paths: Array = CityPath.PATHS if layout == 7 else VolcPath.PATHS if layout == 6 else SnowPath.PATHS if layout == 5 else BR_PATH
+	var paths: Array = DesertPath.PATHS if layout == 8 else CityPath.PATHS if layout == 7 else VolcPath.PATHS if layout == 6 else SnowPath.PATHS if layout == 5 else BR_PATH
 	for k in range(paths.size()):
 		var src: Dictionary = paths[k]
 		var j0: int = src.get("j0", 66)
 		var j1: int = src.get("j1", 66)
 		var n := int(src.len)
-		var b := {"id": src.id, "s0": src.s0, "x0": src.x0, "s1": src.s1, "x1": src.x1, "len": n, "base": pos.size(), "common": [[0.0, 0.0]], "mul": 1.0}
+		var b := {"id": src.id, "s0": src.s0, "x0": src.x0, "s1": src.s1, "x1": src.x1, "len": n, "base": pos.size(), "common": [[0.0, 0.0]], "mul": 1.0, "warp": src.get("warp", false)}
 		var q: Array = src.pts
 		var np := q.size() / 3
 		for i in range(n + 2):
@@ -312,17 +356,22 @@ func _build_branches() -> void:
 		var o: int = b.base
 		for i in range(n + 2):
 			fwd[o + i] = (pos[o + mini(i + 1, n)] - pos[o + maxi(mini(i, n) - 1, 0)]).normalized()
-		fwd[o] = forward(b.s0)
+		if not b.warp:
+			fwd[o] = forward(b.s0)
+		else:
+			fwd[o] = (pos[o + 1] - pos[o]).normalized()
 		for i in range(3, n - 2):
 			var u := Vector2(fwd[o + i - 3].x, fwd[o + i - 3].z)
 			curv_a[o + i] = u.angle_to(Vector2(fwd[o + i + 3].x, fwd[o + i + 3].z)) / 6.0
-		var bk0 := bank_at(b.s0)
-		var bk1 := bank_at(b.s1)
+		var bk0 := bank_at(b.s0) if not b.warp else 0.0
+		var bk1 := bank_at(b.s1) if not b.warp else 0.0
 		for i in range(n + 2):
 			var w0 := smoothstep(14.0, 0.0, float(i))
 			var w1 := smoothstep(n - 14.0, float(n), float(i))
 			bank[o + i] = clampf(curv_a[o + i] * 8.0, -0.24, 0.24) * (1.0 - w0) * (1.0 - w1) + bk0 * w0 + bk1 * w1
 		branches.append(b)
+		if b.warp:
+			continue
 		# حيث يتلاصق الطريقان: السطح نفسه (نفس الميل والارتفاع)
 		for i in range(n + 2):
 			if i > j0 and i < n - j1:
@@ -344,6 +393,8 @@ func _build_branches() -> void:
 func _find_joins() -> void:
 	for k in range(branches.size()):
 		var b: Dictionary = branches[k]
+		if b.warp:
+			continue
 		var n: int = b.len
 		var l0 := 0
 		while l0 < n / 2 and _gap(br_s(k, l0), b.s0 - 2.0, b.s0 + 90.0).x < 27.0:
@@ -362,6 +413,9 @@ func _find_joins() -> void:
 func _find_choices() -> void:
 	for k in range(branches.size()):
 		var b: Dictionary = branches[k]
+		if b.warp:
+			choices.append({"s0": float(b.s0), "sg": signf(b.x0), "k": k, "hx": signf(b.x0) * 4.0, "late": float(b.s0) - 1.0, "late_l": -1.0, "name": br_name(k)})
+			continue
 		var m := 0.0
 		while m < 70.0 and _gap(b.s0 + m + 1.0, br_s(k, 0.0), br_s(k, 90.0)).x < HALF_W + BR_HALF:
 			m += 1.0
@@ -422,6 +476,8 @@ func center(s: float) -> Vector3:
 	if s < 0.0:      # خلف خط الانطلاق: امتداد مستقيم (بصري فقط)
 		return pos[0] + fwd[0] * s
 	var a := _idx(s)
+	if _cut.has(a[0]):
+		return pos[a[0]] + fwd[a[0]] * float(a[1])
 	return pos[a[0]].lerp(pos[a[0] + 1], a[1])
 
 
@@ -429,6 +485,8 @@ func forward(s: float) -> Vector3:
 	if s < 0.0 and layout == 6:
 		s += VolcTrack.L
 	var a := _idx(s)
+	if _cut.has(a[0]):
+		return fwd[a[0]]
 	return (fwd[a[0]].lerp(fwd[a[0] + 1], a[1])).normalized()
 
 
@@ -448,6 +506,8 @@ func right_flat(s: float) -> Vector3:
 
 func bank_at(s: float) -> float:
 	var a := _idx(s)
+	if _cut.has(a[0]):
+		return bank[a[0]]
 	return lerpf(bank[a[0]], bank[a[0] + 1], a[1])
 
 
@@ -665,6 +725,22 @@ func _meteor(s: float, x: float, period: float, phase: float) -> void:
 	obstacles.append({"type": "meteor", "s": s, "s0": s - 1.4, "s1": s + 1.4, "x": x, "x0": x - 1.4, "x1": x + 1.4, "y0": 0.0, "y1": 2.0, "period": period, "phase": phase, "radius": 1.5, "alive": true})
 
 
+## أشواك ترتفع وتنخفض: اقفز فوقها أو اعبر حين تنخفض.
+func _spikes(s: float, x0: float, x1: float, phase: float) -> void:
+	obstacles.append({"type": "spikes", "s": s, "s0": s - 1.1, "s1": s + 1.1, "x0": x0, "x1": x1, "phase": phase, "y0": 0.0, "y1": 0.85, "alive": true})
+
+
+## جدار حجري بفتحة تنزلق يمينًا ويسارًا.
+func _door(s: float, phase: float) -> void:
+	var w := 3.2 if s < BR else 2.0
+	obstacles.append({"type": "door", "s": s, "s0": s - 0.6, "s1": s + 0.6, "x0": -6.0, "x1": 6.0, "amp": w, "phase": phase, "y0": 0.0, "y1": 5.0, "alive": true})
+
+
+## زوبعة رمل: من يدخلها يطير عاليًا.
+func _devil(s: float, cx: float, amp: float, omega: float, phase: float) -> void:
+	obstacles.append({"type": "devil", "s": s, "s0": s - 1.2, "s1": s + 1.2, "cx": cx, "amp": amp, "omega": omega, "phase": phase, "x0": cx - amp, "x1": cx + amp, "y0": 0.0, "y1": 3.0, "alive": true})
+
+
 ## سيارة طائرة قادمة عكس الاتجاه على مسار واحد (تُقفز).
 func _car(a: float, b: float, x: float, v: float, phase: float) -> void:
 	obstacles.append({"type": "ball", "car": true, "s": a, "s0": a, "s1": b, "a": a, "b": b, "x": x, "v": v, "phase": phase,
@@ -751,6 +827,11 @@ func _pad(s: float, x: float) -> void:
 
 
 func _layout() -> void:
+	if layout == 8:
+		_build_branches()
+		DesertTrack.build(self)
+		_find_choices()
+		return
 	if layout == 7:
 		_build_branches()
 		CityTrack.build(self)
@@ -882,6 +963,8 @@ func min_self_distance(arc_gap := 120.0) -> float:
 func max_curvature() -> float:
 	var m := 0.0
 	for i in range(1, count - 1):
+		if _cut.has(i) or _cut.has(i - 1) or (has_warps() and i > int(LENGTH) - 2):
+			continue
 		var a := Vector2(fwd[i - 1].x, fwd[i - 1].z).normalized()
 		var b := Vector2(fwd[i + 1].x, fwd[i + 1].z).normalized()
 		m = maxf(m, absf(a.angle_to(b)) / (2.0 * STEP))

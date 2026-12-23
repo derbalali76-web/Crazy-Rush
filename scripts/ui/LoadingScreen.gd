@@ -23,7 +23,7 @@ func setup(ids: Array, player_id: String) -> void:
 	base.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(base)
 	var bg := TextureRect.new()
-	bg.texture = load("res://assets/city/loading.webp" if TrackData.is_city() and ResourceLoader.exists("res://assets/city/loading.webp") else "res://assets/volcano/loading.webp" if TrackData.is_volcano() and ResourceLoader.exists("res://assets/volcano/loading.webp") else "res://assets/snow/loading.webp" if TrackData.is_snow() and ResourceLoader.exists("res://assets/snow/loading.webp") else "res://assets/valley/loading.webp") if TrackData.is_kit() else WaterfallArt.tex("backdrop")
+	bg.texture = load("res://assets/desert/loading.webp" if TrackData.is_desert() and ResourceLoader.exists("res://assets/desert/loading.webp") else "res://assets/city/loading.webp" if TrackData.is_city() and ResourceLoader.exists("res://assets/city/loading.webp") else "res://assets/volcano/loading.webp" if TrackData.is_volcano() and ResourceLoader.exists("res://assets/volcano/loading.webp") else "res://assets/snow/loading.webp" if TrackData.is_snow() and ResourceLoader.exists("res://assets/snow/loading.webp") else "res://assets/valley/loading.webp") if TrackData.is_kit() else WaterfallArt.tex("backdrop")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

@@ -10,6 +10,8 @@ static var _for := -1
 
 
 static func path() -> String:
+	if TrackData.is_desert():
+		return "res://assets/desert/terrain.res"
 	if TrackData.is_volcano():
 		return "res://assets/volcano/terrain.res"
 	return "res://assets/snow/terrain.res" if TrackData.is_snow() else "res://assets/valley/terrain.res"
@@ -56,6 +58,8 @@ static func sample(p: Vector3, ch := 0) -> float:
 static func profile(d: TrackData, s: float, sd: float, ax: float) -> float:
 	if TrackData.is_volcano():
 		return VolcArt.ground_y(d, s, sd, ax)
+	if TrackData.is_desert():
+		return DesertArt.ground_y(d, s, sd, ax)
 	var far := smoothstep(44.0, REACH, ax)
 	if s >= TrackData.BR and _art().is_sky(s):      # جسر معلق: وادٍ تحته
 		return d.road_y(s) - (12.0 if TrackData.br_of(s) == 3 else 3.5) + ValleyArt.vn(s * 0.05, ax * 0.08) * 1.6 + far * 20.0
@@ -91,6 +95,8 @@ static func bake() -> Image:
 	while s < (VolcTrack.L if TrackData.is_volcano() else TrackData.LENGTH + 36.0):
 		all.append(s)
 		s += 3.0
+	for w0 in d.warps if TrackData.is_desert() else []:
+		all.append(float(w0) - 0.3)
 	for k in range(d.branches.size()):
 		for i in range(0, int(d.branches[k].len) + 1, 3):
 			all.append(TrackData.br_s(k, i))
@@ -160,7 +166,9 @@ static func bake() -> Image:
 				best = maxf(best, roof)
 			var o := (iz * w + ix) * 3
 			var near := sqrt(bd)
-			if best > 1e8:
+			if best > 1e8 and TrackData.is_desert():      # خلف بوابة: ساحة تنتهي بتل
+				best = DesertArt.FLOOR if DesertArt.is_sky(bs) else d.road_y(maxf(bs, 0.0)) - 0.6 + smoothstep(9.0, 34.0, near) * (9.0 + 9.0 * DesertArt.vn(px * 0.05, pz * 0.05))
+			elif best > 1e8:
 				best = d.road_y(maxf(bs, 0.0)) + (12.0 if not _art().is_sky(bs) else -8.0)
 			out[o] = best
 			out[o + 1] = near

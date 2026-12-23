@@ -72,6 +72,8 @@ var _tube_roll := 0.0
 var snow_fx: SnowFx
 var volc_fx: VolcFx
 var city_fx: CityFx
+var desert_fx: DesertFx
+var _warp_rect: ColorRect
 var _ride_was := false
 var _last_rank := 0
 var _rank_cd := 0.0
@@ -233,7 +235,9 @@ func _setup_environment() -> void:
 		_apply_waterfall_look(pm, prof)
 	elif TrackData.is_kit():
 		_apply_waterfall_look(pm, prof)
-		if TrackData.is_city():
+		if TrackData.is_desert():
+			_apply_desert_look(pm)
+		elif TrackData.is_city():
 			_apply_city_look(pm)
 		elif TrackData.is_volcano():
 			_apply_volcano_look(pm)
@@ -242,7 +246,7 @@ func _setup_environment() -> void:
 		else:
 			_apply_valley_look(pm)
 		var pano := PanoramaSkyMaterial.new()
-		pano.panorama = load("res://assets/city/sky.webp" if TrackData.is_city() else "res://assets/volcano/sky.webp" if TrackData.is_volcano() else "res://assets/snow/sky.webp" if TrackData.is_snow() else "res://assets/valley/sky.webp")
+		pano.panorama = load("res://assets/desert/sky.webp" if TrackData.is_desert() else "res://assets/city/sky.webp" if TrackData.is_city() else "res://assets/volcano/sky.webp" if TrackData.is_volcano() else "res://assets/snow/sky.webp" if TrackData.is_snow() else "res://assets/valley/sky.webp")
 		sky.sky_material = pano
 		sky.process_mode = Sky.PROCESS_MODE_QUALITY
 		sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -268,6 +272,10 @@ func _setup_environment() -> void:
 		sun.rotation_degrees = Vector3(-50, 38, 0)
 		sun.light_color = Color("ffe9c0")
 		sun.light_energy = 1.02
+	if TrackData.is_desert():      # شمس عالية ساطعة
+		sun.rotation_degrees = Vector3(-48, 40, 0)
+		sun.light_color = Color("fff0cc")
+		sun.light_energy = 1.12
 	if TrackData.is_city():      # ضوء قمر بنفسجي
 		sun.rotation_degrees = Vector3(-52, 28, 0)
 		sun.light_color = Color("c8c4ff")
@@ -340,6 +348,25 @@ func _apply_valley_look(pm: ProceduralSkyMaterial) -> void:
 	env.fog_sky_affect = 0.0
 	env.adjustment_contrast = 1.05
 	env.adjustment_saturation = 1.07
+	_quality_look()
+	if not Settings.quality_changed.is_connected(_quality_look):
+		Settings.quality_changed.connect(_quality_look)
+
+
+## الصحراء: نهار ساطع وضباب رملي خفيف.
+func _apply_desert_look(pm: ProceduralSkyMaterial) -> void:
+	pm.sky_top_color = Color("1c6cd6")
+	pm.sky_horizon_color = Color("ffe2b0")
+	env.ambient_light_color = Color("b8b4e0")
+	env.ambient_light_energy = 0.52
+	env.fog_light_color = Color("f2d2a0")
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 45.0
+	env.fog_depth_end = 330.0
+	env.fog_depth_curve = 0.9
+	env.fog_density = 0.66
+	env.fog_sky_affect = 0.0
+	env.adjustment_saturation = 1.02
 	_quality_look()
 	if not Settings.quality_changed.is_connected(_quality_look):
 		Settings.quality_changed.connect(_quality_look)
@@ -475,6 +502,18 @@ func _build_fx() -> void:
 		logic.items.blocked.connect(_on_item_blocked)
 		logic.items.splashed.connect(_on_item_splash)
 		hud.controls.items_on = true
+	if TrackData.is_desert():
+		desert_fx = DesertFx.new()
+		add_child(desert_fx)
+		desert_fx.setup(logic)
+		_warp_rect = ColorRect.new()
+		_warp_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_warp_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_warp_rect.color = Color(0.6, 1.0, 0.7, 0.0)
+		var wl := CanvasLayer.new()
+		wl.layer = 0
+		add_child(wl)
+		wl.add_child(_warp_rect)
 	if TrackData.is_city():
 		city_fx = CityFx.new()
 		add_child(city_fx)
@@ -565,7 +604,7 @@ func _build_fx() -> void:
 		_sparks.append(p)
 	# حطام الصناديق
 	var chunk_mb := MeshBuilder.new()
-	chunk_mb.add_rbox(Vector3(0.3, 0.12, 0.3), 0.04, Color("7a8cff") if TrackData.is_city() else Color("8a5a40") if TrackData.is_volcano() else Color("9fe0ff") if TrackData.is_snow() else Color("d49a5a"), Transform3D.IDENTITY, 2)
+	chunk_mb.add_rbox(Vector3(0.3, 0.12, 0.3), 0.04, Color("c98a4a") if TrackData.is_desert() else Color("7a8cff") if TrackData.is_city() else Color("8a5a40") if TrackData.is_volcano() else Color("9fe0ff") if TrackData.is_snow() else Color("d49a5a"), Transform3D.IDENTITY, 2)
 	var chunk_mesh := chunk_mb.build()
 	for i in range(28):
 		var mi := MeshInstance3D.new()
@@ -857,7 +896,7 @@ func _update_countdown(delta: float) -> void:
 			_rocket_wait = 0.28
 			_try_rocket()
 			Snd.sfx("go", -3.0, 1.0, 0.0)
-			Snd.music("city" if TrackData.is_city() else "volcano" if TrackData.is_volcano() else "snow" if TrackData.is_snow() else "race", 0.15)
+			Snd.music("desert" if TrackData.is_desert() else "city" if TrackData.is_city() else "volcano" if TrackData.is_volcano() else "snow" if TrackData.is_snow() else "race", 0.15)
 			hud.controls.enabled = true
 
 
@@ -976,6 +1015,11 @@ func _junction_hint() -> void:
 		j = -1      # السحبة المتأخرة تبقى متاحة، لكن اللافتة تختفي
 	if j == _hint_j:
 		return
+	if TrackData.has_warps():      # أسماء البوابات مكتوبة فوقها
+		if j >= 0 and _hint_j < 0:
+			hud.show_trick(Loc.t("اختر بوابتك: اسحب يمينًا أو يسارًا"), Color("8dffb0"))
+		_hint_j = j
+		return
 	_hint_j = j
 	if j >= 0:
 		var c: Dictionary = data.choices[j]
@@ -1009,6 +1053,28 @@ func _on_trick(kind: String) -> void:
 			Snd.sfx("rocket", -3.0)
 			_buzz(50)
 			_shake = maxf(_shake, 0.2)
+		"mount_on":
+			hud.show_banner(Loc.t("اركب النعامة! اسحب لأعلى مرتين"), Color("ffd23a"))
+			Snd.sfx("squawk", -2.0)
+			_buzz(50)
+		"mount_off":
+			hud.show_trick(Loc.t("جريًا!"), Color("ffd23a"))
+			Snd.sfx("jump", -5.0)
+		"flutter":
+			hud.show_trick(Loc.t("رفرفة!"), Color("fff2b0"))
+			Snd.sfx("swing", -4.0, 1.2)
+			_buzz(20)
+		"devil":
+			hud.show_trick(Loc.t("الزوبعة ترفعك!"), Color("ffd98a"))
+			Snd.sfx("rocket", -3.0, 1.2)
+			_shake = maxf(_shake, 0.3)
+			_buzz(50)
+		"warp":
+			_reset_camera()
+			_warp_rect.color.a = 0.95
+			create_tween().tween_property(_warp_rect, "color:a", 0.0, 0.45)
+			Snd.sfx("warp", -2.0)
+			_buzz(70)
 		"wing_on":
 			hud.show_banner(Loc.t("طيران! اسحب لأعلى ولأسفل"), Color("5fe4ff"))
 			Snd.sfx("rocket", -1.0, 0.9)
@@ -1245,6 +1311,8 @@ func _build_pro_fx() -> void:
 
 func _update_pro_fx(delta: float) -> void:
 	_rocket_wait = maxf(_rocket_wait - delta, 0.0)
+	if desert_fx:
+		desert_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
 	if city_fx:
 		city_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
 	if volc_fx:
@@ -1443,6 +1511,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 		f.global_position += fr.basis.y * (0.30 + sin(clampf(r.t_hop / Runner.CART_HOP, 0.0, 1.0) * PI) * 0.45)
 	f.grinding = r.grind >= 0
 	f.in_wing = r.winging
+	f.in_mount = r.mounted and r.state != Runner.State.FALLING
 	f.height_above = r.y - data.deck_h(r.s, r.x)
 	f.set_flash(r.is_invulnerable() and r.state != Runner.State.FALLING and f._hit_t < 0.0)   # لا وميض أثناء الطيران من اللكمة
 	match r.state:
@@ -1555,6 +1624,8 @@ func _update_camera(delta: float) -> void:
 		var cl := data.ceiling_at(s_use, runner.x)
 		if cl < INF:
 			want_pos.y = minf(want_pos.y, data.center(s_use).y + cl - 0.8)
+	if runner.mounted:
+		want_pos += Vector3.UP * 0.75 - _cam_fwd * 0.5
 	var ahead_h := 0.0
 	if data.has_heights:
 		# تطلّع للأمام: الكاميرا تميل نحو ارتفاع السطح القادم (يُشعر بالصعود والهبوط)

@@ -25,6 +25,13 @@ func setup(p_data: TrackData, p_logic: RaceLogic, p_icons: Array, p_colors: Arra
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_lines.append({"pts": _path(0.0, VolcTrack.L if TrackData.is_volcano() else minf(TrackData.FINISH_S + 30.0, TrackData.LENGTH)), "col": Color("dfeaff"), "k": -1})
+	if TrackData.has_warps():      # كل قطعة خط مستقل
+		_lines.clear()
+		var cuts: Array = [0.0]
+		cuts.append_array(data.warps)
+		cuts.append(TrackData.FINISH_S + 30.0)
+		for i in range(cuts.size() - 1):
+			_lines.append({"pts": _path(cuts[i], float(cuts[i + 1]) - 0.1), "col": Color("dfeaff"), "k": -1})
 	for k in range(data.branches.size()):
 		if float(data.branches[k].s0) < TrackData.FINISH_S:
 			_lines.append({"pts": _path(TrackData.br_s(k, 0.0), TrackData.br_s(k, data.branches[k].len)), "col": Color("ffcb2e") if TrackData.gold == k else Color("63e08a"), "k": k})

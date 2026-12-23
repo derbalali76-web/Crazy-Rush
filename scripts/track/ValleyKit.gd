@@ -9,7 +9,7 @@ static var _mats := {}
 
 static func mesh(n: String) -> Mesh:
 	if not _mesh.has(n):
-		var root := (load(("res://assets/snow/" if n.begins_with("s_") else "res://assets/volcano/" if n.begins_with("v_") else "res://assets/city/" if n.begins_with("c_") else D) + n + ".glb") as PackedScene).instantiate()
+		var root := (load(("res://assets/snow/" if n.begins_with("s_") else "res://assets/volcano/" if n.begins_with("v_") else "res://assets/city/" if n.begins_with("c_") else "res://assets/desert/" if n.begins_with("d_") else D) + n + ".glb") as PackedScene).instantiate()
 		_mesh[n] = (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		root.free()
 	return _mesh[n]
@@ -29,6 +29,7 @@ static func mat(kind := "") -> ShaderMaterial:
 		ym.shader = load("res://shaders/city.gdshader")
 		ym.set_shader_parameter("noise_tex", noise_tex())
 		ym.set_shader_parameter("emit", 0.10 if kind == "city" else 0.0)
+		ym.set_shader_parameter("fade0", 2.9 if kind == "city" else 1.5)      # ما يمر بين الكاميرا والمتسابق يشف
 		_mats[kind] = ym
 	if kind.begins_with("volc") and not _mats.has(kind):
 		var vm := ShaderMaterial.new()
@@ -70,6 +71,22 @@ static func mat(kind := "") -> ShaderMaterial:
 			"pad":
 				m.set_shader_parameter("grain", 0.0)
 				m.set_shader_parameter("emit", 0.55)
+			"sand":
+				m.set_shader_parameter("grain", 0.24)
+				m.set_shader_parameter("emit", 0.06)
+			"sand_rock":
+				m.set_shader_parameter("grain", 0.26)
+				m.set_shader_parameter("tint", Color(1.32, 0.86, 0.50))
+			"sand_in":
+				m.set_shader_parameter("grain", 0.24)
+				m.set_shader_parameter("emit", 0.30)
+			"sand_leaf":
+				m.set_shader_parameter("grain", 0.10)
+				m.set_shader_parameter("emit", 0.08)
+			"sand_far":
+				m.set_shader_parameter("grain", 0.10)
+				m.set_shader_parameter("grain_scale", 0.03)
+				m.set_shader_parameter("emit", 0.12)
 			"clean":
 				m.set_shader_parameter("grain", 0.08)
 			"cave":

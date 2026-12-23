@@ -314,6 +314,7 @@ func _scene_race() -> void:
 		pai._routes = {"A": rt[0] == "H", "B": rt[1] == "H"}
 	for q in r.data.branches.size():      # --br=رقم الطريق البديل الذي يسلكه اللاعب
 		pai._routes[r.data.branches[q].id + "*"] = str(q) in str(args.get("br", "-"))
+	_warp_routes(pai, r)
 	while r.runner.s < target_s and guard < 60000:
 		pai.update(1.0 / 120.0, r.runner, r.logic.runners)
 		r.logic.step(1.0 / 120.0)
@@ -596,6 +597,19 @@ func _scene_trees() -> void:
 		PropLib.apply_tree_materials(ti, true)
 		ti.position = Vector3(-4.0 + k * 7.0, 0.0, -4.0)
 		add_child(ti)
+
+
+## بوابات الصحراء: اسلك الفروع المذكورة في --br، وإلا فالبوابة الوسطى.
+func _warp_routes(pai: RacerAI, r: Race) -> void:
+	if not TrackData.has_warps():
+		return
+	for i in range(r.data.choices.size()):
+		var c: Dictionary = r.data.choices[i]
+		var pk := "w%.0f" % float(c.s0)
+		if str(int(c.k)) in str(args.get("br", "-")):
+			pai._routes[pk] = i
+		elif not pai._routes.has(pk):
+			pai._routes[pk] = -1
 
 
 func args_lang() -> String:

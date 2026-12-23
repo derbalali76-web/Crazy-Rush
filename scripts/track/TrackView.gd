@@ -39,6 +39,16 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 	var n_chunks := int(ceil(TrackData.LENGTH / cl))
 	for ci in range(n_chunks):
 		_ranges.append(Vector2(ci * cl, minf((ci + 1) * cl, TrackData.LENGTH + (0.0 if TrackData.is_volcano() else 20.0))))
+	if TrackData.has_warps():      # الشريحة لا تعبر بوابة
+		var out: Array = []
+		for rg in _ranges:
+			var a: float = rg.x
+			for w in data.warps:
+				if float(w) > a and float(w) < rg.y:
+					out.append(Vector2(a, float(w) - 0.02))
+					a = float(w)
+			out.append(Vector2(a, float(rg.y) - (0.02 if data.warps.has(rg.y) else 0.0)))
+		_ranges = out
 	for k in range(data.branches.size()):      # الطرق البديلة: شرائح خاصة بها
 		var bl := float(data.branches[k].len)
 		var q := 0.0
@@ -955,6 +965,8 @@ func update_hammers(t: float) -> void:
 		_update_volcano(t)
 	if TrackData.is_city():
 		CityArt.tick(self, t)
+	elif TrackData.is_desert():
+		DesertArt.tick(self, t)
 	for rr in roller_nodes:
 		var ro: Dictionary = rr.o
 		var rnode := rr.node as Node3D

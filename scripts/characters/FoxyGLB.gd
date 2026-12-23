@@ -371,6 +371,31 @@ func _apply_ride(delta: float) -> void:
 		skeleton.set_bone_pose_rotation(hb, (pb.inverse() * g).get_rotation_quaternion())
 
 
+const MOUNT_SEAT := 1.02      # ارتفاع الركوب على النعامة
+var _mount_w := 0.0
+
+
+## راكب: جالس على السرج، ساقان على الجانبين ويدان على اللجام، يهتز مع الخطوات.
+func _apply_mount(delta: float) -> void:
+	_mount_w = move_toward(_mount_w, 1.0 if in_mount else 0.0, delta * 5.0)
+	if _mount_w <= 0.0 or skeleton == null:
+		return
+	_find_limbs()
+	var w := smoothstep(0.0, 1.0, _mount_w)
+	var duck := 1.0 if anim == Anim.SLIDE else 0.0
+	var air := smoothstep(0.3, 1.2, height_above)
+	var b := Basis(Vector3.BACK, -_lean_s * 0.26 + (sin(_time * 30.0) * 0.25 if anim == Anim.STUMBLE else 0.0)) * Basis(Vector3.RIGHT, -0.16 - 0.75 * duck + 0.18 * air)
+	body.basis = Basis.IDENTITY.slerp(b.orthonormalized(), w) * Basis.from_scale(body.scale)
+	body.position = Vector3(0, MOUNT_SEAT - 0.30 * duck + 0.09 * sin(_time * run_speed * 1.96) * (1.0 - air), 0.05) * w
+	for q in [["lr", 1.0], ["ll", -1.0]]:
+		_aim_bone(_limbs[q[0]][0], Vector3(q[1] * 0.85, -0.45, -0.55).normalized(), w, 1.0, body)
+		_aim_bone(_limbs[q[0]][1], Vector3(q[1] * 0.20, -1.0, 0.25).normalized(), w, 1.0, body)
+	if punch_t < 0.0:
+		for q in [["r", 1.0], ["l", -1.0]]:
+			_aim_bone(_limbs[q[0]][0], Vector3(q[1] * 0.35, lerpf(-0.45, 0.8, air), -0.85).normalized(), w, 1.0, body)
+			_aim_bone(_limbs[q[0]][1], Vector3(-q[1] * 0.10, lerpf(-0.10, 1.0, air), -1.0).normalized(), w, 1.0, body)
+
+
 var _wing_w := 0.0
 
 
@@ -483,6 +508,7 @@ func _process(delta: float) -> void:
 	_apply_ride(delta)
 	_apply_cart(delta)
 	_apply_wing(delta)
+	_apply_mount(delta)
 	_apply_punch()
 	_apply_emote(delta)
 	if _stars != null:

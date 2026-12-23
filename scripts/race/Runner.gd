@@ -66,6 +66,7 @@ const ABILITIES := {
 }
 ## موازنة دقيقة للسرعة، مضبوطة بالمحاكاة (tools/balance.gd) حتى تتساوى متوسطات أزمنة الجميع.
 static var trim := {}
+const TRIM_L := {8: {"arthur": 0.990, "ziko": 1.006, "lulu": 1.008, "kung": 1.008}}      # تصحيح خاص بحلبة
 const TRIM := {"fox": 1.0018, "bombo": 1.0053, "ziko": 0.9967, "robo": 1.0111, "lulu": 1.0045, "dino": 1.0007, "bibo": 1.0057, "batboot": 0.9994, "kung": 0.9949, "sosu": 0.9935, "zain": 1.0053, "arthur": 1.0002}
 const SHIELD_CD := 13.0        # تجدد درع آرثر
 const FOCUS_T := 9.0           # ثوانٍ حتى يكتمل تركيز كونغ
@@ -117,6 +118,9 @@ var cart_lane := 1               # 0 يسار، 1 وسط، 2 يمين
 var t_hop := 0.0
 var _lane_arm := true
 var _hop_x := 0.0
+const DOOR_GAP := 1.75
+var mounted := false             # على ظهر النعامة
+var flutters := 0                # رفرفة ثانية في الهواء
 var winging := false             # يطير بالأجنحة
 var wing_lv := 1                 # 0 منخفض، 1 وسط، 2 عالٍ
 var ring_combo := 0
@@ -190,7 +194,7 @@ func _init(p_track: TrackData) -> void:
 func set_character(id: String) -> void:
 	ability = id if ABILITIES.has(id) else "fox"
 	var st := Characters.stats(ability)      # [السرعة، التسارع، التحكم، الطاقة] من 6
-	k_speed = (1.0 + (float(st[0]) - 5.0) * 0.010) * float(trim.get(ability, TRIM.get(ability, 1.0)))
+	k_speed = (1.0 + (float(st[0]) - 5.0) * 0.010) * float(trim.get(ability, TRIM.get(ability, 1.0))) * float(TRIM_L.get(TrackData.layout, {}).get(ability, 1.0))
 	k_accel = 1.0 + (float(st[1]) - 5.0) * 0.18
 	k_control = 1.0 + (float(st[2]) - 5.0) * 0.10
 	k_power = 1.0 + (float(st[3]) - 5.0) * 0.10
@@ -255,6 +259,8 @@ func step(dt: float) -> void:
 		_volcano_step(dt)
 	elif TrackData.is_city():
 		_wing_step(dt)
+	elif TrackData.is_desert():
+		_mount_step()
 	if grind >= 0:
 		_grind_step(dt)
 	elif carting:
@@ -330,13 +336,19 @@ func _handle_actions() -> void:
 	if input.jump:
 		t_jump_buf = JUMP_BUFFER
 	if t_jump_buf > 0.0 and (_grounded or t_coyote > 0.0) and state != State.STUMBLE:
-		vy = JUMP_V
+		vy = JUMP_V * (1.17 if mounted else 1.0)
+		flutters = 1 if mounted else 0
 		y = maxf(y, track.deck_h(s, x) + 0.001)
 		_grounded = false
 		t_coyote = 0.0
 		t_jump_buf = 0.0
 		state = State.AIR
 		jumped.emit()
+	elif input.jump and mounted and flutters > 0 and not _grounded and state == State.AIR:
+		flutters = 0
+		vy = 9.0
+		_queued_slide = false
+		trick.emit("flutter")
 	elif input.jump and air_jumps > 0 and not _grounded and state == State.AIR:
 		_air_jump()
 	elif input.jump and riding and not _grounded and state == State.AIR and t_trick < 0.0 and trick_n < 2:
@@ -490,9 +502,11 @@ func _route_aim() -> float:
 	if pick != 0 and pick_i >= 0:
 		var c: Dictionary = track.choices[pick_i]
 		var rem := float(c.s0) - s
-		if rem > 0.0 and rem < 12.0:
+		if rem > 0.0 and rem < (24.0 if TrackData.has_warps() else 12.0):
 			if pick > 0:
 				return c.hx
+			if TrackData.has_warps():
+				return 0.0
 			if x * float(c.sg) > 0.8:
 				return 0.0
 	return NAN
@@ -501,6 +515,18 @@ func _route_aim() -> float:
 ## سحبة واحدة نحو طريق = دخوله، والسحبة المعاكسة = البقاء. تعمل قبل المفترق وبعده بقليل.
 func choose_route(i: int, dir: int) -> void:
 	if i < 0 or state == State.FALLING:
+		return
+	if TrackData.has_warps():      # ثلاث بوابات: كل سحبة تنقلك بوابة واحدة
+		var cur := float(track.choices[pick_i].sg) if pick > 0 and pick_i >= 0 else 0.0 if pick < 0 else (signf(x) if absf(x) > ROUTE_X else 0.0)
+		var to := clampf(cur + signf(dir), -1.0, 1.0)
+		for j in range(track.choices.size()):
+			if is_equal_approx(float(track.choices[j].s0), float(track.choices[i].s0)) and (to == 0.0 or float(track.choices[j].sg) == to):
+				pick_i = j
+				pick = 0 if to == 0.0 else 1
+				if to == 0.0:
+					pick = -1
+				route_picked.emit(j, to != 0.0)
+				return
 		return
 	var c: Dictionary = track.choices[i]
 	var take := signf(dir) == float(c.sg)
@@ -552,6 +578,19 @@ func _check_route(s_was: float) -> void:
 		return
 	var h0 := track.center(s).y + track.deck_h(s, x)
 	if s < TrackData.BR:
+		for w in track.warps:
+			if s_was < float(w) and s >= float(w):
+				var k2 := -1
+				for k in range(track.branches.size()):
+					if is_equal_approx(float(track.branches[k].s0), float(w)) and _wants(k):
+						k2 = k
+				var y0 := y - track.deck_h(s_was, x)
+				if k2 >= 0:
+					s = TrackData.br_s(k2, s - float(w))
+				_arrive(y0)
+				rerouted.emit(k2, 0.0)
+				trick.emit("warp")
+				return
 		for k in range(track.branches.size()):
 			var b: Dictionary = track.branches[k]
 			if s_was < float(b.s0) and s >= float(b.s0) and _wants(k):
@@ -569,6 +608,13 @@ func _check_route(s_was: float) -> void:
 	else:
 		var b2: Dictionary = track.branches[TrackData.br_of(s)]
 		var l := fposmod(s, TrackData.BR)
+		if l >= float(b2.len) and b2.warp:
+			var y1 := y - track.deck_h(s_was, x)
+			s = float(b2.s1) + l - float(b2.len)
+			_arrive(y1)
+			rerouted.emit(-1, 0.0)
+			trick.emit("warp")
+			return
 		if l >= float(b2.len):
 			h0 = track.deck_h(s, x)
 			s = float(b2.s1) + l - float(b2.len)
@@ -576,8 +622,22 @@ func _check_route(s_was: float) -> void:
 			_reroute(-1, h0)
 
 
+## خرج من بوابة في مكان آخر: في منتصف الطريق وبالسرعة نفسها.
+func _arrive(rel: float) -> void:
+	pick = 0
+	pick_i = -1
+	var rl := track.rails(s)
+	x = clampf(x * 0.6, rl.x, rl.y)
+	t_glide = 0.0
+	y = track.deck_h(s, x) + maxf(rel, 0.0)
+	_respawn_s = s
+	t_invuln = maxf(t_invuln, 0.5)
+
+
 ## هل يدخل الطريق البديل k؟ قرار السحبة أولًا، ثم موضعه أو اتجاه إصبعه.
 func _wants(k: int) -> bool:
+	if TrackData.has_warps() and pick != 0 and pick_i >= 0 and is_equal_approx(float(track.choices[pick_i].s0), float(track.branches[k].s0)) and int(track.choices[pick_i].k) != k:
+		return false
 	if pick != 0 and pick_i >= 0 and int(track.choices[pick_i].k) == k:
 		return pick > 0
 	var sg := signf(track.branches[k].x0)
@@ -668,6 +728,14 @@ func _ride_step(dt: float, s_was: float) -> void:
 		elif s_was < float(g.s) or s - float(g.s) < 1.0:
 			gate_combo = 0
 		_gate_i += 1
+
+
+## النعامة: تصعد إليها عند المحطة وتنزل عند المعبد.
+func _mount_step() -> void:
+	var on := track.is_ride(s)
+	if on != mounted:
+		mounted = on
+		trick.emit("mount_on" if on else "mount_off")
 
 
 ## الطيران: الأجنحة تنفتح بعد منصة الإقلاع، والارتفاع يتبع المستوى المختار بنعومة.
@@ -896,6 +964,10 @@ func _speed_update(dt: float) -> void:
 		tgt *= 1.16
 	elif TrackData.is_volcano():
 		tgt *= 1.05
+	if mounted:
+		tgt *= 1.15
+	elif TrackData.is_desert():
+		tgt *= 1.02
 	if winging:
 		tgt *= 1.14
 	elif TrackData.is_city():
@@ -1147,6 +1219,28 @@ func _check_obstacles() -> void:
 				if md <= 0.0 and md > -0.45 and y - track.deck_h(s, x) < 1.6:
 					_stumble("meteor")
 					return
+			continue
+		if o.type == "spikes":
+			if ps1 > float(o.s0) and ps0 < float(o.s1) and px1 > float(o.x0) and px0 < float(o.x1) and py0 < 0.75 and DesertTrack.spike_k(o, time) > 0.6:
+				_stumble("spikes")
+				return
+			continue
+		if o.type == "door":
+			if absf(float(o.s) - s) < 0.75 and absf(DesertTrack.door_x(o, time) - x) > DOOR_GAP - HALF_X * 0.5:
+				_stumble("door")
+				return
+			continue
+		if o.type == "devil":
+			if absf(float(o.s) - s) < 1.5 and absf(DesertTrack.devil_x(o, time) - x) < 1.7 and py0 < 2.0 and not flying:
+				vy = 15.0
+				y = maxf(y, track.deck_h(s, x) + 0.02)
+				_grounded = false
+				flying = true
+				flutters = 1 if mounted else 0
+				state = State.AIR
+				t_boost = maxf(t_boost, 1.1)
+				trick.emit("devil")
+				return
 			continue
 		if o.type == "tram":
 			if absf(float(o.s) - s) < 1.5 and absf(CityTrack.tram_x(o, time) - x) < 3.4 and py0 < 3.0:

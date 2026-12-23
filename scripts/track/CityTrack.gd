@@ -8,6 +8,7 @@ const NAMES := ["زقاق السوق", "نفق المترو", "جسر القطا
 const WINGS := [[443.0, 641.0], [1189.0, 1341.0]]
 const TUBE := [826.0, 1022.0]
 const TUBE_R := 6.6
+const METRO := [62.0, 228.0]          # نفق المترو المغلق (على طريقه)
 const TUBE_W := 8.7                # أقصى إزاحة جانبية داخل الأنبوب (فوق الجدار)
 const WING_W := 7.4
 const LV := [0.9, 3.9, 6.9]        # ارتفاعات الطيران الثلاثة
@@ -79,14 +80,11 @@ static func build(d: TrackData) -> void:
 	d._crate(864, -1.0)
 	d._crate(864, 1.6)
 	d._log(878, -3.2, 3.2)
-	d._crate(902, 3.4)
-	d._crate(902, 6.0)
+	d._crate(902, 4.6)
 	d._hammers(914, 0.6)
-	d._crate(934, -4.6)
-	d._crate(934, -2.0)
+	d._crate(934, -3.4)
 	d._log(946, -1.0, 7.0)
-	d._crate(968, 0.0)
-	d._crate(968, 2.6)
+	d._crate(968, 1.4)
 	d._log(980, -7.0, 0.5)
 	d._crate(1004, -3.0)
 	d._crate(1004, 3.0)
@@ -159,6 +157,8 @@ static func _branches(d: TrackData) -> void:
 	# ب) نفق المترو: على الأرض بدل الطيران
 	var b := TrackData.br_s(1, 0.0)
 	d.branches[1]["mul"] = 1.07
+	for c in range(3):
+		d.tunnels.append({"s0": b + METRO[0], "s1": b + METRO[1], "col": c, "height": 6.4, "cave": true})
 	d._coin_line(b + 44, b + 60, 0.0, 0.9, 3.5)
 	d._log(b + 84, -4.4, 1.0)
 	d._crate(b + 104, 2.6)

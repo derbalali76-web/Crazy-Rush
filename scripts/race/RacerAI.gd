@@ -126,7 +126,34 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		lane_x = TrackData.COLX[col]
 		_lane_t = 1.0
 	# مفترق طرق: قرر مرة واحدة (الطريق الذهبي أكثر إغراءً) والزم جانبك
-	var jn := r.track.junction_ahead(r.s, 24.0 if TrackData.is_volcano() else 40.0 if TrackData.is_city() else 48.0)
+	if TrackData.has_warps():      # بوابات: اختر واحدة من الموجودة عند الموضع نفسه
+		for i in range(r.track.choices.size()):
+			var c: Dictionary = r.track.choices[i]
+			var dc := float(c.s0) - r.s
+			if r.s < TrackData.BR and dc > 0.0 and dc < 40.0:
+				var pk := "w%.0f" % float(c.s0)
+				if not _routes.has(pk):
+					var u := _rng.randf()
+					_routes[pk] = -1 if u < 0.38 else 0
+					if u >= 0.38:
+						var cs: Array = []
+						for j in range(r.track.choices.size()):
+							if is_equal_approx(float(r.track.choices[j].s0), float(c.s0)):
+								cs.append(j)
+								if TrackData.gold == int(r.track.choices[j].k):
+									cs.append(j)
+						_routes[pk] = cs[_rng.randi() % cs.size()]
+				if typeof(_routes[pk]) == TYPE_INT and int(_routes[pk]) >= 0:
+					if r.pick_i != int(_routes[pk]) or r.pick <= 0:
+						r.pick = 1
+						r.pick_i = int(_routes[pk])
+					lane_x = float(r.track.choices[int(_routes[pk])].hx)
+				elif dc < 16.0:
+					lane_x = 0.0
+					r.pick = 0
+				_lane_t = 0.3
+				break
+	var jn := -1 if TrackData.has_warps() else r.track.junction_ahead(r.s, 24.0 if TrackData.is_volcano() else 40.0 if TrackData.is_city() else 48.0)
 	if jn >= 0:
 		var b: Dictionary = r.track.branches[jn]
 		if not _routes.has(b.id + "*"):
@@ -146,7 +173,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				lane_x = float(b2.x)
 				_lane_t = 0.2
 				break
-	if (TrackData.is_volcano() or TrackData.is_city()) and not r.carting and jn < 0 and r.track.clear_ahead(r.s, lane_x) < 24.0:
+	if (TrackData.is_volcano() or TrackData.is_city() or TrackData.is_desert()) and not r.carting and jn < 0 and r.track.clear_ahead(r.s, lane_x) < 24.0:
 		var bx := lane_x
 		var bc := -99.0
 		for cx in ([-4.0, 0.0, 4.0] if fk.is_empty() else [lane_x]):
@@ -175,11 +202,11 @@ func update(dt: float, r: Runner, others: Array) -> void:
 	_tick = lerpf(0.09, 0.03, skill)
 	var track := r.track
 	# حفر: اقفز قبل الحافة بمسافة تناسب السرعة (مع احتمال خطأ ضئيل)
-	var lead := r.speed * 0.17 + 0.4
+	var lead := r.speed * (0.13 if r.mounted else 0.17) + 0.4
 	var pit := track.pit_at(r.s + lead, r.x)
 	if not pit.is_empty() and r.is_grounded():
 		var key := "pit%d_%d" % [int(pit.s0), TrackData.col_of(r.x)]
-		if _decide(key, 1.0 - (1.0 - skill) * (0.22 if TrackData.is_volcano() or TrackData.is_city() else 0.5)):
+		if _decide(key, 1.0 - (1.0 - skill) * (0.22 if TrackData.layout >= 6 else 0.5)):
 			r.input.jump = true
 	for o in track.obstacles:
 		if not o.alive:
@@ -201,6 +228,19 @@ func update(dt: float, r: Runner, others: Array) -> void:
 					_lane_t = maxf(_lane_t, 0.4)
 			continue
 		if d < -0.2 or d > 12.0:
+			continue
+		if o.type == "spikes":
+			if r.x > float(o.x0) - 0.5 and r.x < float(o.x1) + 0.5 and _decide("sp%.0f_%.0f" % [o.s, o.x0], 0.45 + 0.55 * skill):
+				var up := DesertTrack.spike_k(o, r.time + d / maxf(r.speed, 1.0)) > 0.3 or DesertTrack.spike_k(o, r.time + (d + 2.2) / maxf(r.speed, 1.0)) > 0.3
+				if up and d < lead + 0.5 and r.is_grounded():
+					r.input.jump = true
+			continue
+		if o.type == "door":
+			if _decide("dr%.0f" % o.s, 0.5 + 0.5 * skill):
+				lane_x = DesertTrack.door_x(o, r.time + d / maxf(r.speed, 1.0))
+				_lane_t = 0.3
+			continue
+		if o.type == "devil":
 			continue
 		if o.type == "tram":      # أين سيكون الترام حين أصل؟
 			if _decide("t%.0f" % o.s, 0.5 + 0.5 * skill):

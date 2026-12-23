@@ -117,6 +117,8 @@ static func build_chunk(tv: TrackView, node: Node3D, s0: float, s1: float, _ci: 
 	_towers(tv, node, s0, s1)
 	if s0 < TrackData.BR:
 		_tube(tv, node, s0, s1)
+	elif TrackData.br_of(s0) == 1:
+		_metro(tv, node, s0, s1)
 
 
 static func _road(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
@@ -264,7 +266,8 @@ static func _furniture(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 	while s < s1:
 		var sd := 1.0 if int(s / 16.0) % 2 == 0 else -1.0
 		var tb := not br and s >= 0.0 and d.curl(s) > 0.0
-		if not _air(s) and not tb and d.side_room(maxf(s, 0.0), sd) > 3.0 and _deck_solid(d, s, sd * 4.0):
+		var mt := TrackData.br_of(s) == 1 and _in(CityTrack.METRO, fposmod(s, TrackData.BR), 3.0)
+		if not _air(s) and not tb and not mt and d.side_room(maxf(s, 0.0), sd) > 3.0 and _deck_solid(d, s, sd * 4.0):
 			var o := _p(d, s, sd * (deck_w(d, s) + 0.75), -0.3)
 			var yaw := atan2(-d.forward(s).x, -d.forward(s).z) + (PI if sd > 0.0 else 0.0)
 			lamps.append(Transform3D(Basis(Vector3.UP, yaw), o))
@@ -287,7 +290,10 @@ static func _furniture(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 		if s > 0.0 and not _air(s):
 			var tn := d.curve_at(s)
 			var tb2 := not br and d.curl(s) > 0.0
-			if absf(tn) > 0.017 and not tb2:
+			var mt2 := TrackData.br_of(s) == 1 and _in(CityTrack.METRO, fposmod(s, TrackData.BR), 4.0)
+			if mt2:
+				pass
+			elif absf(tn) > 0.017 and not tb2:
 				var side := -signf(tn)
 				if d.side_room(s, side) > 2.5:
 					var bs := Basis(Vector3.UP, atan2(-d.forward(s).x, -d.forward(s).z) - side * 0.5).scaled(Vector3.ONE * 0.72)
@@ -427,6 +433,54 @@ static func _towers(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 			fm.shader = load("res://shaders/city_flow.gdshader")
 			_m["fl"] = fm
 		ValleyArt._commit(node, st, _m["fl"], false, false)
+
+
+# ------------------------------------------------------------------ نفق المترو
+## قشرة مغلقة: جدران بلاط بشرائط ضوء، أضلاع معدنية، ومصابيح سقف.
+static func _metro(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
+	var d := tv.data
+	var a := maxf(s0, TrackData.br_s(1, CityTrack.METRO[0]))
+	var b := minf(s1, TrackData.br_s(1, CityTrack.METRO[1]))
+	if a >= b:
+		return
+	var st := ValleyArt._st()
+	var z := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	# مقطع النفق: (x، y، لون، نيون؟)
+	var prof := [[-5.0, -0.2], [-5.5, 0.5], [-5.6, 1.5], [-5.6, 1.8], [-5.4, 3.6], [-4.6, 5.3], [-3.0, 6.6], [-1.0, 7.2], [1.0, 7.2], [3.0, 6.6], [4.6, 5.3], [5.4, 3.6], [5.6, 1.8], [5.6, 1.5], [5.5, 0.5], [5.0, -0.2]]
+	var s := a
+	while s < b - 0.01:
+		var sn := minf(s + 2.0, b)
+		var q := int(fposmod(s, TrackData.BR) / 2.0)
+		for k in range(prof.size() - 1):
+			var c := Color(0.20, 0.20, 0.36) if (q + k) % 2 == 0 else Color(0.15, 0.15, 0.29)
+			if k == 2:
+				c = Color(0.10, 0.85, 1.0, 0.0)
+			elif k == prof.size() - 4:
+				c = Color(1.0, 0.24, 0.76, 0.0)
+			elif k == 7:
+				c = Color(1.0, 0.90, 0.66, 0.0) if q % 4 < 2 else Color(0.16, 0.17, 0.34)
+			elif q % 8 == 0:
+				c = Color(0.36, 0.38, 0.62)
+			var v := []
+			for e in [[s, k], [sn, k], [sn, k + 1], [s, k + 1]]:
+				var pr: Array = prof[e[1]]
+				v.append(d.center(e[0]) + d.right_flat(e[0]) * float(pr[0]) + Vector3(0, d.deck_h(e[0], 0.0) + float(pr[1]), 0))
+			ValleyArt._quad(st, v, z, z, c)
+		s = sn
+	if not _m.has("mt"):
+		_m["mt"] = _slab_mat().duplicate()
+		(_m["mt"] as ShaderMaterial).set_shader_parameter("fade0", 0.2)
+	ValleyArt._commit(node, st, _m["mt"], false)
+	# بوابتا الدخول والخروج
+	var fr := []
+	for e in CityTrack.METRO:
+		var es := TrackData.br_s(1, float(e))
+		if es >= s0 and es < s1 + 0.1:
+			var f := d.frame(es)
+			f.origin += Vector3(0, 0.9, 0)
+			f.basis = f.basis * Basis.from_scale(Vector3(0.66, 0.70, 1.0))
+			fr.append(f)
+	ValleyKit.many("c_halfring", fr, node, "city", false)
 
 
 # ------------------------------------------------------------------ الأنبوب والطيران
