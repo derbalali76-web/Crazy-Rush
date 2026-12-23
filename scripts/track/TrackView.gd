@@ -90,7 +90,11 @@ func _mmi(mesh: Mesh, xfs: Array, cols: Array, mat: Material, parent: Node3D, sh
 
 func _frame_xf(s: float, x: float, y: float = 0.0) -> Transform3D:
 	var f := data.frame(s)
-	f.origin = data.center(s) + data.right(s) * x + Vector3.UP * y
+	if data.curls.size() > 0 and data.curl(s) > 0.0005:      # على جدار الأنبوب
+		f = data.frame_at(s, x)
+		f.origin += f.basis.y * y
+	else:
+		f.origin = data.center(s) + data.right(s) * x + Vector3.UP * y
 	if data.has_heights:
 		# ارتفاع العمود + ميل المنحدر الفعلي لسطحه (الألواح تتبع الصعود والهبوط)
 		f.origin.y += data.deck_h(s, x)
@@ -949,6 +953,8 @@ func _update_volcano(t: float) -> void:
 func update_hammers(t: float) -> void:
 	if TrackData.is_volcano():
 		_update_volcano(t)
+	if TrackData.is_city():
+		CityArt.tick(self, t)
 	for rr in roller_nodes:
 		var ro: Dictionary = rr.o
 		var rnode := rr.node as Node3D

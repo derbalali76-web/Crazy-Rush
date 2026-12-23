@@ -139,7 +139,7 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 		var on := clampf(1.0 - float(b.off) * 4.0, 0.0, 1.0)
 		if not near or on <= 0.0:
 			continue
-		var p := data.world(b.s, b.x, data.deck_h(b.s, b.x) + 1.05 + sin(_t * 2.6 + i) * 0.12)
+		var p := data.world(b.s, b.x, data.deck_h(b.s, b.x) + (1.05 if float(b.y) < 0.0 else float(b.y)) + sin(_t * 2.6 + i) * 0.12)
 		_boxes.set_instance_transform(nb, Transform3D(Basis(Vector3.UP, _t * 1.7 + i).scaled(Vector3.ONE * on * 0.92), p))
 		nb += 1
 	_boxes.visible_instance_count = nb

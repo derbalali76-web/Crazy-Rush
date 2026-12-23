@@ -420,4 +420,9 @@ const T := {
 	"الانفجار! اللفة الأخيرة": ["Eruption! Final lap", "Éruption ! Dernier tour", "¡Erupción! Última vuelta", "喷发!最后一圈"],
 	"إلى العربة! اسحب لتبديل السكة": ["Mine cart! Swipe to switch rails", "En wagonnet ! Glissez pour changer de rail", "¡Vagoneta! Desliza para cambiar de vía", "矿车!滑动换轨"],
 	"ساخن! ساخن!": ["Hot! Hot!", "Chaud ! Chaud !", "¡Quema! ¡Quema!", "好烫!好烫!"],
+	"زقاق السوق": ["Market Alley", "Ruelle du marché", "Callejón del mercado", "集市小巷"],
+	"نفق المترو": ["Metro Tunnel", "Tunnel du métro", "Túnel del metro", "地铁隧道"],
+	"جسر القطار": ["Train Bridge", "Pont du train", "Puente del tren", "列车桥"],
+	"طيران! اسحب لأعلى ولأسفل": ["Fly! Swipe up and down", "Volez ! Glissez haut et bas", "¡A volar! Desliza arriba y abajo", "飞行!上下滑动"],
+	"حلقات": ["Rings", "Anneaux", "Aros", "光环"],
 }

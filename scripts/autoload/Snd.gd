@@ -2,7 +2,7 @@ extends Node
 ## الصوت: موسيقى بتلاشٍ متقاطع + مؤثرات. الملفات مولّدة من tools/audio/make_audio.py (أصلية بلا حقوق).
 
 const DIR := "res://assets/audio/"
-const LOOPS := ["menu", "race", "snow", "volcano"]
+const LOOPS := ["menu", "race", "snow", "volcano", "city"]
 const MUSIC_DB := -7.0
 const POOL := 10
 

@@ -117,6 +117,10 @@ var cart_lane := 1               # 0 يسار، 1 وسط، 2 يمين
 var t_hop := 0.0
 var _lane_arm := true
 var _hop_x := 0.0
+var winging := false             # يطير بالأجنحة
+var wing_lv := 1                 # 0 منخفض، 1 وسط، 2 عالٍ
+var ring_combo := 0
+var _ring_i := 0
 const GRIND_X := 1.0
 var grind := -1                  # رقم السكة التي ينزلق فوقها
 var trick_k := 0                 # 0 شقلبة، 1 دوران 360، 2 برغي
@@ -198,7 +202,7 @@ func start_race() -> void:
 
 
 func height() -> float:
-	return SLIDE_H if state == State.SLIDE else STAND_H
+	return 1.0 if winging else SLIDE_H if state == State.SLIDE else STAND_H
 
 
 func is_grounded() -> bool:
@@ -229,6 +233,7 @@ func step(dt: float) -> void:
 		input.clear_events()
 		return
 	time += dt
+	track.now = time
 	_tick_timers(dt)
 
 	if state == State.FALLING:
@@ -248,6 +253,8 @@ func step(dt: float) -> void:
 	_handle_actions()
 	if TrackData.is_volcano():
 		_volcano_step(dt)
+	elif TrackData.is_city():
+		_wing_step(dt)
 	if grind >= 0:
 		_grind_step(dt)
 	elif carting:
@@ -261,7 +268,9 @@ func step(dt: float) -> void:
 		_ride_step(dt, s_was)
 	_check_launch(s_was)
 	_check_route(s_was)
-	if grind < 0:
+	if winging:
+		_check_rings(s_was)
+	elif grind < 0:
 		_physics_vertical(dt)
 	_punch_update(dt)
 	_check_pads()
@@ -310,6 +319,14 @@ func _tick_timers(dt: float) -> void:
 
 
 func _handle_actions() -> void:
+	if winging:      # أعلى/أسفل = تغيير الارتفاع
+		if input.jump or input.slide:
+			var to := clampi(wing_lv + (1 if input.jump else -1), 0, 2)
+			if to != wing_lv:
+				wing_lv = to
+				trick.emit("wing_up" if input.jump else "wing_down")
+		input.jump = false
+		input.slide = false
 	if input.jump:
 		t_jump_buf = JUMP_BUFFER
 	if t_jump_buf > 0.0 and (_grounded or t_coyote > 0.0) and state != State.STUMBLE:
@@ -438,6 +455,8 @@ func _steer(dt: float) -> void:
 	var drift := 0.0
 	if TrackData.is_kit() and state != State.STUMBLE:
 		drift = clampf(-track.curve_at(s) * CURVE_DRIFT, -1.7, 1.7) * (speed / BASE_SPEED)
+		if TrackData.is_city():
+			drift = drift * (1.0 - 0.7 * track.wing_k(s)) - x * 0.42 * track.curl(s) * CityTrack.TUBE_R      # الجاذبية تعيدك إلى قاع الأنبوب
 	var nx := clampf(x + (lat_v + shove_v + drift) * dt, rl.x, rl.y)
 	var up := track.deck_h(s, nx) - y if track.has_heights and track.solid_at(s, nx) else 0.0
 	if up > 0.7 and up < 3.2 and t_glide > 0.0 and absf(glide_x) > 3.0 and s < TrackData.BR:
@@ -651,6 +670,52 @@ func _ride_step(dt: float, s_was: float) -> void:
 		_gate_i += 1
 
 
+## الطيران: الأجنحة تنفتح بعد منصة الإقلاع، والارتفاع يتبع المستوى المختار بنعومة.
+func _wing_step(dt: float) -> void:
+	var on := track.is_wing(s) and state != State.FALLING
+	if on != winging:
+		winging = on
+		if on:
+			wing_lv = 1
+			ring_combo = 0
+			flying = false
+			_air_big = false
+			vy = 0.0
+			trick.emit("wing_on")
+		else:
+			_grounded = false
+			vy = -1.0
+			state = State.AIR if state != State.STUMBLE else state
+			trick.emit("wing_off")
+	if not winging:
+		return
+	var goal: float = track.deck_h(s, 0.0) + float(CityTrack.LV[wing_lv]) + sin(time * 2.3) * 0.10
+	for q in track.wings:
+		if s > float(q[1]) - 16.0 and s < float(q[1]):      # اقتراب من منصة الهبوط
+			goal = lerpf(goal, track.deck_h(s, 0.0) + 0.6, smoothstep(float(q[1]) - 16.0, float(q[1]) - 2.0, s))
+	var was := y
+	y = lerpf(y, goal, 1.0 - exp(-dt * 7.5))
+	vy = (y - was) / maxf(dt, 0.0001)
+	_grounded = true
+	_respawn_s = s
+	if state == State.AIR or state == State.SLIDE:
+		if ability in ["robo", "bibo", "batboot"] and t_dash > 0.0 and state != State.RUN:      # قدرات القفز والانزلاق تصبح دفعة في الجو
+			t_boost = maxf(t_boost, t_dash)
+		state = State.RUN
+
+
+func _check_rings(s_was: float) -> void:
+	while _ring_i < track.rings.size() and s >= float(track.rings[_ring_i].s):
+		var g: Dictionary = track.rings[_ring_i]
+		if s_was < float(g.s) and absf(x - float(g.x)) < 1.75 and absf(y - track.deck_h(s, 0.0) + 0.6 - float(g.y)) < 1.5:
+			ring_combo += 1
+			t_boost = maxf(t_boost, 0.42 + 0.07 * mini(ring_combo, 5))
+			gate_passed.emit(ring_combo, _ring_i)
+		else:
+			ring_combo = 0
+		_ring_i += 1
+
+
 ## العربة على ثلاث سكك: سحبة أو دفعة توجيه = سكة واحدة، بلا انزلاق حر.
 func cart_shift(dir: int) -> void:
 	if t_hop > 0.06 or state == State.STUMBLE:
@@ -804,7 +869,7 @@ func _check_near(dt: float) -> void:
 				gap = absf(x - float(o.x)) - 0.65 - HALF_X
 			"hammer":
 				var h := hammer_head(o, time)
-				gap = Vector2(h.y - x, h.z - (y + 0.8)).length() - float(o.radius) - 0.5
+				gap = Vector2(h.y - x, h.z - (rel_y() + 0.8)).length() - float(o.radius) - 0.5
 			"roller":
 				gap = absf(roller_x(o, time) - x) - float(o.radius) - HALF_X
 		if gap > 0.0 and gap < (0.80 if ability == "ziko" else 0.55):
@@ -831,6 +896,10 @@ func _speed_update(dt: float) -> void:
 		tgt *= 1.16
 	elif TrackData.is_volcano():
 		tgt *= 1.05
+	if winging:
+		tgt *= 1.14
+	elif TrackData.is_city():
+		tgt *= 1.03
 	if grind >= 0:
 		tgt *= 1.13
 	if s >= TrackData.BR:
@@ -939,7 +1008,8 @@ func _respawn() -> void:
 	state = State.RUN
 	t_invuln = INVULN_TIME
 	_rise()
-	if carting or TrackData.is_volcano() and track.clear_ahead(s, x) < 18.0:
+	winging = false
+	if carting or (TrackData.is_volcano() or TrackData.is_city()) and track.clear_ahead(s, x) < 18.0:
 		# عُد على خط سليم، لا أمام الفجوة الطويلة نفسها
 		var bl := 1
 		var bv := -1.0
@@ -990,6 +1060,8 @@ func _check_pads() -> void:
 		if p.has("ramp"):      # منصة الإطلاق تعطي دفعتها وحدها
 			continue
 		var near: bool = absf(p.s - s) < 1.6 and absf(p.x - x) < 1.8
+		if near and p.has("per") and not CityTrack.lit(p, time):      # مسرّع إيقاعي منطفئ
+			continue
 		if near and not p.get("hit_now", false):
 			t_boost = BOOST_TIME * (1.45 if ability == "robo" else 1.0)
 			p["hit_now"] = true
@@ -999,8 +1071,6 @@ func _check_pads() -> void:
 
 
 func _check_coins() -> void:
-	var py0 := y
-	var py1 := y + height()
 	for i in range(track.coins.size()):
 		if coin_alive[i] == 0:
 			continue
@@ -1009,7 +1079,8 @@ func _check_coins() -> void:
 			continue
 		if absf(c.y - x) > (2.4 if ability == "fox" else 1.0):
 			continue
-		if c.z + 0.3 < py0 or c.z - 0.3 > py1:
+		var py0 := y - (track.deck_h(c.x, c.y) if TrackData.is_kit() else 0.0)      # العملات نسبةً لسطح الطريق عندها
+		if c.z + 0.3 < py0 or c.z - 0.3 > py0 + height():
 			continue
 		coin_alive[i] = 0
 		coins_got += 1
@@ -1039,6 +1110,11 @@ func roller_x(o: Dictionary, t: float) -> float:
 	return o.cx + o.amp * sin(o.omega * t + o.phase)
 
 
+## الارتفاع فوق سطح الطريق (بعد القفزات الكبيرة ينخفض السطح أمتارًا، والعوائق تقاس منه).
+func rel_y() -> float:
+	return y - track.base_h(s, x) if TrackData.is_kit() else y
+
+
 func _check_obstacles() -> void:
 	if t_invuln > 0.0:
 		return
@@ -1047,8 +1123,8 @@ func _check_obstacles() -> void:
 	var ps1 := s + HALF_D
 	var px0 := x - HALF_X
 	var px1 := x + HALF_X
-	var py0 := y
-	var py1 := y + h
+	var py0 := rel_y()
+	var py1 := py0 + h
 	for o in track.obstacles:
 		if not o.alive or (phasing() and o.type in PHASE_TYPES):
 			continue
@@ -1071,6 +1147,11 @@ func _check_obstacles() -> void:
 				if md <= 0.0 and md > -0.45 and y - track.deck_h(s, x) < 1.6:
 					_stumble("meteor")
 					return
+			continue
+		if o.type == "tram":
+			if absf(float(o.s) - s) < 1.5 and absf(CityTrack.tram_x(o, time) - x) < 3.4 and py0 < 3.0:
+				_stumble("roller")
+				return
 			continue
 		if o.type == "ball":
 			if _check_ball(o):

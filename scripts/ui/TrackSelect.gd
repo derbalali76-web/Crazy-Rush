@@ -1,6 +1,6 @@
 class_name TrackSelect
 extends ScreenBase
-## شاشة «اختر الحلبة»: صور بلا نصوص + نصوص حقيقية. المتاحة للعب: الشلالات والثلج والبركان؛ الباقي بوسم «غير متاح حاليًا».
+## شاشة «اختر الحلبة»: صور بلا نصوص + نصوص حقيقية. المتاحة للعب: الشلالات والثلج والبركان والمدينة؛ الباقي بوسم «غير متاح حاليًا».
 
 signal start_pressed
 signal choose_character_pressed
@@ -9,7 +9,7 @@ const TRACKS := [
 	{"id": "waterfalls", "name": "الشلالات", "img": "res://assets/ui/c_t_waterfalls.webp", "playable": true, "layout": 4},
 	{"id": "forest", "name": "الغابة", "img": "res://assets/ui/c_t_forest.webp", "playable": false},
 	{"id": "desert", "name": "الصحراء", "img": "res://assets/ui/c_t_desert.webp", "playable": false},
-	{"id": "city", "name": "المدينة", "img": "res://assets/ui/c_t_city.webp", "playable": false},
+	{"id": "city", "name": "المدينة", "img": "res://assets/ui/c_t_city.webp", "playable": true, "layout": 7},
 	{"id": "snow", "name": "الثلج", "img": "res://assets/ui/c_t_snow.webp", "playable": true, "layout": 5},
 	{"id": "volcano", "name": "البركان", "img": "res://assets/ui/c_t_volcano.webp", "playable": true, "layout": 6},
 ]

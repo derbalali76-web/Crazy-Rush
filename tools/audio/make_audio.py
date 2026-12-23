@@ -181,6 +181,31 @@ def volcfx():
     t = np.arange(int(.35 * SR)) / SR; y = sum(a * np.sin(2*np.pi*f*t) * np.exp(-t*d) for f, a, d in ((820, 1, 16), (1730, .6, 22), (2890, .4, 30), (240, .8, 24))) + .5 * filt(r.normal(size=len(t)), 2500, "high") * np.exp(-t * 60); save("s_rail", y * .8 / np.abs(y).max(), 3)
     t = np.arange(int(1.2 * SR)) / SR; y = np.sin(2*np.pi*(44*t + 70/14*(1-np.exp(-14*t)))) * np.exp(-t*5) + .9*filt(r.normal(size=len(t)), 900)*np.exp(-t*7) + .25*filt(r.normal(size=len(t)), 2500, "high")*np.exp(-t*12); y = np.tanh(1.7 * y); save("s_meteor", y * .85 / np.abs(y).max(), 3)
 
+def city():
+    """المدينة: 150 نبضة/د (نبضتان ونصف في الثانية: الجسور تنطفئ كل 4 نبضات)، سينث-ويف بلحن أصلي"""
+    CH["Gm"] = "G Bb D"; M = Mix(128, 150); prog = "Am F C G Am F Dm E".split() * 2 + "F G Am Am F G C E".split() + "Am F C G Dm F E Am".split(); CH["E"] = "E G# B"; CH["Am"] = "A C E"; CH["F"] = "F A C"; CH["C"] = "C E G"; CH["G"] = "G B D"; CH["Dm"] = "D F A"
+    A_ = ["A5:.5 -:.25 A5:.25 C6:.5 B5:.5 A5:1 E5:1", "F5:.75 G5:.25 A5:.5 C6:.5 A5:1.5 -:.5", "G5:.5 -:.25 G5:.25 C6:.5 E6:.5 D6:1 C6:1", "B5:.75 A5:.25 G5:.5 B5:.5 D6:1.5 -:.5", "E6:.5 -:.25 E6:.25 D6:.5 C6:.5 B5:1 A5:1", "C6:.75 B5:.25 A5:.5 F5:.5 A5:1.5 -:.5", "D6:.5 C6:.5 A5:.5 F5:.5 D5:1 F5:1", "E5:.5 G#5:.5 B5:.5 E6:.5 D6:1 B5:1"]
+    B = ["C6:1.5 A5:.5 F5:1 A5:1", "D6:1.5 B5:.5 G5:1 B5:1", "E6:1 D6:.5 C6:.5 A5:2", "E6:.5 D6:.5 C6:.5 B5:.5 A5:2", "F6:1.5 E6:.5 C6:1 A5:1", "G6:1.5 F6:.5 D6:1 B5:1", "E6:1 G6:1 E6:1 C6:1", "B5:.5 E6:.5 G#6:.5 B6:.5 G#6:1.5 -:.5"]
+    for k, l in enumerate(A_): M.seq("pluck", l, k * 4, .28, 0, .35); M.seq("lead", l, 32 + k * 4, .26, .1, .35); M.seq("pluck", l, 32 + k * 4, .14, -.25, .4, 12)
+    for k, l in enumerate(B): M.seq("lead", l, 64 + k * 4, .27, 0, .4); M.seq("pluck", l, 64 + k * 4, .15, .3, .4)
+    for k in range(8): M.seq("lead", A_[k] if k < 6 else B[k], 96 + k * 4, .25, 0, .35); M.seq("pluck", A_[k], 96 + k * 4, .18, -.3, .4, 12)
+    for k, c in enumerate(prog):
+        b = k * 4; q = chord(c, 4); root = m(CH[c].split()[0] + "2"); big = k >= 8
+        for x in q: M.note("pad", x, b, 4, .10, (x % 3 - 1) * .55, .45, 1.0)
+        for e in range(8): M.note("bass", root + (12 if e % 2 else 0), b + e * .5, .42, .22, 0, .02, .8)
+        for e in range(16): M.note("pluck", q[[0, 1, 2, 1][e % 4]] + (12 if e % 8 > 3 else 0), b + e * .25, .22, .075, .5 * (-1) ** e, .35, .8)
+        for h in range(4): M.put(drum("kick"), b + h, .62, 0, .02)
+        for h in (1, 3): M.put(drum("clap"), b + h, .38 if big else .28, .08, .35); M.put(drum("snare"), b + h, .26 if big else .12, 0, .3)
+        for h in range(8): M.put(drum("shk"), b + h * .5, .30 if h % 2 else .14, .35, .1)
+        if k % 4 == 3:
+            for h, dr, g in ((3, "tom1", .3), (3.25, "tom1", .32), (3.5, "tom2", .36), (3.75, "tom3", .4)): M.put(drum(dr), b + h, g, (h - 3.4) * .6, .3)
+        if k % 8 == 0: M.put(drum("crash"), b, .34, -.2, .35)
+    M.out("city")
+
+def cityfx():
+    """محرك الأجنحة النفاثة (حلقة)"""
+    r = np.random.default_rng(41); n = int(2.0 * SR); t = np.arange(n) / SR; x = filt(r.normal(size=n + 8820), [180, 2600], "band"); k = 8820; w = np.linspace(0, 1, k); x[:k] = x[:k] * w + x[n:n + k] * (1 - w); x = x[:n] * (.85 + .15 * np.sin(2*np.pi*t*3)); x = x / np.abs(x).max() * .6 + .22 * np.sin(2*np.pi*110*t) + .12 * np.sin(2*np.pi*220.5*t) * (1 + .3*np.sin(2*np.pi*4*t)); save("s_jet", x * .7 / np.abs(x).max(), 3)
+
 def menu():
     """108 نبضة/د، صول كبير: لحن قافز مرح، 16 مازورة"""
     M = Mix(64, 108); prog = "G D Em C G D C D Em C G D Em C D G".split(); CH["Em"] = "E G B"; CH["D"] = "D F# A"
@@ -263,4 +288,4 @@ def sfx():
     for k, y in fx.items(): n = min(len(y)//2, 220); y = np.array(y, float); y[-n:] *= np.linspace(1, 0, n); y[:40] *= np.linspace(0, 1, 40); save("s_" + k, y / np.abs(y).max() * .85, 3)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "carve", "volcano", "volcfx", "intro", "finish", "sfx"]: globals()[k]()
+    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "carve", "volcano", "volcfx", "city", "cityfx", "intro", "finish", "sfx"]: globals()[k]()

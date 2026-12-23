@@ -25,16 +25,21 @@ static func is_snow() -> bool:
 
 
 static func art() -> GDScript:
-	return VolcArt if layout == 6 else SnowArt if layout == 5 else ValleyArt
+	return CityArt if layout == 7 else VolcArt if layout == 6 else SnowArt if layout == 5 else ValleyArt
 
 
 static func br_name(k: int) -> String:
-	return (VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
+	return (CityTrack.NAMES if layout == 7 else VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
 
 
 ## البركان (6): حلقة تُقطع ثلاث مرات.
 static func is_volcano() -> bool:
 	return layout == 6
+
+
+## المدينة (7): طيران، أنبوب، وجسور ضوئية.
+static func is_city() -> bool:
+	return layout == 7
 
 
 var count := 0
@@ -89,12 +94,16 @@ var rails_ice: Array = []              # سكك الانزلاق {s0, s1, x}
 const RAIL_H := 0.95
 var floods: Array = []                 # مدّ الحمم {s0, s1, ph}
 var rides: Array = []                  # مقاطع التزلج [s0, s1]
+var wings: Array = []                  # مقاطع الطيران [s0, s1]
+var curls: Array = []                  # مقاطع الأنبوب [s0, s1, نصف القطر]
+var rings: Array = []                  # حلقات الطيران {s, x, y, lv}
+var now := 0.0                         # زمن السباق (للجسور الضوئية)
 var launches: Array = []               # منصات إطلاق {s, v, g1}: كل من يعبرها يطير فوق فجوة كبيرة
 
 
 func _init() -> void:
-	LENGTH = VolcTrack.L * VolcTrack.LAPS + 56.0 if layout == 6 else 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
-	FINISH_S = VolcTrack.L * VolcTrack.LAPS + 26.0 if layout == 6 else 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
+	LENGTH = VolcTrack.L * VolcTrack.LAPS + 56.0 if layout == 6 else 1660.0 if layout == 7 else 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
+	FINISH_S = VolcTrack.L * VolcTrack.LAPS + 26.0 if layout == 6 else 1590.0 if layout == 7 else 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
 	if short_end > 0.0:
 		FINISH_S = short_end
 	_build_centerline()
@@ -205,6 +214,10 @@ func _build_centerline() -> void:
 		# قمة الثلج: نزول متواصل ~100 م. قناة جليدية بمنعطفي دبوس، شلال متجمد، بحيرة، جسر حجري، غابة، منحدر الانهيار، كهف جليدي، قرية
 		curv = _bends_ease([[40, 56, -42, 20], [98, 52, 38, 18], [160, 78, 150, 18], [242, 88, -172, 18], [404, 130, 28, 40], [592, 130, -100, 26], [770, 44, 48, 16], [818, 46, -56, 16], [892, 60, 62, 20], [960, 70, -88, 22], [1038, 60, 74, 20], [1104, 44, -36, 16], [1200, 74, -138, 18], [1280, 82, 152, 18], [1394, 56, -34, 20]])
 		slope = [[0, -0.02], [40, -0.05], [140, -0.05], [156, -0.13], [330, -0.13], [342, -0.02], [380, 0], [560, 0], [590, -0.02], [730, -0.02], [760, -0.06], [870, -0.06], [890, -0.105], [1150, -0.105], [1165, -0.02], [1190, -0.05], [1204, -0.13], [1366, -0.13], [1382, -0.03], [1610, -0.02]]
+	if layout == 7:
+		# المدينة: شبكة شوارع بزوايا قائمة، وتموجات واسعة حيث الطيران والأنبوب
+		curv = _bends_ease([[120, 50, 90, 14], [292, 50, -90, 14], [472, 72, 60, 22], [556, 84, -72, 22], [762, 50, 90, 14], [842, 92, -104, 26], [936, 84, 84, 26], [1056, 50, 90, 14], [1206, 112, -92, 30], [1400, 50, -90, 14]])
+		slope = [[0, 0], [118, 0], [130, 0.03], [165, 0.03], [178, 0], [345, 0], [360, 0.13], [430, 0.13], [442, 0], [470, 0], [486, -0.06], [620, -0.06], [640, 0], [826, 0], [842, 0.03], [930, 0.03], [950, -0.03], [1010, -0.03], [1024, 0], [1110, 0], [1126, 0.12], [1176, 0.12], [1188, 0], [1210, -0.06], [1330, -0.06], [1350, 0], [1700, 0]]
 	count = int((LENGTH + 40.0) / STEP) + 1
 	curv_a.resize(count)
 	bank.resize(count)
@@ -219,7 +232,10 @@ func _build_centerline() -> void:
 		var d := Vector3(sin(heading), sl, -cos(heading))
 		fwd[i] = d.normalized()
 		curv_a[i] = _keys_value(curv, s)
-		bank[i] = clampf(curv_a[i] * 9.0, -0.30, 0.30) if layout == 4 else clampf(curv_a[i] * 10.0, -0.38, 0.38) if layout == 5 else 0.0
+		bank[i] = clampf(curv_a[i] * 9.0, -0.30, 0.30) if layout == 4 else clampf(curv_a[i] * 10.0, -0.38, 0.38) if layout == 5 else clampf(curv_a[i] * 6.0, -0.22, 0.22) if layout == 7 else 0.0
+		if layout == 7:
+			for q in [[64.0, 104.0], [350.0, 384.0], [398.0, 700.0], [820.0, 1030.0], [1122.0, 1392.0]]:      # المفارق والأنبوب والطيران
+				bank[i] *= 1.0 - 0.92 * smoothstep(q[0] - 14.0, q[0] + 4.0, s) * smoothstep(q[1] + 14.0, q[1] - 4.0, s)
 		if layout == 5:      # حيث تلتقي الطرق: ميل أخف كي لا تنشأ حافة بين السطحين
 			for q in [[588.0, 628.0], [768.0, 808.0], [958.0, 1004.0], [1048.0, 1110.0]]:
 				bank[i] *= 1.0 - 0.80 * smoothstep(q[0] - 14.0, q[0] + 4.0, s) * smoothstep(q[1] + 14.0, q[1] - 4.0, s)
@@ -251,7 +267,11 @@ func prog(s: float) -> float:
 ## حدود الحركة الجانبية (الطريق البديل أضيق، ويضيق قبل الالتحام كي يدخل المتسابق الطريق الرئيسي بلا قفزة).
 func rails(s: float) -> Vector2:
 	if s < BR:
-		return Vector2(-HALF_W + 0.45, HALF_W - 0.45)
+		var hw := HALF_W - 0.45
+		if layout == 7:
+			hw = lerpf(hw, CityTrack.TUBE_W, curl(s) * CityTrack.TUBE_R)
+			hw = lerpf(hw, CityTrack.WING_W, wing_k(s))
+		return Vector2(-hw, hw)
 	var b: Dictionary = branches[br_of(s)]
 	var q := smoothstep(float(b.len) - 22.0, float(b.len) - 4.0, fposmod(s, BR))
 	return Vector2(lerpf(-3.95, maxf(-3.95, -5.5 - b.x1), q), lerpf(3.95, minf(3.95, 5.5 - b.x1), q))
@@ -266,7 +286,7 @@ func junction_ahead(s: float, lead: float) -> int:
 
 
 func _build_branches() -> void:
-	var paths: Array = VolcPath.PATHS if layout == 6 else SnowPath.PATHS if layout == 5 else BR_PATH
+	var paths: Array = CityPath.PATHS if layout == 7 else VolcPath.PATHS if layout == 6 else SnowPath.PATHS if layout == 5 else BR_PATH
 	for k in range(paths.size()):
 		var src: Dictionary = paths[k]
 		var j0: int = src.get("j0", 66)
@@ -437,6 +457,11 @@ func curve_at(s: float) -> float:
 
 ## إزاحة جانبية: مائلة على الطريق، وأفقية بعد حافته (للمشهد).
 func lateral(s: float, x: float) -> Vector3:
+	if layout == 7:
+		var c := curl(s)
+		if c > 0.0005:
+			var fr := frame(s)
+			return fr.basis.x * (sin(x * c) / c) + fr.basis.y * ((1.0 - cos(x * c)) / c)
 	var e := clampf(x, -EDGE, EDGE)
 	return right(s) * e + right_flat(s) * (x - e)
 
@@ -453,7 +478,50 @@ func frame(s: float) -> Transform3D:
 	return Transform3D(Basis(r, u, -f), center(s))
 
 
+## انحناء مقطع الطريق (1/م): 0 مسطح، وفي الأنبوب 1/نصف القطر.
+func curl(s: float) -> float:
+	for q in curls:
+		if s > float(q[0]) and s < float(q[1]):
+			return smoothstep(float(q[0]), float(q[0]) + 22.0, s) * smoothstep(float(q[1]), float(q[1]) - 22.0, s) / float(q[2])
+	return 0.0
+
+
+## داخل مقطع طيران؟ (0..1 مع دخول وخروج ناعمين)
+func wing_k(s: float) -> float:
+	for q in wings:
+		if s > float(q[0]) and s < float(q[1]):
+			return smoothstep(float(q[0]), float(q[0]) + 10.0, s) * smoothstep(float(q[1]), float(q[1]) - 14.0, s)
+	return 0.0
+
+
+func is_wing(s: float) -> bool:
+	for q in wings:
+		if s >= float(q[0]) and s < float(q[1]):
+			return true
+	return false
+
+
+## إطار الحركة عند إزاحة x: على جدار الأنبوب يميل الجسم مع السطح.
+func frame_at(s: float, x: float) -> Transform3D:
+	var f := frame(s)
+	if layout == 7:
+		var c := curl(s)
+		if c > 0.0005:
+			var a := x * c
+			var r := f.basis.x * cos(a) + f.basis.y * sin(a)
+			var u := f.basis.y * cos(a) - f.basis.x * sin(a)
+			f.basis = Basis(r, u, f.basis.z)
+			f.origin += lateral(s, x)
+			return f
+	f.origin += right(s) * x
+	return f
+
+
 func world(s: float, x: float, y: float = 0.0) -> Vector3:
+	if layout == 7 and curl(s) > 0.0005:
+		var f := frame_at(s, x)
+		var h := base_h(s, 0.0)      # انخفاض الطريق رأسي، وما فوق السطح عمودي على الجدار
+		return f.origin + Vector3.UP * h + f.basis.y * (y - h)
 	return center(s) + right(s) * x + Vector3.UP * y
 
 
@@ -534,13 +602,18 @@ static func col_of(x: float) -> int:
 	return clampi(int(floor((x + HALF_W) / COL_W)), 0, 2)
 
 
+## جسر ضوئي مضاء الآن = أرض صلبة.
+func _lit(p: Dictionary) -> bool:
+	return p.has("per") and CityTrack.lit(p, now)
+
+
 ## هل توجد ألواح تحت النقطة (s, x)؟
 func solid_at(s: float, x: float) -> bool:
 	if s < 0.0:
 		return true
 	var mask_bit := 1 << col_of(x)
 	for p in pits:
-		if s >= p.s0 and s < p.s1 and (int(p.mask) & mask_bit) != 0:
+		if s >= p.s0 and s < p.s1 and (int(p.mask) & mask_bit) != 0 and not _lit(p):
 			return false
 	return true
 
@@ -551,6 +624,10 @@ func clear_ahead(s: float, x: float, far := 34.0) -> float:
 	var best := far
 	for p in pits:
 		if (int(p.mask) & bit) != 0 and float(p.s1) - float(p.s0) > 6.0 and float(p.s1) - float(p.s0) < 15.0 and int(p.mask) != 7 and float(p.s1) > s and float(p.s0) - s < best:
+			if p.has("per"):      # هل يبقى مضاءً طوال عبوري له؟
+				var t1 := now + maxf(float(p.s0) - s - 1.0, 0.0) / 15.5
+				if CityTrack.left(p, t1) > (float(p.s1) - maxf(float(p.s0), s) + 1.0) / 15.0:
+					continue
 			best = maxf(float(p.s0) - s, 0.0)
 	return best
 
@@ -558,7 +635,7 @@ func clear_ahead(s: float, x: float, far := 34.0) -> float:
 func pit_at(s: float, x: float) -> Dictionary:
 	var mask_bit := 1 << col_of(x)
 	for p in pits:
-		if s >= p.s0 and s < p.s1 and (int(p.mask) & mask_bit) != 0:
+		if s >= p.s0 and s < p.s1 and (int(p.mask) & mask_bit) != 0 and not _lit(p):
 			return p
 	return {}
 
@@ -586,6 +663,29 @@ static func ball_s(o: Dictionary, t: float) -> float:
 ## حجر بركاني يسقط دوريًا على نقطة معلّمة.
 func _meteor(s: float, x: float, period: float, phase: float) -> void:
 	obstacles.append({"type": "meteor", "s": s, "s0": s - 1.4, "s1": s + 1.4, "x": x, "x0": x - 1.4, "x1": x + 1.4, "y0": 0.0, "y1": 2.0, "period": period, "phase": phase, "radius": 1.5, "alive": true})
+
+
+## سيارة طائرة قادمة عكس الاتجاه على مسار واحد (تُقفز).
+func _car(a: float, b: float, x: float, v: float, phase: float) -> void:
+	obstacles.append({"type": "ball", "car": true, "s": a, "s0": a, "s1": b, "a": a, "b": b, "x": x, "v": v, "phase": phase,
+		"x0": x - 1.2, "x1": x + 1.2, "y0": 0.0, "y1": 1.4, "radius": 0.95, "alive": true})
+
+
+## ترام يعبر الشارع عرضًا (v سالبة = من اليمين).
+func _tram(s: float, v: float, phase: float) -> void:
+	obstacles.append({"type": "tram", "s": s, "s0": s - 1.2, "s1": s + 1.2, "v": v, "phase": phase, "x0": -6.0, "x1": 6.0, "y0": 0.0, "y1": 3.0, "alive": true})
+
+
+## طائرة توصيل تحوم على ارتفاع طيران محدد.
+func _drone(s: float, x: float, lv: int) -> void:
+	var y: float = CityTrack.LV[lv]
+	obstacles.append({"type": "drone", "s": s, "s0": s - 0.7, "s1": s + 0.7, "x": x, "x0": x - 1.0, "x1": x + 1.0, "y0": y + 0.1, "y1": y + 1.5, "lv": lv, "alive": true})
+
+
+## شعاع إعلانات بعرض الممر على ارتفاع واحد: مر فوقه أو تحته.
+func _holo(s: float, lv: int) -> void:
+	var y: float = CityTrack.LV[lv]
+	obstacles.append({"type": "holo", "s": s, "s0": s - 0.4, "s1": s + 0.4, "x": 0.0, "x0": -8.0, "x1": 8.0, "y0": y + 0.2, "y1": y + 1.4, "lv": lv, "alive": true})
 
 
 func _gate(s: float, x: float) -> void:
@@ -651,6 +751,12 @@ func _pad(s: float, x: float) -> void:
 
 
 func _layout() -> void:
+	if layout == 7:
+		_build_branches()
+		CityTrack.build(self)
+		_find_joins()
+		_find_choices()
+		return
 	if layout == 6:
 		_build_branches()
 		VolcTrack.build(self)

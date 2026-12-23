@@ -33,6 +33,10 @@ func _init() -> void:
 	_test_routes(5)
 	_test_route_swipe(5)
 	test_volcano_track()
+	test_city_track()
+	test_hits_after_drops()
+	_test_routes(7)
+	_test_route_swipe(7)
 	_test_routes(6)
 	_test_route_swipe(6)
 	test_difficulty()
@@ -450,7 +454,7 @@ func _test_routes(lay := 4) -> void:
 	TrackData.layout = lay
 	TrackData.gold = -1
 	var d := TrackData.new()
-	check(d.branches.size() == 4, "four alternative routes")
+	check(d.branches.size() == (3 if TrackData.is_city() else 4), "all alternative routes")
 	var times: Array = []
 	for k in range(-1, 4):
 		var T := 0.0
@@ -491,7 +495,7 @@ func _test_route_swipe(lay := 4) -> void:
 	TrackData.layout = lay
 	TrackData.gold = -1
 	var d := TrackData.new()
-	check(d.choices.size() == (6 if lay == 4 else 7 if lay == 6 else 4), "all route choices")
+	check(d.choices.size() == (6 if lay == 4 else 7 if lay == 6 else 3 if lay == 7 else 4), "all route choices")
 	for i in range(d.choices.size()):
 		var c: Dictionary = d.choices[i]
 		for x0 in [-5.4, -1.8, 0.0, 1.8, 5.4]:
@@ -502,6 +506,7 @@ func _test_route_swipe(lay := 4) -> void:
 				r.track.launches.clear()
 				r.track.kickers.clear()
 				r.track.floods.clear()
+				r.track.wings.clear()
 				r.start_race()
 				r.speed = Runner.BASE_SPEED
 				r.s = float(c.s0) - 30.0
@@ -687,6 +692,121 @@ func test_snow_track() -> void:
 	TrackData.layout = 0
 
 
+## بعد القفزات الكبيرة ينخفض الطريق أمتارًا: العوائق والعملات يجب أن تبقى فعّالة.
+func test_hits_after_drops() -> void:
+	for lay in [4, 5, 7]:
+		TrackData.layout = lay
+		TrackData.gold = -1
+		var d := TrackData.new()
+		var miss: Array = []
+		for o in d.obstacles:
+			if not (o.type in ["log", "vine"]):
+				continue
+			var r := Runner.new(TrackData.new())
+			r.track.pits.clear()
+			r.start_race()
+			r.s = float(o.s) - 3.0
+			r.x = clampf(0.5 * (float(o.x0) + float(o.x1)), -4.0, 4.0)
+			r.y = r.track.deck_h(r.s, r.x)
+			r.speed = 14.0
+			for q in range(60):
+				r.step(1.0 / 120.0)
+			if r.stumbles == 0:
+				miss.append(int(o.s))
+		check(miss.is_empty(), "layout %d: every bar trips whoever ignores it (missed %s)" % [lay, miss])
+		var cm := 0
+		var cn := 0
+		for i in range(0, d.coins.size(), 9):
+			var c: Vector3 = d.coins[i]
+			if c.z > 1.0 or d.is_wing(c.x):
+				continue
+			var r2 := Runner.new(TrackData.new())
+			r2.track.obstacles.clear()
+			r2.track.pits.clear()
+			r2.start_race()
+			r2.s = c.x - 1.5
+			r2.x = c.y
+			r2.y = r2.track.deck_h(r2.s, r2.x)
+			r2.speed = 14.0
+			for q in range(24):
+				r2.step(1.0 / 120.0)
+			cn += 1
+			if r2.coins_got == 0:
+				cm += 1
+		check(cm == 0, "layout %d: coins on the road are collectable (%d of %d missed)" % [lay, cm, cn])
+	TrackData.layout = 0
+
+
+## المدينة: طيران بثلاثة ارتفاعات، أنبوب، جسور ضوئية، ترام.
+func test_city_track() -> void:
+	TrackData.layout = 7
+	TrackData.gold = -1
+	var d := TrackData.new()
+	check(d.max_curvature() <= 1.0 / 21.0, "city radius >= 21 m (k=%.4f)" % d.max_curvature())
+	# الجسور الضوئية: في كل لحظة وصول يوجد مسار مضاء طوال العبور
+	var stuck := 0
+	for g in CityTrack.GRID:
+		var t := 0.0
+		while t < CityTrack.BEAT * 3.0:
+			d.now = t
+			var ok := false
+			for x in TrackData.COLX:
+				if d.clear_ahead(float(g[0]) - 4.0, x) > 20.0:
+					ok = true
+			if not ok:
+				stuck += 1
+			t += 0.1
+	check(stuck == 0, "city: a lit lane is always open (%d stuck)" % stuck)
+	# الطيران: ينفتح الجناحان، وكل سحبة ارتفاع واحد، ثم هبوط على الطريق
+	var r := Runner.new(TrackData.new())
+	r.track.obstacles.clear()
+	r.start_race()
+	r.s = 425.0
+	r.speed = Runner.BASE_SPEED
+	r.y = r.track.deck_h(r.s, 0.0)
+	for q in range(300):
+		r.step(1.0 / 120.0)
+	check(r.winging and r.wing_lv == 1 and absf(r.y - r.track.deck_h(r.s, 0.0) - float(CityTrack.LV[1])) < 0.6, "city: wings open after the ramp (y=%.1f)" % r.y)
+	r.input.jump = true
+	for q in range(90):
+		r.step(1.0 / 120.0)
+	check(r.wing_lv == 2 and absf(r.y - r.track.deck_h(r.s, 0.0) - float(CityTrack.LV[2])) < 0.4, "city: swipe up = one level up (y=%.1f)" % r.y)
+	for k in range(3):
+		r.input.slide = true
+		for q in range(60):
+			r.step(1.0 / 120.0)
+	check(r.wing_lv == 0, "city: swipes down reach the lowest level")
+	var guard := 0
+	while (r.winging or not r.is_grounded()) and guard < 3000:
+		r.step(1.0 / 120.0)
+		guard += 1
+	check(r.s > 640.0 and r.s < 662.0 and r.falls == 0 and absf(r.y - r.track.deck_h(r.s, r.x)) < 0.05, "city: lands on the roof (s=%.0f falls=%d)" % [r.s, r.falls])
+	# الأنبوب: الجدار طريق، والموضع مستمر عند دخوله وخروجه
+	var jump := 0.0
+	for x in [-5.0, 0.0, 5.0]:
+		var s := 815.0
+		while s < 1030.0:
+			jump = maxf(jump, d.world(s, x, d.base_h(s, 0.0)).distance_to(d.world(s + 0.5, x, d.base_h(s + 0.5, 0.0))))
+			s += 0.5
+	var hh := d.base_h(920.0, 0.0)
+	var surf := d.center(920.0) + d.lateral(920.0, 7.0) + Vector3.UP * hh
+	check(d.world(920.0, 7.0, hh).distance_to(surf) < 0.01, "city: runners stand on the tube wall, not inside it")
+	check(jump < 0.8, "city: tube surface is continuous (%.2f)" % jump)
+	check(d.world(920.0, 8.0, d.base_h(920.0, 0.0)).y - d.world(920.0, 0.0, d.base_h(920.0, 0.0)).y > 3.5 and d.rails(920.0).y > 8.0, "city: tube walls are runnable")
+	# سباق كامل من أربعة
+	for sd in range(3):
+		var pr := Runner.new(TrackData.new())
+		var lg := RaceLogic.new(pr, sd, 90 + sd)
+		lg.ais[sd] = RacerAI.new(0.9, 0.2, sd)
+		lg.start()
+		var t2 := 0.0
+		while t2 < 170.0 and not lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED):
+			lg.step(1.0 / 60.0)
+			t2 += 1.0 / 60.0
+		check(lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED), "city: everybody finishes (%.0f s)" % t2)
+	TrackData.layout = 0
+
+
 ## البركان: حلقة من ثلاث لفات تتغير، عربات على السكك، مدّ حمم، وحجارة تسقط.
 func test_volcano_track() -> void:
 	TrackData.layout = 6
@@ -763,7 +883,7 @@ func test_volcano_track() -> void:
 ## المستويات الثلاثة: منافسو الصعب أسرع من المتوسط، والمتوسط أسرع من السهل.
 func test_difficulty() -> void:
 	TrackData.gold = -1
-	for lay in [4, 5, 6]:
+	for lay in [4, 5, 6, 7]:
 		TrackData.layout = lay
 		var tm: Array = []
 		for lv in range(3):

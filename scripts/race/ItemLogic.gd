@@ -40,7 +40,7 @@ func _init(p_logic: RaceLogic, seed_v: int) -> void:
 	logic = p_logic
 	_rng.seed = seed_v * 7 + 13
 	for b in logic.runners[logic.player].track.boxes:
-		boxes.append({"s": b.s, "x": b.x, "off": 0.0})
+		boxes.append({"s": b.s, "x": b.x, "off": 0.0, "y": b.get("y", -1.0)})
 	for i in range(RaceLogic.RACERS):
 		_think.append(Vector2.ZERO)
 
@@ -78,7 +78,7 @@ func pre_step(i: int, dt: float) -> void:
 			picked.emit(i, r.item)
 	elif r.item == "":
 		for b in boxes:
-			if b.off <= 0.0 and absf(r.s - float(b.s)) < 1.1 and absf(r.x - float(b.x)) < 1.25 and r.y - r.track.deck_h(r.s, r.x) < 2.6 and r.state != Runner.State.FALLING:
+			if b.off <= 0.0 and absf(r.s - float(b.s)) < 1.1 and absf(r.x - float(b.x)) < 1.25 and (r.y - r.track.deck_h(r.s, r.x) < 2.6 if float(b.y) < 0.0 else absf(r.y - r.track.deck_h(r.s, r.x) + 0.6 - float(b.y)) < 1.7) and r.state != Runner.State.FALLING:
 				b.off = BOX_BACK
 				r.next_item = pick(rank_of(i), _rng)
 				r.t_roll = ROLL

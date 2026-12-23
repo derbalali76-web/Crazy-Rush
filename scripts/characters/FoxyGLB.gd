@@ -371,6 +371,31 @@ func _apply_ride(delta: float) -> void:
 		skeleton.set_bone_pose_rotation(hb, (pb.inverse() * g).get_rotation_quaternion())
 
 
+var _wing_w := 0.0
+
+
+## طيران بالأجنحة: الجسم منبسط للأمام، الذراعان ممدودتان والساقان للخلف، ويميل مع الانعطاف والصعود.
+func _apply_wing(delta: float) -> void:
+	_wing_w = move_toward(_wing_w, 1.0 if in_wing else 0.0, delta * 4.0)
+	if _wing_w <= 0.0 or skeleton == null:
+		return
+	_find_limbs()
+	var w := smoothstep(0.0, 1.0, _wing_w)
+	var hit := anim == Anim.STUMBLE
+	var pitch := -1.02 + clampf(vy * 0.035, -0.35, 0.40)
+	var b := Basis(Vector3.BACK, -_lean_s * 0.75 + (_time * 14.0 if hit else 0.0)) * Basis(Vector3.RIGHT, pitch)
+	body.basis = Basis.IDENTITY.slerp(b.orthonormalized(), w) * Basis.from_scale(body.scale)
+	body.position = Vector3(0, 0.25 + 0.05 * sin(_time * 5.0), 0.55) * w
+	var fl := sin(_time * 7.0) * 0.10
+	for q in [["lr", 1.0], ["ll", -1.0]]:
+		_aim_bone(_limbs[q[0]][0], Vector3(q[1] * 0.16, -1.0, 0.10 + fl * q[1]).normalized(), w, 1.0, body)
+		_aim_bone(_limbs[q[0]][1], Vector3(q[1] * 0.06, -1.0, 0.22 - fl * q[1]).normalized(), w, 1.0, body)
+	if punch_t < 0.0:
+		for q in [["r", 1.0], ["l", -1.0]]:
+			_aim_bone(_limbs[q[0]][0], Vector3(q[1] * 0.62, 0.75, -0.20).normalized(), w, 1.0, body)
+			_aim_bone(_limbs[q[0]][1], Vector3(q[1] * 0.22, 1.0, -0.12).normalized(), w, 1.0, body)
+
+
 var _cart_w := 0.0
 
 
@@ -457,6 +482,7 @@ func _process(delta: float) -> void:
 	_update_body_fx(delta)
 	_apply_ride(delta)
 	_apply_cart(delta)
+	_apply_wing(delta)
 	_apply_punch()
 	_apply_emote(delta)
 	if _stars != null:

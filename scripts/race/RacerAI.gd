@@ -63,6 +63,45 @@ func _cart(r: Runner) -> void:
 	lane_x = r.x
 
 
+## الطيران: الحلقة القادمة أولًا، مع تفادي الطائرات وأشعة الإعلانات.
+func _wing(r: Runner) -> void:
+	var lv := r.wing_lv
+	var goal := lv
+	var tx := lane_x
+	for i in range(r._ring_i, r.track.rings.size()):
+		var g: Dictionary = r.track.rings[i]
+		var ds := float(g.s) - r.s
+		if ds < 1.5:
+			continue
+		if ds < 30.0 and _decide("r%d" % i, 0.35 + 0.55 * skill):
+			tx = float(g.x)
+			goal = int(g.lv)
+		break
+	for o in r.track.obstacles:
+		if o.type != "drone" and o.type != "holo":
+			continue
+		var d := float(o.s) - r.s
+		if d < -0.5 or d > 15.0 or not _decide("w%.0f_%.0f" % [o.s, o.x], 0.55 + 0.45 * skill):
+			continue
+		if o.type == "holo":
+			if int(o.lv) == goal or int(o.lv) == lv and d < 5.0:
+				goal = 1 if int(o.lv) != 1 else (2 if lv == 2 else 0)
+		elif int(o.lv) == lv and absf(float(o.x) - r.x) < 1.9 or int(o.lv) == goal and absf(float(o.x) - tx) < 1.9 and d < 9.0:
+			var sd := signf(r.x - float(o.x))
+			tx = float(o.x) + (sd if sd != 0.0 else 1.0) * 2.7
+			if absf(tx) > 7.0:
+				tx = float(o.x) - signf(tx) * 2.7
+	lane_x = tx
+	_lane_t = 0.3
+	if goal != lv and _tick <= 0.0:
+		_tick = lerpf(0.30, 0.16, skill)
+		if goal > lv:
+			r.input.jump = true
+		else:
+			r.input.slide = true
+	r.input.steer = clampf((lane_x - r.x) * 0.9, -1.0, 1.0)
+
+
 func update(dt: float, r: Runner, others: Array) -> void:
 	if r.state == Runner.State.FINISHED or r.state == Runner.State.WAIT:
 		r.input.steer = 0.0
@@ -87,7 +126,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		lane_x = TrackData.COLX[col]
 		_lane_t = 1.0
 	# مفترق طرق: قرر مرة واحدة (الطريق الذهبي أكثر إغراءً) والزم جانبك
-	var jn := r.track.junction_ahead(r.s, 24.0 if TrackData.is_volcano() else 48.0)
+	var jn := r.track.junction_ahead(r.s, 24.0 if TrackData.is_volcano() else 40.0 if TrackData.is_city() else 48.0)
 	if jn >= 0:
 		var b: Dictionary = r.track.branches[jn]
 		if not _routes.has(b.id + "*"):
@@ -107,7 +146,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				lane_x = float(b2.x)
 				_lane_t = 0.2
 				break
-	if TrackData.is_volcano() and not r.carting and jn < 0 and r.track.clear_ahead(r.s, lane_x) < 24.0:
+	if (TrackData.is_volcano() or TrackData.is_city()) and not r.carting and jn < 0 and r.track.clear_ahead(r.s, lane_x) < 24.0:
 		var bx := lane_x
 		var bc := -99.0
 		for cx in ([-4.0, 0.0, 4.0] if fk.is_empty() else [lane_x]):
@@ -122,6 +161,9 @@ func update(dt: float, r: Runner, others: Array) -> void:
 	if _lane_t <= 0.0:
 		_lane_t = _rng.randf_range(1.5, 3.5)
 		lane_x = clampf(lane_x + _rng.randf_range(-2.5, 2.5), -4.8, 4.8)
+	if r.winging:
+		_wing(r)
+		return
 	if r.carting:
 		_cart(r)
 		if _tick > 0.0:
@@ -137,7 +179,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 	var pit := track.pit_at(r.s + lead, r.x)
 	if not pit.is_empty() and r.is_grounded():
 		var key := "pit%d_%d" % [int(pit.s0), TrackData.col_of(r.x)]
-		if _decide(key, 1.0 - (1.0 - skill) * (0.22 if TrackData.is_volcano() else 0.5)):
+		if _decide(key, 1.0 - (1.0 - skill) * (0.22 if TrackData.is_volcano() or TrackData.is_city() else 0.5)):
 			r.input.jump = true
 	for o in track.obstacles:
 		if not o.alive:
@@ -153,12 +195,19 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		if o.type == "ball":
 			if r.s < TrackData.BR and r.s > float(o.a) - 20.0 and r.s < float(o.b):
 				var bd := TrackData.ball_s(o, r.time) - r.s
-				if bd > -0.5 and bd < 15.0 and absf(lane_x - float(o.x)) < 2.3:
+				if bd > -0.5 and bd < (15.0 if float(o.v) > 0.0 else 24.0) and absf(lane_x - float(o.x)) < 2.3:
 					var side := signf(lane_x - float(o.x)) if absf(float(o.x)) < 2.0 else -signf(float(o.x))
 					lane_x = clampf(float(o.x) + (side if side != 0.0 else 1.0) * 3.0, -4.8, 4.8)
 					_lane_t = maxf(_lane_t, 0.4)
 			continue
 		if d < -0.2 or d > 12.0:
+			continue
+		if o.type == "tram":      # أين سيكون الترام حين أصل؟
+			if _decide("t%.0f" % o.s, 0.5 + 0.5 * skill):
+				var tx := CityTrack.tram_x(o, r.time + d / maxf(r.speed, 1.0))
+				if absf(tx - lane_x) < 4.2:
+					lane_x = -4.6 if tx > 0.0 else 4.6
+					_lane_t = 0.4
 			continue
 		if o.type == "hammer":
 			# اختر جانبًا خاليًا من المطرقة عند الاقتراب
