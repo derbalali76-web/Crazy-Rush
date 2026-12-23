@@ -58,6 +58,25 @@ func _ready() -> void:
 			fr.hud.show_countdown(args.get("txt", "3"))
 			if args.get("txt", "3") == "finish":
 				fr.hud.show_banner("خط النهاية!")
+		"cup":       # نتيجة سباق ضمن بطولة
+			Ranking.reset_for_tests()
+			Ranking.start_cup(1)
+			var cr := Ranking.cup_rivals(1, "fox")
+			for k in range(2):
+				Ranking.report_race(1, 0)
+				Ranking.report_cup([cr[k], "me", cr[2], cr[1 - k]])
+			if args.get("sel", "0") == "1":
+				var bs := BoardScreen.new()
+				bs.char_id = args.get("char", "tour")
+				if bs.char_id == "chal":
+					Challenges.reset_for_tests()
+					Challenges.tier = [1, 0, 3, 0, 2, 0]
+					Challenges.best = [31, 3, 9, 4, 12, 0]
+				add_child(bs)
+			else:
+				var rs := ResultsScreen.new()
+				rs.data = {"cup": 1, "coins": 31, "standings": [cr[1], "fox", cr[0], cr[2]].map(func(id): return {"name": Characters.short_name(id), "player": id == "fox", "time_text": "01:31.20", "character": id})}
+				add_child(rs)
 		"about":
 			add_child(AboutScreen.new())
 		"help":

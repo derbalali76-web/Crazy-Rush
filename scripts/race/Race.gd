@@ -4,6 +4,7 @@ extends Node3D
 
 signal exit_to_menu
 signal restart_requested
+signal next_requested
 signal tutorial_skipped
 
 enum Phase { LOADING, COUNTDOWN, RACING, FINISHED, INTRO }
@@ -102,6 +103,7 @@ func _ready() -> void:
 	hud.resume_pressed.connect(_on_resume)
 	hud.restart_pressed.connect(func(): restart_requested.emit())
 	hud.home_pressed.connect(func(): exit_to_menu.emit())
+	hud.next_pressed.connect(func(): next_requested.emit())
 	hud.visible = false
 	_load()
 
@@ -120,6 +122,8 @@ func _load() -> void:
 	runner.set_character(player_id)
 	hud.set_player(player_id)
 	rival_ids = Characters.rivals_for(player_id, RaceLogic.RACERS - 1, randi() & 0x7fffffff) if forced_rivals.is_empty() else forced_rivals
+	if cup >= 0:
+		rival_ids = Ranking.cup_rivals(cup, player_id)
 	var ri := 0
 	for i in range(RaceLogic.RACERS):
 		if i != logic.player:
@@ -148,6 +152,9 @@ func _load() -> void:
 	_build_fx()
 	hud.controls.input = runner.input
 	hud.controls.sensitivity = Settings.steer_sensitivity
+	hud.controls.lanes = Settings.lane_mode
+	runner.lanes = Settings.lane_mode
+	runner.lane = runner.near_lane(runner.x)
 	hud.set_coins(0)
 	var ics := []
 	var cls := []
@@ -839,6 +846,13 @@ func _on_finished(t: float) -> void:
 	Settings.save_settings()
 	Missions.report_race(_final_rank, t)
 	Ranking.report_race(_final_rank, runner.coins_got)
+	if cup >= 0:
+		Ranking.report_cup(_standings_rows().map(func(e): return "me" if e.player else e.character))
+	if not tutorial:
+		if track_id == "waterfalls":
+			_challenge(runner.coins_got)
+		elif track_id == "volcano" and _final_rank == 1:
+			_challenge(RaceLogic.level + 1)
 	set_meta("new_best", new_best)
 
 
@@ -1035,6 +1049,10 @@ func _warn_bees() -> void:
 
 static var forced_gold := false        # لأدوات التصوير والاختبار
 var _hint_j := -1
+var cup := -1                         # رقم البطولة إن كان السباق ضمنها
+var _chal := 0                        # حصيلة تحدي الحلبة في هذا السباق
+var _chal_done := false
+var _hint_take := false
 
 
 ## قبل المفترق: لافتة على جهة الطريق البديل باسمه، وبعد الدخول تأكيد.
@@ -1043,6 +1061,15 @@ func _junction_hint() -> void:
 	hud.controls.choosing = j >= 0
 	if j >= 0 and (runner.s >= TrackData.BR or runner.s > float(data.choices[j].s0) + (6.0 if int(data.choices[j].k) < 0 else 14.0)):
 		j = -1      # السحبة المتأخرة تبقى متاحة، لكن اللافتة تختفي
+	if runner.lanes and j >= 0 and not TrackData.has_warps() and j == _hint_j:
+		var tk := runner.lane_takes(data.choices[j])
+		if tk != _hint_take:
+			_hint_take = tk
+			if tk:
+				hud.mark_route(true)
+				Snd.sfx("click", 0.0, 1.3)
+			else:
+				hud.unmark_route()
 	if j == _hint_j:
 		return
 	if TrackData.has_warps():      # أسماء البوابات مكتوبة فوقها
@@ -1051,6 +1078,7 @@ func _junction_hint() -> void:
 		_hint_j = j
 		return
 	_hint_j = j
+	_hint_take = false
 	if j >= 0:
 		var c: Dictionary = data.choices[j]
 		hud.show_route(Loc.t(c.name), float(c.sg) > 0.0, int(c.k) >= 0 and TrackData.gold == int(c.k))
@@ -1061,6 +1089,8 @@ func _junction_hint() -> void:
 
 
 func _on_route_picked(_i: int, take: bool) -> void:
+	if runner.lanes:      # اللافتة تتابع المسار بنفسها
+		return
 	hud.mark_route(take)
 	Snd.sfx("click", 0.0, 1.3 if take else 0.8)
 	_buzz(35 if take else 15)
@@ -1074,7 +1104,21 @@ func _on_reroute(k: int, dy: float) -> void:
 		Snd.sfx("rankup" if TrackData.gold == k else "near", -4.0)
 
 
+## حصيلة تحدي الحلبة؛ تُعلن لحظة اكتماله.
+func _challenge(v: int) -> void:
+	_chal = v
+	if tutorial or _chal_done:
+		return
+	if Challenges.report(track_id, v):
+		_chal_done = true
+		hud.show_banner(Loc.t("اكتمل التحدي!"), Color("ffd23a"))
+		Snd.sfx("rankup")
+		_buzz(80)
+
+
 func _on_trick(kind: String) -> void:
+	if kind == "bounce_perfect" and track_id == "forest" or kind == "flutter" and track_id == "desert":
+		_challenge(_chal + 1)
 	match kind:
 		"bubble":
 			_on_item_blocked(logic.player, "bubble")
@@ -1220,6 +1264,7 @@ func _on_trick(kind: String) -> void:
 
 
 func _on_gate(combo: int, _i: int) -> void:
+	_challenge(_chal + 1)
 	if TrackData.is_city():
 		CityArt.ring_hit(view, _i)
 	Snd.sfx("near", -8.0, 0.95 + 0.07 * mini(combo, 7), 0.0)
@@ -1436,6 +1481,7 @@ func _show_result() -> void:
 		"rival_hits": runner.rival_hits,
 		"times_hit": runner.times_hit,
 		"standings": _standings_rows(),
+		"cup": cup,
 	}
 	r.merge(_perf_summary())
 	hud.show_result(r)

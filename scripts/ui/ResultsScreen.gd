@@ -5,6 +5,7 @@ extends ScreenBase
 
 signal restart_pressed
 signal home_pressed
+signal next_pressed
 
 const ROWS := [210.0, 273.0, 335.0, 397.0]
 const ROW_H := 54.0
@@ -24,7 +25,12 @@ func _init() -> void:
 
 func _build() -> void:
 	var st: Array = data.get("standings", [])
-	txt(Loc.t("نتيجة السباق"), Rect2(660, 28, 540, 92), 66, Color.WHITE, Color("0a1a5a"), 9)
+	var cup := int(data.get("cup", -1))
+	var ttl := Loc.t("نتيجة السباق")
+	if cup >= 0:
+		ttl = "%s %s" % [Loc.t(BoardScreen.CUP_NAMES[cup]), Loc.digits("%d/%d" % [Ranking.cup_progress(cup), int(Ranking.CUPS[cup]["races"])])]
+		_cup_table(cup)
+	txt(ttl, Rect2(660, 28, 540, 92), 66, Color.WHITE, Color("0a1a5a"), 9)
 	# منصّة التتويج بشخصياتنا (أول ثلاثة في الترتيب)
 	for k in range(mini(3, st.size())):
 		var pd: Dictionary = PODIUM[k]
@@ -57,10 +63,26 @@ func _build() -> void:
 	# الأزرار
 	txt(Loc.t("التالي"), Rect2(1080, 715, 160, 80), 40, Color.WHITE, Color("0b4a12"), 7)
 	hit(Rect2(375, 705, 240, 105), func(): home_pressed.emit())
-	hit(Rect2(680, 705, 300, 105), func(): restart_pressed.emit())
-	unavailable(Rect2(1050, 705, 430, 105), 24, true, 0.78, 50)       # التالي: حلبة واحدة حاليًا
+	if cup >= 0:      # نتيجة البطولة لا تُعاد
+		unavailable(Rect2(680, 705, 300, 105), 20, false, 0.6, 50)
+	else:
+		hit(Rect2(680, 705, 300, 105), func(): restart_pressed.emit())
+	hit(Rect2(1050, 705, 430, 105), func(): next_pressed.emit())
 	var perf := "FPS %.0f  •  p95 %.0f ms  •  %s" % [float(data.get("avg_fps", 0)), float(data.get("p95_ms", 0)), str(data.get("quality", ""))]
 	txt(perf, Rect2(1450, 6, 400, 28), 16, Color("c9ffd6"), Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## ترتيب البطولة حتى الآن أسفل نتيجة السباق.
+func _cup_table(cup: int) -> void:
+	txt(Loc.t("ترتيب البطولة"), Rect2(112, 436, 440, 44), 30, Color("ffe84a"), Color("4a1a00"), 6)
+	var tb := Ranking.cup_table(cup)
+	for k in range(tb.size()):
+		var y := 502.0 + k * 48.0
+		var me: bool = tb[k][0] == "me"
+		box(Rect2(116, y - 21, 432, 42), Color("f0a020") if me else Color("16308c"), Color.WHITE if me else Color("4f78ff"), 20, 2)
+		txt(str(k + 1), Rect2(122, y - 20, 50, 40), 26, Color.WHITE, Color("0a1a5a"), 5)
+		txt(Loc.t("أنت") if me else Characters.short_name(tb[k][0]), Rect2(190, y - 20, 200, 40), 26, Color.WHITE, Color("0a1a5a"), 5)
+		num(str(tb[k][1]), Rect2(420, y - 20, 110, 40), 26)
 
 
 func _row(k: int, e: Dictionary) -> void:

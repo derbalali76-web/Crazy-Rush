@@ -9,6 +9,7 @@ const PATH := "user://settings.cfg"
 
 var quality: int = Quality.MEDIUM
 var steer_sensitivity: float = 1.0      # 0.5 .. 1.5
+var lane_mode: bool = true          # سحبة = مسار (الافتراضي)، أو توجيه حر
 var sfx_volume: float = 0.8
 var music_volume: float = 0.7
 var show_fps: bool = false
@@ -47,6 +48,7 @@ func load_settings() -> void:
 	auto_quality = bool(cf.get_value("gfx", "auto_quality", true))
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
+	lane_mode = bool(cf.get_value("controls", "lanes", true))
 	vibration = bool(cf.get_value("controls", "vibration", true))
 	premium_track = bool(cf.get_value("gfx", "premium_track", false))
 	nature3d = bool(cf.get_value("gfx", "nature3d", true))
@@ -75,6 +77,7 @@ func save_settings() -> void:
 	cf.set_value("gfx", "auto_quality", auto_quality)
 	cf.set_value("gfx", "show_fps", show_fps)
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
+	cf.set_value("controls", "lanes", lane_mode)
 	cf.set_value("controls", "vibration", vibration)
 	cf.set_value("gfx", "premium_track", premium_track)
 	cf.set_value("gfx", "nature3d", nature3d)
@@ -100,6 +103,7 @@ func save_settings() -> void:
 func reset_defaults() -> void:
 	quality = _guess_default_quality()
 	steer_sensitivity = 1.0
+	lane_mode = true
 	sfx_volume = 0.8
 	music_volume = 0.7
 	show_fps = false

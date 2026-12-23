@@ -130,11 +130,44 @@ func _in_canyon(s: float) -> bool:
 
 
 # ------------------------------------------------------------------ جزء المسار
+## خطان متقطعان خفيفان يوضحان المسارات الثلاثة.
+static var _lane_mat: StandardMaterial3D
+
+
+func _lane_marks(node: Node3D, s0: float, s1: float) -> void:
+	if _lane_mat == null:
+		_lane_mat = StandardMaterial3D.new()
+		_lane_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_lane_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_lane_mat.vertex_color_use_as_albedo = true
+		_lane_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_lane_mat.render_priority = 1
+	var st := ValleyArt._st()
+	var z := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var any := false
+	var w := 0.07
+	var s := ceilf(maxf(s0, 28.0) / 5.0) * 5.0
+	while s < s1 - 2.0 and (s0 >= TrackData.BR or s < TrackData.FINISH_S):
+		var br := s >= TrackData.BR
+		var cx := 1.3 if br else 2.0
+		if not data.is_wing(s) and data.curl(s) < 0.01:
+			for sd in [-1.0, 1.0]:
+				if data.solid_at(s, sd * (cx - 0.3)) and data.solid_at(s + 2.0, sd * (cx - 0.3)) and data.solid_at(s, sd * (cx + 0.3)) and data.solid_at(s + 2.0, sd * (cx + 0.3)) and absf(data.deck_h(s, sd * (cx - 0.3)) - data.deck_h(s, sd * (cx + 0.3))) < 0.1:
+					any = true
+					var x: float = sd * cx
+					ValleyArt._quad(st, [ValleyArt._p(data, s, x - w, 0.07), ValleyArt._p(data, s, x + w, 0.07), ValleyArt._p(data, s + 2.0, x + w, 0.07), ValleyArt._p(data, s + 2.0, x - w, 0.07)], z, z, Color(1, 1, 1, 0.34))
+		s += 5.0
+	if any:
+		ValleyArt._commit(node, st, _lane_mat, false, false)
+
+
 func _build_chunk(ci: int, node: Node3D) -> void:
 	var s0: float = _ranges[ci].x
 	var s1: float = _ranges[ci].y
 	if valley:
 		TrackData.art().build_chunk(self, node, s0, s1, ci)
+		if Settings.lane_mode:
+			_lane_marks(node, s0, s1)
 		TrackData.art().build_obstacles(self, s0, s1, node)
 		if ci == 0:
 			var pre2 := Node3D.new()

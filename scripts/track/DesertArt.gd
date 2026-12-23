@@ -419,6 +419,20 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 			elif kk2 != "sky":
 				_add(b, "d_palm_a" if pick < 0.22 else "d_cactus" if pick < 0.45 else "d_rock_a" if pick < 0.75 else "d_rock_b", side.call(s, sd, ax, rng.randf_range(0.9, 1.5), 0.4), 11.0)
 			s += (rng.randf_range(6.0, 11.0) if kk2 in ["oasis", "river"] else rng.randf_range(8.0, 15.0)) / dn
+		# الوادي السحيق تحت القنوات: تلال صخرية وواحات نخيل وأطلال
+		s = s0 + rng.randf() * 6.0
+		while s < s1:
+			if sec(s) == "sky":
+				var ax3 := rng.randf_range(13.0, 62.0)
+				var p3 := _g(d, s, sd * ax3, -0.6)
+				if ValleyTerrain.sample(p3, 1) > 12.0:
+					var u := rng.randf()
+					var kn := "d_cliff_a" if u < 0.20 else "d_cliff_c" if u < 0.40 else "d_rock_b" if u < 0.58 else "d_palm_a" if u < 0.74 else "d_palm_b" if u < 0.84 else "d_colb" if u < 0.90 else "d_col" if u < 0.95 else "d_arch"
+					var sc3 := rng.randf_range(1.3, 2.3) if u < 0.58 else rng.randf_range(1.2, 1.7)
+					if not b.has(kn):
+						b[kn] = []
+					b[kn].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc3, sc3 * (rng.randf_range(0.6, 1.2) if u < 0.4 else 1.0), sc3)), p3))
+			s += rng.randf_range(3.5, 7.0) / dn
 		# جروف
 		s = ceilf(s0 / 7.6) * 7.6
 		while s < s1:

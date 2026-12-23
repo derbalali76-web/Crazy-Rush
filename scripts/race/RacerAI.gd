@@ -122,7 +122,23 @@ func _forest_air(r: Runner) -> void:
 		r.input.jump = true
 
 
+## واجهة القيادة الآلية: على نظام المسارات يتحول الهدف الجانبي إلى سحبات.
 func update(dt: float, r: Runner, others: Array) -> void:
+	_drive(dt, r, others)
+	if not r.lanes or r.carting:
+		return
+	r.input.steer = 0.0
+	_ln_t -= dt
+	var want := r.near_lane(lane_x)
+	if want != r.lane and _ln_t <= 0.0:
+		_ln_t = 0.22
+		r.input.swipe = signi(want - r.lane)
+
+
+var _ln_t := 0.0
+
+
+func _drive(dt: float, r: Runner, others: Array) -> void:
 	if r.state == Runner.State.FINISHED or r.state == Runner.State.WAIT:
 		r.input.steer = 0.0
 		return
@@ -261,6 +277,8 @@ func update(dt: float, r: Runner, others: Array) -> void:
 			continue
 		if d < -0.2 or d > 12.0:
 			continue
+		if o.type == "crate" and TrackData.is_kit() and absf(float(o.x) - lane_x) < 1.2 and d > 5.0 and _decide("cr%.0f_%.0f" % [o.s, o.x], 0.25 + 0.4 * skill):      # بدّل المسار إن كان الطريق مسدودًا
+			_dodge_crate(r, o)
 		if o.type == "spikes":
 			if r.x > float(o.x0) - 0.5 and r.x < float(o.x1) + 0.5 and _decide("sp%.0f_%.0f" % [o.s, o.x0], 0.45 + 0.55 * skill):
 				var up := DesertTrack.spike_k(o, r.time + d / maxf(r.speed, 1.0)) > 0.3 or DesertTrack.spike_k(o, r.time + (d + 2.2) / maxf(r.speed, 1.0)) > 0.3
@@ -311,10 +329,10 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				if ok and d < lead + 0.8:
 					r.input.slide = true
 			"crate":
-				if ok and d < 1.5:
+				if ok and d < (r.speed * Runner.PUNCH_HIT_AT + 1.2 if TrackData.is_kit() else 1.5) and r.punch_ready():      # القبضة تصل بعد خُمس ثانية
 					r.input.punch = true
-				elif not ok and d < 3.0:
-					pass
+				elif ok and d < lead + 0.5 and not r.punch_ready() and int(o.levels) == 1 and r.is_grounded():
+					r.input.jump = true
 	# قتال: اضرب منافسًا أمامك مباشرة
 	if r.punch_ready() and r.state != Runner.State.STUMBLE:
 		for other in others:
@@ -370,6 +388,23 @@ func update(dt: float, r: Runner, others: Array) -> void:
 	if fits and r.dash_ready() and r.state == Runner.State.RUN and _rng.randf() < 0.02:
 		r.input.special = true
 	r.input.steer = 0.0 if r.carting else clampf((steer_target - r.x) * 0.9, -1.0, 1.0)
+
+
+func _dodge_crate(r: Runner, o: Dictionary) -> void:
+	var lx: Array = Runner.LANE_W if r.s < TrackData.BR else Runner.LANE_BR
+	var best := lane_x
+	var bd := 1e9
+	for cx in lx:
+		var free := true
+		for q in r.track.obstacles:
+			if q.alive and absf(float(q.s) - float(o.s)) < 3.0 and q.type in ["crate", "log", "vine"] and float(cx) > float(q.x0) - 0.6 and float(cx) < float(q.x1) + 0.6:
+				free = false
+		if free and absf(float(cx) - r.x) < bd:
+			bd = absf(float(cx) - r.x)
+			best = cx
+	if bd < 1e8:
+		lane_x = best
+		_lane_t = 0.6
 
 
 func _decide(key: String, p: float) -> bool:

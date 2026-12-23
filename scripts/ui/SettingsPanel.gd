@@ -6,6 +6,7 @@ const C_ROW := Color("143a94")
 const C_ROW_EDGE := Color("2f6fe0")
 
 var _q_buttons: Array[Button] = []
+var _c_buttons: Array[Button] = []
 var _sens_label: Label
 var _sfx_label: Label
 var _mus_label: Label
@@ -24,7 +25,7 @@ func _build() -> void:
 	txt(Loc.t("الإعدادات"), Rect2(860, 28, 430, 96), 64, Color.WHITE, Color("5a2a00"), 9)
 	hit(Rect2(1548, 20, 100, 92), _close)
 	# عناوين الصفوف
-	var rows := [["الصوت", 210.0], ["الموسيقى", 292.0], ["جودة الرسوم", 378.0], ["اللغة", 466.0], ["حساسية التوجيه", 540.0], ["الاهتزاز", 622.0], ["أداء اللعبة", 722.0]]
+	var rows := [["الصوت", 210.0], ["الموسيقى", 292.0], ["جودة الرسوم", 378.0], ["اللغة", 466.0], ["حساسية التوجيه", 540.0], ["الاهتزاز", 622.0], ["طريقة التحكم", 722.0]]
 	for r in rows:
 		txt(Loc.t(r[0]), Rect2(685, r[1] - 30, 190, 60), 30, Color.WHITE, Color("0a1a5a"), 5, false, HORIZONTAL_ALIGNMENT_RIGHT)
 	_build_controls()
@@ -144,8 +145,15 @@ func _build_controls() -> void:
 		_refresh())
 	_root.add_child(tb)
 
-	# أداء اللعبة (غير متاح)
-	_unavailable(_root, Rect2(890, 674, 660, 100), 30)
+	# طريقة التحكم: مسارات (سحبة = مسار) أو توجيه حر
+	_patch(Rect2(905, 684, 645, 78))
+	for k in range(2):
+		var cb2 := _btn(_root, Loc.t(["مسارات", "توجيه حر"][k]), Rect2(925 + k * 310, 691, 292, 64), Color("0a3a9a"), Color("062a7a"), 32, Color("2f8cff"))
+		cb2.pressed.connect(func():
+			Settings.lane_mode = k == 0
+			Settings.save_settings()
+			_refresh())
+		_c_buttons.append(cb2)
 
 
 func _build_nav() -> void:
@@ -294,6 +302,11 @@ func _refresh() -> void:
 			_style_btn(b, UiKit.C_GOLD_TOP, UiKit.C_GOLD_BOT, Color("fff0a0"))
 		else:
 			_style_btn(b, Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))
+	for i in range(_c_buttons.size()):
+		if Settings.lane_mode == (i == 0):
+			_style_btn(_c_buttons[i], UiKit.C_GOLD_TOP, UiKit.C_GOLD_BOT, Color("fff0a0"))
+		else:
+			_style_btn(_c_buttons[i], Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))
 	var on := Settings.vibration
 	_tog.add_theme_stylebox_override("panel", _tog_style(Color("1fa83a") if on else Color("525775"), Color("c8ffd0") if on else Color("aab0cc")))
 	_tog_lbl.text = Loc.t("مفعّل") if on else Loc.t("متوقف")

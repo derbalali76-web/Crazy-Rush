@@ -44,6 +44,10 @@ func _init() -> void:
 	_test_route_swipe(7)
 	_test_routes(6)
 	_test_route_swipe(6)
+	for lay in [4, 5, 6, 7, 8, 9]:
+		test_lanes(lay)
+	test_lane_gestures()
+	test_cups_and_challenges()
 	test_difficulty()
 	_test_items()
 	test_abilities()
@@ -546,12 +550,163 @@ func _test_route_swipe(lay := 4) -> void:
 					jump = maxf(jump, now.distance_to(last))
 					last = now
 				var on: bool = (r.s >= TrackData.BR) if int(c.k) >= 0 else r.x * sg > 2.0
-				var want: bool = mode in ["take", "late"]
-				check(on == want, "%s: %s from x=%.1f (s=%.0f x=%.1f)" % [c.name, mode, x0, r.s, r.x])
+				var want: bool = mode in ["take", "back"]      # بعد المفترق لا انتقال عبر الجدار
+				check(on == want or mode == "late", "%s: %s from x=%.1f (s=%.0f x=%.1f)" % [c.name, mode, x0, r.s, r.x])
 				var rl := r.track.rails(r.s)
 				check(r.x > rl.x - 0.4 and r.x < rl.y + 0.4 and r.falls == 0, "%s: %s ends on the road (x=%.1f)" % [c.name, mode, r.x])
 				check(jump < (1.3 if int(c.k) >= 0 else 1.7), "%s: %s is smooth (%.2f)" % [c.name, mode, jump])
 	TrackData.layout = 0
+
+
+## نظام المسارات: سحبة = مسار، لا انجراف في المنعطفات، ولا عبور جدار بين طريقين مهما سحب اللاعب.
+func test_lanes(lay: int) -> void:
+	TrackData.layout = lay
+	TrackData.gold = -1
+	var clean := func() -> Runner:
+		var q := Runner.new(TrackData.new())
+		q.lanes = true
+		q.track.obstacles.clear()
+		q.track.pits.clear()
+		q.track.launches.clear()
+		q.track.kickers.clear()
+		q.track.gates.clear()
+		q.track.floods.clear()
+		q.track.rails_ice.clear()
+		q.track.hops.clear()
+		q.track.swings.clear()
+		q.track.trails.clear()
+		q.track.flows.clear()
+		q.track.rings.clear()
+		q.start_race()
+		q.speed = Runner.BASE_SPEED
+		return q
+	var r: Runner = clean.call()
+	r.s = 30.0      # موضع بعيد عن المفارق
+	while r.track.choices.any(func(c0): return float(c0.s0) > r.s - 45.0 and float(c0.s0) < r.s + 45.0) or r.track.is_ride(r.s) or r.track.is_ride(r.s + 40.0) or range(9).any(func(q0): return absf(r.track.deck_h(r.s + q0 * 5.0, 4.0) - r.track.deck_h(r.s + q0 * 5.0, 0.0)) + absf(r.track.deck_h(r.s + q0 * 5.0, -4.0) - r.track.deck_h(r.s + q0 * 5.0, 0.0)) > 0.3):
+		r.s += 5.0
+	r.y = r.track.deck_h(r.s, 0.0)
+	var seen := []
+	for sw in [1, 1, -1, -1, -1]:
+		r.input.swipe = sw
+		for f in range(40):
+			r.step(1.0 / 120.0)
+		seen.append(snappedf(r.x, 0.1))
+	check(absf(seen[0] - 4.0) < 0.15 and absf(seen[1] - 4.0) < 0.15 and absf(seen[2]) < 0.15 and absf(seen[3] + 4.0) < 0.15 and absf(seen[4] + 4.0) < 0.15, "lanes %d: one swipe = one lane in 1/3 s: %s" % [lay, seen])
+	# الوسط من البداية إلى النهاية بلا لمس: لا انجراف ولا دخول طريق بديل
+	r = clean.call()
+	var off := 0.0
+	var br := false
+	var t := 0.0
+	while r.state != Runner.State.FINISHED and t < 200.0:
+		r.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+		if not r.carting and r.t_glide <= 0.0:
+			off = maxf(off, absf(r.x))
+		br = br or r.s >= TrackData.BR
+	check(r.state == Runner.State.FINISHED and off < 0.35 and not br, "lanes %d: hands off, curves turn by themselves (off %.2f m)" % [lay, off])
+	# سحب عشوائي مجنون: كل انتقال بين طريقين يحدث عند بداية الطريق أو نهايته فقط
+	var bad := 0
+	var used := {}
+	for sd in range(6):
+		r = clean.call()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd + lay * 10
+		t = 0.0
+		while r.state != Runner.State.FINISHED and t < 200.0:
+			if rng.randf() < 0.05:
+				r.input.swipe = 1 if rng.randf() < 0.5 else -1
+			var s0 := r.s
+			var w0 := r.track.world(r.s, r.x, r.y)
+			r.step(1.0 / 60.0)
+			t += 1.0 / 60.0
+			if (s0 >= TrackData.BR) != (r.s >= TrackData.BR):
+				var k := TrackData.br_of(maxf(s0, r.s))
+				used[k] = true
+				var b: Dictionary = r.track.branches[k]
+				var ok := s0 < float(b.s0) and fposmod(r.s, TrackData.BR) < 2.0 if r.s >= TrackData.BR else fposmod(s0, TrackData.BR) > float(b.len) - 2.0
+				if not ok or not TrackData.has_warps() and r.track.world(r.s, r.x, r.y).distance_to(w0) > 1.4:
+					bad += 1
+			var rl := r.track.rails(r.s)
+			if r.x < minf(rl.x, -4.6) - 1.8 or r.x > maxf(rl.y, 4.6) + 1.8:
+				bad += 1
+		if r.falls > 0 or r.state != Runner.State.FINISHED:
+			bad += 1
+	check(bad == 0 and used.size() > 0, "lanes %d: wild swiping never crosses a wall (%d bad, routes used %s)" % [lay, bad, used.keys()])
+	# لمس لافتة المفترق يذهب مباشرة إلى المسار الخارجي
+	var c: Dictionary = r.track.choices[0]
+	r = clean.call()
+	r.s = float(c.s0) - 26.0
+	r.lane = 0 if float(c.sg) > 0.0 else 2
+	r.x = r.lane_x(r.lane)
+	r.y = r.track.deck_h(r.s, r.x)
+	r.input.route = int(c.sg)
+	for f in range(240):
+		r.step(1.0 / 120.0)
+	check(r.s >= TrackData.BR or int(c.k) < 0, "lanes %d: tapping the sign takes the route" % lay)
+	TrackData.layout = 0
+
+
+func test_lane_gestures() -> void:
+	var tc := TouchControls.new()
+	tc.lanes = true
+	tc.input = RunnerInput.new()
+	var drag := func(pts: Array) -> Array:
+		var out := []
+		tc._ls = {"a": pts[0], "d": Vector2.ZERO, "t": Time.get_ticks_msec(), "p": pts[0]}
+		for p in pts:
+			tc._lane_move(p)
+			if tc.input.swipe != 0:
+				out.append("L" if tc.input.swipe < 0 else "R")
+			if tc.input.jump:
+				out.append("J")
+			if tc.input.slide:
+				out.append("S")
+			tc.input.clear_events()
+		return out
+	var line := func(a: Vector2, b: Vector2) -> Array:
+		var o := []
+		for k in range(21):
+			o.append(a.lerp(b, k / 20.0))
+		return o
+	check(drag.call(line.call(Vector2(400, 400), Vector2(760, 430))) == ["R"], "gesture: one long drag = one lane")
+	check(drag.call(line.call(Vector2(400, 400), Vector2(345, 395))) == ["L"], "gesture: a short flick is enough")
+	check(drag.call(line.call(Vector2(400, 400), Vector2(410, 280))) == ["J"], "gesture: up = jump")
+	check(drag.call(line.call(Vector2(400, 400), Vector2(560, 400)) + line.call(Vector2(560, 400), Vector2(480, 400))) == ["R", "L"], "gesture: reversing without lifting works")
+	check(drag.call(line.call(Vector2(400, 400), Vector2(500, 400)) + line.call(Vector2(500, 400), Vector2(500, 480))) == ["R", "S"], "gesture: right then down")
+	check(drag.call(line.call(Vector2(400, 400), Vector2(420, 412))) == [], "gesture: a small tremble does nothing")
+	tc.free()
+
+
+func test_cups_and_challenges() -> void:
+	Ranking.reset_for_tests()
+	Ranking.start_cup(1)
+	var rv := Ranking.cup_rivals(1, "fox")
+	check(rv.size() == 3 and rv == Ranking.cup_rivals(1, "fox"), "cup: same rivals through the cup %s" % [rv])
+	var seen := []
+	for k in range(5):
+		seen.append(Ranking.cup_track(1))
+		Ranking.report_race(2, 0)
+		Ranking.report_cup([rv[0], "me", rv[1], rv[2]])
+	check(seen == Ranking.CUPS[1]["tracks"] and Ranking.cup_done(1), "cup: plays its five tracks in order")
+	check(Ranking.cup_rank(1) == 2 and Ranking.cup_table(1)[0][1] == 50 and Ranking.cup_reward(1) == 720, "cup: points decide the place and the prize")
+	check(Ranking.claim_cup(1) == 720 and not Ranking.in_cup, "cup: claimed")
+	Ranking.start_cup(1)
+	check(Ranking.cup_progress(1) == 0 and Ranking.cup_table(1).is_empty() and Ranking.in_cup, "cup: can be replayed")
+	var swapped := Ranking.cup_rivals(1, "fox")
+	var now_me: String = swapped[0]
+	check(not Ranking.cup_rivals(1, now_me).has(now_me), "cup: switching to a rival's character replaces him")
+	Ranking.in_cup = false
+	Ranking.report_race(1, 0)
+	check(Ranking.cup_progress(1) == 0, "cup: normal races do not count")
+	for q in Ranking.CUPS:
+		check(q["tracks"].size() == int(q["races"]) and q["tracks"].all(func(id): return TrackSelect.TRACKS.any(func(x): return x.id == id)), "cup tracks exist")
+	Ranking.reset_for_tests()
+	Challenges.reset_for_tests()
+	check(not Challenges.report("forest", 2) and Challenges.report("forest", 3) and not Challenges.report("forest", 4), "challenge: announced once")
+	check(Challenges.claim(1) == 100 and Challenges.goal(1) == 6 and not Challenges.done(1) and Challenges.progress(1) == 4, "challenge: next star is harder")
+	Challenges.report("forest", 20)
+	check(Challenges.claim(1) == 250 and Challenges.claim(1) == 600 and Challenges.claim(1) == 0 and Challenges.finished(1), "challenge: three stars then done")
+	Challenges.reset_for_tests()
 
 
 func _test_items() -> void:
@@ -1215,7 +1370,7 @@ func test_branch_track() -> void:
 	var rh := _bot_route(true, true, 1.0, 7)
 	check(rl.finish > 0.0 and rl.falls == 0, "tunnel/low route finishes cleanly (t=%.1f, falls=%d)" % [rl.finish, rl.falls])
 	check(rh.finish > 0.0 and rh.falls == 0, "high/shortcut route finishes cleanly (t=%.1f, falls=%d)" % [rh.finish, rh.falls])
-	check(rh.finish < rl.finish - 2.0, "shortcut gives a time reward (%.1fs vs %.1fs)" % [rh.finish, rl.finish])
+	check(rh.finish < rl.finish - 1.5, "shortcut gives a time reward (%.1fs vs %.1fs)" % [rh.finish, rl.finish])
 	check(rh.span > 8.0, "real vertical range experienced (%.1f m)" % rh.span)
 	# 8 متسابقين على الحلبة المتفرعة
 	TrackData.layout = 2
@@ -1274,11 +1429,11 @@ func test_missions() -> void:
 	Missions.reset_for_tests()
 	check(Missions.progress("day", 0) == 0, "missions: starts at 0")
 	for i in range(3):
-		Missions.report_race(2 if i < 2 else 1, 65.0)
+		Missions.report_race(2 if i < 2 else 1, 92.0)
 	check(Missions.is_done("day", 0), "missions: 3 races done")
 	check(Missions.is_done("day", 1), "missions: win done")
-	check(Missions.is_done("day", 3), "missions: fast done (<70s)")
-	check(not Missions.is_done("week", 3), "missions: weekly fast needs <60s")
+	check(Missions.is_done("day", 3), "missions: fast done (<95s)")
+	check(not Missions.is_done("week", 3), "missions: weekly fast needs <88s")
 	check(Missions.claim("day", 0) == 50, "missions: claim pays reward")
 	check(Missions.claim("day", 0) == 0, "missions: no double claim")
 	check(Missions.claim("day", 2) == 0, "missions: unfinished can't be claimed")

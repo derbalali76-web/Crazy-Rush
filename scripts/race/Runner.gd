@@ -138,6 +138,15 @@ var boating := false             # في قارب الورقة
 var in_flow := false
 var _whirl_cd := 0.0
 var glow := 0.0                  # أثر درب اليراعات 0..1
+# ---- التحكم بالمسارات: سحبة = مسار واحد، والمنعطفات تلقائية
+const LANE_W := [-4.0, 0.0, 4.0]
+const LANE_BR := [-2.6, 0.0, 2.6]
+const LANE_V := 26.0
+const SNAP := 2.05               # ينحرف المسار إلى بوابة أو سكة أو تيار قريب منه
+var lanes := false
+var lane := 1
+var _ln_v := 0.0
+var _snaps: Array = []
 var winging := false             # يطير بالأجنحة
 var wing_lv := 1                 # 0 منخفض، 1 وسط، 2 عالٍ
 var ring_combo := 0
@@ -267,8 +276,15 @@ func step(dt: float) -> void:
 		input.clear_events()
 		return
 
-	if carting and input.swipe != 0 and track.choice_at(s) < 0:
+	if carting and lanes and input.route != 0:
+		cart_shift(input.route)
+	elif carting and input.swipe != 0 and (lanes or track.choice_at(s) < 0):
 		cart_shift(input.swipe)
+	elif lanes:
+		if input.route != 0:
+			lane_to(2 if input.route > 0 else 0)
+		elif input.swipe != 0:
+			lane_to(lane + clampi(input.swipe, -2, 2))
 	elif input.swipe != 0:
 		choose_route(track.choice_at(s), input.swipe)
 	_handle_actions()
@@ -288,6 +304,8 @@ func step(dt: float) -> void:
 		x = move_toward(x, swing_x, 9.0 * dt)
 		lat_v = 0.0
 		shove_v = 0.0
+	elif lanes:
+		_lane_steer(dt)
 	else:
 		_steer(dt)
 	_speed_update(dt)
@@ -526,8 +544,102 @@ func lims() -> Vector2:
 
 
 func _glide(to: float) -> void:
+	if lanes:
+		return
 	glide_x = to
 	t_glide = 1.6
+
+
+## موضع المسار i على الطريق الحالي (في الأنبوب والجو أوسع، وعلى الطرق البديلة أضيق).
+func lane_x(i: int) -> float:
+	if s >= TrackData.BR:
+		return LANE_BR[i]
+	var v: float = LANE_W[i]
+	if TrackData.is_city():
+		v *= lerpf(1.0, 1.55, clampf(track.curl(s) * CityTrack.TUBE_R, 0.0, 1.0)) * lerpf(1.0, 1.08, track.wing_k(s))
+	return v
+
+
+func near_lane(px: float) -> int:
+	var b := 1
+	for i in range(3):
+		if absf(lane_x(i) - px) < absf(lane_x(b) - px):
+			b = i
+	return b
+
+
+func lane_to(i: int) -> void:
+	i = clampi(i, 0, 2)
+	if i == lane or state == State.FALLING or swing >= 0:
+		return
+	lane = i
+	var c := track.choice_at(s)
+	if c >= 0 and s < float(track.choices[c].s0):
+		route_picked.emit(c, lane_takes(track.choices[c]))
+
+
+## هل يقود المسار الحالي إلى هذا الطريق؟
+func lane_takes(c: Dictionary) -> bool:
+	return lane == (2 if float(c.sg) > 0.0 else 0)
+
+
+func _build_snaps() -> void:
+	for g in track.gates:
+		_snaps.append([float(g.s) - 10.0, float(g.s) + 0.5, float(g.x)])
+	for g in track.kickers:
+		_snaps.append([float(g.s) - 10.0, float(g.s) + 0.5, float(g.x)])
+	for g in track.rings:
+		_snaps.append([float(g.s) - 10.0, float(g.s) + 0.5, float(g.x)])
+	for g in track.rails_ice:
+		_snaps.append([float(g.s0) - 10.0, float(g.s1), float(g.x)])
+	for g in track.flows:
+		_snaps.append([float(g.s0), float(g.s1), float(g.x)])
+	_snaps.append([-9.0, -8.0, 0.0])      # علامة «بُنيت»
+
+
+func _lane_goal() -> float:
+	var base := lane_x(lane)
+	if hopping:      # الهبوط في وسط القبعة
+		var rows: Array = track.hops[hop_i].rows
+		if hop_row + 1 < rows.size():
+			var cx := ForestTrack.nearest_cap(rows[hop_row + 1], base, time + maxf(_hop_b - s, 0.0) / maxf(speed, 1.0))
+			return cx if absf(cx - base) < 2.3 else base
+		return base
+	if _snaps.is_empty():
+		_build_snaps()
+	var best := 1e9
+	var goal := base
+	for q in _snaps:
+		if s >= q[0] and s <= q[1] and absf(q[2] - base) < SNAP and q[1] < best:
+			best = q[1]
+			goal = q[2]
+	if best > 1e8 and s < TrackData.BR:
+		for q in track.trails:
+			if s > float(q[0]) and s < float(q[1]):
+				var tx := ForestTrack.trail_x(q, s + speed * 0.06)
+				if absf(tx - base) < 1.4:
+					goal = tx
+	return goal
+
+
+## الانتقال بين المسارات: سريع وناعم، يعمل على الأرض وفي الجو وأثناء الانزلاق، ولا ينجرف في المنعطف.
+func _lane_steer(dt: float) -> void:
+	var rl := track.rails(s)
+	var goal := clampf(_lane_goal(), rl.x, rl.y)
+	var k := (0.40 if t_slip > 0.0 else 1.0) * (0.55 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
+	_ln_v = move_toward(_ln_v, clampf((goal - x) * 15.0, -LANE_V, LANE_V) * k, 420.0 * dt)
+	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
+	var nx := x + (_ln_v + shove_v) * dt
+	if x >= rl.x and x <= rl.y:
+		nx = clampf(nx, rl.x, rl.y)
+	var up := track.deck_h(s, nx) - y if track.has_heights and track.solid_at(s, nx) else 0.0
+	if up > 0.7:      # جدار بجانبك: ارتد إلى مسارك
+		nx = x
+		_ln_v = 0.0
+		shove_v = 0.0
+		lane = near_lane(x)
+	x = nx
+	lat_v = clampf(_ln_v * 0.42, -9.5, 9.5)
 
 
 ## إلى أين يقود التحول التلقائي (NAN = القيادة للاعب).
@@ -549,7 +661,7 @@ func _route_aim() -> float:
 
 ## سحبة واحدة نحو طريق = دخوله، والسحبة المعاكسة = البقاء. تعمل قبل المفترق وبعده بقليل.
 func choose_route(i: int, dir: int) -> void:
-	if i < 0 or state == State.FALLING:
+	if i < 0 or state == State.FALLING or lanes:
 		return
 	if TrackData.has_warps():      # ثلاث بوابات: كل سحبة تنقلك بوابة واحدة
 		var cur := float(track.choices[pick_i].sg) if pick > 0 and pick_i >= 0 else 0.0 if pick < 0 else (signf(x) if absf(x) > ROUTE_X else 0.0)
@@ -570,30 +682,8 @@ func choose_route(i: int, dir: int) -> void:
 		pick_i = i
 		route_picked.emit(i, take)
 		return
-	if int(c.k) < 0:      # الممشى العلوي
-		if take and x * float(c.sg) < 2.4 and track.deck_h(s, c.hx) - y < 3.0:
-			_glide(c.hx)
-			if track.deck_h(s + 6.0, c.hx) - y > 0.6 and _grounded:      # وثبة تلقائية إلى الأعلى
-				vy = 10.0 + 0.55 * absf(float(c.hx) - x)
-				_grounded = false
-				state = State.AIR
-			route_picked.emit(i, true)
-		elif not take and x * float(c.sg) > 1.5:
-			_glide(0.0)
-		return
-	if take == (s >= TrackData.BR):      # هو على الطريق المطلوب أصلًا
-		return
-	var b: Dictionary = track.branches[c.k]
-	var g := track._gap(s, TrackData.br_s(c.k, 0.0), TrackData.br_s(c.k, float(c.late_l) + 14.0)) if take else track._gap(s, b.s0, float(c.late) + 14.0)
-	var rel := track.center(s) + track.lateral(s, x) - track.center(g.y)
-	var wy := track.world(s, x, y).y
-	s = g.y
-	x = rel.dot(track.right_flat(s))
-	s += rel.dot(track.forward(s))
-	# نفس الارتفاع في العالم (لا قفزة مرئية)
-	var h0 := track.deck_h(s, x) - (maxf(wy - track.world(s, x, 0.0).y, track.deck_h(s, x)) - y)
-	_glide(0.0 if take else float(c.sg) * 1.5)
-	_reroute(int(c.k) if take else -1, h0)
+	# بعد المفترق لا رجوع: كان السحب المتأخر ينقل المتسابق عبر الجدار إلى الطريق الآخر
+	return
 
 
 ## خط السباق: داخل المنعطف أقصر، فمن يلتصق به يكسب مسافة.
@@ -632,6 +722,7 @@ func _check_route(s_was: float) -> void:
 				h0 = track.deck_h(s, x)
 				s = TrackData.br_s(k, s - float(b.s0))
 				x -= float(b.x0)
+				lane = 1
 				_glide(clampf(x, -1.5, 1.5))
 				_reroute(k, h0)
 				return
@@ -654,6 +745,7 @@ func _check_route(s_was: float) -> void:
 			h0 = track.deck_h(s, x)
 			s = float(b2.s1) + l - float(b2.len)
 			x = clampf(x + float(b2.x1), -RAIL, RAIL)
+			lane = near_lane(x)
 			_reroute(-1, h0)
 
 
@@ -662,7 +754,8 @@ func _arrive(rel: float) -> void:
 	pick = 0
 	pick_i = -1
 	var rl := track.rails(s)
-	x = clampf(x * 0.6, rl.x, rl.y)
+	x = 0.0 if lanes else clampf(x * 0.6, rl.x, rl.y)
+	lane = 1
 	t_glide = 0.0
 	y = track.deck_h(s, x) + maxf(rel, 0.0)
 	_respawn_s = s
@@ -671,6 +764,8 @@ func _arrive(rel: float) -> void:
 
 ## هل يدخل الطريق البديل k؟ قرار السحبة أولًا، ثم موضعه أو اتجاه إصبعه.
 func _wants(k: int) -> bool:
+	if lanes:
+		return lane == (2 if float(track.branches[k].x0) > 0.0 else 0)
 	if TrackData.has_warps() and pick != 0 and pick_i >= 0 and is_equal_approx(float(track.choices[pick_i].s0), float(track.branches[k].s0)) and int(track.choices[pick_i].k) != k:
 		return false
 	if pick != 0 and pick_i >= 0 and int(track.choices[pick_i].k) == k:
@@ -983,6 +1078,7 @@ func _cart_steer(dt: float) -> void:
 		var d := int(signf(shove_v))
 		shove_v = 0.0
 		cart_shift(d)
+	lane = cart_lane
 	var goal := lane_pos(cart_lane)
 	var was := x
 	if t_hop > 0.0:
@@ -1259,6 +1355,8 @@ func _respawn() -> void:
 	state = State.RUN
 	t_invuln = INVULN_TIME
 	_rise()
+	lane = near_lane(x)
+	_ln_v = 0.0
 	winging = false
 	swing = -1
 	if _hop_back:      # عد إلى آخر قبعة سليمة وواصل القفز منها
@@ -1415,7 +1513,7 @@ func _check_obstacles() -> void:
 				return
 			continue
 		if o.type == "door":
-			if absf(float(o.s) - s) < 0.75 and absf(DesertTrack.door_x(o, time) - x) > DOOR_GAP - HALF_X * 0.5:
+			if absf(float(o.s) - s) < 0.75 and absf(DesertTrack.door_x(o, time) - x) > (2.05 if lanes else DOOR_GAP - HALF_X * 0.5):
 				_stumble("door")
 				return
 			continue
@@ -1470,6 +1568,8 @@ func _check_obstacles() -> void:
 			o.alive = false
 			crates_broken += 1
 			punch_hit.emit(o)
+			if t_punch >= 0.0 and t_punch < 0.45:      # القبضة مرفوعة: تحطم الصندوق بلا تعثر
+				continue
 			if ability == "dino":
 				speed *= 0.92
 				trick.emit("trait")

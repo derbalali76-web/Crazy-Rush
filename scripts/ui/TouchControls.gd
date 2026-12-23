@@ -14,6 +14,9 @@ var item := ""
 var item_roll := 0.0
 var sensitivity := 1.0
 var enabled := true
+var lanes := false           # سحبة = مسار واحد
+const LANE_PX := 42.0        # أقصر سحبة محسوبة
+var _ls := {}                # السحبة الجارية: a المرساة، d آخر اتجاه نُفّذ، t آخر حركة
 
 const PAD_RADIUS := 92.0   # نصف قطر منطقة التوجيه الافتراضية (بكسل) — غير مرسومة
 const SWIPE_PX := 55.0
@@ -75,6 +78,12 @@ func _input(event: InputEvent) -> void:
 		_move(event.index, event.position)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_LEFT, KEY_A:
+				if lanes:
+					input.swipe = -1
+			KEY_RIGHT, KEY_D:
+				if lanes:
+					input.swipe = 1
 			KEY_SPACE, KEY_UP, KEY_W:
 				input.jump = true
 			KEY_DOWN, KEY_S, KEY_CTRL:
@@ -106,7 +115,44 @@ func _track_swipe(pos: Vector2) -> void:
 		_sw_last = _sw_dir
 
 
+## سحبة المسارات: تُنفَّذ فور تجاوز العتبة دون انتظار رفع الإصبع. مواصلة السحب في الاتجاه نفسه لا تكررها؛
+## يكررها توقف قصير أو رفع الإصبع، أما تغيير الاتجاه فيُنفَّذ مباشرة.
+func _lane_move(pos: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	var a: Vector2 = _ls.a
+	var dir: Vector2 = _ls.d
+	if dir != Vector2.ZERO:
+		if now - int(_ls.t) > 130:      # توقف الإصبع: سحبة جديدة
+			_ls.d = Vector2.ZERO
+			_ls.a = _ls.p
+			a = _ls.p
+			dir = Vector2.ZERO
+		elif (pos - a).dot(dir) > 0.0:
+			a += dir * (pos - a).dot(dir)      # المرساة تلحق الإصبع في اتجاهه
+			_ls.a = a
+	if pos.distance_to(_ls.p) > 2.5:
+		_ls.t = now
+	_ls.p = pos
+	var v := pos - a
+	var need := LANE_PX / clampf(sensitivity, 0.5, 1.7)
+	if maxf(absf(v.x), absf(v.y)) < need:
+		return
+	if absf(v.x) >= absf(v.y):
+		input.swipe += 1 if v.x > 0.0 else -1
+		_ls.d = Vector2(signf(v.x), 0)
+	elif v.y < 0.0:
+		input.jump = true
+		_ls.d = Vector2.UP
+	else:
+		input.slide = true
+		_ls.d = Vector2.DOWN
+	_ls.a = pos
+
+
 func _down(idx: int, pos: Vector2) -> void:
+	if lanes and route_dir != 0 and route_rect.has_point(pos):
+		input.route = route_dir
+		return
 	if route_dir != 0 and route_rect.has_point(pos):
 		input.swipe = route_dir
 		_sw_last = route_dir
@@ -129,6 +175,7 @@ func _down(idx: int, pos: Vector2) -> void:
 	# أي مكان آخر على الشاشة: إصبع التوجيه (الأول فقط). حركة أفقية = توجيه، سحب لأعلى/أسفل = قفز/انزلاق.
 	if _pad_touch == -1:
 		_pad_touch = idx
+		_ls = {"a": pos, "d": Vector2.ZERO, "t": Time.get_ticks_msec(), "p": pos}
 		_last_x = pos.x
 		_sw_x = pos.x
 		_sw_t = Time.get_ticks_msec()
@@ -137,11 +184,15 @@ func _down(idx: int, pos: Vector2) -> void:
 		_pad_anchor = pos
 		_pad_pos = pos
 		_steer_y0 = pos.y
-		_update_steer()
+		if not lanes:
+			_update_steer()
 
 
 func _move(idx: int, pos: Vector2) -> void:
 	if idx != _pad_touch:
+		return
+	if lanes:
+		_lane_move(pos)
 		return
 	_track_swipe(pos)
 	# ضربة سريعة (Flick) تعطي دفعة توجيه فورية إضافية تتلاشى سريعًا
@@ -197,6 +248,9 @@ func _process(delta: float) -> void:
 	if absf(_flick) > 0.001 and _pad_touch != -1:
 		_flick = move_toward(_flick, 0.0, delta * 2.2)
 		_update_steer()
+	if lanes:
+		queue_redraw()
+		return
 	# لوحة المفاتيح (للاختبار على الحاسوب)
 	var k := 0.0
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):

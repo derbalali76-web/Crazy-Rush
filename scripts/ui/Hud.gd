@@ -6,6 +6,7 @@ signal pause_pressed
 signal resume_pressed
 signal restart_pressed
 signal home_pressed
+signal next_pressed
 
 class ProgressView extends Control:
 	## شريط التقدم بتصميم المرجع: شريط فارغ + تعبئة خضراء + علامة اللاعب + علم النهاية.
@@ -534,11 +535,12 @@ func show_route(name_: String, right: bool, golden: bool) -> void:
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(l)
 	if Settings.races_played < 10:
-		var l2 := UiKit.bold_label(Loc.t("اسحب مرة أو المس هنا"), int(vp.y * 0.028), Color("fff2b0"), Color("1a1040"), int(vp.y * 0.007))
+		var l2 := UiKit.bold_label(Loc.t("خذ المسار الخارجي أو المس هنا" if Settings.lane_mode else "اسحب مرة أو المس هنا"), int(vp.y * 0.028), Color("fff2b0"), Color("1a1040"), int(vp.y * 0.007))
 		l2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(l2)
 	p.add_child(vb)
 	_route_sb = sb
+	_route_col = [sb.bg_color, sb.border_color]
 	root.add_child(p)
 	_route = p
 	p.reset_size()
@@ -563,6 +565,18 @@ func mark_route(take: bool) -> void:
 	_route_sb.bg_color = Color("1f9e3a") if take else Color(0.25, 0.27, 0.34, 0.75)
 	_route_sb.border_color = Color("d8ffb0") if take else Color(0.6, 0.62, 0.7, 0.8)
 	_route.modulate.a = 1.0 if take else 0.65
+
+
+## خرج من المسار المؤدي إليه: تعود اللافتة إلى لونها.
+func unmark_route() -> void:
+	if _route == null or not is_instance_valid(_route):
+		return
+	_route_sb.bg_color = _route_col[0]
+	_route_sb.border_color = _route_col[1]
+	_route.modulate.a = 1.0
+
+
+var _route_col := [Color.WHITE, Color.WHITE]
 
 
 func hide_route() -> void:
@@ -738,6 +752,7 @@ func show_result(r: Dictionary) -> void:
 	scr.process_mode = Node.PROCESS_MODE_ALWAYS
 	scr.restart_pressed.connect(func(): restart_pressed.emit())
 	scr.home_pressed.connect(func(): home_pressed.emit())
+	scr.next_pressed.connect(func(): next_pressed.emit())
 	overlay = scr
 	root.add_child(scr)
 

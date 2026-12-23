@@ -45,6 +45,10 @@ static func _index_of(id: String) -> int:
 	return 0
 
 
+static func next_of(id: String) -> String:
+	return TRACKS[(_index_of(id) + 1) % TRACKS.size()].id
+
+
 static func layout_of(id: String) -> int:
 	return TRACKS[_index_of(id)].layout
 
@@ -104,13 +108,13 @@ func _select(i: int) -> void:
 		txt(Loc.t(TRACKS[k].name), Rect2(c.position.x + 62, 596, c.size.x - 78, 48), 30, Color.WHITE, Color("0a1a5a"), 6)
 		if k != i:
 			hit(c, func(): _select(k))
-	unavailable(Rect2(25, 520, 95, 110), 10, false)       # سهم يسار
-	unavailable(Rect2(1755, 520, 95, 110), 10, false)     # سهم يمين
+	hit(Rect2(25, 520, 95, 110), func(): _select(posmod(i - 1, TRACKS.size())))
+	hit(Rect2(1755, 520, 95, 110), func(): _select((i + 1) % TRACKS.size()))
 	# الأزرار السفلية
 	txt(Loc.t("البطولات"), Rect2(180, 705, 150, 85), 34, Color.WHITE, Color("2a0a4a"), 6)
 	txt(Loc.t("التحديات"), Rect2(480, 705, 165, 85), 34, Color.WHITE, Color("2a0a4a"), 6)
-	unavailable(Rect2(45, 700, 290, 95), 14, true, 0.6, 40)
-	unavailable(Rect2(350, 700, 305, 95), 14, true, 0.6, 40)
+	hit(Rect2(45, 700, 290, 95), func(): _board("tour"))
+	hit(Rect2(350, 700, 305, 95), func(): _board("chal"))
 	txt(Loc.t("ابدأ السباق"), Rect2(790, 700, 390, 100), 58, Color.WHITE, Color("0b4a12"), 9)
 	txt(Loc.t("اختر الشخصية"), Rect2(1500, 705, 300, 85), 34, Color.WHITE, Color("0a2a6a"), 6)
 	hit(Rect2(1330, 700, 485, 95), func(): choose_character_pressed.emit())
@@ -118,6 +122,7 @@ func _select(i: int) -> void:
 		hit(Rect2(670, 685, 645, 130), func():
 			Settings.track = TRACKS[i].id
 			Settings.save_settings()
+			Ranking.in_cup = false
 			start_pressed.emit())
 	else:
 		unavailable(Rect2(670, 685, 645, 130), 30, true, 0.6, 60)
@@ -125,3 +130,11 @@ func _select(i: int) -> void:
 
 func _plus(tab: int) -> void:
 	UiKit.open_store(self, tab)
+
+
+func _board(id: String) -> void:
+	var b := BoardScreen.new()
+	b.char_id = id
+	b.start_pressed.connect(func(): start_pressed.emit())
+	b.closed.connect(func(): _select(_sel))
+	add_child(b)

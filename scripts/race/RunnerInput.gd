@@ -8,6 +8,7 @@ var slide := false
 var punch := false
 var special := false
 var item := false
+var route := 0                 # لمسة على لافتة المفترق: إلى المسار الخارجي على تلك الجهة مباشرة
 var swipe := 0                 # سحبة أفقية سريعة: -1 يسار، +1 يمين (اختيار الطريق عند المفترق)
 
 
@@ -17,3 +18,4 @@ func clear_events() -> void:
 	punch = false
 	special = false
 	swipe = 0
+	route = 0

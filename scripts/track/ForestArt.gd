@@ -468,7 +468,7 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 					add.call("f_shroom_d" if r < 0.78 else "f_shroom_e", xf, hw + 1.8)
 				else:
 					add.call("rock_c", at.call(s, sd, hw + o, rng.randf_range(0.7, 1.1)), hw + 2.0)
-			s += rng.randf_range(2.6, 5.0) / dn
+			s += rng.randf_range(3.2, 5.8) / dn
 		s = s0 + rng.randf() * 6.0
 		while s < s1:      # فطر عملاق
 			var k2 := sec(s)
@@ -489,11 +489,11 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 		s = s0 + rng.randf() * 4.0
 		while s < s1:      # حشو تحت الأشجار
 			add.call("bush_a" if rng.randf() < 0.5 else "bush_b", at.call(s, sd, rng.randf_range(12.0, 22.0), rng.randf_range(1.0, 1.9), 0.3), 11.0)
-			s += rng.randf_range(6.0, 11.0) / dn
+			s += rng.randf_range(8.0, 14.0) / dn
 	for n in b.keys():
 		var glow: bool = n.begins_with("f_shroom")
 		var small: bool = n in ["f_plant_a", "f_plant_b", "f_flower_a", "f_flower_b", "f_shroom_d", "f_shroom_e", "rock_c", "fern_a"]
-		ValleyKit.many(n, b[n], node, "forest_glow" if glow else "forest_rock" if n == "rock_c" else "forest_flower" if n.begins_with("f_flower") else "forest_leaf", not small and not glow and not n.begins_with("bush"), 70.0 if small else 135.0)
+		ValleyKit.many(n, b[n], node, "forest_glow" if glow else "forest_rock" if n == "rock_c" else "forest_flower" if n.begins_with("f_flower") else "forest_leaf", not small and not glow and not n.begins_with("bush"), 58.0 if small else 120.0)
 	_glow(tv, node, gl, "fp", Color(1.0, 0.30, 0.75, 0.26), true)
 
 
