@@ -59,7 +59,7 @@ static func node(n: String, xf: Transform3D, parent: Node3D, kind := "", shadow 
 	return mi
 
 
-static func many(n: String, xfs: Array, parent: Node3D, kind := "", shadow := true, vis := 0.0, cols: Array = []) -> void:
+static func many(n: String, xfs: Array, parent: Node3D, kind := "", shadow := true, vis := 0.0, cols: Array = [], from := 0.0) -> void:
 	if xfs.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -75,7 +75,9 @@ static func many(n: String, xfs: Array, parent: Node3D, kind := "", shadow := tr
 	inst.multimesh = mm
 	inst.material_override = mat(kind)
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if from > 0.0:
+		inst.visibility_range_begin = from
 	if vis > 0.0:
 		inst.visibility_range_end = vis
-		inst.visibility_range_end_margin = 8.0
+		inst.visibility_range_end_margin = 0.0
 	parent.add_child(inst)

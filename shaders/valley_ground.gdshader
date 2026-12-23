@@ -5,7 +5,8 @@ uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying vec3 wn;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
 void fragment() {
 	float n = texture(noise_tex, wp.xz * 0.05).r;
 	float n2 = texture(noise_tex, wp.xz * 0.21).r;
@@ -27,6 +28,10 @@ void fragment() {
 	float k = smoothstep(-0.10, 0.16, e);
 	// ظل رقيق عند حافة العشب يعطيه سماكة
 	d *= 1.0 - 0.32 * smoothstep(-0.55, 0.0, e) * (1.0 - k);
+	// المنحدرات الحادة صخر
+	float st = smoothstep(0.80, 0.66, abs(normalize(wn).y) + (n - 0.5) * 0.18) * step(6.5, abs(UV2.x));
+	vec3 rk = mix(vec3(0.16, 0.17, 0.18), vec3(0.36, 0.37, 0.37), n) * (0.75 + 0.5 * texture(noise_tex, vec2(wp.x + wp.z, wp.y * 2.2) * 0.09).r);
+	g = mix(g, rk, st);
 	vec3 c = mix(d, g, k);
 	c = mix(c, c * vec3(0.62, 0.60, 0.68), UV2.y);
 	// بقع ضوء تعبر الأوراق: ظلال ناعمة تتحرك ببطء، تزداد نحو الأشجار

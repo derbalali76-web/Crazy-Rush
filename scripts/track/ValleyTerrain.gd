@@ -1,0 +1,196 @@
+class_name ValleyTerrain
+extends RefCounted
+## تضاريس الوادي: خريطة ارتفاع واحدة للعالم كله (بدل شريط يتبع المسار) كي يستطيع الطريق أن يلتف ويمر فوق نفسه.
+## تُخبز مرة واحدة بـ tools/bake_terrain.gd في assets/valley/terrain.res وتُحمّل جاهزة.
+## كل نقطة: R = الارتفاع، G = البعد الأفقي عن أقرب مسار، B = موضع s لأقرب مسار.
+
+const CELL := 4.0
+const REACH := 76.0
+const PATH := "res://assets/valley/terrain.res"
+
+static var _buf := PackedFloat32Array()
+static var x0 := 0.0
+static var z0 := 0.0
+static var nx := 0
+static var nz := 0
+
+
+static func load_map() -> void:
+	if not _buf.is_empty():
+		return
+	var im: Image = load(PATH)
+	_buf = im.get_data().to_float32_array()
+	x0 = im.get_meta("x0")
+	z0 = im.get_meta("z0")
+	nx = im.get_width()
+	nz = im.get_height()
+
+
+static func at(ix: int, iz: int, ch := 0) -> float:
+	return _buf[(clampi(iz, 0, nz - 1) * nx + clampi(ix, 0, nx - 1)) * 3 + ch]
+
+
+static func sample(p: Vector3, ch := 0) -> float:
+	var fx := (p.x - x0) / CELL
+	var fz := (p.z - z0) / CELL
+	var ix := int(floorf(fx))
+	var iz := int(floorf(fz))
+	var tx := clampf(fx - ix, 0.0, 1.0)
+	var tz := clampf(fz - iz, 0.0, 1.0)
+	return lerpf(lerpf(at(ix, iz, ch), at(ix + 1, iz, ch), tx), lerpf(at(ix, iz + 1, ch), at(ix + 1, iz + 1, ch), tx), tz)
+
+
+## ارتفاع الأرض كما يراه مقطع واحد من المسار عند بعد جانبي ax على الجانب sd.
+static func profile(d: TrackData, s: float, sd: float, ax: float) -> float:
+	var far := smoothstep(44.0, REACH, ax)
+	if s > ValleyArt.SKY[0] + 4.0 and s < ValleyArt.SKY[1]:
+		return ValleyArt.SKY_BASE + ValleyArt.vn(s * 0.05, ax * 0.08) * 1.6 + far * 20.0
+	if ValleyArt._in(ValleyArt.CAVE, s):      # الجبل فوق الكهف: لا يقطع الممر أبدًا
+		return d.road_y(s) + 12.5 + ValleyArt.vn(s * 0.05, ax * 0.08) * 2.0 + smoothstep(12.0, 34.0, ax) * 4.0
+	var g := ValleyArt.gorge_at(s)
+	if not g.is_empty():
+		var ref := ValleyArt.gorge_ref(d, g) + float(g[2])
+		if ax < float(g[3]) + 1.0:
+			return ref - 2.5 + (far * 16.0 if float(g[3]) > 100.0 else 0.0)
+		return ref + 5.2 + maxf(ValleyArt.hill(s, sd, ax), 1.2)
+	var e := d.center(s) + d.right(s) * (sd * minf(ax, TrackData.EDGE))
+	return e.y + d.deck_h(s, sd * 5.0) + ValleyArt.hill(s, sd, ax)
+
+
+static func bake() -> Image:
+	var d := TrackData.new()
+	var c := PackedVector3Array()
+	var rt := PackedVector3Array()
+	var ks := PackedFloat32Array()
+	var ss := PackedFloat32Array()
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	var s := -57.0
+	while s < TrackData.LENGTH + 36.0:
+		var p := d.center(s)
+		c.append(p)
+		rt.append(d.right_flat(maxf(s, 0.0)))
+		ks.append(d.curve_at(maxf(s, 0.0)))
+		ss.append(s)
+		lo = lo.min(Vector2(p.x, p.z))
+		hi = hi.max(Vector2(p.x, p.z))
+		s += 3.0
+	lo -= Vector2.ONE * (REACH + 14.0)
+	hi += Vector2.ONE * (REACH + 14.0)
+	var w := int((hi.x - lo.x) / CELL) + 1
+	var h := int((hi.y - lo.y) / CELL) + 1
+	var out := PackedFloat32Array()
+	out.resize(w * h * 3)
+	for iz in range(h):
+		for ix in range(w):
+			var px := lo.x + ix * CELL
+			var pz := lo.y + iz * CELL
+			var best := 1e9
+			var bd := 1e9
+			var bs := 0.0
+			for j in range(c.size()):
+				var rx := px - c[j].x
+				var rz := pz - c[j].z
+				var dd := rx * rx + rz * rz
+				if dd < bd:
+					bd = dd
+					bs = ss[j]
+				if dd > REACH * REACH:
+					continue
+				var lat := rx * rt[j].x + rz * rt[j].z
+				var ax := absf(lat)
+				var al := absf(rx * rt[j].z - rz * rt[j].x)
+				if al > 1.7 + ax * (absf(ks[j]) * 1.7 + 0.02):
+					continue
+				var sd := signf(lat) if lat != 0.0 else 1.0
+				if ks[j] * sd > 0.0 and ax > 1.0 / absf(ks[j]) - 1.0:
+					continue
+				best = minf(best, profile(d, ss[j], sd, ax))
+			var o := (iz * w + ix) * 3
+			var near := sqrt(bd)
+			if best > 1e8:
+				best = d.road_y(maxf(bs, 0.0)) + 12.0
+			out[o] = best
+			out[o + 1] = near
+			out[o + 2] = bs
+	var im := Image.create_from_data(w, h, false, Image.FORMAT_RGBF, out.to_byte_array())
+	im.set_meta("x0", lo.x)
+	im.set_meta("z0", lo.y)
+	im.set_meta("len", TrackData.LENGTH)
+	im.set_meta("sig", signature(d))
+	return im
+
+
+## بصمة المسار: يكشف الاختبار إن تغيّر المسار دون إعادة خبز التضاريس.
+static func signature(d: TrackData) -> float:
+	var v := 0.0
+	for i in range(0, 1500, 25):
+		var p := d.center(float(i))
+		v += p.x * 0.31 + p.z * 0.17 + d.road_y(float(i))
+	return snappedf(v, 0.01)
+
+
+## مربعات أرض 48 م، كل واحدة شبكة مستقلة تُخفى حسب بعدها عن اللاعب.
+static func build(tv: TrackView, parent: Node3D) -> void:
+	load_map()
+	const T := 12
+	for tz in range(0, nz - 1, T):
+		for tx in range(0, nx - 1, T):
+			var v := PackedVector3Array()
+			var nrm := PackedVector3Array()
+			var col := PackedColorArray()
+			var u2 := PackedVector2Array()
+			var idx := PackedInt32Array()
+			var used := false
+			for iz in range(T + 1):
+				for ix in range(T + 1):
+					var gx := tx + ix
+					var gz := tz + iz
+					var y := at(gx, gz)
+					var dist := at(gx, gz, 1)
+					var near_s := at(gx, gz, 2)
+					if not ValleyArt.is_sky(near_s) and ValleyArt.gorge_at(near_s).is_empty() and not ValleyArt._in(ValleyArt.CAVE, near_s):
+						y -= 0.9 * smoothstep(11.5, 8.0, dist)          # تختبئ تحت حافة الطريق المفصلة
+					v.append(Vector3(x0 + gx * CELL, y, z0 + gz * CELL))
+					nrm.append(Vector3(at(gx - 1, gz) - at(gx + 1, gz), CELL * 2.0, at(gx, gz - 1) - at(gx, gz + 1)).normalized())
+					col.append(Color.WHITE)
+					u2.append(Vector2(20.0, 0.0))
+			for iz in range(T):
+				for ix in range(T):
+					if tx + ix >= nx - 1 or tz + iz >= nz - 1:
+						continue
+					var mx := 0.0
+					var mn := 1e9
+					var sm := at(tx + ix, tz + iz, 2)
+					for q in [[0, 0], [1, 0], [0, 1], [1, 1]]:
+						var dq := at(tx + ix + q[0], tz + iz + q[1], 1)
+						mx = maxf(mx, dq)
+						mn = minf(mn, dq)
+					if mn > REACH + 6.0:
+						continue
+					# فتحتا الكهف، وما تحت الطريق مباشرة
+					if mn < 9.0 and (absf(sm - ValleyArt.CAVE[0]) < 7.0 or absf(sm - ValleyArt.CAVE[1]) < 7.0):
+						continue
+					if mx < 5.5 and not ValleyArt.is_sky(sm) and ValleyArt.gorge_at(sm).is_empty() and not ValleyArt._in(ValleyArt.CAVE, sm):
+						continue
+					used = true
+					var a := iz * (T + 1) + ix
+					for q in [a, a + 1, a + T + 2, a, a + T + 2, a + T + 1]:
+						idx.append(q)
+			if not used:
+				continue
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = v
+			arr[Mesh.ARRAY_NORMAL] = nrm
+			arr[Mesh.ARRAY_COLOR] = col
+			arr[Mesh.ARRAY_TEX_UV2] = u2
+			arr[Mesh.ARRAY_INDEX] = idx
+			var am := ArrayMesh.new()
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			var mi := MeshInstance3D.new()
+			mi.mesh = am
+			mi.material_override = ValleyArt.ground_mat()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(mi)
+			tv.tiles.append({"n": mi, "c": Vector2(x0 + (tx + T * 0.5) * CELL, z0 + (tz + T * 0.5) * CELL)})

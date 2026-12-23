@@ -21,6 +21,14 @@ def grad(v, lo, mid, hi, z0=None, z1=None, j=.06):
     z = v[:, 2]; z0 = z.min() if z0 is None else z0; z1 = z.max() if z1 is None else z1; t = np.clip((z - z0) / max(z1 - z0, 1e-6), 0, 1)[:, None]
     c = np.where(t < .5, mix(lo, mid, t * 2), mix(mid, hi, t * 2 - 1)); return c * (1 + R.uniform(-j, j, len(v))[:, None])
 def tube(m, pts, rad, n=8, col=(BARK_D, BARK, BARK_L), a=1., rough=.10, flare=None, cap=True):
+    global R
+    if LO:   # نسخة بعيدة: نفس تسلسل العشوائية كي تتطابق مواضع التاج مع النسخة القريبة
+        R0 = R; R0.uniform(size=2 * len(pts) * n); R = np.random.default_rng(1); n = max(4, n // 2)
+        try: return _tube(m, pts, rad, n, col, a, rough, flare, cap)
+        finally: R = R0
+    return _tube(m, pts, rad, n, col, a, rough, flare, cap)
+LO = False
+def _tube(m, pts, rad, n, col, a, rough, flare, cap):
     pts = np.array(pts, float); K = len(pts); V = []; up = np.array([0, 0, 1.]); prev = None
     for i in range(K):
         d = pts[min(i + 1, K - 1)] - pts[max(i - 1, 0)]; d /= np.linalg.norm(d); u = np.cross(d, up if abs(d[2]) < .9 else [1, 0, 0]) if prev is None else prev - d * (prev @ d); u /= np.linalg.norm(u); prev = u; w = np.cross(d, u)
@@ -33,12 +41,14 @@ def tube(m, pts, rad, n=8, col=(BARK_D, BARK, BARK_L), a=1., rough=.10, flare=No
     V = np.array(V); t = np.array([math.sin(3 * 2 * math.pi * (i % n) / n + i // n) for i in range(len(V))])[:, None] * .5 + .5; c = mix(col[0], col[2], t) * .5 + col[1] * .5
     m.add(V, F, c * (1 + R.uniform(-.1, .1, len(V))[:, None]), a); return m
 def blob(m, ctr, r, sub=2, squash=(1, 1, .85), amp=.16, fr=1.6, col=(LEAF_D, LEAF, LEAF_L), a=1., seed=0, dark=1.):
+    if LO: sub = 1
     bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1); v, f, _ = bm_arrays(bm); bm.free(); nrm = v.copy()
     d = np.array([noise.noise(Vector(p * fr) + Vector((seed * 7.3, seed * 3.1, seed))) for p in v]); v = v * (1 + amp * d * 2)[:, None] * r * np.array(squash) + np.array(ctr)
     m.add(v, f, grad(v, *col) * dark, a); return v, nrm
 def leaves(m, ctr, r, n, size, squash=(1, 1, .85), col=(LEAF_D, LEAF, LEAF_L), a=.7, zlo=-.55, seed=0):
     """أوراق حقيقية (معيّن مطوي، مثلثان) تغطي الكتلة كالقرميد: بلا شفافية"""
     g = (1 + 5 ** .5) / 2
+    if LO: n = int(n * .24); size *= 1.75
     for i in range(n):
         z = 1 - (i + .5) / n * (1 - zlo); t = 2 * math.pi * i / g + seed; q = math.sqrt(max(0, 1 - z * z)); d = np.array([q * math.cos(t), q * math.sin(t), z]); d += R.normal(0, .06, 3); d /= np.linalg.norm(d)
         p = np.array(ctr) + d * r * np.array(squash) * R.uniform(.93, 1.06); down = np.array([0, 0, -1.]) - d * -d[2]; down = down / (np.linalg.norm(down) + 1e-6) if abs(d[2]) < .97 else np.array([math.cos(t), math.sin(t), 0]); side = np.cross(d, down)
@@ -94,6 +104,28 @@ def tree(seed, H=13., rt=.95, lean=.8, clumps=9, spread=4.6, leaf=.95, per=58):
     for c, r in C[1:6]: hang(m, c + [R.uniform(-.5, .5) * r, R.uniform(-.5, .5) * r, -r * .55], R.uniform(1.4, 3.0))
     for i in (1, 3): p, q = C[i][0] - [0, 0, C[i][1] * .6], C[i + 1][0] - [0, 0, C[i + 1][1] * .6]; tube(m, [p, mix(p, q, .25) - [0, 0, 1.3], mix(p, q, .5) - [0, 0, 1.8], mix(p, q, .75) - [0, 0, 1.3], q], [.045] * 5, 4, (MOSS_D,) * 3, .7, cap=False)
     return m
+def giant_tree():
+    """الشجرة العملاقة في قلب اللولب: جذع مجوّف بنوافذ مضيئة، فطر رفّي، وتاج واسع فوق الطريق"""
+    global R; R = np.random.default_rng(40); m = M(); Z = [0, 2, 5, 10, 17, 25, 33, 40]; rr = [9.2, 7.6, 6.6, 6.0, 5.6, 5.2, 4.8, 4.0]
+    n = 26; V = []; C = []
+    for z, r in zip(Z, rr):
+        for k in range(n): t = 6.2832 * k / n; q = r * (1 + .11 * math.sin(t * 6 + z * .06) + .07 * math.sin(t * 11 + z * .1) + (.16 * math.cos(t * 5) if z < 3 else 0)); V.append([q * math.cos(t), q * math.sin(t), z - .6]); g = .5 + .5 * math.sin(t * 6 + z * .06); C.append(list(mix(BARK_D, BARK_L, .15 + .75 * g)))
+    F = [[i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k] for i in range(len(Z) - 1) for k in range(n)]; m.add(V, F, np.array(C))
+    for k in range(9): t = k * .698 + .2; d = np.array([math.cos(t), math.sin(t), 0]); L = R.uniform(4, 7); tube(m, [d * 5.5 + [0, 0, 5.5], d * 8.3 + [0, 0, 2.4], d * (9 + L * .5) + [0, 0, .7], d * (9 + L) + [0, 0, -.7]], [1.7, 1.5, 1.0, .4], 7, cap=False)
+    glow = hx("ffcf6a")
+    for k, (t, z) in enumerate([(.4, 8), (1.6, 13), (2.9, 9), (3.9, 16), (5.2, 12), (.9, 21), (2.3, 24), (4.6, 23), (5.8, 19)]):   # نوافذ مستديرة
+        q = 5.9 if z < 14 else 5.45; d = np.array([math.cos(t), math.sin(t), 0]); s = np.array([-math.sin(t), math.cos(t), 0]); u = np.array([0, 0, 1.]); o = d * (q + .55) + u * z
+        for rad, dz, col in ((1.25, 0, WOOD), (.95, .10, glow * 1.5)): m.add([o + d * dz] + [o + d * dz + (s * math.cos(a) + u * math.sin(a) * 1.15) * rad for a in np.linspace(0, 6.2832, 13)[:-1]], [[0, 1 + i, 1 + (i + 1) % 12] for i in range(12)], col)
+        box(m, o + d * .16, [.10, .12, 2.1], WOOD_D, yaw=t); box(m, o + d * .16, [.10, 1.8, .12], WOOD_D, yaw=t)
+    for k in range(10): t = R.uniform(0, 6.28); z = R.uniform(4, 27); q = 6.0 - z * .03; s = R.uniform(.9, 1.7); lathe(m, [(.01, -.15 * s), (.9 * s, -.05 * s), (1.0 * s, .12 * s), (.6 * s, .42 * s), (.01, .5 * s)], 9, [hx("f0dcb8") * .7, hx("f0dcb8"), hx("e07b2a"), hx("f09a3c"), hx("f7b050")], [q * math.cos(t), q * math.sin(t), z])
+    B = []
+    for k in range(11):
+        t = k * 2.4; q = 0 if k == 0 else (9 + 9 * ((k * 7) % 5) / 4); z = 50 if k == 0 else 41 + (k * 5 % 4) * 2.2; c = np.array([q * math.cos(t), q * math.sin(t), z]); r = 9.5 if k == 0 else 7.2 - .1 * k; B.append((c, r)); s = np.array([0, 0, 34. + (k % 3) * 2])
+        if k: tube(m, [s, mix(s, c, .5) + [0, 0, 1.2], c - [0, 0, 1]], [1.6, 1.1, .5], 6, cap=False)
+    for i, (c, r) in enumerate(B): blob(m, c, r * .93, 2, (1.15, 1.15, .62), .13, 1.2, (LEAF_D * .55, LEAF_D * .9, LEAF * .85), .75, 60 + i); leaves(m, c, r, 120, 2.3, (1.15, 1.15, .66), a=.72, seed=i)
+    for i in range(34): c, r = B[R.integers(1, len(B))]; a = R.uniform(0, 6.28); hang(m, c + [math.cos(a) * r * .7, math.sin(a) * r * .7, -r * .42], R.uniform(3, 8))
+    return m
+def pole(): m = M(); tube(m, [[0, 0, 0], [0, 0, .5], [0, 0, 1]], [1.05, 1, .95], 8, (WOOD_D, WOOD, WOOD), rough=.03); return m
 def pine(seed, H=11., tiers=6, rb=2.9):
     global R; R = np.random.default_rng(seed); m = M(); tube(m, [[0, 0, -.3], [0, 0, H * .4], [0, 0, H * .8]], [.42, .30, .12], 7)
     for k in range(tiers):
@@ -236,6 +268,7 @@ def vine(m, xy, H, r, seed):
 def leaf(m, p, n, s, c=None):
     n = n / np.linalg.norm(n); d = np.array([R.uniform(-.6, .6), R.uniform(-.6, .6), -1.]); d -= n * (d @ n); d /= np.linalg.norm(d); w = np.cross(n, d); c = mix(LEAF, LEAF_L, R.uniform(0, 1)) if c is None else c; q = [p, p + d * s * .45 + w * s * .42 + n * s * .15, p + d * s + n * s * .2, p + d * s * .45 - w * s * .42 + n * s * .15]; m.add(q, [[0, 1, 2, 3]], np.array([c * .7, c, c * 1.1, c]), .9); m.add(q, [[3, 2, 1, 0]], c * .6, .9)
 def hang(m, p, L):
+    if LO: return
     p = np.array(p, float); k = int(L / .22) + 1; tube(m, [p, p - [0, 0, L]], [.03, .02], 4, (MOSS_D,) * 3, .6, cap=False)
     for i in range(k * 2): t = R.uniform(0, 6.28); leaf(m, p - [0, 0, L * (i + .5) / (k * 2)], np.array([math.cos(t), math.sin(t), .1]), R.uniform(.2, .32))
 def lowbeam():
@@ -356,9 +389,10 @@ KIT = {"tree_a": lambda: (tree(1), 70), "tree_b": lambda: (tree(2, 15, 1.15, 1.2
        "shroom_a": lambda: (shroom(1), 50), "shroom_b": lambda: (shroom(2, 2.7, 4), 50), "rock_a": lambda: (boulder(1), 34), "rock_b": lambda: (boulder(2, (3.4, 2.8, 2.6)), 34), "rock_c": lambda: (boulder(3, (1.5, 1.3, 1.0), .7, 3), 34), "rock_d": lambda: (boulder(6, (2.6, 2.4, 3.8), .5, 3), 34),
        "cliff_a": lambda: (cliff(1), 34), "cliff_b": lambda: (cliff(2, 8, 12.5, 4.8, 4), 34), "cliff_c": lambda: (cliff(3, 8, 6.0, 4.4, 3), 34), "cliff_d": lambda: (cliff_ivy(11, 8, 9.2, 4.6, 3), 34), "cliff_e": lambda: (cliff_ivy(12, 8, 11.0, 4.4, 4), 34), "wall_b": lambda: (cliff(17, 8, 5.4, 3.4, 5, False), 34), "rock_e": lambda: (boulder(21, (3.0, 2.0, 1.4), .8, 4), 34), "rock_f": lambda: (boulder(23, (2.0, 2.2, 2.9), .6, 2), 34),
        "tree_d": lambda: (tree(8, 14, 1.05, 2.0, 9, 5.0, 1.0, 58), 70), "balloon_a": lambda: (balloon(hx("e8402f"), hx("ffd23a")), 60), "balloon_b": lambda: (balloon(hx("2f8fe8"), hx("ffffff")), 60),
+       "giant_tree": lambda: (giant_tree(), 60), "pole": lambda: (pole(), 60),
        "wall_a": lambda: (cliff(7, 8, 5.4, 3.4, 4, False), 34),
        "crate": lambda: (crate(), 30), "log": lambda: (logob(), 45), "barrel": lambda: (barrel(), 40), "ball": lambda: (ball(), 34), "gate": lambda: (gate(), 45), "lowbeam": lambda: (lowbeam(), 45), "gantry": lambda: (gantry(), 45), "lamp": lambda: (lamp(), 40), "fence": lambda: (fence(), 45), "ropeside": lambda: (ropeside(), 45), "plank": lambda: (plank(), 30), "pad": lambda: (pad(), 30),
        "disc": lambda: (disc(), 40), "lily": lambda: (lily(), 60), "ruin_col": lambda: (ruin_col(1), 40), "ruin_colb": lambda: (ruin_col(2, 3.0, True), 40), "ruin_arch": lambda: (ruin_arch(), 34), "banner": lambda: (banner(), 40), "tent": lambda: (tent(), 30), "arrow_r": lambda: (arrow(1), 30), "arrow_l": lambda: (arrow(-1), 30), "mesa_a": lambda: (mesa(1), 40), "mesa_b": lambda: (mesa(2, 60, 26), 40), "castle": lambda: (castle(), 40), "cloud_a": lambda: (cloud(1), 180), "cloud_b": lambda: (cloud(2), 180), "foam": lambda: (foam(), 180)}
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for n in sys.argv[1:] or KIT: m, an = KIT[n](); export(n, m, an, 9. if n.startswith(("mesa", "castle")) else 2.6, 0 if n.startswith(("cloud", "foam", "plank", "pad")) else (.42 if n.startswith(("grass", "fern")) else .62))
+    for n in sys.argv[1:] or list(KIT) + [q + "_lo" for q in KIT if q[:4] in ("tree", "pine")]: LO = n.endswith("_lo"); m, an = KIT[n[:-3] if LO else n](); export(n, m, an, 9. if n.startswith(("mesa", "castle")) else 2.6, 0 if n.startswith(("pole", "cloud", "foam", "plank", "pad")) else (.42 if n.startswith(("grass", "fern")) else .62))

@@ -275,6 +275,7 @@ const T := {
 	"كل عملة تسرّع شحن قدرته": ["Each coin recharges the ability", "Chaque pièce recharge la capacité", "Cada moneda recarga la habilidad", "每枚金币加快技能充能"],
 	"درع الجليد": ["Ice Shield", "Bouclier de glace", "Escudo de hielo", "冰盾"],
 	"يصد أول ضربة أو تعثر ثم يتجدد الدرع": ["Blocks one hit or stumble, then recharges", "Bloque un coup puis se recharge", "Bloquea un golpe y se recarga", "抵挡一次撞击后重新充能"],
+	"إلى الأعلى!": ["Sky high!", "Envolée !", "¡A volar!", "飞起来!"],
 	"انطلاقة صاروخية!": ["Rocket start!", "Départ fusée !", "¡Salida cohete!", "火箭起步!"],
 	"سحب هوائي!": ["Slipstream!", "Aspiration !", "¡Rebufo!", "尾流加速!"],
 	"إفلات خطير!": ["Close call!", "C'était juste !", "¡Por poco!", "惊险闪避!"],

@@ -45,5 +45,5 @@ func _init():
 			print("%-8s t=%.2f ±%.2f win=%d%% falls=%.1f trim=%.3f" % [id, m, sd / sqrt(N[id]), roundi(100.0 * W[id] / N[id]), float(F[id]) / N[id], Runner.trim[id]])
 		print("ROUND ", rd, " mean=%.2f spread=%.2f" % [mean, hi - lo])
 		if rd < rounds - 1:
-			for id in ids: Runner.trim[id] = snappedf(clampf(Runner.trim[id] * (1.0 + 0.8 * (T[id] / N[id] / mean - 1.0) + 0.00025 * (25.0 - 100.0 * W[id] / N[id])), 0.94, 1.06), 0.001)
+			for id in ids: Runner.trim[id] = snappedf(clampf(Runner.trim[id] * (1.0 + 0.8 * (T[id] / N[id] / mean - 1.0) + 0.00025 * (25.0 - 100.0 * W[id] / N[id])), 0.92, 1.08), 0.001)
 	print("TRIM ", Runner.trim); quit()

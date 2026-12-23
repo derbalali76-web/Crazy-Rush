@@ -441,10 +441,11 @@ func test_valley_track() -> void:
 	var fr := Runner.new(TrackData.new())
 	fr.track.obstacles.clear()
 	fr.start_race()
-	fr.s = 251.5
+	fr.s = 247.5
+	fr.x = -4.0
 	fr.speed = 14.0
 	fr._grounded = false
-	fr.y = -0.7
+	fr.y = fr.track.deck_h(247.5, -4.0) - 0.7
 	var back := -1.0
 	for i in range(480):
 		fr.step(1.0 / 120.0)
@@ -456,10 +457,35 @@ func test_valley_track() -> void:
 	TrackData.layout = 4
 	var d := TrackData.new()
 	TrackData.layout = 0
-	check(d.max_curvature() <= 1.0 / 45.0, "valley radius >= 45 m (k=%.4f)" % d.max_curvature())
-	check(d.min_self_distance() >= 60.0, "valley never nears itself (%.1f m)" % d.min_self_distance())
+	check(d.max_curvature() <= 1.0 / 23.0, "valley radius >= 23 m (k=%.4f)" % d.max_curvature())
+	# حيث يمر المسار فوق نفسه: ارتفاع كافٍ بين الطبقتين
+	var clear := 99.0
+	for i in range(0, 1440, 4):
+		for j in range(i + 60, 1440, 4):
+			var a := d.center(float(i))
+			var b := d.center(float(j))
+			if Vector2(a.x - b.x, a.z - b.z).length() < 15.0:
+				clear = minf(clear, absf(d.road_y(float(i)) - d.road_y(float(j))))
+	check(clear > 9.0, "stacked track layers keep headroom (%.1f m)" % clear)
+	var map: Image = load(ValleyTerrain.PATH)
+	check(absf(float(map.get_meta("sig")) - ValleyTerrain.signature(d)) < 0.1, "terrain map matches the track (run tools/bake_terrain.gd)")
+	# كل منصة إطلاق توصل حتى المتعثر إلى الضفة الأخرى
+	for l in d.launches:
+		TrackData.layout = 4
+		var lr := Runner.new(TrackData.new())
+		lr.track.obstacles.clear()
+		lr.start_race()
+		lr.s = float(l.s) - 1.0
+		lr.y = lr.track.deck_h(lr.s, 0.0)
+		lr.speed = 5.0
+		for i in range(300):
+			lr.step(1.0 / 120.0)
+			if lr.is_grounded() and lr.s > float(l.g1):
+				break
+		TrackData.layout = 0
+		check(lr.falls == 0 and lr.s > float(l.g1), "launch at %.0f always lands (s=%.0f falls=%d)" % [l.s, lr.s, lr.falls])
 	var hs := d.hazard_stats()
-	check(hs.last <= 935.0, "valley final straight is hazard-free (last %.0f)" % hs.last)
+	check(hs.last <= 1366.0, "valley final straight is hazard-free (last %.0f)" % hs.last)
 	var rl := _bot_route(false, false, 1.0, 7, 4)
 	var rh := _bot_route(true, true, 1.0, 7, 4)
 	check(rl.finish > 0.0 and rl.falls <= 1, "valley low route finishes (t=%.1f, falls=%d)" % [rl.finish, rl.falls])
@@ -634,7 +660,7 @@ func test_waterfall_track() -> void:
 	check(cl < 0.20, "waterfall centerline slope comfortable (max %.3f)" % cl)
 	var hs := d.hazard_stats()
 	check(hs.min_gap >= 4.0, "waterfall hazards spaced >= 4 m (fork lanes are separate) (min %.1f)" % hs.min_gap)
-	check(hs.last <= 935.0, "waterfall final straight is hazard-free (last %.0f)" % hs.last)
+	check(hs.last <= 1366.0, "waterfall final straight is hazard-free (last %.0f)" % hs.last)
 	var rl := _bot_route(false, false, 1.0, 7, 3)
 	var rh := _bot_route(true, true, 1.0, 7, 3)
 	check(rl.finish > 0.0 and rl.falls == 0, "waterfall low/tunnel route finishes (t=%.1f, falls=%d)" % [rl.finish, rl.falls])

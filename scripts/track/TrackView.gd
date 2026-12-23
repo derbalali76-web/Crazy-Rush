@@ -17,6 +17,8 @@ var hammer_pivots: Array = []        # [{node, o}]
 var far_nodes: Node3D
 var water: MeshInstance3D
 var valley := false                  # وادي الشلالات المجسم (التخطيط 4)
+var tiles: Array = []                # مربعات تضاريس الوادي {n, c}
+var _ch_pts: Array = []              # نقاط كل شريحة لحساب بعدها الحقيقي (المسار يمر فوق نفسه)
 var art := false                     # حلبة الشلالات الفنية (التخطيط 3)
 var art_ring: MeshInstance3D
 var art_plane: MeshInstance3D
@@ -826,6 +828,10 @@ func _build_water() -> void:
 
 # ------------------------------------------------------------------ تحديث كل إطار
 func update_visibility(s: float, view_dist: float) -> void:
+	if valley:
+		_visible_by_distance(s, view_dist)
+		ValleyArt.follow(self, s)
+		return
 	var ci := int(s / CHUNK)
 	var ahead := int(ceil(view_dist / CHUNK))
 	for i in range(chunks.size()):
@@ -837,6 +843,31 @@ func update_visibility(s: float, view_dist: float) -> void:
 	if water:
 		var c := data.center(s)
 		water.position = Vector3(c.x, WATER_Y, c.z)
+
+
+func _visible_by_distance(s: float, view_dist: float) -> void:
+	if _ch_pts.is_empty():
+		for i in range(chunks.size()):
+			var pts := PackedVector3Array()
+			for k in range(5):
+				pts.append(data.center(minf((i + k * 0.25) * CHUNK, TrackData.LENGTH)))
+			_ch_pts.append(pts)
+	var c := data.center(s)
+	var f := data.forward(s)
+	var vd := minf(view_dist, 230.0)
+	for i in range(chunks.size()):
+		var on := false
+		for p in _ch_pts[i]:
+			var r: Vector3 = p - c
+			var l := r.length()
+			if l < 45.0 or (l < vd and r.dot(f) > -30.0):
+				on = true
+				break
+		chunks[i].visible = on
+	for t in tiles:
+		var r2: Vector2 = t.c - Vector2(c.x, c.z)
+		var l2 := r2.length()
+		(t.n as Node3D).visible = l2 < 60.0 or (l2 < vd + 30.0 and r2.dot(Vector2(f.x, f.z)) > -50.0)
 
 
 func update_hammers(t: float) -> void:

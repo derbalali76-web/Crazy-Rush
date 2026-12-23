@@ -6,8 +6,8 @@ extends RefCounted
 const STEP := 1.0
 const HALF_W := 6.0
 const COL_W := 4.0
-const LENGTH := 1060.0
-const FINISH_S := 1000.0
+static var LENGTH := 1060.0       # وادي الشلالات (4) أطول: 1500 / 1430
+static var FINISH_S := 1000.0
 const START_S := 8.0
 
 ## تخطيط الخط المركزي: 0 الحالي (شبه مستقيم، مستقر)، 1 «غابة متعرجة» تجريبي (فرع art-premium) بمنعطفات واضحة وتلال.
@@ -32,9 +32,15 @@ var tunnels: Array = []                # {s0, s1, col, height}
 var mounds: Array = []                 # كتل جبلية للرسم فقط {s0, s1, x0, x1, top}
 
 const COLX := [-4.0, 0.0, 4.0]
+const EDGE := 6.6                      # ما بعد هذه المسافة الجانبية لا يتبع ميل المنعطف
+var curv_a := PackedFloat32Array()     # انحناء الخط المركزي عند كل متر (+ يمين)
+var bank := PackedFloat32Array()       # ميل السطح في المنعطف (راديان، + = اليمين أخفض)
+var launches: Array = []               # منصات إطلاق {s, v, g1}: كل من يعبرها يطير فوق فجوة كبيرة
 
 
 func _init() -> void:
+	LENGTH = 1500.0 if layout == 4 else 1060.0
+	FINISH_S = 1430.0 if layout == 4 else 1000.0
 	_build_centerline()
 	_layout()
 
@@ -67,6 +73,18 @@ static func _bends_to_keys(bends: Array) -> Array:
 	return keys
 
 
+static func _bends_ease(bends: Array) -> Array:
+	var keys := [[0.0, 0.0]]
+	for b in bends:
+		var s0 := float(b[0])
+		var l := float(b[1])
+		var e := float(b[3])
+		var k := deg_to_rad(float(b[2])) / (l - e)
+		keys.append_array([[s0, 0.0], [s0 + e, k], [s0 + l - e, k], [s0 + l, 0.0]])
+	keys.append([LENGTH + 40.0, 0.0])
+	return keys
+
+
 func _build_centerline() -> void:
 	var curv := [[0, 0.0], [130, 0.0], [175, 0.0030], [240, 0.0030], [285, -0.0040], [370, -0.0040], [415, 0.0], [530, 0.0],
 		[575, 0.0030], [640, 0.0030], [685, -0.0028], [760, -0.0028], [800, 0.0], [LENGTH + 20, 0.0]]
@@ -89,10 +107,13 @@ func _build_centerline() -> void:
 			[690, -0.04], [730, 0.0], [770, 0.0], [785, 0.03], [800, 0.03], [808, 0.0], [812, -0.03], [835, -0.03], [848, 0.0], [893, 0.0], [903, 0.15], [913, 0.15], [919, -0.02], [960, -0.02], [975, 0.0], [LENGTH + 20, 0.0]]
 	if layout == 4:
 		# وادي الشلالات (النسخة المجسمة): غابة، جسر منحنٍ، طريق الجرف، كهف، منحدر مائي ملتف، نهر، أطلال، قفزة كبرى
-		curv = _bends_to_keys([[40.0, 90.0, 28.0], [172.0, 126.0, -62.0], [312.0, 110.0, 48.0], [470.0, 110.0, -30.0], [588.0, 86.0, 72.0], [676.0, 92.0, -84.0], [812.0, 90.0, 46.0]])
-		slope = [[0, 0.0], [45, 0.0], [65, 0.05], [95, 0.05], [115, 0.0], [165, 0.0], [300, 0.0], [325, 0.045], [400, 0.045], [430, 0.0], [580, 0.0], [600, -0.085], [735, -0.085], [752, 0.0],
-			[820, 0.0], [840, 0.04], [880, 0.04], [896, 0.02], [904, 0.16], [914, 0.16], [920, -0.02], [960, -0.02], [975, 0.0], [LENGTH + 20, 0.0]]
+		# غابة بمنعطفين مائلين، جسر الشلالات، لولب صاعد حول الشجرة العملاقة (يمر فوق نفسه)، قفزات بين قمم الأشجار،
+		# طريق الجرف بمنعطف كامل، كهف متعرج، منحدر مائي، نهر، أطلال، القفزة الكبرى. [بداية، طول، زاوية، طول الدخول الناعم]
+		curv = _bends_ease([[50, 80, 72, 24], [135, 75, -92, 24], [222, 96, 58, 28], [338, 228, -452, 20], [600, 70, 38, 24], [716, 110, 168, 24], [838, 40, -34, 15], [884, 50, -52, 20], [938, 50, 62, 20], [1002, 66, -112, 20], [1070, 72, 126, 20], [1150, 60, -48, 20], [1238, 72, 74, 24], [1322, 50, -28, 20]])
+		slope = [[0, 0], [50, 0], [70, -0.05], [190, -0.05], [205, 0], [336, 0], [356, 0.095], [556, 0.095], [572, 0], [610, 0], [625, -0.05], [690, -0.05], [706, 0], [716, 0], [735, 0.05], [800, 0.05], [820, 0], [872, 0], [890, -0.05], [985, -0.05], [1000, -0.12], [1150, -0.12], [1168, 0], [1236, 0], [1250, 0.05], [1300, 0.05], [1312, 0], [1520, 0]]
 	count = int((LENGTH + 40.0) / STEP) + 1
+	curv_a.resize(count)
+	bank.resize(count)
 	pos.resize(count)
 	fwd.resize(count)
 	var heading := 0.0
@@ -103,7 +124,9 @@ func _build_centerline() -> void:
 		var sl := _keys_value(slope, s)
 		var d := Vector3(sin(heading), sl, -cos(heading))
 		fwd[i] = d.normalized()
-		heading += _keys_value(curv, s) * STEP
+		curv_a[i] = _keys_value(curv, s)
+		bank[i] = clampf(curv_a[i] * 9.0, -0.30, 0.30) if layout == 4 else 0.0
+		heading += curv_a[i] * STEP
 		p += Vector3(sin(heading), 0.0, -cos(heading)) * STEP
 		p.y += sl * STEP
 
@@ -126,10 +149,38 @@ func forward(s: float) -> Vector3:
 	return (fwd[a[0]].lerp(fwd[a[0] + 1], a[1])).normalized()
 
 
+## يمين المسار مع ميل المنعطف (كل ما على سطح الطريق يميل معه).
 func right(s: float) -> Vector3:
+	var r := right_flat(s)
+	if layout != 4 or s < 0.0:
+		return r
+	var b := bank_at(s)
+	return (r * cos(b) - Vector3.UP * sin(b)) if absf(b) > 0.0005 else r
+
+
+func right_flat(s: float) -> Vector3:
 	var f := forward(s)
-	var h := Vector3(f.x, 0.0, f.z).normalized()
-	return h.cross(Vector3.UP).normalized()
+	return Vector3(f.x, 0.0, f.z).normalized().cross(Vector3.UP).normalized()
+
+
+func bank_at(s: float) -> float:
+	var a := _idx(s)
+	return lerpf(bank[a[0]], bank[a[0] + 1], a[1])
+
+
+func curve_at(s: float) -> float:
+	return curv_a[_idx(s)[0]]
+
+
+## إزاحة جانبية: مائلة على الطريق، وأفقية بعد حافته (للمشهد).
+func lateral(s: float, x: float) -> Vector3:
+	var e := clampf(x, -EDGE, EDGE)
+	return right(s) * e + right_flat(s) * (x - e)
+
+
+## ارتفاع محور الطريق في العالم (مع هبوط القفزات).
+func road_y(s: float) -> float:
+	return center(s).y + deck_h(s, 0.0) if s >= 0.0 else center(s).y
 
 
 func frame(s: float) -> Transform3D:
@@ -163,7 +214,7 @@ func deck_h(s: float, x: float) -> float:
 ## مستوى السقوط (الهاوية) تحت العمود: يُعدّ اللاعب ساقطًا إن نزل عنه فوق فراغ.
 ## سطح مائي يُركض عليه (المنحدر المائي وحوض المنصات في وادي الشلالات).
 func is_wet(s: float) -> bool:
-	return layout == 4 and ((s > 590.0 and s < 742.0) or (s > 752.0 and s < 812.0))
+	return layout == 4 and ((s > 1000.0 and s < 1149.0) or (s > 1164.0 and s < 1232.0))
 
 
 func abyss_y(s: float, x: float) -> float:
@@ -649,86 +700,127 @@ func _ledge(id: String, s0: float, s1: float, side: int, hi: float) -> void:
 	_pad(s1 - 30.0, hx)
 
 
-## وادي الشلالات المجسم (layout 4)
+## منصة إطلاق: الطريق يرتفع 1.3 م ثم فجوة كاملة العرض، والهبوط أخفض بمقدار drop.
+func _launch(s: float, g1: float, drop: float, v := 14.0) -> void:
+	if common_off.is_empty():
+		common_off = [[0.0, 0.0]]
+	var c: float = common_off[common_off.size() - 1][1]
+	common_off.append_array([[s - 6.0, c], [s + 3.0, c + 1.3], [g1 - 1.5, c - drop]])
+	_pit(s + 3.0, g1, 7)
+	launches.append({"s": s + 1.5, "v": v, "g1": g1})
+	for x in COLX:
+		pads.append({"s": s, "x": x, "used": false, "ramp": true})
+	for k in range(9):       # قوس عملات على مسار الطيران (نسبةً لسطح الطريق المتغير تحته)
+		var q := float(k) / 8.0
+		var cs := lerpf(s + 5.0, g1 - 1.0, q)
+		coins.append(Vector3(cs, 0.0, c + 2.4 + sin(q * PI) * 2.6 - (drop + 1.3) * q - _keys_value(common_off, cs)))
+
+
+## وادي الشلالات (layout 4)
 func _layout_valley() -> void:
 	has_heights = true
-	var M := COLX[1]
-	var R := COLX[2]
-	var L := COLX[0]
-	# 1) الغابة العملاقة 0-170
-	_coin_line(38, 62, M)
-	_crate(78, L)
-	_crate(78, R)
-	_log(100, -2.0, 6.0)
-	_coin_line(92, 112, L, 0.9, 3.5)
-	_crate(124, M, 2)
-	_coin_arc(124, M, 8.0, 3.0, 5)
-	_vine(146, -6.0, 6.0)
-	_pad(160, M)
-	# 2) الجسر المعلّق بين الشلالين 175-298: ألواح ناقصة، ثم خلف ستارة الماء
-	canyon.append([176.0, 298.0])
-	_coin_line(180, 194, M, 0.9, 3.5)
-	_pit(200.0, 203.5, 3)
-	_coin_line(196, 210, R, 0.9, 3.5)
-	_pit(218.0, 221.5, 6)
-	_coin_line(214, 228, L, 0.9, 3.5)
-	_crate(236, M)
-	_pit(250.0, 254.0, 7)
-	_coin_arc(252.0, M, 9.0, 2.8, 6)
-	_coin_line(262, 282, M, 0.9, 3.5)
-	_pit(286.0, 289.5, 5)
-	# 3) طريق الجرف 306-452 (العلوي يسار) والطريق السفلي الواسع
-	_ledge("A", 306.0, 452.0, -1, 4.6)
-	_crate(338, M)
-	_log(352, -1.8, 2.0)
-	_coin_line(344, 362, R, 0.9, 3.5)
-	_roller(376, 2.0, 2.4, 1.5, 0.0)
-	_vine(396, -2.0, 6.0)
-	_coin_line(384, 414, M, 0.9, 4.0)
-	_crate(416, R, 2)
-	_log(434, -2.0, 2.0)
-	# 4) الكهف 476-582 بسقف كامل
+	var M: float = COLX[1]
+	var R: float = COLX[2]
+	var L: float = COLX[0]
+	# 1) الغابة العملاقة 0-214: منعطفان مائلان نزولًا
+	_coin_line(30, 50, M)
+	_crate(72, L)
+	_crate(72, M)
+	_coin_line(66, 88, R, 0.9, 3.5)
+	_log(102, -2.0, 6.0)
+	_coin_line(94, 114, L, 0.9, 3.5)
+	_crate(128, M, 2)
+	_coin_arc(128, M, 8.0, 3.0, 5)
+	_vine(150, -6.0, 6.0)
+	_coin_line(156, 174, L, 0.9, 3.5)
+	_roller(186, 0.0, 3.4, 1.5, 0.0)
+	_launch(216, 231, 0.4)
+	# 2) جسر الشلالات حتى 330
+	canyon.append([219.0, 330.0])
+	_pit(246.0, 249.5, 3)
+	_coin_line(240, 254, R, 0.9, 3.5)
+	_pit(262.0, 265.5, 6)
+	_coin_line(258, 270, L, 0.9, 3.5)
+	_crate(280, M)
+	_coin_line(294, 314, M, 0.9, 3.5)
+	_pit(320.0, 323.5, 5)
+	# 3) اللولب حول الشجرة العملاقة 338-556
+	_crate(362, R)
+	_crate(362, M)
+	_coin_line(354, 372, L, 0.9, 3.5)
+	_log(384, -2.0, 6.0)
+	_pad(400, L)
+	_pit(414.0, 418.0, 6)
+	_coin_line(406, 424, L, 0.9, 3.5)
+	_hammers(438, 0.0)
+	_crate(458, L)
+	_crate(458, M)
+	_coin_line(450, 468, R, 0.9, 3.5)
+	_pit(476.0, 480.0, 3)
+	_vine(498, -6.0, 6.0)
+	_roller(518, 0.0, 3.4, 1.6, 0.6)
+	_coin_line(526, 546, L, 0.9, 3.5)
+	# 4) قمم الأشجار 556-706: ثلاث قفزات متتالية نزولًا
+	_coin_line(566, 580, M, 0.9, 3.5)
+	_crate(586, L)
+	_crate(586, R)
+	_launch(606, 621, 2.5)
+	_crate(636, M)
+	_launch(650, 666, 3.0)
+	_pit(679.0, 682.5, 5)
+	_launch(694, 709, 1.0)
+	# 5) طريق الجرف 722-866 (العلوي يسار) حول منعطف كامل
+	_ledge("A", 722.0, 866.0, -1, 4.6)
+	_crate(744, M)
+	_log(760, -1.8, 2.0)
+	_coin_line(752, 770, R, 0.9, 3.5)
+	_roller(782, 2.0, 2.4, 1.5, 0.0)
+	_vine(802, -2.0, 6.0)
+	_coin_line(790, 816, M, 0.9, 4.0)
+	_crate(824, R, 2)
+	_log(844, -2.0, 2.0)
+	# 6) الكهف المتعرج 880-990
 	for c in range(3):
-		tunnels.append({"s0": 480.0, "s1": 578.0, "col": c, "height": 8.2, "cave": true})
-	_pad(464, M)
-	_coin_line(482, 500, M, 0.9, 3.5)
-	_hammers(508, 0.0)
-	_crate(526, L)
-	_crate(526, M)
-	_coin_line(518, 536, R, 0.9, 3.5)
-	_log(544, -6.0, 2.0)
-	_hammers(562, 1.2)
-	_coin_line(568, 582, M, 0.9, 3.5)
-	# 5) المنحدر المائي الملتف 588-742
-	_coin_line(592, 612, L, 0.9, 3.5)
-	_roller(622, 0.0, 3.4, 1.5, 0.0)
-	_pad(636, R)
-	_coin_line(632, 652, R, 0.9, 3.5)
-	_log(662, -6.0, 1.0)
-	_crate(684, R)
-	_crate(684, M)
-	_coin_line(676, 696, L, 0.9, 3.5)
-	_roller(708, 0.0, 3.4, 1.7, 1.4)
-	_vine(728, -6.0, 6.0)
-	# 6) منصات النهر 752-812
-	canyon.append([752.0, 812.0])
-	for ps in [758.0, 772.0, 786.0, 800.0]:
+		tunnels.append({"s0": 884.0, "s1": 986.0, "col": c, "height": 8.2, "cave": true})
+	_pad(873, M)
+	_coin_line(886, 902, M, 0.9, 3.5)
+	_hammers(910, 0.0)
+	_crate(928, L)
+	_crate(928, M)
+	_coin_line(920, 938, R, 0.9, 3.5)
+	_log(946, -6.0, 2.0)
+	_hammers(964, 1.2)
+	_coin_line(972, 986, M, 0.9, 3.5)
+	# 7) المنحدر المائي 1000-1149 ثم قفزة إلى النهر
+	_coin_line(1002, 1016, L, 0.9, 3.5)
+	_roller(1026, 0.0, 3.4, 1.5, 0.0)
+	_pad(1040, R)
+	_coin_line(1036, 1052, R, 0.9, 3.5)
+	_log(1062, -6.0, 1.0)
+	_crate(1082, R)
+	_crate(1082, M)
+	_coin_line(1074, 1092, L, 0.9, 3.5)
+	_roller(1104, 0.0, 3.4, 1.7, 1.4)
+	_vine(1124, -6.0, 6.0)
+	_launch(1146, 1163, 2.5)
+	# 8) منصات النهر حتى 1232
+	canyon.append([1149.0, 1232.0])
+	for ps in [1178.0, 1196.0, 1215.0]:
 		_pit(ps, ps + 4.0, 7)
 		_coin_arc(ps + 2.0, M, 9.0, 2.7, 5)
-	# 7) الأطلال 820-895 مع ممشى علوي يمين
-	_ledge("B", 822.0, 898.0, 1, 3.8)
-	_crate(838, M)
-	_log(852, -6.0, -1.0)
-	_coin_line(842, 862, M, 0.9, 3.5)
-	_vine(868, -6.0, 2.0)
-	_crate(884, L)
-	# 8) القفزة الكبرى 914-925 ثم النهاية
-	_pad(901, M)
-	_pit(914.0, 922.6, 7)
-	_coin_arc(918.3, M, 15.0, 3.8, 9)
-	common_off = [[0.0, 0.0], [916.0, 0.0], [919.5, -2.2], [LENGTH + 20.0, -2.2]]
-	_pad(940, M)
-	_coin_line(950, 992, M, 0.9, 3.0)
+	# 9) الأطلال 1240-1320 مع ممشى علوي يمين
+	_ledge("B", 1240.0, 1320.0, 1, 3.8)
+	_crate(1254, M)
+	_log(1268, -6.0, -1.0)
+	_coin_line(1258, 1278, M, 0.9, 3.5)
+	_vine(1284, -6.0, 2.0)
+	_crate(1302, L)
+	# 10) القفزة الكبرى ثم الخط الأخير
+	_pad(1327, M)
+	_launch(1342, 1364, 5.0, 15.5)
+	common_off.append([LENGTH + 40.0, common_off[common_off.size() - 1][1]])
+	_pad(1378, M)
+	_coin_line(1386, 1424, M, 0.9, 3.0)
 
 
 ## أصغر فجوة بين خطرين متتاليين (حفر/عقبات) بعد ترتيبهما على المحور s، وآخر خطر.

@@ -27,6 +27,7 @@ const MAX_LAT := 8.0
 const LAT_ACCEL := 46.0
 const GRAVITY := 29.0
 const JUMP_V := 10.8
+const CURVE_DRIFT := 48.0       # م/ث لكل وحدة انحناء (منعطف نصف قطره 28 م يدفع 1.7 م/ث)
 const COYOTE := 0.10
 const JUMP_BUFFER := 0.14
 const SLIDE_TIME := 0.80
@@ -61,7 +62,7 @@ const ABILITIES := {
 }
 ## موازنة دقيقة للسرعة، مضبوطة بالمحاكاة (tools/balance.gd) حتى تتساوى متوسطات أزمنة الجميع.
 static var trim := {}
-const TRIM := {"fox": 0.9990, "bombo": 1.0050, "ziko": 0.9990, "robo": 1.0170, "lulu": 1.0068, "dino": 0.9979, "bibo": 1.0079, "batboot": 0.9947, "kung": 0.9959, "sosu": 0.9889, "zain": 1.0050, "arthur": 1.0019}
+const TRIM := {"fox": 1.0018, "bombo": 1.0053, "ziko": 0.9967, "robo": 1.0111, "lulu": 1.0045, "dino": 1.0007, "bibo": 1.0057, "batboot": 0.9994, "kung": 0.9949, "sosu": 0.9935, "zain": 1.0053, "arthur": 1.0002}
 const SHIELD_CD := 13.0        # تجدد درع آرثر
 const FOCUS_T := 9.0           # ثوانٍ حتى يكتمل تركيز كونغ
 const ROCKET_V := 15.5
@@ -206,7 +207,9 @@ func step(dt: float) -> void:
 	_handle_actions()
 	_steer(dt)
 	_speed_update(dt)
-	s += speed * dt
+	var s_was := s
+	s += speed * dt * line_gain()
+	_check_launch(s_was)
 	_physics_vertical(dt)
 	_punch_update(dt)
 	_check_pads()
@@ -368,7 +371,11 @@ func _steer(dt: float) -> void:
 	var target := clampf(input.steer, -1.0, 1.0) * lim
 	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else LAT_ACCEL * k_control) * dt)
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
-	var nx := clampf(x + (lat_v + shove_v) * dt, -RAIL, RAIL)
+	# المنعطف يدفعك إلى الخارج: عليك أن تتمسك بالداخل
+	var drift := 0.0
+	if TrackData.layout == 4 and state != State.STUMBLE:
+		drift = clampf(-track.curve_at(s) * CURVE_DRIFT, -1.7, 1.7) * (speed / BASE_SPEED)
+	var nx := clampf(x + (lat_v + shove_v + drift) * dt, -RAIL, RAIL)
 	if track.has_heights and track.solid_at(s, nx) and track.deck_h(s, nx) > y + 0.7:
 		# جدار: العمود المجاور أعلى من قدميك (لا تسلق جانبي)
 		nx = x
@@ -377,6 +384,29 @@ func _steer(dt: float) -> void:
 	x = nx
 	if absf(x) >= RAIL - 0.001 and signf(lat_v) == signf(x):
 		lat_v = 0.0
+
+
+## خط السباق: داخل المنعطف أقصر، فمن يلتصق به يكسب مسافة.
+func line_gain() -> float:
+	if TrackData.layout != 4:
+		return 1.0
+	return clampf(1.0 / maxf(1.0 - track.curve_at(s) * x, 0.5), 0.86, 1.18)
+
+
+## منصة إطلاق: طيران عالٍ مضمون فوق الفجوة لكل من يعبرها.
+func _check_launch(s_was: float) -> void:
+	for l in track.launches:
+		if s_was < float(l.s) and s >= float(l.s):
+			speed = maxf(speed, BASE_SPEED * 1.22)
+			t_boost = maxf(t_boost, 1.2)
+			vy = float(l.v)
+			y = maxf(y, track.deck_h(s, x)) + 0.05
+			_grounded = false
+			t_coyote = 0.0
+			t_jump_buf = 0.0
+			state = State.AIR
+			trick.emit("launch")
+			return
 
 
 ## دفعة قصيرة مع إشارة للعرض.
@@ -407,7 +437,7 @@ func draft_step(behind: bool, dt: float) -> void:
 func _check_near(dt: float) -> void:
 	if not _grounded and state == State.AIR and not track.solid_at(s, x):
 		var jp := track.pit_at(s, x)
-		if not jp.is_empty() and float(jp.s1) - float(jp.s0) >= 4.0:
+		if not jp.is_empty() and float(jp.s1) - float(jp.s0) < 11.0 and float(jp.s1) - float(jp.s0) >= 4.0:
 			_pit_jump = true
 	elif _grounded:
 		if _pit_jump and state != State.FALLING and state != State.STUMBLE and time - _jump_rw_t > (1.0 if ability == "bibo" else 9.0):
@@ -575,6 +605,8 @@ func _check_pads() -> void:
 	if not _grounded:
 		return
 	for p in track.pads:
+		if p.has("ramp"):      # منصة الإطلاق تعطي دفعتها وحدها
+			continue
 		var near: bool = absf(p.s - s) < 1.6 and absf(p.x - x) < 1.8
 		if near and not p.get("hit_now", false):
 			t_boost = BOOST_TIME * (1.45 if ability == "robo" else 1.0)

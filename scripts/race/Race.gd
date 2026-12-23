@@ -750,6 +750,11 @@ func _on_trick(kind: String) -> void:
 		"draft":
 			hud.show_trick(Loc.t("سحب هوائي!"), Color("8fe4ff"))
 			Snd.sfx("boost", -5.0)
+		"launch":
+			hud.show_trick(Loc.t("إلى الأعلى!"), Color("9df0ff"))
+			Snd.sfx("rocket", -2.0, 1.1)
+			_buzz(45)
+			_shake = maxf(_shake, 0.25)
 		"near":
 			hud.show_trick(Loc.t("إفلات خطير!"), Color("ffe45a"))
 			Snd.sfx("near", -3.0)
@@ -821,7 +826,8 @@ func _build_pro_fx() -> void:
 		r.fell.connect(func():
 			if absf(r.s - runner.s) < 45.0 and TrackData.layout == 4 and not ValleyArt.gorge_at(r.s).is_empty():
 				var wy := data.world(r.s, r.x, 0.0)
-				wy.y = data.center(r.s).y - 2.8
+				var gg := ValleyArt.gorge_at(r.s)
+				wy.y = ValleyArt.gorge_ref(data, gg) + float(gg[2]) + 0.3
 				_splash_at(wy)
 				Snd.sfx("splash", -3.0 if i == logic.player else -12.0))
 	# قصاصات ملونة على جانبي بوابة النهاية
@@ -865,13 +871,13 @@ func _build_pro_fx() -> void:
 	# الجمهور: من شخصيات اللعبة التي لا تتسابق الآن
 	if TrackData.layout == 4 and Settings.quality != Settings.Quality.LOW:
 		var ids: Array = Characters.ROSTER.filter(func(c2): return c2 != player_id and not rival_ids.has(c2))
-		var spots := [[1003.0, -7.9], [1006.0, 8.0], [1009.5, -8.1], [1012.5, 8.2]]
+		var spots := [[TrackData.FINISH_S + 3.0, -7.9], [TrackData.FINISH_S + 6.0, 8.0], [TrackData.FINISH_S + 9.5, -8.1], [TrackData.FINISH_S + 12.5, 8.2]]
 		for k in range(mini(spots.size(), ids.size())):
 			var f := Foxy.create(false, ids[k])
 			add_child(f)
 			var ss: float = spots[k][0]
 			var sx: float = spots[k][1]
-			var pos := data.world(ss, sx, data.deck_h(ss, sx) + ValleyArt.hill(ss, signf(sx), absf(sx)))
+			var pos := ValleyArt._g(data, ss, sx)
 			var to := data.world(ss - 9.0, 0.0, 0.0)
 			f.global_position = pos
 			f.look_at(Vector3(to.x, pos.y, to.z), Vector3.UP)
@@ -885,7 +891,7 @@ func _update_pro_fx(delta: float) -> void:
 	_rocket_wait = maxf(_rocket_wait - delta, 0.0)
 	_countdown_t += delta if phase == Phase.RACING and _rocket_wait > 0.0 else 0.0
 	_track_rank(delta)
-	var near := runner.s > 880.0
+	var near := runner.s > TrackData.FINISH_S - 120.0
 	for f in crowd:
 		if f.visible != near:
 			f.visible = near
@@ -1138,9 +1144,11 @@ func _update_camera(delta: float) -> void:
 	# دوران سلس مع المنعطف + ميل جانبي (Roll) يتناسب مع سرعة الانعطاف
 	var turn := _cam_fwd.cross(fw).y
 	_cam_fwd = _cam_fwd.lerp(fw, 1.0 - exp(-delta * 5.0)).normalized()
-	_roll = lerpf(_roll, clampf(turn * 3.0, -0.06, 0.06) - runner.lat_v / Runner.MAX_LAT * 0.03, 1.0 - exp(-delta * 4.0))
+	_roll = lerpf(_roll, clampf(turn * 3.0, -0.06, 0.06) - (data.bank_at(s_use) * 0.55 if data.bank.size() > 0 else 0.0) - runner.lat_v / Runner.MAX_LAT * 0.03, 1.0 - exp(-delta * 4.0))
 	var tgt_ref := data.deck_h(s_use, runner.x) if data.has_heights else 0.0
 	_cam_ref = lerpf(_cam_ref, tgt_ref, 1.0 - exp(-delta * 3.2))
+	if runner.state != Runner.State.FALLING and data.launches.size() > 0:
+		_cam_ref = minf(_cam_ref, runner.y + 0.25)      # هبوط طويل بعد منصة إطلاق: الكاميرا تنزل معه
 	var y_rel := runner.y - _cam_ref
 	if y_rel < 0.0 and (runner.state == Runner.State.FALLING or not runner.is_grounded()):
 		y_rel = maxf(y_rel, -1.6)   # عند السقوط تبقى الكاميرا فوق الطريق تنظر أمامها
@@ -1173,6 +1181,9 @@ func _update_camera(delta: float) -> void:
 	var want_look := base + _cam_fwd * LOOK_AHEAD + data.right(s_use) * (runner.lat_v * 0.10) + Vector3.UP * (0.75 + y_rel * 0.25 + ahead_h)
 	_cam_pos = _cam_pos.lerp(want_pos, 1.0 - exp(-delta * 8.0))
 	_cam_look = _cam_look.lerp(want_look, 1.0 - exp(-delta * 10.0))
+	if runner.vy < -7.0 and runner.state != Runner.State.FALLING and data.launches.size() > 0:
+		_cam_pos.y = lerpf(_cam_pos.y, want_pos.y, 1.0 - exp(-delta * 22.0))
+		_cam_look.y = lerpf(_cam_look.y, want_look.y, 1.0 - exp(-delta * 22.0))
 	var shake_off := Vector3.ZERO
 	if _shake > 0.0:
 		_shake = maxf(_shake - delta * 1.4, 0.0)
