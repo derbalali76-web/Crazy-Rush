@@ -138,6 +138,7 @@ func _load() -> void:
 	for k in range(TrackData.br_names().size()):
 		nm.append(Loc.t(TrackData.br_name(k)))
 	loading.warm(WARM.map(func(x): return Loc.t(x)) + ([player_id] + rival_ids).map(func(x): return Characters.short_name(x)), nm)
+	pace = Settings.pace_k()
 	runner.peace = 10.0 if tutorial else 2.5
 	_connect_runner()
 	logic.racer_hit.connect(_on_racer_hit)
@@ -161,6 +162,7 @@ func _load() -> void:
 	hud.controls.sensitivity = Settings.steer_sensitivity
 	hud.controls.lanes = Settings.lane_mode
 	runner.lanes = Settings.lane_mode
+	runner.glide_k = lerpf(0.75, 1.35, clampf((Settings.steer_sensitivity - 0.5) / 1.1, 0.0, 1.0))
 	runner.lane = runner.near_lane(runner.x)
 	hud.set_coins(0)
 	var ics := []
@@ -824,6 +826,7 @@ func _on_ability_used(i: int) -> void:
 
 
 func _on_finished(t: float) -> void:
+	t = real_t(t)
 	phase = Phase.FINISHED
 	_finish_t = 0.0
 	_final_standings = logic.standings()
@@ -912,7 +915,17 @@ func _process(delta: float) -> void:
 	_update_hud()
 
 
+## سرعة السباق كله (إعداد اللاعب): المحاكاة تتباطأ بالتساوي للجميع، فتبقى القفزات والمسافات والتوازن كما هي ويزيد وقت رد الفعل.
+var pace := 1.0
+
+
+## زمن المحاكاة -> زمن حقيقي يراه اللاعب
+func real_t(t: float) -> float:
+	return t / pace
+
+
 func _run_sim(delta: float) -> void:
+	delta *= pace
 	if coach != null and phase == Phase.RACING:
 		coach.step(delta)
 		delta *= coach.slow
@@ -1485,12 +1498,12 @@ const TUTORIAL_END := 330.0      # من المفترق الأول إلى نها�
 
 
 func t_best() -> float:
-	return runner.finish_time
+	return real_t(runner.finish_time)
 
 
 func _show_result() -> void:
 	var r := {
-		"time": runner.finish_time,
+		"time": real_t(runner.finish_time),
 		"coins": runner.coins_got,
 		"coins_total": _total_coins,
 		"best": Settings.best_of(track_id) if not tutorial else t_best(),
@@ -1531,7 +1544,7 @@ func _standings_rows() -> Array:
 	var order: Array = _final_standings.duplicate()
 	order.sort_custom(func(a, b): return tm[a] < tm[b])
 	for i in order:
-		var tt := Hud._fmt(tm[i])
+		var tt := Hud._fmt(real_t(tm[i]))
 		rows.append({"name": names[i], "player": i == logic.player, "time_text": tt, "character": ids[i]})
 	return rows
 
@@ -1586,7 +1599,7 @@ var _hud_n := 0
 
 
 func _update_hud() -> void:
-	hud.set_time(runner.time if phase != Phase.FINISHED else runner.finish_time)
+	hud.set_time(real_t(runner.time if phase != Phase.FINISHED else runner.finish_time))
 	_hud_n -= 1
 	if _hud_n > 0:      # الترتيب والأشرطة عشر مرات في الثانية تكفي
 		return
@@ -1647,7 +1660,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	var fr := data.frame_at(r.s, r.x)
 	var origin := data.world(r.s, r.x, r.y)
 	f.global_transform = Transform3D(fr.basis, origin)
-	f.run_speed = r.speed
+	f.run_speed = r.speed * pace
 	f.lean = clampf(r.lat_v / Runner.MAX_LAT, -1.0, 1.0)
 	f.vy = r.vy
 	f.riding = r.riding and r.state != Runner.State.FALLING and r.state != Runner.State.FINISHED
@@ -1785,7 +1798,7 @@ func _update_camera(delta: float) -> void:
 		y_follow = _cam_ref + maxf(y_rel, -1.0) * 0.2
 	# الكاميرا تتبع الجانب بنسبة أقل (يبقى المسار أمامك واضحًا) وتتقدم قليلًا باتجاه الحركة الجانبية
 	# على نظام المسارات: إزاحة جانبية واحدة ناعمة تُضاف للموضع والهدف معًا، فتنزلق الكاميرا موازية للطريق ولا تلتف
-	_cam_x = lerpf(_cam_x, runner.x * 0.74, 1.0 - exp(-delta * 9.0)) if ln else runner.x * 0.70
+	_cam_x = lerpf(_cam_x, runner.x * 0.74, 1.0 - exp(-delta * 6.5)) if ln else runner.x * 0.70
 	var base := data.world(s_use, 0.0 if ln else clampf(runner.x * 0.70 + runner.lat_v * 0.06, -4.6, 4.6), y_follow)
 	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
 	var extra_h := 0.0
@@ -1849,12 +1862,12 @@ func _update_camera(delta: float) -> void:
 	cam.global_position = _cam_pos + _cam_side + shake_off
 	cam.look_at(_cam_look + _cam_side, Vector3.UP)
 	cam.rotate_object_local(Vector3(0, 0, 1), _roll + _tube_roll)
-	var fov_goal := (-7.0 if _slow_t > 0.0 else 0.0) + 56.0 + boost_k * 10.0 + clampf(runner.speed - Runner.BASE_SPEED, 0.0, 8.0) * 0.35
+	var fov_goal := (-7.0 if _slow_t > 0.0 else 0.0) + 55.0 + boost_k * 6.0 + clampf(runner.speed - Runner.BASE_SPEED, 0.0, 8.0) * 0.25
 	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 4.0))
 	# الشمس تتبع اللاعب كي تبقى الظلال حادة
 	sun.global_position = foxy.global_position + Vector3(0, 30, 0)
 	# خطوط السرعة: خفيفة دائمًا وأقوى مع التيربو
-	var si := clampf((runner.speed - 11.0) / 12.0, 0.0, 0.5) + boost_k * 0.55
+	var si := clampf((runner.speed - 14.0) / 18.0, 0.0, 0.25) + boost_k * 0.45
 	_speed_i = lerpf(_speed_i, si, 1.0 - exp(-delta * 5.0))
 	if _speed_mat:
 		_speed_mat.set_shader_parameter("intensity", _speed_i)

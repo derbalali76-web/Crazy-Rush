@@ -9,6 +9,8 @@ const PATH := "user://settings.cfg"
 
 var quality: int = Quality.MEDIUM
 var steer_sensitivity: float = 1.0      # 0.5 .. 1.5
+var pace: int = 1                    # سرعة السباق: 0 هادئة، 1 متوسطة، 2 سريعة
+const PACE := [0.76, 0.86, 1.0]
 var lane_mode: bool = true          # سحبة = مسار (الافتراضي)، أو توجيه حر
 var sfx_volume: float = 0.8
 var music_volume: float = 0.7
@@ -49,6 +51,7 @@ func load_settings() -> void:
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
 	lane_mode = bool(cf.get_value("controls", "lanes", true))
+	pace = clampi(int(cf.get_value("controls", "pace", 1)), 0, 2)
 	vibration = bool(cf.get_value("controls", "vibration", true))
 	premium_track = bool(cf.get_value("gfx", "premium_track", false))
 	nature3d = bool(cf.get_value("gfx", "nature3d", true))
@@ -59,6 +62,10 @@ func load_settings() -> void:
 	selected_character = str(cf.get_value("progress", "character", "fox"))
 	best_time = float(cf.get_value("progress", "best_time", 0.0))
 	best_times = cf.get_value("progress", "best_times", {})
+	if not cf.has_section_key("controls", "pace"):      # أزمنة قديمة سُجلت بالسرعة السابقة: تُحوّل كي تبقى قابلة للتحطيم
+		best_time /= PACE[1]
+		for k in best_times:
+			best_times[k] = float(best_times[k]) / PACE[1]
 	track = str(cf.get_value("progress", "track", "waterfalls"))
 	difficulty = clampi(int(cf.get_value("progress", "difficulty", 1)), 0, 2)
 	tutorial_done = bool(cf.get_value("progress", "tutorial_done", int(cf.get_value("progress", "races", 0)) > 0))
@@ -78,6 +85,7 @@ func save_settings() -> void:
 	cf.set_value("gfx", "show_fps", show_fps)
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
 	cf.set_value("controls", "lanes", lane_mode)
+	cf.set_value("controls", "pace", pace)
 	cf.set_value("controls", "vibration", vibration)
 	cf.set_value("gfx", "premium_track", premium_track)
 	cf.set_value("gfx", "nature3d", nature3d)
@@ -104,6 +112,7 @@ func reset_defaults() -> void:
 	quality = _guess_default_quality()
 	steer_sensitivity = 1.0
 	lane_mode = true
+	pace = 1
 	sfx_volume = 0.8
 	music_volume = 0.7
 	show_fps = false
@@ -119,6 +128,10 @@ func reset_defaults() -> void:
 func _guess_default_quality() -> int:
 	# لا نعرف قدرة الهاتف قبل القياس؛ المتوسط هو الافتراضي الآمن، والتخفيف التلقائي يتكفل بالباقي.
 	return Quality.MEDIUM
+
+
+func pace_k() -> float:
+	return PACE[pace]
 
 
 func best_of(id: String) -> float:

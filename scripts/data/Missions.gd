@@ -11,7 +11,7 @@ const DAILY := [
 	{"kind": "races", "goal": 3, "reward": 50},
 	{"kind": "wins", "goal": 1, "reward": 100},
 	{"kind": "coins", "goal": 50, "reward": 40},
-	{"kind": "fast", "goal": 1, "reward": 150, "limit": 95.0},
+	{"kind": "fast", "goal": 1, "reward": 150, "limit": 110.0},
 	{"kind": "hits", "goal": 5, "reward": 30},
 	{"kind": "ability", "goal": 3, "reward": 60},
 ]
@@ -19,7 +19,7 @@ const WEEKLY := [
 	{"kind": "races", "goal": 20, "reward": 400},
 	{"kind": "wins", "goal": 7, "reward": 600},
 	{"kind": "coins", "goal": 500, "reward": 350},
-	{"kind": "fast", "goal": 1, "reward": 800, "limit": 88.0},
+	{"kind": "fast", "goal": 1, "reward": 800, "limit": 102.0},
 	{"kind": "ability", "goal": 30, "reward": 500},
 	{"kind": "hits", "goal": 50, "reward": 450},
 ]

@@ -153,6 +153,30 @@ func _ready() -> void:
 			add_child(ec)
 			ec.position = Vector3(0.0, 1.2 - (ids.size() - 1) * 1.5, -9.0)
 			ec.rotation = Vector3(0, PI, 0)
+		"lineup":     # صف شخصيات واقفة: --ch= --yaw= --tight=1 (وجه)
+			_env()
+			var lids: Array = str(args.get("ch", "fox")).split(",")
+			var per := int(args.get("per", "6"))
+			var tight: bool = args.get("tight", "0") == "1"
+			var gx := 1.25 if tight else 2.1
+			var gy := 1.25 if tight else 2.5
+			var rows := ceili(float(lids.size()) / per)
+			for li in range(lids.size()):
+				var spec: PackedStringArray = str(lids[li]).split("@")
+				var lf := Foxy.create(true, spec[0])
+				lf.position = Vector3(((per - 1) * 0.5 - li % per) * -gx, -float(li / per) * gy, 0)
+				add_child(lf)
+				if spec.size() > 1 and lf.has_method("wear"):
+					lf.wear(int(spec[1]))
+				lf.rotation.y = deg_to_rad(float(args.get("yaw", "0")))
+				lf.anim = {"idle": Foxy.Anim.IDLE, "run": Foxy.Anim.RUN}.get(args.get("an", "idle"), Foxy.Anim.IDLE)
+				lf.run_speed = 14.0
+			var lc := Camera3D.new()
+			lc.projection = Camera3D.PROJECTION_ORTHOGONAL
+			lc.size = gy * rows
+			add_child(lc)
+			lc.position = Vector3(0.0, (1.42 if tight else 1.12) - (rows - 1) * gy * 0.5, -9.0)
+			lc.rotation = Vector3(0, PI, 0)
 		"race":
 			await _scene_race()
 		"intro":     # شاشة التحميل + المقدمة + العدّ

@@ -141,10 +141,12 @@ var glow := 0.0                  # أثر درب اليراعات 0..1
 # ---- التحكم بالمسارات: سحبة = مسار واحد، والمنعطفات تلقائية
 const LANE_W := [-4.0, 0.0, 4.0]
 const LANE_BR := [-2.6, 0.0, 2.6]
-const LANE_SNAP := 22.0          # 90% من الانتقال في 0.18 ث
+const LANE_GLIDE := 12.0         # 90% من الانتقال في 0.44 ث من زمن المحاكاة: انزلاق هادئ لا قفزة
 var lanes := false
 var lane := 1
 var _ln_v := 0.0
+var _ln_g := NAN                 # هدف منعَّم: السرعة الجانبية تبدأ من الصفر وتعود إليه (منحنى S)
+var glide_k := 1.0               # من إعداد الحساسية: أبطأ أو أسرع
 var winging := false             # يطير بالأجنحة
 var wing_lv := 1                 # 0 منخفض، 1 وسط، 2 عالٍ
 var ring_combo := 0
@@ -603,7 +605,11 @@ func _lane_goal() -> float:
 func _lane_steer(dt: float) -> void:
 	var rl := track.rails(s)
 	var goal := clampf(_lane_goal(), rl.x, rl.y)
-	var w := LANE_SNAP * (0.45 if t_slip > 0.0 else 1.0) * (0.65 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
+	var w := LANE_GLIDE * glide_k * (0.55 if t_slip > 0.0 else 1.0) * (0.75 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
+	if is_nan(_ln_g) or absf(_ln_g - x) > 9.0:
+		_ln_g = x
+	_ln_g = goal + (_ln_g - goal) * exp(-w * dt)
+	goal = _ln_g
 	# نابض حرج التخميد بحلّه الدقيق: يبدأ وينتهي بنعومة ولا يتجاوز، والنتيجة نفسها مهما كان عدد الإطارات
 	var e := x - goal
 	var c := _ln_v + w * e
@@ -618,10 +624,11 @@ func _lane_steer(dt: float) -> void:
 	if up > 0.7:      # جدار بجانبك: ارتد إلى مسارك
 		nx = x
 		_ln_v = 0.0
+		_ln_g = x
 		shove_v = 0.0
 		lane = near_lane(x)
 	x = nx
-	lat_v = clampf(_ln_v * 0.42, -9.5, 9.5)
+	lat_v = clampf(_ln_v * 0.55, -8.0, 8.0)
 
 
 ## إلى أين يقود التحول التلقائي (NAN = القيادة للاعب).
@@ -1400,6 +1407,7 @@ func _respawn() -> void:
 	_rise()
 	lane = near_lane(x)
 	_ln_v = 0.0
+	_ln_g = x
 	winging = false
 	swing = -1
 	if int(_rs.get("hop", -1)) >= 0:      # يواصل القفز من القبعة التي وُضع عليها

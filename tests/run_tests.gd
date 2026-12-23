@@ -590,10 +590,10 @@ func test_lanes(lay: int) -> void:
 	var seen := []
 	for sw in [1, 1, -1, -1, -1]:
 		r.input.swipe = sw
-		for f in range(40):
+		for f in range(84):
 			r.step(1.0 / 120.0)
 		seen.append(snappedf(r.x, 0.1))
-	check(absf(seen[0] - 4.0) < 0.15 and absf(seen[1] - 4.0) < 0.15 and absf(seen[2]) < 0.15 and absf(seen[3] + 4.0) < 0.15 and absf(seen[4] + 4.0) < 0.15, "lanes %d: one swipe = one lane in 1/3 s: %s" % [lay, seen])
+	check(absf(seen[0] - 4.0) < 0.15 and absf(seen[1] - 4.0) < 0.15 and absf(seen[2]) < 0.15 and absf(seen[3] + 4.0) < 0.15 and absf(seen[4] + 4.0) < 0.15, "lanes %d: one swipe = one lane in 0.7 s: %s" % [lay, seen])
 	# الوسط من البداية إلى النهاية بلا لمس: لا انجراف ولا دخول طريق بديل
 	r = clean.call()
 	var off := 0.0
@@ -1547,11 +1547,11 @@ func test_missions() -> void:
 	Missions.reset_for_tests()
 	check(Missions.progress("day", 0) == 0, "missions: starts at 0")
 	for i in range(3):
-		Missions.report_race(2 if i < 2 else 1, 92.0)
+		Missions.report_race(2 if i < 2 else 1, 106.0)
 	check(Missions.is_done("day", 0), "missions: 3 races done")
 	check(Missions.is_done("day", 1), "missions: win done")
-	check(Missions.is_done("day", 3), "missions: fast done (<95s)")
-	check(not Missions.is_done("week", 3), "missions: weekly fast needs <88s")
+	check(Missions.is_done("day", 3), "missions: fast done (<110s)")
+	check(not Missions.is_done("week", 3), "missions: weekly fast needs <102s")
 	check(Missions.claim("day", 0) == 50, "missions: claim pays reward")
 	check(Missions.claim("day", 0) == 0, "missions: no double claim")
 	check(Missions.claim("day", 2) == 0, "missions: unfinished can't be claimed")

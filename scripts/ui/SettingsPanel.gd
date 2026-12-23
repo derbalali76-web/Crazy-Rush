@@ -7,6 +7,7 @@ const C_ROW_EDGE := Color("2f6fe0")
 
 var _q_buttons: Array[Button] = []
 var _c_buttons: Array[Button] = []
+var _p_buttons: Array[Button] = []
 var _sens_label: Label
 var _sfx_label: Label
 var _mus_label: Label
@@ -291,6 +292,16 @@ func _build_advanced() -> void:
 			_refresh())
 		_toggles[key] = t
 		y += 78.0
+	# سرعة السباق للجميع: هادئة / متوسطة / سريعة
+	_box(_adv, Rect2(460, y, 750, 84), C_ROW, C_ROW_EDGE, 28, 3)
+	_lbl(_adv, Loc.t("سرعة السباق"), Rect2(960, y, 230, 84), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 4)
+	for k in range(3):
+		var pb := _btn(_adv, Loc.t(["هادئة", "متوسطة", "سريعة"][k]), Rect2(478 + k * 158, y + 11, 150, 62), Color("0a3a9a"), Color("062a7a"), 28, Color("2f8cff"))
+		pb.pressed.connect(func():
+			Settings.pace = k
+			Settings.save_settings()
+			_refresh())
+		_p_buttons.append(pb)
 	var back := _btn(_adv, Loc.t("رجوع"), Rect2(660, 712, 350, 76), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 40, Color.WHITE)
 	back.pressed.connect(func(): _adv.visible = false)
 
@@ -308,6 +319,11 @@ func _refresh() -> void:
 			_style_btn(_c_buttons[i], UiKit.C_GOLD_TOP, UiKit.C_GOLD_BOT, Color("fff0a0"))
 		else:
 			_style_btn(_c_buttons[i], Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))
+	for i in range(_p_buttons.size()):
+		if Settings.pace == i:
+			_style_btn(_p_buttons[i], UiKit.C_GOLD_TOP, UiKit.C_GOLD_BOT, Color("fff0a0"))
+		else:
+			_style_btn(_p_buttons[i], Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))
 	var on := Settings.vibration
 	_tog.add_theme_stylebox_override("panel", _tog_style(Color("1fa83a") if on else Color("525775"), Color("c8ffd0") if on else Color("aab0cc")))
 	_tog_lbl.text = Loc.t("مفعّل") if on else Loc.t("متوقف")
