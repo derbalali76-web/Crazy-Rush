@@ -292,13 +292,3 @@ func _challenges() -> void:
 	txt(Loc.t("النجوم") + " " + Loc.digits("%d/18" % stars), Rect2(176, 268, 344, 40), 28, Color.WHITE, Color("2a0a60"), 5)
 	_fox_pill(Rect2(110, 722, 380, 76))
 	txt(Loc.t("كل درجة أصعب من سابقتها وجائزتها أكبر"), Rect2(700, 740, 800, 60), 38, Color("ffe84a"), Color("4a1a00"), 6)
-
-
-func _toast(text: String) -> void:
-	var b := box(Rect2(436, 330, 990, 160), Color("1b2a9a"), Color("ffd23a"), 40, 6)
-	b.mouse_filter = Control.MOUSE_FILTER_STOP
-	var l := UiKit.bold_label(text, 52, Color("ffe84a"), Color("4a1a00"), 8)
-	l.size = b.size
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	b.add_child(l)

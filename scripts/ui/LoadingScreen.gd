@@ -10,7 +10,7 @@ var _goal := 0.0
 var _cards: Array = []
 
 
-func setup(ids: Array, player_id: String) -> void:
+func setup(ids: Array, player_id: String, costumes := {}) -> void:
 	layer = 40
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -62,7 +62,7 @@ func setup(ids: Array, player_id: String) -> void:
 		p.clip_contents = true
 		_root.add_child(p)
 		var tr := TextureRect.new()
-		tr.texture = Characters.portrait(id)
+		tr.texture = Characters.look(id, int(costumes.get(id, 0)))
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

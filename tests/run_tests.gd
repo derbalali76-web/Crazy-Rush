@@ -56,6 +56,7 @@ func _init() -> void:
 	test_prop_clearance()
 	await test_foxy_clips()
 	await test_foxy_glb()
+	await test_rewards_and_costumes()
 	print("RESULT fails=", fails)
 	quit(1 if fails > 0 else 0)
 
@@ -350,7 +351,7 @@ func test_foxy_glb() -> void:
 			nl += 1
 			check(tp.ends_with(".L"), "left filter only touches left-side bones (%s)" % tp)
 	check(nr == 2 and nl == 2, "punch filters cover arm+forearm on each side (r=%d l=%d)" % [nr, nl])
-	for cid in Foxy.MODELS:
+	for cid in Characters.LIST:
 		check(Foxy.has_model(cid), "%s has its own model" % cid)
 		var rv: FoxyGLB = Foxy.create(false, cid)
 		get_root().add_child(rv)
@@ -1633,7 +1634,7 @@ func test_prop_clearance() -> void:
 
 func test_abilities() -> void:
 	for pid in Characters.LIST:
-		check(Characters.is_playable(pid) and Foxy.MODELS.has(pid) != (pid == "fox"), "%s is playable with a model" % pid)
+		check(Characters.is_playable(pid) and Foxy.has_model(pid), "%s is playable with a model" % pid)
 		var rv := Characters.rivals_for(pid, 3)
 		check(rv.size() == 3 and not rv.has(pid) and not Characters.rivals_for(pid, 3, 7).has(pid), "rivals exclude %s: %s" % [pid, rv])
 	var peak := {}
@@ -1762,3 +1763,113 @@ func _test_new_abilities() -> void:
 		for i in range(80):
 			rz.step(1.0 / 120.0)
 		check((rz.stumbles == 0) == (pid == "zain"), "%s vs log during ability: %d stumbles" % [pid, rz.stumbles])
+
+
+func test_rewards_and_costumes() -> void:
+	# كل زي له مجسم ونسيج وصورة، وعلى الهيكل المشترك
+	var bad := []
+	var heavy := 0
+	for id in Characters.LIST:
+		for k in range(0, Rewards.COSTUMES_N + 1):
+			if not CharMeshes.has(id, k) or not ResourceLoader.exists(CharMeshes.path(id, k) + ".webp"):
+				bad.append("%s_%d" % [id, k])
+				continue
+			var m := CharMeshes.mesh(id, k)
+			var tri: int = m.surface_get_array_index_len(0) / 3
+			heavy = maxi(heavy, tri)
+			var ab := m.get_aabb()
+			if ab.size.y < 1.4 or ab.size.y > 2.6 or m.surface_get_format(0) & Mesh.ARRAY_FORMAT_BONES == 0:
+				bad.append("%s_%d size %s" % [id, k, ab.size])
+			if k > 0 and Characters.look(id, k) == Characters.portrait(id):
+				bad.append("%s_%d picture" % [id, k])
+	check(bad.is_empty(), "84 outfits are complete (%s)" % str(bad))
+	check(heavy < 16000, "heaviest outfit has %d triangles" % heavy)
+	# الشراء واللبس
+	var st = root.get_node_or_null("Settings")
+	var own := st == null
+	if own:      # وضع السكربت لا يحمّل الـ autoload
+		st = load("res://scripts/autoload/Settings.gd").new()
+		st.name = "Settings"
+		root.add_child(st)
+		await process_frame
+	Rewards.reset_for_tests()
+	st.total_coins = 1000
+	st.gems = 0
+	st.xp = 0
+	check(Rewards.buy("ziko", 1) == Rewards.price(1) - 1000 and not Rewards.owns("ziko", 1) and st.total_coins == 1000, "costume purchase refused without enough coins")
+	st.total_coins = 6000
+	check(Rewards.buy("ziko", 1) == 0 and Rewards.owns("ziko", 1) and Rewards.worn("ziko") == 1 and st.total_coins == 6000 - Rewards.price(1), "costume bought, paid and worn")
+	Rewards.wear("ziko", 3)
+	check(Rewards.worn("ziko") == 1, "a costume that is not owned cannot be worn")
+	Rewards.wear("ziko", 0)
+	check(Rewards.worn("ziko") == 0 and Rewards.worn("fox") == 0, "back to the default outfit")
+	check(Rewards.buy("ziko", 1) == 0 and st.total_coins == 6000 - Rewards.price(1), "an owned costume is never paid twice")
+	Rewards._loaded = false
+	check(Rewards.owns("ziko", 1) and Rewards.worn("ziko") == 1, "owned costumes survive a restart")
+	# جوائز السباق والصندوق
+	Rewards.reset_for_tests()
+	st.total_coins = 0
+	st.xp = 0
+	var a := Rewards.race(1, 40, 1)
+	var b := Rewards.race(4, 40, 1)
+	check(int(a.bonus) > int(b.bonus) and int(a.gems) == 1 and int(b.gems) == 0 and int(a.stars) == 3 and int(b.stars) == 1, "better places pay more (%s / %s)" % [a, b])
+	check(st.total_coins == 80 + int(a.bonus) + int(b.bonus), "race coins and place bonus are paid once")
+	check(Rewards.open_chest().is_empty(), "no chest before ten stars")
+	for i in range(2):
+		Rewards.race(1, 0)
+	check(Rewards.chests() == 1 and Rewards.stars() == 0, "ten stars make a chest (%d stars, %d chests)" % [Rewards.stars(), Rewards.chests()])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var c0: int = st.total_coins
+	var loot := Rewards.open_chest(false, rng)
+	check(not loot.is_empty() and st.total_coins > c0 and Rewards.chests() == 0, "the chest pays %s" % str(loot))
+	st.gems = Rewards.CHEST_GEMS - 1
+	check(Rewards.open_chest(true, rng).is_empty() and st.gems == Rewards.CHEST_GEMS - 1, "gem chest refused without enough gems")
+	var got := 0
+	for i in range(80):      # لا يتكرر زي، وتنفد الأزياء دون خطأ
+		st.gems = 100
+		for it in Rewards.open_chest(true, rng):
+			got += int(it.t == "costume")
+	check(got >= 10 and got <= 72, "80 chests gave %d costumes" % got)
+	for id in Characters.LIST:
+		for k in range(1, 7):
+			Rewards.unlock(id, k)
+	check(Rewards.random_costume(rng).is_empty(), "no costume left to give when all are owned")
+	# الهدية اليومية: سبعة أيام متتالية، ثم العودة إلى البداية عند الانقطاع
+	Rewards.reset_for_tests()
+	var day := 86400.0
+	for d in range(7):
+		Rewards.now_override = day * (20000 + d) + 3600.0 * 5
+		check(Rewards.daily_ready() and Rewards.daily_index() == d and Rewards.daily_done() == d, "day %d of the streak is ready" % (d + 1))
+		var g := Rewards.claim_daily(rng)
+		check(not g.is_empty() and not Rewards.daily_ready() and Rewards.claim_daily().is_empty(), "day %d paid once" % (d + 1))
+		if d == 6:
+			check(g.any(func(x): return x.t == "costume"), "the seventh day always gives a costume")
+			check(Rewards.daily_done() == 7, "all seven days show as done")
+	Rewards.now_override = day * 20007 + 3600.0 * 5
+	check(Rewards.daily_index() == 0 and Rewards.daily_done() == 0, "a new week starts from day one")
+	Rewards.claim_daily(rng)
+	Rewards.now_override = day * 20010
+	check(Rewards.daily_ready() and Rewards.daily_index() == 0, "missing a day restarts the streak")
+	Rewards.now_override = -1.0
+	# المستوى لا يهبط عند الشراء، وجوائزه بالترتيب
+	Rewards.reset_for_tests()
+	st.xp = Rewards.XP_PER_LEVEL * 4 + 10
+	st.total_coins = 9000
+	var l0 := Rewards.player_level()
+	Rewards.buy("fox", 1)
+	check(Rewards.player_level() == l0 and l0 == 5, "spending coins keeps the level (%d)" % l0)
+	var n := 0
+	var gems0: int = st.gems
+	while Rewards.level_ready() and n < 20:
+		Rewards.claim_level(rng)
+		n += 1
+	check(n == 4 and st.gems == gems0 + 5, "four level rewards claimed in order (%d)" % n)
+	Rewards.reset_for_tests()
+	Rewards.save()
+	st.total_coins = 0
+	st.gems = 0
+	st.xp = 0
+	Rewards.reset_for_tests()
+	if own:
+		st.queue_free()

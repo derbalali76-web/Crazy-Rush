@@ -144,3 +144,26 @@ func topbar(plus_c: Rect2, plus_g: Rect2, home: Rect2, home_cb := Callable()) ->
 
 func _plus(tab: int) -> void:
 	UiKit.open_store(self, tab)
+
+
+## رسالة قصيرة وسط الشاشة تختفي وحدها.
+func _toast(text: String, sec := 2.2) -> void:
+	var h := _host
+	_host = _root
+	var b := box(Rect2(W * 0.5 - 495, 330, 990, 160), Color("1b2a9a"), Color("ffd23a"), 40, 6)
+	_host = h
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.z_index = 20
+	var f := UiKit.font()
+	var sz := 52
+	while sz > 24 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x * 1.1 > 930.0:
+		sz -= 2
+	var l := UiKit.bold_label(text, sz, Color("ffe84a"), Color("4a1a00"), 8)
+	l.size = b.size
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.add_child(l)
+	var tw := b.create_tween()
+	tw.tween_interval(sec)
+	tw.tween_property(b, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(b.queue_free)

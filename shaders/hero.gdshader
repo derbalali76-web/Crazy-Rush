@@ -1,0 +1,32 @@
+// أبطال السباق: نسيج مرسوم (لون + ظل تلامس) + إضاءة كرتونية ناعمة + لمعة + حافة سماوية. ألفا: 1 مطفأ، 0.5 لامع، أقل من 0.44 يشع.
+shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float hue_shift = 0.0;
+uniform vec4 sky : source_color = vec4(0.55, 0.82, 1.0, 1.0);
+varying vec3 v_n;
+varying float v_g;
+void vertex() { v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
+void fragment() {
+	vec4 t = texture(tex, UV);
+	float em = 1.0 - smoothstep(0.30, 0.46, t.a);
+	v_g = clamp((1.0 - t.a) * 2.0, 0.0, 1.0) * (1.0 - em);
+	vec3 b = t.rgb * tint.rgb;
+	float up = normalize(v_n).y;
+	ALBEDO = b * mix(0.86, 1.06, smoothstep(-0.7, 0.8, up));
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	float f = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.6);
+	vec3 rim = sky.rgb * f * smoothstep(-0.35, 0.6, up);
+	EMISSION = b * (0.10 + em * 1.25) + rim * (0.16 + 0.34 * b);
+}
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float w = clamp(nl * 0.55 + 0.45, 0.0, 1.0);
+	float core = smoothstep(0.16, 0.66, w) * mix(0.45, 1.0, ATTENUATION);
+	vec3 sh = vec3(0.60, 0.54, 0.74);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(sh, vec3(1.0, 0.985, 0.95), core) + vec3(0.18, 0.15, 0.10) * smoothstep(0.7, 1.0, w) * ATTENUATION);
+	vec3 h = normalize(LIGHT + VIEW);
+	float nh = max(dot(NORMAL, h), 0.0);
+	SPECULAR_LIGHT += LIGHT_COLOR / PI * ATTENUATION * (pow(nh, 90.0) * v_g * v_g * 1.5 + pow(nh, 14.0) * v_g * 0.30);
+}

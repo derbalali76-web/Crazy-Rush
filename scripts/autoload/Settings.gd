@@ -29,6 +29,7 @@ var difficulty: int = 1           # 0 سهل، 1 متوسط، 2 صعب
 var tutorial_done: bool = false
 var total_coins: int = 0
 var gems: int = 0
+var xp: int = 0
 var language: String = "ar"
 var player_name: String = "ALI"
 var races_played: int = 0
@@ -71,6 +72,7 @@ func load_settings() -> void:
 	tutorial_done = bool(cf.get_value("progress", "tutorial_done", int(cf.get_value("progress", "races", 0)) > 0))
 	total_coins = int(cf.get_value("progress", "coins", 0))
 	gems = int(cf.get_value("progress", "gems", 0))
+	xp = int(cf.get_value("progress", "xp", int(cf.get_value("progress", "races", 0)) * 50 + int(cf.get_value("progress", "wins", 0)) * 100 + total_coins))      # كان يُحسب من العملات فيهبط المستوى عند الشراء
 	language = str(cf.get_value("ui", "lang", "ar"))
 	Loc.set_lang(language)
 	player_name = str(cf.get_value("progress", "name", "ALI"))
@@ -101,6 +103,7 @@ func save_settings() -> void:
 	cf.set_value("progress", "tutorial_done", tutorial_done)
 	cf.set_value("progress", "coins", total_coins)
 	cf.set_value("progress", "gems", gems)
+	cf.set_value("progress", "xp", xp)
 	cf.set_value("ui", "lang", language)
 	cf.set_value("progress", "name", player_name)
 	cf.set_value("progress", "races", races_played)

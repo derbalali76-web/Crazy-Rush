@@ -36,6 +36,7 @@ class ProgressView extends Control:
 			draw_texture(MARK, Vector2(px - 56.0, 15.0 - 51.0 + 21.0 - 10.0))
 
 
+var costumes := {}          # id -> الزي في هذا السباق
 var root: Control
 var progress_view: ProgressView
 var time_label: Label
@@ -330,7 +331,7 @@ func set_standings(order: Array) -> void:
 		var me: bool = o.player
 		row.name.text = o.name
 		var fid: String = Characters.id_from_short(o.name)
-		row.face.texture = load("res://assets/ui/hud/face_fox.png") if fid == "fox" else Characters.icon(fid)
+		row.face.texture = load("res://assets/ui/hud/face_fox.png") if fid == "fox" and int(costumes.get(fid, 0)) == 0 else Characters.face(fid, int(costumes.get(fid, 0)))
 		row.face.size = Vector2(66, 66) if me else Vector2(58, 58)
 		row.face.position = Vector2(62 if me else 66, ROW0 + ROW_DY * float(p) - (36 if me else 29))
 		row.hi.visible = me
@@ -776,7 +777,7 @@ var player_id := "fox"
 ## شخصية اللاعب في الواجهة: علامة التقدم ونافذة الإيقاف
 func set_player(id: String) -> void:
 	player_id = id
-	progress_view.player_icon = null if id == "fox" else Characters.icon(id)
+	progress_view.player_icon = null if id == "fox" and int(costumes.get(id, 0)) == 0 else Characters.face(id, int(costumes.get(id, 0)))
 	progress_view.queue_redraw()
 
 
@@ -821,7 +822,7 @@ func show_pause() -> void:
 		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(cover)
 		var pt := TextureRect.new()
-		pt.texture = Characters.portrait(player_id)
+		pt.texture = Characters.look(player_id, int(costumes.get(player_id, 0)))
 		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pt.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

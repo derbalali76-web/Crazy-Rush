@@ -94,10 +94,10 @@ func _build() -> void:
 	_hit(Rect2(1562, 18, 104, 108), _open_settings)                   # الإعدادات
 
 	# --- عدّاد العملات والجواهر (الخلفية بلا أرقام)
-	_txt(str(Settings.total_coins), Rect2(1145, 28, 112, 50), 38, Color.WHITE, Color("0b1450"), 8)
+	_coins_l = _txt(str(Settings.total_coins), Rect2(1145, 28, 112, 50), 38, Color.WHITE, Color("0b1450"), 8)
 	_hit(Rect2(1240, 22, 56, 56), func(): _open_store(0))             # زر + (متجر العملات)
 	# الجواهر
-	_txt(str(Settings.gems), Rect2(1398, 28, 108, 50), 38, Color.WHITE, Color("0b1450"), 8)
+	_gems_l = _txt(str(Settings.gems), Rect2(1398, 28, 108, 50), 38, Color.WHITE, Color("0b1450"), 8)
 	_hit(Rect2(1312, 22, 240, 56), func(): _open_store(1))             # متجر الجواهر
 	# الملف الشخصي
 	_hit(Rect2(30, 15, 440, 140), _open_account)                       # الملف الشخصي
@@ -108,6 +108,7 @@ func _build() -> void:
 	_hit(Rect2(12, 480, 258, 96), _open_costumes)                      # الأزياء
 	_hit(Rect2(12, 598, 258, 96), func(): _open_store(0))                        # المتجر (شاشته جاهزة والمحتوى غير متاح)
 	_build_texts()
+	_gift_button()
 	# اختيار الشخصية
 	_dyn = Control.new()
 	_dyn.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -152,12 +153,12 @@ func _refresh_char() -> void:
 	_root = _dyn
 	# صورة الملف الشخصي (الخلفية فيها فوكسي): نغطيها بالشخصية المختارة
 	var pid := Settings.selected_character
-	if pid != "fox":
+	if pid != "fox" or Rewards.worn(pid) > 0:
 		_box(Rect2(40, 22, 128, 130), Color("1c63d8"), Color("7cc4ff"), 22, 4)
 		var av := TextureRect.new()
 		av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		av.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		av.texture = Characters.icon(pid)
+		av.texture = Characters.face(pid, Rewards.worn(pid))
 		av.position = Vector2(45, 27)
 		av.size = Vector2(118, 120)
 		av.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -169,6 +170,13 @@ func _refresh_char() -> void:
 		var on := i == page
 		var dot := _box(Rect2(705.0 + i * 47.3 - 17.0, 756.0 - 17.0, 34, 34), Color("ffd54a") if on else Color("0a2a8a"), Color.WHITE if on else Color("5aa0ff"), 19, 4)
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var k_worn := Rewards.worn(id)
+	if k_worn > 0:      # يلبس زيًا: المجسم الحي بدل الصورة المرسومة
+		var hv := HeroView.new()
+		_dyn.add_child(hv)
+		hv.setup(Rect2(560, 240, 470, 490), 2.09)
+		var hf := hv.add_hero(id, k_worn, 0.0, 0.0, 1.0, 0.40)
+		hf.start_emote()
 	# الشخصية واقفة على المنصة (بلا بطاقة): ظل + حركة تنفّس خفيفة
 	var tex := load("res://assets/characters/fox_menu.png") as Texture2D if id == "fox" else Characters.portrait(id)
 	var ts := tex.get_size()
@@ -183,6 +191,8 @@ func _refresh_char() -> void:
 	shadow.polygon = pts
 	shadow.color = Color(0.05, 0.0, 0.2, 0.38)
 	_dyn.add_child(shadow)
+	if k_worn > 0:
+		_dyn.move_child(shadow, 0)
 	var tr := TextureRect.new()
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
@@ -193,6 +203,7 @@ func _refresh_char() -> void:
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dyn.add_child(tr)
+	tr.visible = k_worn == 0
 	tr.scale = Vector2(0.9, 0.9)
 	var pop := create_tween()
 	pop.tween_property(tr, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -251,8 +262,7 @@ func _txt(text: String, r: Rect2, size: int, color: Color, outline_color: Color,
 
 
 func _player_level() -> Array:
-	var xp: int = Settings.races_played * 50 + Settings.wins * 100 + Settings.total_coins
-	return [xp / 500 + 1, xp % 500, 500]
+	return Rewards.level_progress()
 
 
 func _build_texts() -> void:
@@ -292,9 +302,69 @@ func _open_costumes() -> void:
 		cid = "fox"
 	var cs := CostumeStoreScreen.new()
 	cs.char_id = cid
-	cs.closed.connect(func(): _settings = null)
+	cs.closed.connect(_back)
 	_settings = cs
 	add_child(cs)
+
+
+## العودة من شاشة قد تغيّر الزي أو العملات أو الشارة
+func _back() -> void:
+	_settings = null
+	if _coins_l:
+		_coins_l.text = str(Settings.total_coins)
+		_gems_l.text = str(Settings.gems)
+	_gift_button()
+	_refresh_char()
+
+
+var _coins_l: Label
+var _gems_l: Label
+var _gift: Control
+
+
+## زر المكافآت بجانب بطاقة اللاعب، بشارة عدد ما ينتظر الاستلام.
+func _gift_button() -> void:
+	if _gift:
+		_gift.queue_free()
+	_gift = Control.new()
+	_gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_gift)
+	if _dyn:
+		_root.move_child(_gift, _dyn.get_index())
+	var keep := _root
+	_root = _gift
+	_box(Rect2(488, 20, 124, 128), Color("6a22c8"), Color("ffd54a"), 30, 5)
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/ui/rewards/chest.webp")
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ic.position = Vector2(498, 22)
+	ic.size = Vector2(104, 92)
+	ic.pivot_offset = ic.size * 0.5
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gift.add_child(ic)
+	_txt(Loc.t("المكافآت"), Rect2(490, 104, 120, 40), 26, Color.WHITE, Color("2a0a60"), 6)
+	var n := Rewards.waiting()
+	if n > 0:
+		_box(Rect2(584, 8, 44, 44), Color("ff2a3a"), Color.WHITE, 22, 4)
+		_txt(str(mini(n, 9)), Rect2(584, 4, 44, 44), 28, Color.WHITE, Color("7a0010"), 4)
+		var tw := ic.create_tween().set_loops()
+		tw.tween_property(ic, "rotation", 0.14, 0.10)
+		tw.tween_property(ic, "rotation", -0.14, 0.18)
+		tw.tween_property(ic, "rotation", 0.0, 0.10)
+		tw.tween_interval(1.1)
+	_hit(Rect2(484, 14, 134, 138), open_rewards)
+	_root = keep
+
+
+func open_rewards() -> void:
+	if _settings:
+		return
+	var rs := RewardsScreen.new()
+	rs.closed.connect(_back)
+	_settings = rs
+	add_child(rs)
 
 
 func _open_missions() -> void:
@@ -307,7 +377,7 @@ func _open_screen(id: String) -> void:
 	var ms := BoardScreen.new()
 	ms.char_id = id
 	ms.start_pressed.connect(func(): play_pressed.emit())
-	ms.closed.connect(func(): _settings = null)
+	ms.closed.connect(_back)
 	_settings = ms
 	add_child(ms)
 
@@ -339,7 +409,9 @@ func _open_select() -> void:
 	if _settings:
 		return
 	var cs := CharacterSelect.new()
-	cs.closed.connect(func(): _settings = null)
+	cs.closed.connect(func():
+		_focus = maxi(0, ORDER.find(Settings.selected_character))
+		_back())
 	cs.start_pressed.connect(func(): play_pressed.emit())
 	_settings = cs
 	add_child(cs)

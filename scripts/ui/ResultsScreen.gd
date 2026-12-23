@@ -9,12 +9,14 @@ signal next_pressed
 
 const ROWS := [210.0, 273.0, 335.0, 397.0]
 const ROW_H := 54.0
-## منصّة التتويج: {x مركز الشخصية، y القدمين، الارتفاع الأقصى، العرض الأقصى}
+## منصّة التتويج: {x مركز الشخصية، y القدمين، k الحجم}
+const VIEW := Rect2(560, 96, 940, 276)      # نافذة المنصة ثلاثية الأبعاد
 const PODIUM := [
-	{"x": 985.0, "y": 326.0, "h": 235.0, "w": 260.0},   # الأول
-	{"x": 742.0, "y": 352.0, "h": 190.0, "w": 210.0},   # الثاني
-	{"x": 1318.0, "y": 358.0, "h": 190.0, "w": 210.0},  # الثالث
+	{"x": 1038.0, "y": 324.0, "k": 1.0},     # الأول
+	{"x": 736.0, "y": 350.0, "k": 0.94},    # الثاني
+	{"x": 1344.0, "y": 356.0, "k": 0.94},   # الثالث
 ]
+const PX_M := 104.0                         # بكسل لكل متر في النافذة
 
 var data: Dictionary = {}
 
@@ -31,30 +33,27 @@ func _build() -> void:
 		ttl = "%s %s" % [Loc.t(BoardScreen.CUP_NAMES[cup]), Loc.digits("%d/%d" % [Ranking.cup_progress(cup), int(Ranking.CUPS[cup]["races"])])]
 		_cup_table(cup)
 	txt(ttl, Rect2(660, 28, 540, 92), 66, Color.WHITE, Color("0a1a5a"), 9)
-	# منصّة التتويج بشخصياتنا (أول ثلاثة في الترتيب)
-	for k in range(mini(3, st.size())):
-		var pd: Dictionary = PODIUM[k]
-		var tex := Characters.portrait(str(st[k].get("character", "fox")))
-		if tex == null:
-			continue
-		var ts := tex.get_size()
-		var sc := minf(float(pd.h) / ts.y, float(pd.w) / ts.x)
-		var tr := TextureRect.new()
-		tr.texture = tex
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_SCALE
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		tr.size = ts * sc
-		tr.position = Vector2(float(pd.x) - tr.size.x * 0.5, float(pd.y) - tr.size.y)
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_root.add_child(tr)
-	# المكافآت
+	_podium(st)
+	# المكافآت: عملات السباق + جائزة المركز، والجواهر، وتقدم صندوق النجوم
+	var pz: Dictionary = data.get("prize", {})
+	var got := int(data.get("coins", 0))
+	var bonus := int(pz.get("bonus", 0))
 	txt(Loc.t("مكافآتك"), Rect2(870, 418, 370, 54), 38, Color.WHITE, Color("0a1a5a"), 7)
-	num("%d" % int(data.get("coins", 0)), Rect2(800, 486, 240, 62), 44)
-	num("0", Rect2(1285, 486, 190, 62), 44)
-	unavailable(Rect2(1095, 480, 390, 74), 20, true, 0.5, 30)           # الجواهر غير مكتسبة بعد
-	txt(Loc.t("شاهد إعلانًا لمضاعفة العملات"), Rect2(820, 585, 620, 66), 32, Color.WHITE, Color("0b4a12"), 6)
-	unavailable(Rect2(650, 570, 830, 96), 26, true, 0.78, 40)
+	var cn := num("%d" % got, Rect2(790, 486, 130, 62), 42)
+	if bonus > 0:
+		var bl := txt(Loc.t("+%d للمركز") % bonus, Rect2(915, 490, 135, 54), 24, Color("9affa0"), Color("0a3a14"), 5)
+		var tw := create_tween()
+		tw.tween_interval(0.9)
+		tw.tween_method(func(v: float):
+			cn.text = UiKit.fmt_int(int(v)), float(got), float(got + bonus), 0.8)
+		tw.tween_property(bl, "modulate:a", 0.75, 0.2)
+	num("+%d" % int(pz.get("gems", 0)), Rect2(1285, 486, 190, 62), 44)
+	if pz.has("xp"):
+		var up: bool = pz.get("level_up", false)
+		var xb := Rect2(1520, 470, 190, 54)
+		box(xb, Color("27a83a") if up else Color("16308c"), Color("c8ffa0") if up else Color("5a9aff"), 27, 3)
+		txt(Loc.t("مستوى جديد!") if up else "+%d XP" % int(pz.xp), xb, 26, Color.WHITE, Color("0a1a5a"), 5)
+	_star_row(int(pz.get("stars", 0)))
 	if data.get("new_best", false):
 		txt(Loc.t("رقم قياسي جديد!"), Rect2(1330, 150, 300, 50), 30, Color("fff3a0"), Color("5a3a00"), 7)
 	# جدول الترتيب
@@ -70,6 +69,88 @@ func _build() -> void:
 	hit(Rect2(1050, 705, 430, 105), func(): next_pressed.emit())
 	var perf := "FPS %.0f  •  p95 %.0f ms  •  %s" % [float(data.get("avg_fps", 0)), float(data.get("p95_ms", 0)), str(data.get("quality", ""))]
 	txt(perf, Rect2(1450, 6, 400, 28), 16, Color("c9ffd6"), Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## الثلاثة الأوائل بمجسماتهم وأزيائهم على المنصة: الأول يحتفل ثم يؤدي كل واحد حركته.
+func _podium(st: Array) -> void:
+	var units := VIEW.size.y / PX_M
+	var shades := []
+	for k in range(mini(3, st.size())):
+		var pd: Dictionary = PODIUM[k]
+		var pts := PackedVector2Array()
+		for q in range(24):
+			pts.append(Vector2(float(pd.x) + cos(TAU * q / 24.0) * 62.0 * float(pd.k), float(pd.y) - 4.0 + sin(TAU * q / 24.0) * 11.0))
+		var sh := Polygon2D.new()
+		sh.polygon = pts
+		sh.color = Color(0.15, 0.05, 0.0, 0.35)
+		_root.add_child(sh)
+		shades.append(sh)
+	var hv := HeroView.new()
+	_root.add_child(hv)
+	hv.setup(VIEW, units)
+	for k in range(mini(3, st.size())):
+		var pd: Dictionary = PODIUM[k]
+		var x := (float(pd.x) - VIEW.get_center().x) / PX_M
+		var f := hv.add_hero(str(st[k].get("character", "fox")), int(st[k].get("costume", 0)), x, (VIEW.end.y - float(pd.y)) / PX_M - 0.10, float(pd.k), [0.0, -0.35, 0.35][k])
+		if k == 0:
+			f.anim = Foxy.Anim.CHEER
+		var tm := Timer.new()
+		tm.wait_time = 4.2
+		tm.autostart = true
+		add_child(tm)
+		tm.timeout.connect(f.start_emote)
+		get_tree().create_timer(0.5 + 0.7 * k).timeout.connect(func():
+			if is_instance_valid(f) and k > 0:
+				f.start_emote())
+
+
+func _icon(n: String, r: Rect2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://assets/ui/rewards/%s.webp" % n)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.position = r.position
+	t.size = r.size
+	t.pivot_offset = r.size * 0.5
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_host.add_child(t)
+	return t
+
+
+## صف صندوق النجوم: النجوم الجديدة تقفز واحدة بعد أخرى، وعند الاكتمال يصير زرًا لفتح الصندوق.
+func _star_row(fresh: int) -> void:
+	var r := Rect2(640, 562, 850, 112)
+	box(r, Color("4a1a9a"), Color("ffd54a"), 44, 5)
+	var n := Rewards.chests()
+	var ch := _icon("chest", Rect2(r.position.x + 18, r.position.y + 4, 124, 104))
+	if n > 0:
+		txt(Loc.t("افتح الصندوق!"), Rect2(r.position.x + 170, r.position.y + 10, 640, 92), 52, Color("ffe45a"), Color("4a1a00"), 9)
+		var tw := ch.create_tween().set_loops()
+		tw.tween_property(ch, "rotation", 0.12, 0.10)
+		tw.tween_property(ch, "rotation", -0.12, 0.18)
+		tw.tween_property(ch, "rotation", 0.0, 0.10)
+		tw.tween_interval(0.7)
+		hit(r, func():
+			var loot := Rewards.open_chest()
+			if not loot.is_empty():
+				RewardPopup.open(self, loot, Loc.t("صندوق النجوم"), true).finished.connect(func(): _star_row(0)))
+		return
+	var have := Rewards.stars()
+	for i in range(Rewards.STARS_PER_CHEST):
+		var sr := Rect2(r.position.x + 158 + i * 47.0, r.position.y + 31, 50, 50)
+		var dim := _icon("star", sr)
+		dim.modulate = Color(0.20, 0.14, 0.45, 0.95)
+		if i < have:
+			var st := _icon("star", sr)
+			if i >= have - fresh:
+				st.scale = Vector2.ZERO
+				var tw2 := st.create_tween()
+				tw2.tween_interval(1.0 + 0.28 * (i - (have - fresh)))
+				tw2.tween_callback(func(): Snd.sfx("coin", -6.0, 1.0 + 0.12 * (i - (have - fresh))))
+				tw2.tween_property(st, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	txt(Loc.t("نجوم الصندوق"), Rect2(r.position.x + 636, r.position.y + 12, 200, 48), 26, Color.WHITE, Color("2a0a60"), 5)
+	num("%d / %d" % [have, Rewards.STARS_PER_CHEST], Rect2(r.position.x + 636, r.position.y + 58, 200, 40), 30)
 
 
 ## ترتيب البطولة حتى الآن أسفل نتيجة السباق.
@@ -92,7 +173,7 @@ func _row(k: int, e: Dictionary) -> void:
 	# الشخصية فوق الأفاتار المرسوم
 	var frame := box(Rect2(180, c - 28, 82, 56), Color("f6b81c") if k == 0 else Color("1d3fa8"), Color.WHITE, 20, 3)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ic := Characters.icon(str(e.get("character", Settings.selected_character if is_player else "fox")))
+	var ic := Characters.face(str(e.get("character", Settings.selected_character if is_player else "fox")), int(e.get("costume", 0)))
 	if ic:
 		var tr := TextureRect.new()
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

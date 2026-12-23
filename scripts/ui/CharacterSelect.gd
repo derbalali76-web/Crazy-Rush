@@ -79,7 +79,8 @@ func _refresh() -> void:
 	var playable: bool = Characters.is_playable(id)
 	var keep := _host
 	_host = _dyn
-	if id != "fox":
+	var kw := Rewards.worn(id)
+	if id != "fox" or kw > 0:
 		box(Rect2(34, 128, 372, 420), Color(0.05, 0.08, 0.26, 0.97), Color("f3b63a"), 28, 4)
 		var tr := TextureRect.new()
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -90,6 +91,12 @@ func _refresh() -> void:
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dyn.add_child(tr)
+		if kw > 0:      # بزيّه الذي سيتسابق به
+			tr.visible = false
+			var hv := HeroView.new()
+			_dyn.add_child(hv)
+			hv.setup(Rect2(44, 138, 352, 400), 2.15)
+			hv.add_hero(id, kw, 0.0, 0.0, 1.0, 0.4).start_emote()
 		if not playable:
 			unavailable(Rect2(34, 128, 372, 420), 22, true, 0.2)
 		for a in [[Rect2(38, 412, 64, 76), "‹"], [Rect2(328, 412, 64, 76), "›"]]:

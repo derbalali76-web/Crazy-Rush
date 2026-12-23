@@ -11,36 +11,18 @@ const SCALE_FACTOR := 0.85
 static var use_rig := true
 
 
-## الشخصيات التي لها نموذج ثلاثي الأبعاد خاص بها
-const MODELS := {
-	"bombo": "res://assets/characters/bombo.glb",
-	"ziko": "res://assets/characters/ziko.glb",
-	"robo": "res://assets/characters/robo.glb",
-	"lulu": "res://assets/characters/lulu.glb",
-	"dino": "res://assets/characters/dino.glb",
-	"bibo": "res://assets/characters/bibo.glb",
-	"batboot": "res://assets/characters/batboot.glb",
-	"kung": "res://assets/characters/kung.glb",
-	"sosu": "res://assets/characters/sosu.glb",
-	"zain": "res://assets/characters/zain.glb",
-	"arthur": "res://assets/characters/arthur.glb",
-}
+static func has_model(id: String) -> bool:
+	return use_rig and CharMeshes.has(id)
 
 
-static func has_model(char_id: String) -> bool:
-	return use_rig and MODELS.has(char_id) and ResourceLoader.exists(MODELS[char_id])
-
-
-static func create(outline := true, char_id := "fox") -> Foxy:
+static func create(outline := true, char_id := "fox", costume_ := 0) -> Foxy:
 	var f: Foxy
 	if use_rig and FoxyGLB.available():
-		var g := FoxyGLB.new()
-		if has_model(char_id):
-			g.glb_path = MODELS[char_id]
-		f = g
+		f = FoxyGLB.new()
 	else:
 		f = Foxy.new()
 	f.char_id = char_id
+	f.costume = costume_
 	f.build(outline)
 	return f
 
@@ -86,6 +68,7 @@ var _hit_t := -1.0
 var _hit_power := 1.0
 var _hit_dir := 0.0
 var char_id := "fox"
+var costume := 0             # 0 الأساسي، 1.. أزياء المتجر
 var riding := false             # واقف على لوح التزلج
 var in_boat := false             # في قارب الورقة
 var in_swing := false            # معلّق بالكرمة

@@ -59,6 +59,7 @@ var _rival_blobs: Array = []
 
 
 var player_id := "fox"           # شخصية اللاعب في هذا السباق
+static var forced_costumes := {}      # للتصوير فقط
 static var forced_rivals: Array = []   # للتطوير فقط: منافسون محددون
 var fx: RaceFx
 var _last_leg := false
@@ -90,6 +91,7 @@ var short_intro := false         # عند إعادة السباق: الالتف�
 var skip_intro := false          # لأدوات التطوير
 var _slow_t := 0.0               # لقطة بطيئة قصيرة عند اللكمة (بالزمن الحقيقي)
 var rival_ids: Array = []         # شخصيات المنافسين بترتيب خاناتهم
+var costumes := {}                # زي كل متسابق في هذا السباق (id -> رقم الزي)
 
 
 func _ready() -> void:
@@ -121,6 +123,10 @@ func _load() -> void:
 	logic = RaceLogic.new(runner, randi() % RaceLogic.RACERS, randi())
 	player_id = Settings.selected_character if Characters.is_playable(Settings.selected_character) else Characters.DEFAULT
 	runner.set_character(player_id)
+	costumes.merge(forced_costumes)
+	if not costumes.has(player_id):
+		costumes[player_id] = Rewards.worn(player_id)
+	hud.costumes = costumes
 	hud.set_player(player_id)
 	rival_ids = Characters.rivals_for(player_id, RaceLogic.RACERS - 1, randi() & 0x7fffffff) if forced_rivals.is_empty() else forced_rivals
 	if cup >= 0:
@@ -132,7 +138,10 @@ func _load() -> void:
 			ri += 1
 	loading = LoadingScreen.new()
 	add_child(loading)
-	loading.setup([player_id] + rival_ids, player_id)
+	for rid in rival_ids:      # بعض المنافسين يأتون بأزياء من المتجر
+		if not costumes.has(rid):
+			costumes[rid] = randi_range(1, Rewards.COSTUMES_N) if randf() < 0.35 and not tutorial else 0
+	loading.setup([player_id] + rival_ids, player_id, costumes)
 	Snd.preload_sfx()
 	var nm := []
 	for k in range(TrackData.br_names().size()):
@@ -169,7 +178,7 @@ func _load() -> void:
 	var cls := []
 	for i in range(RaceLogic.RACERS):
 		var cid := char_of(i)
-		ics.append(load("res://assets/ui/hud/face_fox.png") if cid == "fox" else Characters.icon(cid))
+		ics.append(load("res://assets/ui/hud/face_fox.png") if cid == "fox" and int(costumes.get(cid, 0)) == 0 else Characters.face(cid, int(costumes.get(cid, 0))))
 		cls.append(Color("ffd23a") if i == logic.player else Color("ff7a6a"))
 	hud.set_map(data, logic, ics, cls)
 	hud.prepare_routes([] if TrackData.has_warps() else data.choices.map(func(c): return [Loc.t(c.name), float(c.sg) > 0.0, int(c.k) >= 0 and TrackData.gold == int(c.k)]))
@@ -492,7 +501,7 @@ func _apply_jungle_look(pm: ProceduralSkyMaterial) -> void:
 
 
 func _build_player() -> void:
-	foxy = Foxy.create(true, player_id)
+	foxy = Foxy.create(true, player_id, int(costumes.get(player_id, 0)))
 	add_child(foxy)
 	if player_id in ["fox", "zain"]:
 		_build_ghosts()
@@ -507,9 +516,7 @@ func _build_rivals() -> void:
 		if i == logic.player:
 			continue
 		var cid: String = rival_ids[k]
-		var f := Foxy.create(bool(prof.outline), cid)
-		if cid != "fox" and not Foxy.has_model(cid):
-			f.set_hue(float(RaceLogic.HUES[k]))   # بلا نموذج بعد: فوكسي ملوّن مؤقتًا
+		var f := Foxy.create(bool(prof.outline), cid, int(costumes.get(cid, 0)))
 		add_child(f)
 		var lb := Label3D.new()
 		lb.text = Characters.short_name(cid)
@@ -843,7 +850,6 @@ func _on_finished(t: float) -> void:
 			Snd.music("menu", 1.5))
 	hud.controls.enabled = false
 	runner.input.steer = 0.0
-	Settings.total_coins += runner.coins_got
 	Settings.races_played += 1
 	if _final_rank == 1:
 		Settings.wins += 1
@@ -856,6 +862,7 @@ func _on_finished(t: float) -> void:
 	if new_best:
 		Settings.set_best(track_id, t)
 	Settings.save_settings()
+	set_meta("prize", Rewards.race(_final_rank, runner.coins_got, RaceLogic.level, new_best and old > 0.0))
 	Missions.report_race(_final_rank, t)
 	Ranking.report_race(_final_rank, runner.coins_got)
 	if cup >= 0:
@@ -1517,6 +1524,7 @@ func _show_result() -> void:
 		"times_hit": runner.times_hit,
 		"standings": _standings_rows(),
 		"cup": cup,
+		"prize": get_meta("prize", {}),
 	}
 	r.merge(_perf_summary())
 	hud.show_result(r)
@@ -1545,7 +1553,7 @@ func _standings_rows() -> Array:
 	order.sort_custom(func(a, b): return tm[a] < tm[b])
 	for i in order:
 		var tt := Hud._fmt(real_t(tm[i]))
-		rows.append({"name": names[i], "player": i == logic.player, "time_text": tt, "character": ids[i]})
+		rows.append({"name": names[i], "player": i == logic.player, "time_text": tt, "character": ids[i], "costume": int(costumes.get(ids[i], 0))})
 	return rows
 
 

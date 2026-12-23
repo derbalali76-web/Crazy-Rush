@@ -90,6 +90,22 @@ static func portrait(id: String) -> Texture2D:
 	return load("res://assets/characters/%s_portrait.png" % (id if LIST.has(id) else DEFAULT)) as Texture2D
 
 
+## صورة الشخصية بزيّها (الأساسي = الصورة المرسومة).
+static func look(id: String, costume := 0) -> Texture2D:
+	var p := "res://assets/characters/costumes/%s_%d.webp" % [id, costume]
+	return load(p) as Texture2D if costume > 0 and ResourceLoader.exists(p) else portrait(id)
+
+
+## وجه الشخصية بزيّها للجداول.
+static func face(id: String, costume := 0) -> Texture2D:
+	if costume <= 0:
+		return icon(id)
+	var a := AtlasTexture.new()
+	a.atlas = look(id, costume)
+	a.region = Rect2(62, 14, 206, 206)
+	return a
+
+
 static func icon(id: String) -> Texture2D:
 	var p := "res://assets/characters/%s_icon.png" % (id if LIST.has(id) else DEFAULT)
 	return load(p) as Texture2D if ResourceLoader.exists(p) else portrait(id)

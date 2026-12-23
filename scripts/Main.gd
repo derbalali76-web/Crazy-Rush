@@ -2,6 +2,7 @@ extends Node
 ## نقطة الدخول: قائمة رئيسية بسيطة ثم السباق.
 
 var current: Node = null
+var _greeted := false
 
 
 func _ready() -> void:
@@ -22,6 +23,9 @@ func _show_menu(open := "") -> void:
 	add_child(m)
 	if open != "":
 		m._open_screen(open)
+	elif not _greeted and Settings.tutorial_done and Rewards.daily_ready():      # الهدية اليومية تُعرض مرة عند فتح اللعبة
+		m.open_rewards()
+	_greeted = true
 	Snd.duck(false)
 	Snd.music("menu", 0.8)
 	current = m

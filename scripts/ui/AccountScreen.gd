@@ -22,7 +22,7 @@ func _build() -> void:
 	txt(Loc.t("حسابي"), Rect2(640, 20, 520, 70), 52, Color.WHITE, Color("5a2a00"), 8)
 	# الاسم والمستوى
 	_name_label = txt(Settings.player_name, Rect2(200, 470, 340, 62), 46, Color("dfe9ff"), Color("0a1a5a"), 6)
-	var xp: int = Settings.races_played * 50 + Settings.wins * 100 + Settings.total_coins
+	var xp: int = Settings.xp
 	var lvl := xp / 500 + 1
 	txt(str(lvl), Rect2(92, 565, 146, 90), 58, Color.WHITE, Color("2a0a5a"), 8)
 	box(Rect2(256, 584, 334, 50), Color("0b1c52"), Color("0b1c52"), 20, 0)

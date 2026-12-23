@@ -1,10 +1,10 @@
 class_name FoxyGLB
 extends Foxy
-## فوكسي بنموذج GLB حقيقي (Skeleton3D + جلد) مولَّد بـ tools/blender/build_foxy.py.
+## كل الأبطال: هيكل واحد مشترك وحركاته (rig.glb) + مجسم الشخصية وزيّها من CharMeshes. تُولَّد بـ tools/blender/chars.
 ## نفس واجهة Foxy (anim, run_speed, lean, vy, notify_*, set_hue, make_ghost...) فيُستبدل بلا تغيير في منطق السباق.
 ## الحركة: AnimationTree (آلة حالات + BlendSpace1D للانعطاف + TimeScale للخطوة + OneShot للكمة).
 
-static var GLB_PATH := "res://assets/characters/foxy.glb"
+static var GLB_PATH := CharMeshes.RIG
 const LOOPED := ["idle", "run", "dash", "turn_l", "turn_r", "jump", "fall", "slide", "stumble", "pit_fall", "victory"]
 const GSTATES := ["idle", "run", "dash", "jump", "fall", "land", "slide", "stumble", "pit_fall", "victory"]
 const GXFADE := {"idle": 0.18, "run": 0.14, "dash": 0.08, "jump": 0.07, "fall": 0.12, "land": 0.05,
@@ -21,6 +21,7 @@ static var punch_left := ["arm.L", "forearm.L"]
 
 ## ملف نموذج هذه الشخصية (فارغ = فوكسي). كل الشخصيات تشترك في الهيكل نفسه والحركات نفسها.
 var glb_path := ""
+const HERO_SCALE := 1.12      # أبطال برأس كبير وجسم قصير: يُكبَّرون ليظهروا بوضوح من كاميرا الخلف
 var model: Node3D
 var skeleton: Skeleton3D
 var gplayer: AnimationPlayer
@@ -56,8 +57,11 @@ func build(outline := true) -> void:
 	body = Node3D.new()
 	body.name = "Body"
 	add_child(body)
+	var mm := CharMeshes.mesh(char_id, costume)
 	if glb_path == "":
 		glb_path = GLB_PATH
+	if mm != null:
+		glb_path = CharMeshes.RIG
 	var ps: PackedScene = load(glb_path)
 	model = ps.instantiate()
 	body.add_child(model)
@@ -68,6 +72,13 @@ func build(outline := true) -> void:
 			gplayer = c
 		elif c is MeshInstance3D:
 			var mi: MeshInstance3D = c
+			if mm != null:      # هيكل مشترك: المثلث الوهمي يُستبدل بمجسم الشخصية وزيّها
+				mi.mesh = mm
+				mi.material_override = CharMeshes.material(char_id, costume, outline)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mi.extra_cull_margin = 1.0
+				_meshes.append(mi)
+				continue
 			var nm := String(mi.name)
 			if keep_model_materials:
 				pass
@@ -80,7 +91,7 @@ func build(outline := true) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			mi.extra_cull_margin = 1.0
 			_meshes.append(mi)
-	scale = Vector3.ONE * SCALE_FACTOR
+	scale = Vector3.ONE * SCALE_FACTOR * (HERO_SCALE if mm != null else 1.0)
 	for logical in LOOPED + ["land", "punch", "punch_l"]:
 		var an_name := cn(logical)
 		if gplayer.has_animation(an_name):

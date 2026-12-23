@@ -14,6 +14,9 @@ func _ready() -> void:
 			args[kv[0]] = kv[1]
 	Toon.premium_enabled = args.get("premium", "0") == "1"
 	NatureKit.enabled = args.get("n3d", "1") == "1"
+	if args.has("costumes"):      # --costumes=fox:1,kung:3
+		for ck in str(args["costumes"]).split(","):
+			Race.forced_costumes[ck.get_slice(":", 0)] = int(ck.get_slice(":", 1))
 	if args.has("rivals"):
 		Race.forced_rivals = Array(str(args["rivals"]).split(","))
 	if args.has("ql"):
@@ -34,6 +37,10 @@ func _ready() -> void:
 		"sheet":
 			await _scene_fox()
 		"menu":
+			if args.has("worn"):
+				for w in str(args["worn"]).split(","):
+					Rewards.unlock(w.get_slice(":", 0), int(w.get_slice(":", 1)))
+					Rewards.wear(w.get_slice(":", 0), int(w.get_slice(":", 1)))
 			var mn := Menu.new()
 			add_child(mn)
 			if args.get("sel", "") != "":
@@ -96,9 +103,78 @@ func _ready() -> void:
 				bz.char_id = cid
 				add_child(bz)
 			else:
+				Settings.total_coins = int(args.get("money", "12500"))
+				if args.has("own"):
+					for ok in str(args["own"]).split(","):
+						Rewards.unlock(cid, int(ok))
+				if args.has("worn"):
+					Rewards.wear(cid, int(args["worn"]))
 				var cz := CostumeStoreScreen.new()
 				cz.char_id = cid
 				add_child(cz)
+				if args.has("sel"):
+					cz._pick(int(args["sel"]))
+		"uitest":      # يبني الشاشات الجديدة ويضغط أزرارها. godot --headless res://scenes/DevShot.tscn -- --mode=uitest
+			var check := func(ok: bool, s: String): print("PASS  " if ok else "FAIL  ", s)
+			# الشاشات تُبنى وتعمل بلا أخطاء
+			for id in ["fox", "ziko", "arthur"]:
+				var cs := CostumeStoreScreen.new()
+				cs.char_id = id
+				add_child(cs)
+				await get_tree().process_frame
+				cs._pick(4)
+				cs._refresh()
+				check.call(cs._view.heroes.size() >= 1 and cs._view.foxy(cs._view.heroes.size() - 1).costume == 4, "%s store shows the picked costume in 3D" % id)
+				cs.queue_free()
+			var rs := RewardsScreen.new()
+			add_child(rs)
+			await get_tree().process_frame
+			var pp := RewardPopup.open(rs, [{"t": "coins", "n": 10}, {"t": "costume", "id": "robo", "k": 2}], "x", true)
+			pp._press()
+			for i in range(200):
+				pp._process(1.0 / 60.0)
+			check.call(pp._phase == 3 and pp._btn.visible, "the chest opens and shows its loot")
+			rs.queue_free()
+			var res := ResultsScreen.new()
+			res.data = {"coins": 5, "prize": Rewards.race(1, 5), "standings": [{"name": "a", "player": true, "character": "fox", "costume": 2}, {"name": "b", "character": "robo"}, {"name": "c", "character": "dino", "costume": 6}]}
+			add_child(res)
+			await get_tree().process_frame
+			res.queue_free()
+			for id in Characters.LIST:
+				for k in range(7):
+					check.call(CostumeStoreScreen.costume_name(id, k) != "", "name")
+			Rewards.reset_for_tests()
+			Rewards.save()
+			get_tree().quit()
+			return
+		"results":     # --rank=1 --chests=0
+			Rewards.reset_for_tests()
+			Rewards._d.stars = int(args.get("stars", "4"))
+			Rewards._d.chests = int(args.get("chests", "0"))
+			var pr := Rewards.race(int(args.get("rank", "1")), 46, 1, true)
+			var rz := ResultsScreen.new()
+			rz.data = {"coins": 46, "prize": pr, "new_best": true, "standings": [
+				{"name": "أنت (فوكسي)", "player": true, "time_text": "01:32.40", "character": "fox", "costume": 1},
+				{"name": "كونغ", "time_text": "01:33.10", "character": "kung", "costume": 3},
+				{"name": "لولو", "time_text": "01:34.02", "character": "lulu", "costume": 0},
+				{"name": "روبو", "time_text": "01:36.77", "character": "robo", "costume": 5}]}
+			add_child(rz)
+		"rewards":     # --day=3 --stars=7 --chests=1 --lvl=4 --pop=daily|chest|level|costume
+			Rewards.reset_for_tests()
+			Rewards._d.streak = int(args.get("day", "2"))
+			Rewards._d.day = Rewards.today() - (0 if args.has("claimed") else 1)
+			Rewards._d.stars = int(args.get("stars", "6"))
+			Rewards._d.chests = int(args.get("chests", "0"))
+			Settings.xp = int(args.get("xp", "760"))
+			Settings.total_coins = 4380
+			Settings.gems = int(args.get("gems", "14"))
+			var rs := RewardsScreen.new()
+			add_child(rs)
+			match str(args.get("pop", "")):
+				"chest": RewardPopup.open(self, [{"t": "costume", "id": "lulu", "k": 5}, {"t": "coins", "n": 240}, {"t": "gems", "n": 3}], Loc.t("صندوق النجوم"), true)._press()
+				"wait": RewardPopup.open(self, [{"t": "coins", "n": 240}], Loc.t("صندوق النجوم"), true)
+				"costume": RewardPopup.open(self, [{"t": "costume", "id": "ziko", "k": 3}], Loc.t("مبروك!"), false)
+				"daily": RewardPopup.open(self, [{"t": "coins", "n": 250}], Loc.t("هدية اليوم"), false)
 		"tracks":     # --sel=4 --lv=1
 			Settings.track = TrackSelect.TRACKS[int(args.get("sel", "0"))].id
 			Settings.difficulty = int(args.get("lv", "1"))
@@ -153,29 +229,60 @@ func _ready() -> void:
 			add_child(ec)
 			ec.position = Vector3(0.0, 1.2 - (ids.size() - 1) * 1.5, -9.0)
 			ec.rotation = Vector3(0, PI, 0)
+		"propicons":  # يرسم أيقونات الجوائز بخلفية شفافة إلى /tmp/chars
+			for pn in [["coin", 0.34, 0.5, 0.0], ["gem", 0.32, 0.25, 0.03], ["star", 0.34, 0.4, 0.0], ["chest", 0.78, 0.55, 0.0]]:
+				var hv := HeroView.new()
+				add_child(hv)
+				hv.setup(Rect2(0, 0, 256, 256), pn[1])
+				hv.vp.size = Vector2i(256, 256)
+				var h0 := hv.add_prop(pn[0], 0.0, float(pn[1]) * 0.5 - 0.06 + float(pn[3]) if pn[0] != "chest" else 0.0, 1.0, float(pn[2]))
+				if pn[0] == "chest":
+					var ld := CharMeshes.prop("lid")
+					ld.position = Vector3(0, 0.26, 0.15)
+					h0.add_child(ld)
+					hv.cam.position.y = 0.62
+					hv.cam.rotation.x = -0.05
+					hv.cam.look_at(Vector3(0, 0.19, 0))
+				hv.cam.make_current()
+				for k in 6:
+					await get_tree().process_frame
+				hv.vp.get_texture().get_image().save_png("/tmp/chars/icon_%s.png" % pn[0])
+				hv.queue_free()
+		"costumeshots":      # صور الشخصيات بأزيائها للواجهة (بلا خلفية) إلى /tmp/chars/shot_<id>_<k>.png
+			var ids2 := str(args.get("ch", ",".join(PackedStringArray(Characters.LIST.keys())))).split(",")
+			for pid in ids2:
+				for pk in range(1, 7):
+					var hv2 := HeroView.new()
+					add_child(hv2)
+					hv2.setup(Rect2(0, 0, 400, 480), 2.2)
+					hv2.vp.msaa_3d = Viewport.MSAA_4X
+					hv2.add_hero(pid, pk, 0.0, 0.0, 1.0, 0.42)
+					for q in 14:
+						await get_tree().process_frame
+					hv2.vp.get_texture().get_image().save_png("/tmp/chars/shot_%s_%d.png" % [pid, pk])
+					hv2.queue_free()
+					await get_tree().process_frame
 		"lineup":     # صف شخصيات واقفة: --ch= --yaw= --tight=1 (وجه)
 			_env()
 			var lids: Array = str(args.get("ch", "fox")).split(",")
 			var per := int(args.get("per", "6"))
 			var tight: bool = args.get("tight", "0") == "1"
-			var gx := 1.25 if tight else 2.1
-			var gy := 1.25 if tight else 2.5
+			var gx := 1.25 if tight else float(args.get("gx", "1.02"))
+			var gy := 1.25 if tight else float(args.get("gy", "2.3"))
 			var rows := ceili(float(lids.size()) / per)
 			for li in range(lids.size()):
 				var spec: PackedStringArray = str(lids[li]).split("@")
-				var lf := Foxy.create(true, spec[0])
+				var lf := Foxy.create(true, spec[0], int(spec[1]) if spec.size() > 1 else 0)
 				lf.position = Vector3(((per - 1) * 0.5 - li % per) * -gx, -float(li / per) * gy, 0)
 				add_child(lf)
-				if spec.size() > 1 and lf.has_method("wear"):
-					lf.wear(int(spec[1]))
-				lf.rotation.y = deg_to_rad(float(args.get("yaw", "0")))
+				lf.rotation.y = deg_to_rad(float(spec[2]) if spec.size() > 2 else float(args.get("yaw", "0")))
 				lf.anim = {"idle": Foxy.Anim.IDLE, "run": Foxy.Anim.RUN}.get(args.get("an", "idle"), Foxy.Anim.IDLE)
 				lf.run_speed = 14.0
 			var lc := Camera3D.new()
 			lc.projection = Camera3D.PROJECTION_ORTHOGONAL
 			lc.size = gy * rows
 			add_child(lc)
-			lc.position = Vector3(0.0, (1.42 if tight else 1.12) - (rows - 1) * gy * 0.5, -9.0)
+			lc.position = Vector3(0.0, (1.42 if tight else float(args.get("cy", "0.98"))) - (rows - 1) * gy * 0.5, -9.0)
 			lc.rotation = Vector3(0, PI, 0)
 		"race":
 			await _scene_race()

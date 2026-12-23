@@ -1,12 +1,10 @@
 class_name CostumeStoreScreen
 extends ScreenBase
-## متجر أزياء الشخصية على صور بلا نصوص: الأسماء والأسعار والتبويبات بلغة اللعبة.
-## المتاح: الأساسي لفوكسي فقط؛ بقية الأزياء والشراء والمعاينة بوسم «غير متاح حاليًا».
+## متجر أزياء الشخصية: بطاقات مرسومة + مجسم حي بالزي المختار يدور بالإصبع. الشراء بعملات اللعب فقط، والزي المشترى يُلبس في السباق.
 
 signal start_pressed
 
 const ORDER := ["fox", "bombo", "ziko", "robo", "lulu", "dino", "bibo", "batboot", "kung", "sosu", "zain", "arthur"]
-const PRICES := [3500, 3000, 4000, 3500, 5000, 4500]
 ## cx: مراكز أعمدة البطاقات، y: مركز سطر السعر لكل صف، coin: هل الأيقونة مرسومة في الصورة
 const LAYOUT := {
 	"bombo": {"cx": [898, 1272, 1640], "y": [420, 672], "coin": false, "plus": [Rect2(1334, 27, 56, 48), Rect2(1614, 27, 55, 48)]},
@@ -39,24 +37,45 @@ const COSTUMES := {
 	"arthur": ["زي الملك الأبيض", "زي الذئب القطبي", "زي الفارس الجليدي", "زي الشتاء الأزرق", "زي العرش الذهبي", "زي ذئب العاصفة"],
 }
 
+## البطاقة المرسومة «مختارة» في كل صورة (نطفئ توهجها حين يُختار غيرها)
+const LIT := {"fox": 1}
+const SHOW := Rect2(172, 122, 530, 590)
+
 var char_id := "fox"
+var _sel := 0
+var _asked := false          # أول ضغطة شراء تطلب التأكيد
+var _view: HeroView
+var _dyn: Control
 
 
 static func has_store(id: String) -> bool:
 	return id in ORDER
 
 
+static func costume_name(id: String, k: int) -> String:
+	if k <= 0:
+		return Loc.t("الزي الأساسي")
+	return Loc.t(FOX_NAMES[k] if id == "fox" else COSTUMES[id][k - 1])
+
+
 func _ready() -> void:
 	bg_path = "res://assets/ui/cs_%s.webp" % char_id
+	_sel = Rewards.worn(char_id)
 	super._ready()
 
 
 func _switch(id: String) -> void:
 	char_id = id
+	_sel = Rewards.worn(id)
+	_asked = false
 	bg_path = "res://assets/ui/cs_%s.webp" % id
 	_tex = load(bg_path)
 	_bg_img = _tex.get_image()
 	_bg_rect.texture = _tex
+	_reset()
+
+
+func _reset() -> void:
 	for c in _root.get_children():
 		if c != _bg_rect:
 			c.queue_free()
@@ -65,20 +84,23 @@ func _switch(id: String) -> void:
 
 
 func _step(d: int) -> void:
+	Snd.sfx("beep", -8.0)
 	_switch(ORDER[posmod(ORDER.find(char_id) + d, ORDER.size())])
 
 
-func _coin(c: Vector2) -> void:
-	var o := box(Rect2(c.x - 19, c.y - 19, 38, 38), Color("ffc928"), Color("b87400"), 19, 3)
-	var i := box(Rect2(c.x - 11, c.y - 11, 22, 22), Color("ffe15a"), Color("e0a010"), 11, 2)
-	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+## مستطيل بطاقة الزي k ومركز سطر سعرها
+func _card(k: int) -> Rect2:
+	if char_id == "fox":
+		return Rect2(float(FOX_CX[k % 4]) - 124, float(FOX_Y[k / 4]) - 190, 248, 236)
+	var L: Dictionary = LAYOUT[char_id]
+	return Rect2(float(L["cx"][(k - 1) % 3]) - 170, float(L["y"][(k - 1) / 3]) - 206, 340, 244)
 
 
-func _price(cx: float, y: float, price: int, draw_coin: bool, size := 30, coin_dx := 46.0) -> void:
-	if draw_coin:
-		_coin(Vector2(cx - coin_dx, y))
-	num(UiKit.fmt_int(price), Rect2(cx - coin_dx + 22, y - 20, 104, 40), size)
+func _price_at(k: int) -> Vector2:
+	if char_id == "fox":
+		return Vector2(FOX_CX[k % 4], FOX_Y[k / 4])
+	var L: Dictionary = LAYOUT[char_id]
+	return Vector2(L["cx"][(k - 1) % 3], L["y"][(k - 1) / 3])
 
 
 func _build() -> void:
@@ -86,55 +108,186 @@ func _build() -> void:
 	var plus: Array = [Rect2(1327, 29, 54, 44), Rect2(1617, 30, 55, 43)] if fox else LAYOUT[char_id]["plus"]
 	topbar(plus[0], plus[1], Rect2(1700, 0, 130, 100))
 	txt(Loc.t("المتجر"), Rect2(800, 22, 250, 66), 46, Color.WHITE, Color("3a0a70"), 7)
-	# التبويبات
+	# التبويبات: الأزياء والمكافآت تعملان
 	txt(Loc.t("الأزياء"), Rect2(1675, 122, 155, 62), 34, Color.WHITE, Color("6a3a00"), 6)
-	# التبويبات غير الفعّالة: يحلّ الوسم محل الاسم بجانب الأيقونة
-	unavailable(Rect2(1375, 118, 175, 70), 17, true, 0.45, 28)
-	unavailable(Rect2(1095, 118, 180, 70), 17, true, 0.45, 28)
-	unavailable(Rect2(800, 118, 190, 70), 17, true, 0.45, 28)
-	unavailable(Rect2(1280, 116, 95, 76), 17, false, 0.45, 30)
-	unavailable(Rect2(995, 116, 100, 76), 17, false, 0.45, 30)
-	unavailable(Rect2(695, 116, 105, 76), 17, false, 0.45, 30)
-	var sel_price := PRICES[0]
-	var bar_name := Characters.character_name(char_id)
+	txt(Loc.t("المكافآت"), Rect2(800, 120, 185, 62), 32, Color.WHITE, Color("3a0a70"), 6)
+	hit(Rect2(695, 116, 295, 76), _open_rewards)
+	unavailable(Rect2(1280, 116, 270, 76), 17, true, 0.45, 30)
+	unavailable(Rect2(995, 116, 285, 76), 17, true, 0.45, 30)
+	_showcase()
+	# البطاقات
+	for k in range(0 if fox else 1, 7):
+		var r := _card(k)
+		var p := _price_at(k)
+		txt(costume_name(char_id, k) if k > 0 else Loc.t(FOX_NAMES[0]), Rect2(r.position.x + 12, p.y - 55, r.size.x - 24, 36), 25 if fox else 28, Color.WHITE, Color("0a3a3a") if k == 0 else Color("0a1a5a"), 5)
+		var kk := k
+		hit(r, func(): _pick(kk))
 	if fox:
-		for i in range(7):
-			var cx: float = FOX_CX[i % 4]
-			var y: float = FOX_Y[i / 4]
-			var nm := Loc.t(FOX_NAMES[i])
-			if i == 0:
-				txt(nm, Rect2(cx - 105, y - 50, 210, 34), 26, Color.WHITE, Color("0a3a3a"), 5)
-				txt(Loc.t("مجانًا"), Rect2(cx - 62, y - 16, 130, 32), 24, Color("6dff8a"), Color("0a3a1a"), 5)
-				continue
-			txt(nm, Rect2(cx - 105, y - 50, 210, 34), 26, Color.WHITE, Color("0a1a5a"), 5)
-			_price(cx, y, PRICES[i - 1], false, 26, 22.0)
-			unavailable(Rect2(cx - 124, y - 190, 248, 236), 15, true, 0.25, 26)
 		txt(Loc.t("قريبًا"), Rect2(1565, 600, 250, 50), 34)
-		unavailable(Rect2(1565, 460, 252, 225), 15, false, 0.15, 26)
-		sel_price = PRICES[0]
-		bar_name = Loc.t(FOX_NAMES[1])
-		txt(bar_name, Rect2(250, 733, 340, 50), 38, Color("ffd54a"), Color("3a1a00"), 8)
-		txt(Loc.t("مظهر بحري أنيق لفوكسي"), Rect2(250, 782, 340, 34), 22, Color.WHITE, Color("0a1a5a"), 4)
-		txt(Characters.short_name("fox"), Rect2(28, 312, 128, 36), 24, Color.WHITE, Color("0a1a5a"), 5)
-	else:
-		var L: Dictionary = LAYOUT[char_id]
-		for i in range(6):
-			var cx: float = L["cx"][i % 3]
-			var y: float = L["y"][i / 3]
-			txt(Loc.t(COSTUMES[char_id][i]), Rect2(cx - 160, y - 49, 320, 36), 28, Color.WHITE, Color("0a1a5a"), 5)
-			_price(cx, y, PRICES[i], not L["coin"])
-			unavailable(Rect2(cx - 170, y - 210, 340, 250), 16, true, 0.22, 26)
-		txt(bar_name, Rect2(245, 735 + BAR_DY.get(char_id, 0), 315, 76), 40, Color("ffd54a"), Color("3a1a00"), 8)
-	# معاينة وشراء
-	unavailable(Rect2(850, 738, 215, 94), 20, true, 0.4, 40)
-	unavailable(Rect2(735, 738, 115, 94), 20, false, 0.4, 40)
-	unavailable(Rect2(1065, 738, 90, 94), 20, false, 0.4, 40)
-	num(UiKit.fmt_int(sel_price), Rect2(1585, 758, 170, 52), 34)
-	unavailable(Rect2(1330, 738, 200, 94), 20, true, 0.4, 40)
-	unavailable(Rect2(1190, 738, 140, 94), 20, false, 0.4, 40)
-	unavailable(Rect2(1530, 738, 290, 94), 20, false, 0.4, 40)
 	# التنقل بين الشخصيات
-	hit(Rect2(170, 440, 130, 190), func(): _step(-1))
-	hit(Rect2(590, 440, 130, 190), func(): _step(1))
 	hit(Rect2(30, 130, 130, 60), func(): _step(-1))
 	hit(Rect2(30, 735, 130, 70), func(): _step(1))
+	# معاينة: الشخصية تؤدي حركتها الخاصة بالزي
+	txt(Loc.t("معاينة"), Rect2(870, 742, 180, 66), 36, Color.WHITE, Color("3a0a70"), 7)
+	hit(Rect2(735, 725, 420, 110), func():
+		if _view and _view.foxy():
+			Snd.sfx("boost", -6.0)
+			_view.foxy().start_emote())
+	_dyn = Control.new()
+	_dyn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_dyn)
+	_refresh()
+
+
+## واجهة العرض: لوحة تغطي الشخصية المرسومة وفيها المجسم الحي على منصته.
+func _showcase() -> void:
+	var fr := box(SHOW, Color("2a3cc8"), Color("ffd54a"), 40, 5)
+	fr.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color("8f7bff"), Color("4a4fe0"), Color("1a2796")])
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.45)
+	gt.fill_to = Vector2(0.5, 1.12)
+	var bg := TextureRect.new()
+	bg.texture = gt
+	bg.size = SHOW.size
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fr.add_child(bg)
+	var rays := Node2D.new()
+	rays.position = Vector2(SHOW.size.x * 0.5, SHOW.size.y * 0.46)
+	for i in range(12):
+		var a0 := TAU * i / 12.0
+		var pl := Polygon2D.new()
+		pl.polygon = PackedVector2Array([Vector2.ZERO, Vector2(cos(a0), sin(a0)) * 620.0, Vector2(cos(a0 + 0.24), sin(a0 + 0.24)) * 620.0])
+		pl.color = Color(1, 1, 1, 0.07)
+		rays.add_child(pl)
+	fr.add_child(rays)
+	rays.create_tween().set_loops().tween_property(rays, "rotation", TAU, 40.0).from(0.0)
+	_view = HeroView.new()
+	_root.add_child(_view)
+	_view.setup(Rect2(SHOW.position + Vector2(6, 6), SHOW.size - Vector2(12, 12)), 2.32)
+	_view.stage()
+	_view.drag = true
+	_view.mouse_filter = Control.MOUSE_FILTER_PASS
+	box(SHOW, Color(0, 0, 0, 0), Color("ffd54a"), 40, 6)
+	for a in [[-1, SHOW.position.x + 14, "‹"], [1, SHOW.end.x - 88, "›"]]:
+		var d: int = a[0]
+		var b := box(Rect2(a[1], 486, 74, 74), Color("ffb61e"), Color.WHITE, 37, 4)
+		var l := UiKit.bold_label(a[2], 58, Color.WHITE, Color("6a3a00"), 8)
+		l.size = b.size
+		l.position.y = -16
+		b.add_child(l)
+		hit(Rect2(float(a[1]) - 10, 466, 96, 114), func(): _step(d))
+
+
+func _pick(k: int) -> void:
+	if k == _sel:
+		return
+	_sel = k
+	_asked = false
+	Snd.sfx("beep", -6.0)
+	_refresh()
+
+
+func _refresh(new_model := true) -> void:
+	for c in _dyn.get_children():
+		c.queue_free()
+	_host = _dyn
+	var fox := char_id == "fox"
+	var worn := Rewards.worn(char_id)
+	# المجسم
+	if new_model:
+		_view.clear()
+		var f := _view.add_hero(char_id, _sel, 0.0, 0.16, 1.0, 0.35)
+		var h: Node3D = f.get_parent()
+		h.scale = Vector3.ONE * 0.86
+		var tw := h.create_tween()
+		tw.tween_property(h, "scale", Vector3.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# البطاقات: سعر أو «مملوك» أو «ترتديه»
+	for k in range(0 if fox else 1, 7):
+		var r := _card(k)
+		var p := _price_at(k)
+		if k == int(LIT.get(char_id, 1)) and _sel != k:
+			box(r.grow(8), Color(0.06, 0.16, 0.66, 0.34), Color("2a5ad8"), 32, 10)
+		var pill := Rect2(p.x - 96, p.y - 16, 192, 40)
+		if k == worn:
+			box(pill, Color("ffb61e"), Color("fff0a0"), 20, 2)
+			txt(Loc.t("ترتديه"), pill, 25, Color.WHITE, Color("6a3a00"), 5)
+		elif Rewards.owns(char_id, k):
+			box(pill, Color("1f9a3a"), Color("9affa0"), 20, 2)
+			txt(Loc.t("مملوك"), pill, 25, Color.WHITE, Color("0a3a14"), 5)
+		else:
+			var dx := 22.0 if fox else 46.0
+			if not fox and not LAYOUT[char_id]["coin"]:
+				_coin(Vector2(p.x - dx, p.y))
+			num(UiKit.fmt_int(Rewards.price(k)), Rect2(p.x - dx + 22, p.y - 20, 104, 40), 26 if fox else 30)
+		if k == _sel:
+			box(r.grow(7), Color(0, 0, 0, 0), Color("ffe45a"), 32, 8)
+	# الاسم
+	var dy := float(BAR_DY.get(char_id, 0))
+	txt(Characters.character_name(char_id), Rect2(245, 728 + dy, 330, 44), 30, Color.WHITE, Color("0a1a5a"), 6)
+	txt(costume_name(char_id, _sel), Rect2(245, 768 + dy, 330, 48), 32, Color("ffd54a"), Color("3a1a00"), 7)
+	if fox:
+		txt(Characters.short_name("fox"), Rect2(28, 312, 128, 36), 24, Color.WHITE, Color("0a1a5a"), 5)
+	if _sel != 0 and not fox:      # العودة إلى الزي الأساسي
+		var br := Rect2(SHOW.position.x + 145, SHOW.position.y + 16, 240, 52)
+		box(br, Color("1f9a3a") if worn != 0 else Color("ffb61e"), Color.WHITE, 26, 3)
+		txt(Loc.t("الزي الأساسي"), br, 26, Color.WHITE, Color("0a3a14") if worn != 0 else Color("6a3a00"), 5)
+		hit(br.grow(8), func(): _pick(0))
+	_buy_bar(worn)
+	_host = _root
+
+
+func _buy_bar(worn: int) -> void:
+	var bar := Rect2(1196, 730, 636, 104)
+	if _sel == worn:
+		box(bar, Color("39427e"), Color("8a9ae0"), 50, 5)
+		txt(Loc.t("ترتديه الآن ✓"), bar, 44, Color("dfe8ff"), Color("131a45"), 8)
+		return
+	if Rewards.owns(char_id, _sel):
+		box(bar, Color("27c43a"), Color("c8ffa0"), 50, 6)
+		txt(Loc.t("ارتدِ هذا الزي"), bar, 46, Color.WHITE, Color("0e5a1c"), 9)
+		hit(bar, func():
+			Rewards.wear(char_id, _sel)
+			Snd.sfx("magic", -3.0)
+			_view.foxy().start_emote()
+			_refresh(false))
+		return
+	var pr := Rewards.price(_sel)
+	var short: int = pr - int(Settings.total_coins)
+	txt(Loc.t("تأكيد؟") if _asked else Loc.t("شراء"), Rect2(1355, 744, 165, 72), 42, Color.WHITE, Color("6a3a00"), 8)
+	var n := num(UiKit.fmt_int(pr), Rect2(1585, 758, 170, 52), 36)
+	if short > 0:
+		n.modulate = Color("ff8a7a")
+	hit(bar, func():
+		if short > 0:
+			_toast(Loc.t("تنقصك %s عملة: اربح السباقات وافتح الصناديق") % UiKit.fmt_int(short))
+			Snd.sfx("beep", -4.0, 0.7)
+			return
+		if not _asked:
+			_asked = true
+			_refresh(false)
+			return
+		_asked = false
+		if Rewards.buy(char_id, _sel) == 0:
+			RewardPopup.open(self, [{"t": "costume", "id": char_id, "k": _sel}], Loc.t("مبروك!"), false).finished.connect(_reset))
+
+
+func _open_rewards() -> void:
+	var rs := RewardsScreen.new()
+	rs.closed.connect(_reset)
+	add_child(rs)
+
+
+func _coin(c: Vector2) -> void:
+	var t := TextureRect.new()
+	t.texture = load("res://assets/ui/rewards/coin.webp")
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.position = c - Vector2(21, 21)
+	t.size = Vector2(42, 42)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_host.add_child(t)
