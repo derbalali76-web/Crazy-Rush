@@ -1,8 +1,8 @@
 extends SceneTree
 ## يقيس متوسط زمن كل شخصية ويقترح TRIM. تشغيل: godot --headless -s tools/balance.gd -- جولات عيّنات [بذرة]
 func _init():
-	TrackData.layout = 4
 	var a := OS.get_cmdline_user_args()
+	TrackData.layout = int(a[3]) if a.size() > 3 else 4
 	var rounds := int(a[0]) if a.size() > 0 else 1
 	var n := int(a[1]) if a.size() > 1 else 24
 	var base := int(a[2]) if a.size() > 2 else 0

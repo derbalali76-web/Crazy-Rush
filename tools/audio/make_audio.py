@@ -115,6 +115,36 @@ def race():
             M.seq("lead", ["D5:1 F5:1 A5:1 D6:1", "F5:1 A5:1 C6:1 F6:1", "G5:.5 B5:.5 D6:.5 G6:.5 B5:.5 D6:.5 G6:.5 B6:.5", "G6:.5 G6:.5 G6:.5 G6:.5 G6:1.5 -:.5"][k - 28], b, .24, 0, .3)
     M.out("race")
 
+def snow():
+    """قمة الثلج: 160 نبضة/د، لا صغير: أجراس شتوية ولحن سريع كالتزلج — 32 مازورة، حلقة متصلة"""
+    M = Mix(128, 160); prog = "Am F C G Am F G E".split() + "Am F C G Dm Am E Am".split() + "F G C Am F G E E".split() + "Am Em F C Dm F E E".split()
+    A = ["A4:.5 C5:.5 E5:.5 A5:1 G5:.5 E5:1", "F5:.5 E5:.5 C5:.5 F5:1 E5:.5 C5:1", "E5:.5 G5:.5 C6:.5 G5:1 E5:.5 G5:1", "D5:.5 G5:.5 B5:.5 D6:1 B5:.5 G5:1", "A5:.5 C6:.5 E6:.5 C6:1 A5:.5 E5:1", "F5:.5 A5:.5 C6:.5 A5:1 F5:.5 C6:1", "B5:.5 A5:.5 G5:.5 B5:1 D6:.5 B5:1", "G#5:.5 B5:.5 E6:.5 B5:1 G#5:.5 E5:1"]
+    A2 = A[:4] + ["F5:.5 A5:.5 D6:1 C6:.5 A5:.5 F5:1", "E5:.5 A5:.5 C6:1 B5:.5 A5:.5 E5:1", "G#5:1 B5:1 D6:.5 C6:.5 B5:1", "A5:1.5 E5:.5 A5:1.5 -:.5"]
+    B = ["C6:1.5 A5:.5 F6:2", "D6:1.5 B5:.5 G6:2", "E6:1.5 D6:.5 C6:1 G5:1", "A5:1 C6:1 E6:2", "F6:1.5 E6:.5 C6:2", "G6:1.5 F6:.5 D6:2", "E6:1 D6:1 B5:1 G#5:1", "E6:.5 E6:.5 G#6:.5 E6:.5 B6:1.5 -:.5"]
+    for k, l in enumerate(A): M.seq("bell", l, k * 4, .20, .15, .45, 12); M.seq("pluck", l, k * 4, .34, -.1, .3)
+    for k, l in enumerate(A2): M.seq("lead", l, 32 + k * 4, .27, .05, .3); M.seq("bell", l, 32 + k * 4, .10, -.3, .4, 12)
+    for k, l in enumerate(B): M.seq("brass", l, 64 + k * 4, .25, 0, .3); M.seq("lead", l, 64 + k * 4, .15, .25, .3)
+    for k, c in enumerate(prog):
+        b = k * 4; q = chord(c, 4); root = m(CH[c].split()[0] + "2"); calm = k < 2 or 24 <= k < 28
+        for x in q: M.note("pad", x, b, 4, .08 if not calm else .13, (x % 3 - 1) * .5, .4, 1.0)
+        for e in range(8): M.note("bass", root + (0, 0, 12, 0, 7, 0, 12, 7)[e], b + e * .5, .5, .20 if not calm else .12, 0, .02, .75)
+        ar = [q[0] + 12, q[2], q[1] + 12, q[2], q[2] + 12, q[1] + 12, q[0] + 12, q[1]]
+        for e in range(16): M.note("bell" if k >= 24 else "pluck", ar[e % 8] + 12, b + e * .25, .25, .055 if k >= 24 else .08, .5 * (-1) ** e, .4)
+        for h in range(8): M.put(drum("shk"), b + h * .5, .30 if h % 2 else .16, .4, .1)        # أجراس الزلاجة
+        for h in (0, .5, 1, 1.5, 2, 2.5, 3, 3.5): M.note("bell", 96 + (3 if h % 1 else 0), b + h, .25, .030, -.45, .3)
+        if not calm:
+            for h in (0, 1, 2, 3) if k >= 16 else (0, 1.5, 2): M.put(drum("kick"), b + h, .60, 0, .02)
+            for h in (1, 3): M.put(drum("snare"), b + h, .44, .05, .2); M.put(drum("clap"), b + h, .24, -.1, .25)
+            for h in range(8): M.put(drum("hat" if h % 2 == 0 else "ohat"), b + h * .5, .24, .3, .05)
+        if k % 8 == 0: M.put(drum("crash"), b, .30, -.2, .3)
+        if k % 8 == 7:
+            for i, d in enumerate(["tom1", "tom2", "tom2", "tom3"]): M.put(drum(d), b + 3 + i * .25, .42, .4 - i * .2, .15)
+    M.out("snow")
+
+def rumble():
+    """هدير الانهيار الثلجي"""
+    t = np.arange(int(3.6 * SR)) / SR; r = np.random.default_rng(9); x = filt(r.normal(size=len(t)), 130) * 3.2 + filt(r.normal(size=len(t)), [250, 1400], "band") * .35 * (1 + .6 * np.sin(2*np.pi*7*t)); x *= np.minimum(t / .5, 1) * np.clip((3.6 - t) / 1.8, 0, 1); x = np.tanh(x * 1.4); save("s_rumble", x * .85 / np.abs(x).max(), 3)
+
 def menu():
     """108 نبضة/د، صول كبير: لحن قافز مرح، 16 مازورة"""
     M = Mix(64, 108); prog = "G D Em C G D C D Em C G D Em C D G".split(); CH["Em"] = "E G B"; CH["D"] = "D F# A"
@@ -197,4 +227,4 @@ def sfx():
     for k, y in fx.items(): n = min(len(y)//2, 220); y = np.array(y, float); y[-n:] *= np.linspace(1, 0, n); y[:40] *= np.linspace(0, 1, 40); save("s_" + k, y / np.abs(y).max() * .85, 3)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for k in sys.argv[1:] or ["menu", "race", "intro", "finish", "sfx"]: globals()[k]()
+    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "intro", "finish", "sfx"]: globals()[k]()

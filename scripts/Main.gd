@@ -32,8 +32,16 @@ func _start_race(again := false) -> void:
 	# الحلبات التجريبية القديمة (0-3) بقيت في المستودع للأدوات والاختبارات، وملفاتها مستبعدة من APK
 	Toon.premium_enabled = false
 	Toon.use_normal_maps = Settings.quality == Settings.Quality.HIGH
-	TrackData.layout = 4
+	TrackData.layout = TrackSelect.layout_of(Settings.track)
+	RaceLogic.level = Settings.difficulty
 	var r := Race.new()
+	r.track_id = Settings.track
+	if not Settings.tutorial_done:      # أول مرة: سباق تدريبي قصير في وادي الشلالات
+		TrackData.layout = 4
+		r.track_id = "waterfalls"
+		r.tutorial = true
+		RaceLogic.level = 0
+	r.tutorial_skipped.connect(func(): _start_race())
 	r.short_intro = again
 	r.exit_to_menu.connect(_show_menu)
 	r.restart_requested.connect(func(): _start_race(true))

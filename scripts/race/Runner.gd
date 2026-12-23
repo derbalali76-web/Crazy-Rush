@@ -9,6 +9,7 @@ signal slid
 signal stumbled(kind: String)
 signal punch_started
 signal punch_hit(target: Dictionary)
+signal gate_passed(combo: int, i: int)
 signal punch_strike
 signal punch_missed
 signal coin_collected(index: int)
@@ -98,6 +99,19 @@ var t_draft_cd := 0.0
 var t_near_cd := 0.0
 var _pit_jump := false
 var _jump_rw_t := -99.0         # آخر مكافأة قفز: لا تتكرر إلا كل 9 ثوانٍ
+# ---- التزلج (قمة الثلج)
+const GATE_W := 1.75
+const RIDE_LAT := 9.4            # أسرع جانبيًا لكن بزخم: يبدأ وينتهي ببطء
+const RIDE_ACCEL := 27.0
+const TRICK_TIME := 0.52         # مدة الشقلبة الهوائية
+var riding := false
+var t_trick := -1.0              # ≥0 شقلبة جارية
+var trick_n := 0                 # كم شقلبة اكتملت في هذه القفزة
+var _air_big := false            # طيران من منحدر أو منصة (المكافأة كاملة)
+var gate_combo := 0
+var _gate_i := 0
+var t_surf := 0.0                # يحمله الانهيار الثلجي
+var surfed := false
 var t_shield := 0.0             # درع آرثر: جاهز عند 0
 var focus := 0.0                # تركيز كونغ 0..1
 var item := ""                  # الأداة في اليد (ItemLogic)
@@ -224,6 +238,8 @@ func step(dt: float) -> void:
 	_speed_update(dt)
 	var s_was := s
 	s += speed * dt * line_gain()
+	if TrackData.is_snow():
+		_ride_step(dt, s_was)
 	_check_launch(s_was)
 	_check_route(s_was)
 	_physics_vertical(dt)
@@ -286,6 +302,9 @@ func _handle_actions() -> void:
 		jumped.emit()
 	elif input.jump and air_jumps > 0 and not _grounded and state == State.AIR:
 		_air_jump()
+	elif input.jump and riding and not _grounded and state == State.AIR and t_trick < 0.0 and trick_n < 2:
+		t_trick = 0.0          # سحبة ثانية لأعلى في الهواء = شقلبة
+		trick.emit("spin")
 	if input.slide:
 		if _grounded and state != State.STUMBLE:
 			state = State.SLIDE
@@ -383,7 +402,7 @@ func punch_reach_x() -> float:
 
 
 func _steer(dt: float) -> void:
-	var lim := MAX_LAT * k_control * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
+	var lim := (RIDE_LAT if riding else MAX_LAT) * k_control * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
 	var target := clampf(input.steer, -1.0, 1.0) * lim
 	t_glide = maxf(t_glide - dt, 0.0)
 	var aim := _route_aim()
@@ -391,12 +410,12 @@ func _steer(dt: float) -> void:
 		target = clampf((aim - x) * 2.2, -1.0, 1.0) * lim * (1.2 + 0.12 * maxf(absf(aim - x) - 4.0, 0.0))
 		if absf(aim - x) < 0.5:
 			t_glide = 0.0
-	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else LAT_ACCEL * k_control) * dt)
+	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else (RIDE_ACCEL if riding else LAT_ACCEL) * k_control) * dt)
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
 	var rl := lims()
 	# المنعطف يدفعك إلى الخارج: عليك أن تتمسك بالداخل
 	var drift := 0.0
-	if TrackData.layout == 4 and state != State.STUMBLE:
+	if TrackData.is_kit() and state != State.STUMBLE:
 		drift = clampf(-track.curve_at(s) * CURVE_DRIFT, -1.7, 1.7) * (speed / BASE_SPEED)
 	var nx := clampf(x + (lat_v + shove_v + drift) * dt, rl.x, rl.y)
 	var up := track.deck_h(s, nx) - y if track.has_heights and track.solid_at(s, nx) else 0.0
@@ -478,7 +497,7 @@ func choose_route(i: int, dir: int) -> void:
 
 ## خط السباق: داخل المنعطف أقصر، فمن يلتصق به يكسب مسافة.
 func line_gain() -> float:
-	if TrackData.layout != 4:
+	if not TrackData.is_kit():
 		return 1.0
 	return clampf(1.0 / maxf(1.0 - track.curve_at(s) * x, 0.5), 0.86, 1.18)
 
@@ -546,8 +565,59 @@ func _check_launch(s_was: float) -> void:
 			t_coyote = 0.0
 			t_jump_buf = 0.0
 			state = State.AIR
+			_air_big = true
 			trick.emit("launch")
 			return
+
+
+## التزلج: منحدرات القفز، الشقلبات، وبوابات التعرج.
+func _ride_step(dt: float, s_was: float) -> void:
+	riding = track.is_ride(s)
+	t_surf = maxf(t_surf - dt, 0.0)
+	if t_trick >= 0.0:
+		t_trick += dt
+		if t_trick >= TRICK_TIME:
+			t_trick = -1.0
+			trick_n += 1
+	for k in track.kickers:
+		if s_was < float(k.s) and s >= float(k.s) and _grounded and absf(x - float(k.x)) < TrackData.KICK_W:
+			vy = float(k.v)
+			y = maxf(y, track.deck_h(s_was, x)) + 0.05
+			_grounded = false
+			_air_big = true
+			t_coyote = 0.0
+			t_jump_buf = 0.0
+			state = State.AIR
+			trick.emit("kick")
+	while _gate_i < track.gates.size():
+		var g: Dictionary = track.gates[_gate_i]
+		if s >= TrackData.BR and float(g.s) < TrackData.BR or s < TrackData.BR and float(g.s) >= TrackData.BR:
+			var j := _gate_i
+			while j < track.gates.size() and (float(track.gates[j].s) >= TrackData.BR) != (s >= TrackData.BR):
+				j += 1
+			_gate_i = j
+			continue
+		if s < float(g.s):
+			break
+		if s_was < float(g.s) and absf(x - float(g.x)) < GATE_W:
+			gate_combo += 1
+			t_boost = maxf(t_boost, 0.30 + 0.09 * mini(gate_combo, 5))
+			gate_passed.emit(gate_combo, _gate_i)
+		elif s_was < float(g.s) or s - float(g.s) < 1.0:
+			gate_combo = 0
+		_gate_i += 1
+
+
+## الهبوط: شقلبة مكتملة = دفعة، وشقلبة ناقصة = ترنح.
+func _land_trick() -> void:
+	if t_trick > 0.10:
+		speed *= 0.82
+		trick.emit("wobble")
+	elif trick_n > 0:
+		reward("flip", (0.9 if _air_big else 0.30) + 0.25 * (trick_n - 1))
+	t_trick = -1.0
+	trick_n = 0
+	_air_big = false
 
 
 ## دفعة قصيرة مع إشارة للعرض.
@@ -616,6 +686,10 @@ func _speed_update(dt: float) -> void:
 		tgt *= 1.0 + 0.05 * focus
 	elif ability == "batboot" and track.is_wet(s):
 		tgt *= 1.10
+	if riding:
+		tgt *= track.ride_mul(s)
+	if t_surf > 0.0:
+		tgt *= 1.12
 	if s >= TrackData.BR:
 		tgt *= float(track.branches[TrackData.br_of(s)].mul)
 	if t_slow > 0.0:
@@ -664,6 +738,8 @@ func _physics_vertical(dt: float) -> void:
 			if state == State.AIR:
 				state = State.RUN
 			landed.emit(hard)
+			if TrackData.is_snow():
+				_land_trick()
 			if _queued_slide:
 				_queued_slide = false
 				state = State.SLIDE
@@ -710,6 +786,9 @@ func _respawn() -> void:
 	lat_v = 0.0
 	speed = BASE_SPEED * 0.6
 	_pit_jump = false
+	t_trick = -1.0
+	trick_n = 0
+	_air_big = false
 	_grounded = true
 	state = State.RUN
 	t_invuln = INVULN_TIME
@@ -787,6 +866,17 @@ func hammer_head(o: Dictionary, t: float) -> Vector3:
 	return Vector3(o.s, o.px + o.len * sin(th), o.pivot_y - o.len * cos(th))   # (s, x, y)
 
 
+func _check_ball(o: Dictionary) -> bool:
+	if s >= TrackData.BR or s < float(o.a) - 2.0 or s > float(o.b) + 2.0:
+		return false
+	var ds := TrackData.ball_s(o, time) - s
+	if absf(ds) > 2.4:
+		return false
+	var dx := maxf(absf(float(o.x) - x) - HALF_X, 0.0)
+	var dy := maxf(y - track.base_h(s, x) - float(o.radius), 0.0)
+	return Vector3(maxf(absf(ds) - HALF_D, 0.0), dx, dy).length() < float(o.radius) * 0.88
+
+
 func roller_x(o: Dictionary, t: float) -> float:
 	return o.cx + o.amp * sin(o.omega * t + o.phase)
 
@@ -815,6 +905,11 @@ func _check_obstacles() -> void:
 			var d := Vector3(head.x - cs, head.y - cx, head.z - cy).length()
 			if d < o.radius * 0.92:
 				_stumble("hammer")
+				return
+			continue
+		if o.type == "ball":
+			if _check_ball(o):
+				_stumble("ball")
 				return
 			continue
 		if o.type == "roller":

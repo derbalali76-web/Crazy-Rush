@@ -86,6 +86,8 @@ var _hit_t := -1.0
 var _hit_power := 1.0
 var _hit_dir := 0.0
 var char_id := "fox"
+var riding := false             # واقف على لوح التزلج
+var spin := 0.0                  # 0..1 شقلبة هوائية
 var emote_t := -1.0         # >= 0: حركة الاستعراض الخاصة جارية
 var _lean_s := 0.0
 var _prev_hip_y := 0.7

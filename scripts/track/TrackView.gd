@@ -29,7 +29,7 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 	data = p_data
 	density = p_density
 	art = TrackData.layout == 3
-	valley = TrackData.layout == 4
+	valley = TrackData.is_kit()
 	_rng.seed = 20261122
 	var n_chunks := int(ceil(TrackData.LENGTH / CHUNK))
 	for ci in range(n_chunks):
@@ -52,7 +52,7 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 			await progress.call(float(ci + 1) / float(n_chunks + 2))
 	_build_coins()
 	if valley:
-		ValleyArt.build_far(self)
+		TrackData.art().build_far(self)
 	elif art:
 		WaterfallArt.build_far(self)
 	else:
@@ -115,13 +115,13 @@ func _build_chunk(ci: int, node: Node3D) -> void:
 	var s0: float = _ranges[ci].x
 	var s1: float = _ranges[ci].y
 	if valley:
-		ValleyArt.build_chunk(self, node, s0, s1, ci)
-		ValleyArt.build_obstacles(self, s0, s1, node)
+		TrackData.art().build_chunk(self, node, s0, s1, ci)
+		TrackData.art().build_obstacles(self, s0, s1, node)
 		if ci == 0:
 			var pre2 := Node3D.new()
 			pre2.name = "Behind"
 			node.add_child(pre2)
-			ValleyArt.build_chunk(self, pre2, -56.0, 0.0, -1)
+			TrackData.art().build_chunk(self, pre2, -56.0, 0.0, -1)
 		return
 	if art:
 		WaterfallArt.build_chunk(self, node, s0, s1, ci)
@@ -857,14 +857,14 @@ func _build_water() -> void:
 func update_visibility(s: float, view_dist: float) -> void:
 	if valley:
 		_visible_by_distance(s, view_dist)
-		ValleyArt.follow(self, s)
+		TrackData.art().follow(self, s)
 		return
 	var ci := int(s / CHUNK)
 	var ahead := int(ceil(view_dist / CHUNK))
 	for i in range(chunks.size()):
 		chunks[i].visible = i >= ci - 1 and i <= ci + ahead
 	if valley:
-		ValleyArt.follow(self, s)
+		TrackData.art().follow(self, s)
 	elif art:
 		WaterfallArt.follow(self, s)
 	if water:
@@ -902,11 +902,19 @@ func update_hammers(t: float) -> void:
 		var ro: Dictionary = rr.o
 		var rnode := rr.node as Node3D
 		if is_instance_valid(rnode):
-			var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
+			if ro.type == "ball":      # تنحدر على طول الطريق وتتدحرج للأمام
+				var bs := TrackData.ball_s(ro, t)
+				rnode.transform = _frame_xf(bs, ro.x, 0.0)
+				(rr.ball as Node3D).rotation.x = -bs / 1.4
+				var ed := minf(bs - float(ro.a), float(ro.b) - bs)
+				rnode.scale = Vector3.ONE * clampf(ed / 5.0, 0.05, 1.0)
+				continue
 			if rr.has("ball"):
+				var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
 				rnode.transform = _frame_xf(ro.s, rxx, 0.0)
 				(rr.ball as Node3D).rotation.z = -rxx / 1.0
 				continue
+			var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
 			rnode.transform = _frame_xf(ro.s, rxx, -0.18)
 			var fr := posmod(int(floorf(rxx / (TAU * 1.15) * 8.0)), 8)
 			(rr.mi as MeshInstance3D).material_override = WaterfallArt.sprite_mat("roller%d" % fr, false)

@@ -284,12 +284,7 @@ func _apply_emote(delta: float) -> void:
 	if emote_t >= 0.0:
 		emote_t += delta
 		_em_last = emote_t
-	if _limbs.is_empty():
-		for g in [["r", "l", "arm", "forearm"], ["lr", "ll", "thigh", "shin"]]:
-			for sd in ["R", "L"]:
-				var a := skeleton.find_bone("%s.%s" % [g[2], sd])
-				var q := body.global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_rest(a).origin)
-				_limbs[g[0] if q.x >= 0.0 else g[1]] = [a, skeleton.find_bone("%s.%s" % [g[3], sd])]
+	_find_limbs()
 	var p := CharMoves.pose(char_id, _em_last)
 	var w := smoothstep(0.0, 1.0, _em_w)
 	var b := Basis(Vector3.UP, float(p.yaw)) * Basis(Vector3.RIGHT, float(p.pitch) + float(p.flip)) * Basis(Vector3.BACK, float(p.roll))
@@ -304,6 +299,76 @@ func _apply_emote(delta: float) -> void:
 
 
 var _em_last := 0.0
+var _ride_w := 0.0
+var _board: MeshInstance3D
+const BOARD_COLORS := {"fox": Color("ff7a1e"), "bombo": Color("e23a3a"), "ziko": Color("3a6ae2"), "robo": Color("8fd0ff"), "lulu": Color("ff7ad0"), "dino": Color("5ac84a"), "bibo": Color("ffd23a"), "batboot": Color("7a5ae0"), "kung": Color("3ab88a"), "sosu": Color("ff5a2a"), "zain": Color("ffe04a"), "arthur": Color("5ad0ff")}
+
+
+## وقفة التزلج: الجسم جانبي على اللوح، ركبتان مثنيتان، ذراعان للتوازن، والرأس إلى الأمام.
+func _apply_ride(delta: float) -> void:
+	_ride_w = move_toward(_ride_w, 1.0 if riding else 0.0, delta * 5.0)
+	if _board != null:
+		_board.visible = _ride_w > 0.05
+	if _ride_w <= 0.0 or skeleton == null:
+		return
+	if _board == null:
+		_board = MeshInstance3D.new()
+		_board.mesh = ValleyKit.mesh("s_board")
+		var m: ShaderMaterial = ValleyKit.mat("snow").duplicate()
+		m.set_shader_parameter("tint", BOARD_COLORS.get(char_id, Color.WHITE))
+		m.set_shader_parameter("emit", 0.18)
+		_board.material_override = m
+		add_child(_board)
+	_board.visible = _ride_w > 0.05 and body.visible and (_meshes.is_empty() or _meshes[0].visible)      # يومض مع صاحبه أثناء الحماية
+	_find_limbs()
+	var w := smoothstep(0.0, 1.0, _ride_w)
+	var air := smoothstep(0.15, 0.8, height_above)
+	var duck := 1.0 if anim == Anim.SLIDE else 0.0
+	var ln := _lean_s
+	var tw := sin(_time * 2.3) * 0.05
+	var flip := smoothstep(0.0, 1.0, spin) * TAU
+	var yaw := 1.05
+	var carve := Basis(Vector3.BACK, -ln * 0.42)                       # يميل إلى داخل المنعطف
+	var turn := Basis(Vector3.UP, -ln * 0.45 + flip)
+	var frame := carve * turn
+	if spin > 0.0 and int(_time * 0.7) % 2 == 0:
+		frame = carve * Basis(Vector3.UP, -ln * 0.45) * Basis(Vector3.RIGHT, flip)
+	var c := Vector3(0, 0.95, 0) if spin > 0.0 else Vector3.ZERO
+	var lift := 0.10 - 0.16 - 0.20 * duck + 0.06 * air
+	_board.transform = Transform3D(Basis.IDENTITY.slerp((frame).orthonormalized(), 1.0) * Basis.from_scale(Vector3.ONE * minf(w * 1.3, 1.0) * 1.06), c - frame * c + Vector3(0, 0.02, 0))
+	var bw := frame * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -0.16 - 0.25 * duck)
+	body.basis = Basis.IDENTITY.slerp(bw.orthonormalized(), w) * Basis.from_scale(body.scale)
+	body.position = (c - frame * c + frame * Vector3(0, lift, 0)) * w
+	# الساقان متباعدتان على طول اللوح
+	var kn := 0.42 + 0.30 * duck + 0.22 * air
+	_aim_bone(_limbs["lr"][0], Vector3(0.62, -1.0, -kn).normalized(), w, 1.0, body)
+	_aim_bone(_limbs["lr"][1], Vector3(0.10, -1.0, kn * 0.9).normalized(), w, 1.0, body)
+	_aim_bone(_limbs["ll"][0], Vector3(-0.62, -1.0, -kn).normalized(), w, 1.0, body)
+	_aim_bone(_limbs["ll"][1], Vector3(-0.10, -1.0, kn * 0.9).normalized(), w, 1.0, body)
+	if punch_t < 0.0:
+		var up := 0.15 + 0.5 * air + tw
+		_aim_bone(_limbs["r"][0], Vector3(1.0, up - ln * 0.35, -0.15).normalized(), w, 1.0, body)
+		_aim_bone(_limbs["r"][1], Vector3(0.9, up + 0.25, -0.55).normalized(), w, 1.0, body)
+		_aim_bone(_limbs["l"][0], Vector3(-1.0, up + ln * 0.35, -0.15).normalized(), w, 1.0, body)
+		_aim_bone(_limbs["l"][1], Vector3(-0.9, up + 0.25, -0.55).normalized(), w, 1.0, body)
+	var hb := skeleton.find_bone("head")
+	if hb >= 0:
+		var to_skel := skeleton.global_transform.basis.orthonormalized().inverse() * body.global_transform.basis.orthonormalized()
+		var g := skeleton.get_bone_global_pose(hb).basis.orthonormalized()
+		var ax := (to_skel * Vector3.UP).normalized()
+		g = Basis(ax, -yaw * 0.85 * w) * g
+		var pb := skeleton.get_bone_global_pose(skeleton.get_bone_parent(hb)).basis.orthonormalized()
+		skeleton.set_bone_pose_rotation(hb, (pb.inverse() * g).get_rotation_quaternion())
+
+
+func _find_limbs() -> void:
+	if not _limbs.is_empty():
+		return
+	for g in [["r", "l", "arm", "forearm"], ["lr", "ll", "thigh", "shin"]]:
+		for sd in ["R", "L"]:
+			var a := skeleton.find_bone("%s.%s" % [g[2], sd])
+			var q := body.global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_rest(a).origin)
+			_limbs[g[0] if q.x >= 0.0 else g[1]] = [a, skeleton.find_bone("%s.%s" % [g[3], sd])]
 
 
 func notify_hit(power := 1.0, dir := 0.0) -> void:
@@ -356,6 +421,7 @@ func _process(delta: float) -> void:
 			gtree.set("parameters/sm/run/turn/blend_position", clampf(_lean_s * 1.25, -1.0, 1.0))
 			gtree.advance(delta)
 	_update_body_fx(delta)
+	_apply_ride(delta)
 	_apply_punch()
 	_apply_emote(delta)
 	if _stars != null:

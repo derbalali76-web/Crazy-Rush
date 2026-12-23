@@ -21,6 +21,28 @@ func _init(p_skill: float, p_aggr: float, seed_v: int) -> void:
 	lane_x = _rng.randf_range(-4.5, 4.5)
 
 
+## أهداف التزلج: بوابة التعرج أو منحدر القفز القادم، والشقلبة في الهواء.
+func _ride_goals(r: Runner, free: bool) -> void:
+	if free:
+		for list in [r.track.gates, r.track.kickers]:
+			for g in list:
+				var d := float(g.s) - r.s
+				if d > 0.5 and d < 24.0:
+					var key := "g%.0f" % float(g.s)
+					if not _routes.has(key):
+						_routes[key] = _rng.randf() < 0.25 + 0.55 * skill
+					if _routes[key]:
+						lane_x = float(g.x)
+						_lane_t = 0.3
+					break
+	if r.riding and r._air_big and r.t_trick < 0.0 and r.trick_n == 0 and r.vy > -2.0 and r.vy < 9.0:
+		var k2 := "t%d" % int(r._respawn_s)
+		if not _routes.has(k2):
+			_routes[k2] = _rng.randf() < 0.2 + 0.6 * skill
+		if _routes[k2]:
+			r.input.jump = true
+
+
 func update(dt: float, r: Runner, others: Array) -> void:
 	if r.state == Runner.State.FINISHED or r.state == Runner.State.WAIT:
 		r.input.steer = 0.0
@@ -61,6 +83,8 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				lane_x = float(b2.x)
 				_lane_t = 0.2
 				break
+	if TrackData.is_snow():
+		_ride_goals(r, jn < 0)
 	if _lane_t <= 0.0:
 		_lane_t = _rng.randf_range(1.5, 3.5)
 		lane_x = clampf(lane_x + _rng.randf_range(-2.5, 2.5), -4.8, 4.8)
@@ -81,6 +105,14 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		if not o.alive:
 			continue
 		var d: float = o.s0 - r.s
+		if o.type == "ball":
+			if r.s < TrackData.BR and r.s > float(o.a) - 20.0 and r.s < float(o.b):
+				var bd := TrackData.ball_s(o, r.time) - r.s
+				if bd > -0.5 and bd < 15.0 and absf(lane_x - float(o.x)) < 2.3:
+					var side := signf(lane_x - float(o.x)) if absf(float(o.x)) < 2.0 else -signf(float(o.x))
+					lane_x = clampf(float(o.x) + (side if side != 0.0 else 1.0) * 3.0, -4.8, 4.8)
+					_lane_t = maxf(_lane_t, 0.4)
+			continue
 		if d < -0.2 or d > 12.0:
 			continue
 		if o.type == "hammer":

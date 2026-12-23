@@ -5,6 +5,8 @@ extends RefCounted
 signal racer_hit(victim: int, attacker: int)
 signal ability_used(who: int)
 signal racer_slowed(victim: int, by: int)
+signal avalanche_started
+signal avalanche_hit(who: int)
 signal trap_sprung(victim: int)
 
 const RACERS := 4  # مبدئيًا 4 (للأداء)؛ نرفعها لاحقًا
@@ -18,6 +20,11 @@ const HUES := [2.1, -2.0, 1.0, -0.9, 3.1, 0.45, -1.45]   # دوران صبغة �
 var runners: Array[Runner] = []
 var ais: Array = []            # RacerAI أو null للاعب
 var player := 0
+var ava_s := -1.0             # مقدمة الانهيار الثلجي (‎-1 لم يبدأ)
+var ava_t := 0.0
+static var level := 1            # 0 سهل، 1 متوسط، 2 صعب
+## [أدنى مهارة، أعلى مهارة، عدوانية دنيا، عليا، سرعة أساس دنيا، عليا، حين يتقدم، حين يتأخر، أقصى مضاعف]
+const LEVELS := [[0.30, 0.55, 0.08, 0.35, 0.930, 0.955, 0.955, 1.02, 1.0], [0.62, 0.95, 0.25, 0.85, 0.965, 1.0, 0.965, 1.05, 1.08], [0.93, 1.0, 0.65, 1.0, 0.995, 1.012, 0.99, 1.06, 1.10]]
 var fair := false               # للموازنة: بلا تعويض ولا فرق مهارة
 var items: ItemLogic            # أدوات السباق (null في الحلبات القديمة)
 var _order_cache: Array = []
@@ -37,9 +44,10 @@ func _init(player_runner: Runner, player_slot := 3, seed_v := 1234) -> void:
 			ais.append(null)
 		else:
 			var r := Runner.new(TrackData.new())
-			var sk := rng.randf_range(0.62, 0.95)
-			var ag := rng.randf_range(0.25, 0.85)
-			r.speed_scale = lerpf(0.965, 1.0, sk)
+			var lv: Array = LEVELS[level]
+			var sk := rng.randf_range(lv[0], lv[1])
+			var ag := rng.randf_range(lv[2], lv[3])
+			r.speed_scale = lerpf(lv[4], lv[5], sk)
 			runners.append(r)
 			ais.append(RacerAI.new(sk, ag, seed_v + 31 * (ai_i + 1)))
 			ai_i += 1
@@ -92,19 +100,48 @@ func step(dt: float) -> void:
 			var gap := r.prog() - player_r.prog()
 			var rubber := 1.0
 			if gap > 14.0:
-				rubber = 0.965
+				rubber = LEVELS[level][6]
 			elif gap < -14.0:
-				rubber = 1.05
-			r.speed_scale = 1.0 if fair else clampf(lerpf(0.965, 1.0, ai.skill) * rubber * (1.03 if ai.chasing else 1.0), 0.9, 1.08)
+				rubber = LEVELS[level][7]
+			r.speed_scale = 1.0 if fair else clampf(lerpf(LEVELS[level][4], LEVELS[level][5], ai.skill) * rubber * (1.03 if ai.chasing and level > 0 else 1.0), 0.88, LEVELS[level][8])
 			ai.update(dt, r, runners)
 		if items:
 			items.pre_step(i, dt)
 		runners[i].step(dt)
 	if items:
 		items.step(dt)
+	if TrackData.is_snow():
+		_avalanche(dt)
 	_separate(dt)
 	_update_traps(dt)
 	_update_draft(dt)
+
+
+## الانهيار الثلجي: يبدأ حين يدخل أولهم المنحدر، ومن يلحق به يحمله معه (المتأخر يُحمل أطول، فيلحق بالسباق).
+func _avalanche(dt: float) -> void:
+	if ava_s < 0.0:
+		for r in runners:
+			if r.prog() > float(SnowTrack.AVA[0]) and r.prog() < float(SnowTrack.AVA[1]) and r.state != Runner.State.FINISHED:
+				ava_s = float(SnowTrack.AVA[0]) - 34.0
+				avalanche_started.emit()
+				return
+		return
+	ava_t += dt
+	if ava_s > float(SnowTrack.AVA[1]) + 30.0:
+		return
+	ava_s += dt * (22.5 if ava_t > 1.0 else 14.0)
+	if ava_s > float(SnowTrack.AVA[1]):
+		return
+	for i in range(RACERS):
+		var r := runners[i]
+		var p := r.prog()
+		if not r.surfed and p < ava_s + 0.5 and p > float(SnowTrack.AVA[0]) and r.state != Runner.State.FALLING:
+			r.surfed = true
+			r.t_surf = 1.5 + 0.35 * (rank_of(i) - 1)
+			r.t_boost = maxf(r.t_boost, r.t_surf)
+			r.t_invuln = maxf(r.t_invuln, r.t_surf)
+			r.trick.emit("surf")
+			avalanche_hit.emit(i)
 
 
 func _update_draft(dt: float) -> void:

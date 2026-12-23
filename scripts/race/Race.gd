@@ -4,6 +4,7 @@ extends Node3D
 
 signal exit_to_menu
 signal restart_requested
+signal tutorial_skipped
 
 enum Phase { LOADING, COUNTDOWN, RACING, FINISHED, INTRO }
 
@@ -64,6 +65,11 @@ var fx: RaceFx
 var _last_leg := false
 var ab_fx: AbilityFx
 var item_fx: ItemFx
+var track_id := "waterfalls"
+var tutorial := false            # السباق التدريبي القصير
+var coach: Coach
+var snow_fx: SnowFx
+var _ride_was := false
 var _last_rank := 0
 var _rank_cd := 0.0
 var _tap_t := -9.0              # آخر لمسة أثناء العد (لانطلاقة صاروخية)
@@ -95,8 +101,11 @@ func _ready() -> void:
 
 
 func _load() -> void:
-	if TrackData.layout == 4 and not forced_gold:
+	if TrackData.is_kit() and not forced_gold:
 		TrackData.gold = randi() % TrackData.BR_NAMES.size()
+	TrackData.short_end = TUTORIAL_END if tutorial else -1.0
+	if tutorial:
+		TrackData.gold = -1
 	data = TrackData.new()
 	_total_coins = data.coins.size()
 	runner = Runner.new(data)
@@ -134,6 +143,21 @@ func _load() -> void:
 	hud.controls.input = runner.input
 	hud.controls.sensitivity = Settings.steer_sensitivity
 	hud.set_coins(0)
+	var ics := []
+	var cls := []
+	for i in range(RaceLogic.RACERS):
+		var cid := char_of(i)
+		ics.append(load("res://assets/ui/hud/face_fox.png") if cid == "fox" else Characters.icon(cid))
+		cls.append(Color("ffd23a") if i == logic.player else Color("ff7a6a"))
+	hud.set_map(data, logic, ics, cls)
+	if tutorial:
+		coach = Coach.new()
+		hud.root.add_child(coach)
+		coach.setup(runner, logic, data, hud.controls)
+		coach.skipped.connect(func():
+			Settings.tutorial_done = true
+			Settings.save_settings()
+			tutorial_skipped.emit())
 	_reset_camera()
 	view.update_visibility(runner.s, float(prof.view))
 	_countdown_t = 0.0
@@ -204,11 +228,14 @@ func _setup_environment() -> void:
 		_apply_jungle_look(pm)
 	if TrackData.layout == 3:
 		_apply_waterfall_look(pm, prof)
-	elif TrackData.layout == 4:
+	elif TrackData.is_kit():
 		_apply_waterfall_look(pm, prof)
-		_apply_valley_look(pm)
+		if TrackData.is_snow():
+			_apply_snow_look(pm)
+		else:
+			_apply_valley_look(pm)
 		var pano := PanoramaSkyMaterial.new()
-		pano.panorama = load("res://assets/valley/sky.webp")
+		pano.panorama = load("res://assets/snow/sky.webp" if TrackData.is_snow() else "res://assets/valley/sky.webp")
 		sky.sky_material = pano
 		sky.process_mode = Sky.PROCESS_MODE_QUALITY
 		sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -234,6 +261,10 @@ func _setup_environment() -> void:
 		sun.rotation_degrees = Vector3(-50, 38, 0)
 		sun.light_color = Color("ffe9c0")
 		sun.light_energy = 1.02
+	if TrackData.is_snow():      # ضوء قمر ساطع بارد
+		sun.rotation_degrees = Vector3(-46, -34, 0)
+		sun.light_color = Color("dfe9ff")
+		sun.light_energy = 1.0
 	if Toon.premium_enabled:
 		sun.rotation_degrees = Vector3(-38, 28, 0)
 		sun.light_color = Color("ffe6c4")
@@ -269,7 +300,7 @@ func _apply_waterfall_look(pm: ProceduralSkyMaterial, prof: Dictionary) -> void:
 
 ## التوهج يفتّح الصورة؛ في الجودة المنخفضة يُطفأ فنعوضه بالسطوع كي لا تعتم الحلبة (يعمل أيضًا عند التخفيض أثناء السباق).
 func _quality_look() -> void:
-	if env == null or TrackData.layout != 4:
+	if env == null or not TrackData.is_kit():
 		return
 	var low := Settings.quality == Settings.Quality.LOW
 	env.glow_enabled = not low
@@ -294,6 +325,25 @@ func _apply_valley_look(pm: ProceduralSkyMaterial) -> void:
 	env.fog_sky_affect = 0.0
 	env.adjustment_contrast = 1.05
 	env.adjustment_saturation = 1.07
+	_quality_look()
+	if not Settings.quality_changed.is_connected(_quality_look):
+		Settings.quality_changed.connect(_quality_look)
+
+
+## قمة الثلج: ليل أزرق، ظلال نيلية، وضباب بارد يذيب البعيد في الأفق.
+func _apply_snow_look(pm: ProceduralSkyMaterial) -> void:
+	pm.sky_top_color = Color("12266e")
+	pm.sky_horizon_color = Color("78a8ee")
+	env.ambient_light_color = Color("7f9bf0")
+	env.ambient_light_energy = 0.46
+	env.fog_light_color = Color("7fa9ea")
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 34.0
+	env.fog_depth_end = 300.0
+	env.fog_depth_curve = 0.9
+	env.fog_density = 0.80
+	env.fog_sky_affect = 0.0
+	env.adjustment_saturation = 1.10
 	_quality_look()
 	if not Settings.quality_changed.is_connected(_quality_look):
 		Settings.quality_changed.connect(_quality_look)
@@ -372,6 +422,10 @@ func _build_fx() -> void:
 		logic.items.blocked.connect(_on_item_blocked)
 		logic.items.splashed.connect(_on_item_splash)
 		hud.controls.items_on = true
+	if TrackData.is_snow():
+		snow_fx = SnowFx.new()
+		add_child(snow_fx)
+		snow_fx.setup(logic)
 	ab_fx = AbilityFx.new()
 	add_child(ab_fx)
 	var layer := CanvasLayer.new()
@@ -449,7 +503,7 @@ func _build_fx() -> void:
 		_sparks.append(p)
 	# حطام الصناديق
 	var chunk_mb := MeshBuilder.new()
-	chunk_mb.add_rbox(Vector3(0.3, 0.12, 0.3), 0.04, Color("d49a5a"), Transform3D.IDENTITY, 2)
+	chunk_mb.add_rbox(Vector3(0.3, 0.12, 0.3), 0.04, Color("9fe0ff") if TrackData.is_snow() else Color("d49a5a"), Transform3D.IDENTITY, 2)
 	var chunk_mesh := chunk_mb.build()
 	for i in range(28):
 		var mi := MeshInstance3D.new()
@@ -489,6 +543,8 @@ func _connect_runner() -> void:
 			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
 	runner.punch_hit.connect(_on_punch_hit)
 	runner.trick.connect(_on_trick)
+	runner.gate_passed.connect(_on_gate)
+	logic.avalanche_started.connect(_on_avalanche)
 	runner.rerouted.connect(_on_reroute)
 	runner.route_picked.connect(_on_route_picked)
 	runner.coin_collected.connect(func(i: int):
@@ -641,9 +697,14 @@ func _on_finished(t: float) -> void:
 	Settings.races_played += 1
 	if _final_rank == 1:
 		Settings.wins += 1
-	var new_best := Settings.best_time <= 0.0 or t < Settings.best_time
+	if tutorial:
+		Settings.tutorial_done = true
+		coach.queue_free()
+		coach = null
+	var old := Settings.best_of(track_id)
+	var new_best := not tutorial and (old <= 0.0 or t < old)
 	if new_best:
-		Settings.best_time = t
+		Settings.set_best(track_id, t)
 	Settings.save_settings()
 	Missions.report_race(_final_rank, t)
 	Ranking.report_race(_final_rank, runner.coins_got)
@@ -694,6 +755,9 @@ func _process(delta: float) -> void:
 
 
 func _run_sim(delta: float) -> void:
+	if coach != null and phase == Phase.RACING:
+		coach.step(delta)
+		delta *= coach.slow
 	_acc += delta
 	var n := 0
 	while _acc >= FIXED_DT and n < 12:
@@ -731,7 +795,7 @@ func _update_countdown(delta: float) -> void:
 			_rocket_wait = 0.28
 			_try_rocket()
 			Snd.sfx("go", -3.0, 1.0, 0.0)
-			Snd.music("race", 0.15)
+			Snd.music("snow" if TrackData.is_snow() else "race", 0.15)
 			hud.controls.enabled = true
 
 
@@ -870,7 +934,7 @@ func _on_reroute(k: int, dy: float) -> void:
 	_cam_ref += dy
 	if k >= 0:
 		hud.hide_route()
-		hud.show_trick(Loc.t("الطريق الذهبي!") if TrackData.gold == k else Loc.t(TrackData.BR_NAMES[k]), Color("ffd23a") if TrackData.gold == k else Color("9dff7a"))
+		hud.show_trick(Loc.t("الطريق الذهبي!") if TrackData.gold == k else Loc.t(TrackData.br_name(k)), Color("ffd23a") if TrackData.gold == k else Color("9dff7a"))
 		Snd.sfx("rankup" if TrackData.gold == k else "near", -4.0)
 
 
@@ -883,6 +947,25 @@ func _on_trick(kind: String) -> void:
 			Snd.sfx("rocket", -3.0)
 			_buzz(50)
 			_shake = maxf(_shake, 0.2)
+		"spin":
+			Snd.sfx("swing", -4.0, 1.3)
+		"kick":
+			Snd.sfx("rocket", -5.0, 1.25)
+			_buzz(35)
+			if runner.time > 0.0 and Settings.races_played < 8:
+				hud.show_trick(Loc.t("اسحب لأعلى للشقلبة!"), Color("fff2b0"))
+		"flip":
+			hud.show_trick(Loc.t("شقلبة رائعة!") if runner.trick_n < 2 else Loc.t("شقلبة مزدوجة!"), Color("ffd23a"))
+			Snd.sfx("rankup", -4.0, 1.1)
+			_buzz(30)
+		"wobble":
+			hud.show_trick(Loc.t("هبوط مهتز!"), Color("ff9a8a"))
+			Snd.sfx("hurt", -10.0)
+		"surf":
+			hud.show_banner(Loc.t("الانهيار يحملك!"), Color("a8f0ff"))
+			Snd.sfx("rocket", -1.0, 0.8)
+			_shake = maxf(_shake, 0.5)
+			_buzz(120)
 		"draft":
 			hud.show_trick(Loc.t("سحب هوائي!"), Color("8fe4ff"))
 			Snd.sfx("boost", -5.0)
@@ -905,6 +988,32 @@ func _on_trick(kind: String) -> void:
 		"jump":
 			hud.show_trick(Loc.t("قفزة رائعة!"), Color("9dff7a"))
 			Snd.sfx("near", -8.0, 1.25)
+
+
+func _on_gate(combo: int, _i: int) -> void:
+	Snd.sfx("near", -8.0, 0.95 + 0.07 * mini(combo, 7), 0.0)
+	_buzz(12)
+	if combo >= 2:
+		hud.show_trick("%s ×%d" % [Loc.t("بوابات"), combo], Color("7dffb0") if combo < 5 else Color("ffd23a"))
+
+
+func _on_avalanche() -> void:
+	if runner.prog() > float(SnowTrack.AVA[1]):
+		return
+	hud.show_banner(Loc.t("انهيار ثلجي خلفك!"), Color("ff9a8a"))
+	Snd.sfx("rumble", 0.0, 1.0, 0.0)
+	_shake = maxf(_shake, 0.35)
+	_buzz(160)
+
+
+## الانتقال بين الجري والتزلج.
+func _ride_banner() -> void:
+	if runner.riding == _ride_was:
+		return
+	_ride_was = runner.riding
+	if phase == Phase.RACING:
+		hud.show_trick(Loc.t("على اللوح!") if _ride_was else Loc.t("جريًا!"), Color("9df0ff"))
+		Snd.sfx("boost", -8.0, 1.3 if _ride_was else 0.9)
 
 
 ## تنبيه تغيّر المركز (بعد استقراره لحظة كي لا يومض).
@@ -1005,7 +1114,7 @@ func _build_pro_fx() -> void:
 		c.global_position = data.world(TrackData.FINISH_S + 1.0, sd * 6.2, data.deck_h(TrackData.FINISH_S, 0.0) + 0.8)
 		_confetti.append(c)
 	# الجمهور: من شخصيات اللعبة التي لا تتسابق الآن
-	if TrackData.layout == 4 and Settings.quality != Settings.Quality.LOW:
+	if TrackData.is_kit() and Settings.quality != Settings.Quality.LOW:
 		var ids: Array = Characters.ROSTER.filter(func(c2): return c2 != player_id and not rival_ids.has(c2))
 		var spots := [[TrackData.FINISH_S + 3.0, -7.9], [TrackData.FINISH_S + 6.0, 8.0], [TrackData.FINISH_S + 9.5, -8.1], [TrackData.FINISH_S + 12.5, 8.2]]
 		for k in range(mini(spots.size(), ids.size())):
@@ -1013,7 +1122,7 @@ func _build_pro_fx() -> void:
 			add_child(f)
 			var ss: float = spots[k][0]
 			var sx: float = spots[k][1]
-			var pos := ValleyArt._g(data, ss, sx)
+			var pos: Vector3 = TrackData.art()._g(data, ss, sx)
 			var to := data.world(ss - 9.0, 0.0, 0.0)
 			f.global_position = pos
 			f.look_at(Vector3(to.x, pos.y, to.z), Vector3.UP)
@@ -1025,6 +1134,9 @@ func _build_pro_fx() -> void:
 
 func _update_pro_fx(delta: float) -> void:
 	_rocket_wait = maxf(_rocket_wait - delta, 0.0)
+	if snow_fx:
+		snow_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO)
+		_ride_banner()
 	_countdown_t += delta if phase == Phase.RACING and _rocket_wait > 0.0 else 0.0
 	_track_rank(delta)
 	if phase == Phase.RACING and not data.branches.is_empty():
@@ -1049,12 +1161,19 @@ func _update_pro_fx(delta: float) -> void:
 		_dust.gravity = Vector3(0, -7.0, 0) if wet else Vector3(0, 1.0, 0)
 
 
+const TUTORIAL_END := 330.0      # من المفترق الأول إلى نهاية جسر الشلالات
+
+
+func t_best() -> float:
+	return runner.finish_time
+
+
 func _show_result() -> void:
 	var r := {
 		"time": runner.finish_time,
 		"coins": runner.coins_got,
 		"coins_total": _total_coins,
-		"best": Settings.best_time,
+		"best": Settings.best_of(track_id) if not tutorial else t_best(),
 		"new_best": get_meta("new_best", false),
 		"stumbles": runner.stumbles,
 		"falls": runner.falls,
@@ -1200,6 +1319,8 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	f.run_speed = r.speed
 	f.lean = clampf(r.lat_v / Runner.MAX_LAT, -1.0, 1.0)
 	f.vy = r.vy
+	f.riding = r.riding and r.state != Runner.State.FALLING and r.state != Runner.State.FINISHED
+	f.spin = r.t_trick / Runner.TRICK_TIME if r.t_trick >= 0.0 else 0.0
 	f.height_above = r.y - data.deck_h(r.s, r.x)
 	f.set_flash(r.is_invulnerable() and r.state != Runner.State.FALLING and f._hit_t < 0.0)   # لا وميض أثناء الطيران من اللكمة
 	match r.state:
@@ -1322,6 +1443,15 @@ func _update_camera(delta: float) -> void:
 	if runner.vy < -7.0 and runner.state != Runner.State.FALLING and data.launches.size() > 0:
 		_cam_pos.y = lerpf(_cam_pos.y, want_pos.y, 1.0 - exp(-delta * 22.0))
 		_cam_look.y = lerpf(_cam_look.y, want_look.y, 1.0 - exp(-delta * 22.0))
+	if TrackData.is_snow() and runner.state != Runner.State.FALLING:
+		# نزول حاد: الطريق خلف المتزلج أعلى منه، فلا تهبط الكاميرا تحته
+		var sb := s_use - FOLLOW_DIST - extra_d - 0.6
+		if s_use < TrackData.BR or fposmod(s_use, TrackData.BR) > 9.0:
+			sb = maxf(sb, 0.0)
+			if data.solid_at(sb, 0.0):
+				var fl := data.center(sb).y + data.base_h(sb, 0.0) + 1.75
+				if _cam_pos.y < fl:
+					_cam_pos.y = lerpf(_cam_pos.y, fl, 1.0 - exp(-delta * 30.0))
 	var shake_off := Vector3.ZERO
 	if _shake > 0.0:
 		_shake = maxf(_shake - delta * 1.4, 0.0)
@@ -1367,7 +1497,7 @@ func _update_fx(delta: float) -> void:
 		var rv: Dictionary = rivals[i]
 		_place_blob(_rival_blobs[i], logic.runners[rv.idx], no_real_shadows and rv.foxy.visible)
 	_dust.global_position = foxy.global_position + Vector3(0, 0.1, 0)
-	_dust.emitting = phase != Phase.INTRO and runner.state == Runner.State.RUN or runner.state == Runner.State.SLIDE
+	_dust.emitting = phase != Phase.INTRO and (runner.state == Runner.State.RUN and not runner.riding) or runner.state == Runner.State.SLIDE
 	_dust.amount = 26 if runner.state == Runner.State.SLIDE else 14
 	for d in _debris:
 		if d.t <= 0.0:

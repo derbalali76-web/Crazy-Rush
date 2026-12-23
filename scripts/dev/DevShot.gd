@@ -80,6 +80,19 @@ func _ready() -> void:
 				var cz := CostumeStoreScreen.new()
 				cz.char_id = cid
 				add_child(cz)
+		"tracks":     # --sel=4 --lv=1
+			Settings.track = TrackSelect.TRACKS[int(args.get("sel", "0"))].id
+			Settings.difficulty = int(args.get("lv", "1"))
+			add_child(TrackSelect.new())
+		"tutorial":   # السباق التدريبي بلاعب آلي حتى الموضع --s
+			var tr := Race.new()
+			tr.tutorial = true
+			tr.skip_intro = true
+			add_child(tr)
+			while tr.phase == Race.Phase.LOADING:
+				await get_tree().process_frame
+			if args.get("auto", "0") == "1":
+				tr.autopilot = RacerAI.new(1.0, 0.6, 5)
 		"select":
 			var cs := CharacterSelect.new()
 			add_child(cs)
@@ -374,6 +387,7 @@ func _scene_race() -> void:
 	if args.has("cs"):
 		var cs := float(args.get("cs", "0"))
 		r.set_process(false)
+		r.view.update_visibility(cs, 260.0)
 		var cc2: Vector3 = r.view.data.center(cs)
 		var fw: Vector3 = r.view.data.forward(cs)
 		var rt2: Vector3 = r.view.data.right(cs)
@@ -471,6 +485,8 @@ func _measure() -> void:
 	r.phase = Race.Phase.RACING
 	r.logic.start()
 	var pai := RacerAI.new(1.0, 0.0, 11)
+	for b in r.data.branches:
+		pai._routes[b.id + "*"] = false
 	for s_target in [float(args.get("m1", "20")), float(args.get("m2", "120")), float(args.get("m3", "260"))]:
 		var guard := 0
 		while r.runner.s < s_target and guard < 60000:

@@ -1,16 +1,16 @@
 class_name TrackSelect
 extends ScreenBase
-## شاشة «اختر الحلبة»: صور بلا نصوص + نصوص حقيقية. المتاحة للعب: الشلالات فقط؛ الباقي بوسم «غير متاح حاليًا».
+## شاشة «اختر الحلبة»: صور بلا نصوص + نصوص حقيقية. المتاحة للعب: الشلالات والثلج؛ الباقي بوسم «غير متاح حاليًا».
 
 signal start_pressed
 signal choose_character_pressed
 
 const TRACKS := [
-	{"id": "waterfalls", "name": "الشلالات", "img": "res://assets/ui/c_t_waterfalls.webp", "playable": true},
+	{"id": "waterfalls", "name": "الشلالات", "img": "res://assets/ui/c_t_waterfalls.webp", "playable": true, "layout": 4},
 	{"id": "forest", "name": "الغابة", "img": "res://assets/ui/c_t_forest.webp", "playable": false},
 	{"id": "desert", "name": "الصحراء", "img": "res://assets/ui/c_t_desert.webp", "playable": false},
 	{"id": "city", "name": "المدينة", "img": "res://assets/ui/c_t_city.webp", "playable": false},
-	{"id": "snow", "name": "الثلج", "img": "res://assets/ui/c_t_snow.webp", "playable": false},
+	{"id": "snow", "name": "الثلج", "img": "res://assets/ui/c_t_snow.webp", "playable": true, "layout": 5},
 	{"id": "volcano", "name": "البركان", "img": "res://assets/ui/c_t_volcano.webp", "playable": false},
 ]
 ## مستطيلات الزرّين + (من كشف الصور) لكل حلبة
@@ -22,6 +22,8 @@ const PLUS := [
 	[Rect2(1421, 21, 59, 42), Rect2(1666, 20, 58, 42)],
 	[Rect2(1411, 20, 59, 44), Rect2(1663, 20, 60, 44)],
 ]
+const LEVELS := ["سهل", "متوسط", "صعب"]
+const LEVEL_COL := [Color("35c45a"), Color("f0a020"), Color("e8403a")]
 const CARDS := [
 	Rect2(135, 500, 270, 150), Rect2(425, 500, 240, 150), Rect2(690, 500, 245, 150),
 	Rect2(950, 500, 245, 150), Rect2(1215, 500, 245, 150), Rect2(1480, 500, 260, 150),
@@ -32,11 +34,38 @@ var _layer: Control
 
 
 func _init() -> void:
-	bg_path = TRACKS[0].img
+	_sel = _index_of(Settings.track)
+	bg_path = TRACKS[_sel].img
+
+
+static func _index_of(id: String) -> int:
+	for i in range(TRACKS.size()):
+		if TRACKS[i].id == id and TRACKS[i].playable:
+			return i
+	return 0
+
+
+static func layout_of(id: String) -> int:
+	return TRACKS[_index_of(id)].layout
 
 
 func _build() -> void:
-	_select(0)
+	_select(_sel)
+
+
+## مستوى المنافسين: ثلاثة أزرار أسفل الصورة الكبيرة.
+func _levels() -> void:
+	box(Rect2(486, 384, 770, 80), Color(0.03, 0.07, 0.30, 0.86), Color("5aa0ff"), 34, 3)
+	txt(Loc.t("المنافسون"), Rect2(1040, 384, 200, 80), 34, Color.WHITE, Color("0a1a5a"), 6)
+	for k in range(3):
+		var r := Rect2(860 - k * 182, 392, 172, 64)
+		var on := Settings.difficulty == k
+		box(r, LEVEL_COL[k] if on else Color(0.10, 0.16, 0.42, 0.95), Color.WHITE if on else Color(0.5, 0.6, 0.9, 0.5), 30, 4 if on else 2)
+		txt(Loc.t(LEVELS[k]), r, 32, Color.WHITE if on else Color(0.8, 0.86, 1.0), Color("0a1a5a"), 6)
+		hit(r, func():
+			Settings.difficulty = k
+			Settings.save_settings()
+			_select(_sel))
 
 
 static func _fmt(t: float) -> String:
@@ -64,9 +93,11 @@ func _select(i: int) -> void:
 	# اللوحة الكبيرة واللوحة اليمنى
 	txt(Loc.t("حلبة") + " " + tname, Rect2(500, 128, 300, 62), 40, Color.WHITE, Color("0a1a5a"), 7)
 	txt(tname, Rect2(1440, 112, 300, 70), 42, Color.WHITE, Color("0a1a5a"), 7)
-	num(_fmt(Settings.best_time) if playable else "--:--.--", Rect2(1390, 298, 140, 46), 30)
+	num(_fmt(Settings.best_of(TRACKS[i].id)) if playable else "--:--.--", Rect2(1390, 298, 140, 46), 30)
 	num(UiKit.fmt_int(Settings.total_coins) if playable else "--", Rect2(1385, 400, 215, 50), 32)
 	unavailable(Rect2(375, 385, 100, 100), 10, false)       # معاينة الفيديو
+	if playable:
+		_levels()
 	# بطاقات الحلبات
 	for k in range(CARDS.size()):
 		var c: Rect2 = CARDS[k]
@@ -84,7 +115,10 @@ func _select(i: int) -> void:
 	txt(Loc.t("اختر الشخصية"), Rect2(1500, 705, 300, 85), 34, Color.WHITE, Color("0a2a6a"), 6)
 	hit(Rect2(1330, 700, 485, 95), func(): choose_character_pressed.emit())
 	if playable:
-		hit(Rect2(670, 685, 645, 130), func(): start_pressed.emit())
+		hit(Rect2(670, 685, 645, 130), func():
+			Settings.track = TRACKS[i].id
+			Settings.save_settings()
+			start_pressed.emit())
 	else:
 		unavailable(Rect2(670, 685, 645, 130), 30, true, 0.6, 60)
 

@@ -19,7 +19,11 @@ var branch_track: bool = false    # حلبة التفرعات متعددة ال�
 var nature3d: bool = true        # نباتات وصخور ثلاثية الأبعاد (اختبار A/B)
 var premium_track: bool = false   # حلبة الغابة التجريبية (بريميوم): تخطيط متعرج + ديكور حقيقي
 var selected_character: String = "fox"   # الشخصية المختارة (انظر Characters.gd)
-var best_time: float = 0.0
+var best_time: float = 0.0        # أفضل زمن في وادي الشلالات (الحلبة الأولى)
+var best_times: Dictionary = {}   # لبقية الحلبات: معرّف -> زمن
+var track: String = "waterfalls"  # آخر حلبة مختارة
+var difficulty: int = 1           # 0 سهل، 1 متوسط، 2 صعب
+var tutorial_done: bool = false
 var total_coins: int = 0
 var gems: int = 0
 var language: String = "ar"
@@ -52,6 +56,10 @@ func load_settings() -> void:
 	music_volume = clampf(float(cf.get_value("audio", "music", 0.7)), 0.0, 1.0)
 	selected_character = str(cf.get_value("progress", "character", "fox"))
 	best_time = float(cf.get_value("progress", "best_time", 0.0))
+	best_times = cf.get_value("progress", "best_times", {})
+	track = str(cf.get_value("progress", "track", "waterfalls"))
+	difficulty = clampi(int(cf.get_value("progress", "difficulty", 1)), 0, 2)
+	tutorial_done = bool(cf.get_value("progress", "tutorial_done", int(cf.get_value("progress", "races", 0)) > 0))
 	total_coins = int(cf.get_value("progress", "coins", 0))
 	gems = int(cf.get_value("progress", "gems", 0))
 	language = str(cf.get_value("ui", "lang", "ar"))
@@ -76,6 +84,10 @@ func save_settings() -> void:
 	cf.set_value("audio", "music", music_volume)
 	cf.set_value("progress", "character", selected_character)
 	cf.set_value("progress", "best_time", best_time)
+	cf.set_value("progress", "best_times", best_times)
+	cf.set_value("progress", "track", track)
+	cf.set_value("progress", "difficulty", difficulty)
+	cf.set_value("progress", "tutorial_done", tutorial_done)
 	cf.set_value("progress", "coins", total_coins)
 	cf.set_value("progress", "gems", gems)
 	cf.set_value("ui", "lang", language)
@@ -103,6 +115,17 @@ func reset_defaults() -> void:
 func _guess_default_quality() -> int:
 	# لا نعرف قدرة الهاتف قبل القياس؛ المتوسط هو الافتراضي الآمن، والتخفيف التلقائي يتكفل بالباقي.
 	return Quality.MEDIUM
+
+
+func best_of(id: String) -> float:
+	return best_time if id == "waterfalls" else float(best_times.get(id, 0.0))
+
+
+func set_best(id: String, t: float) -> void:
+	if id == "waterfalls":
+		best_time = t
+	else:
+		best_times[id] = t
 
 
 func set_quality(q: int) -> void:

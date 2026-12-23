@@ -244,6 +244,17 @@ func _build() -> void:
 	fps_label.position = Vector2(14, 20 + ROW0 + ROW_DY * RaceLogic.RACERS)
 
 
+## الخريطة الصغيرة: تحت زر الإيقاف.
+func set_map(d: TrackData, l: RaceLogic, icons: Array, colors: Array) -> void:
+	var fr := _panel(right_root, Rect2(1470, 114, 192, 204), Color(0, 0, 0, 0), Color("5aa0ff"), 14, 6)
+	var m := Minimap.new()
+	m.position = Vector2(1476, 120)
+	m.size = Vector2(180, 192)
+	right_root.add_child(m)
+	m.setup(d, l, icons, colors)
+	right_root.move_child(m, fr.get_index())      # الإطار فوق الخريطة يخفي زواياها الحادة
+
+
 func _make_row(p: int) -> void:
 	var yc := ROW0 + ROW_DY * float(p)
 	var row := {}

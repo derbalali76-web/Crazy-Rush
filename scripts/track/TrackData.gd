@@ -8,10 +8,29 @@ const HALF_W := 6.0
 const COL_W := 4.0
 static var LENGTH := 1060.0       # وادي الشلالات (4) أطول: 1500 / 1430
 static var FINISH_S := 1000.0
+static var short_end := -1.0      # خط نهاية مبكر (سباق التدريب)
 const START_S := 8.0
 
 ## تخطيط الخط المركزي: 0 الحالي (شبه مستقيم، مستقر)، 1 «غابة متعرجة» تجريبي (فرع art-premium) بمنعطفات واضحة وتلال.
 static var layout := 0
+
+
+## الحلبات المجسمة ذات الطرق المتعددة: 4 وادي الشلالات (جري)، 5 قمة الثلج (تزلج).
+static func is_kit() -> bool:
+	return layout >= 4
+
+
+static func is_snow() -> bool:
+	return layout == 5
+
+
+static func art() -> GDScript:
+	return SnowArt if layout == 5 else ValleyArt
+
+
+static func br_name(k: int) -> String:
+	return (SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
+
 
 var count := 0
 var pos := PackedVector3Array()
@@ -56,12 +75,20 @@ var joins: Array = []                  # نطاقات التحام الطرق {a
 const EDGE := 6.6                      # ما بعد هذه المسافة الجانبية لا يتبع ميل المنعطف
 var curv_a := PackedFloat32Array()     # انحناء الخط المركزي عند كل متر (+ يمين)
 var bank := PackedFloat32Array()       # ميل السطح في المنعطف (راديان، + = اليمين أخفض)
+const KICK_LEN := 5.0
+const KICK_H := 1.5
+const KICK_W := 1.9
+var kickers: Array = []                # منحدرات قفز على مسار واحد {s, x, v}
+var gates: Array = []                  # بوابات التعرج {s, x}: المرور بين العلمين دفعة وسلسلة
+var rides: Array = []                  # مقاطع التزلج [s0, s1]
 var launches: Array = []               # منصات إطلاق {s, v, g1}: كل من يعبرها يطير فوق فجوة كبيرة
 
 
 func _init() -> void:
-	LENGTH = 1500.0 if layout == 4 else 1060.0
-	FINISH_S = 1430.0 if layout == 4 else 1000.0
+	LENGTH = 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
+	FINISH_S = 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
+	if short_end > 0.0:
+		FINISH_S = short_end
 	_build_centerline()
 	_layout()
 
@@ -132,6 +159,10 @@ func _build_centerline() -> void:
 		# طريق الجرف بمنعطف كامل، كهف متعرج، منحدر مائي، نهر، أطلال، القفزة الكبرى. [بداية، طول، زاوية، طول الدخول الناعم]
 		curv = _bends_ease([[50, 80, 72, 24], [135, 75, -92, 24], [222, 96, 58, 28], [338, 228, -452, 20], [600, 70, 38, 24], [716, 110, 168, 24], [838, 40, -34, 15], [884, 50, -52, 20], [938, 50, 62, 20], [1002, 66, -112, 20], [1070, 72, 126, 20], [1150, 60, -48, 20], [1238, 72, 74, 24], [1322, 50, -28, 20]])
 		slope = [[0, 0], [50, 0], [70, -0.05], [190, -0.05], [205, 0], [336, 0], [356, 0.095], [556, 0.095], [572, 0], [610, 0], [625, -0.05], [690, -0.05], [706, 0], [716, 0], [735, 0.05], [800, 0.05], [820, 0], [872, 0], [890, -0.05], [985, -0.05], [1000, -0.12], [1150, -0.12], [1168, 0], [1236, 0], [1250, 0.05], [1300, 0.05], [1312, 0], [1520, 0]]
+	if layout == 5:
+		# قمة الثلج: نزول متواصل ~100 م. قناة جليدية بمنعطفي دبوس، شلال متجمد، بحيرة، جسر حجري، غابة، منحدر الانهيار، كهف جليدي، قرية
+		curv = _bends_ease([[40, 56, -42, 20], [98, 52, 38, 18], [160, 78, 150, 18], [242, 88, -172, 18], [404, 130, 28, 40], [592, 130, -100, 26], [770, 44, 48, 16], [818, 46, -56, 16], [892, 60, 62, 20], [960, 70, -88, 22], [1038, 60, 74, 20], [1104, 44, -36, 16], [1200, 74, -138, 18], [1280, 82, 152, 18], [1394, 56, -34, 20]])
+		slope = [[0, -0.02], [40, -0.05], [140, -0.05], [156, -0.13], [330, -0.13], [342, -0.02], [380, 0], [560, 0], [590, -0.02], [730, -0.02], [760, -0.06], [870, -0.06], [890, -0.105], [1150, -0.105], [1165, -0.02], [1190, -0.05], [1204, -0.13], [1366, -0.13], [1382, -0.03], [1610, -0.02]]
 	count = int((LENGTH + 40.0) / STEP) + 1
 	curv_a.resize(count)
 	bank.resize(count)
@@ -146,7 +177,10 @@ func _build_centerline() -> void:
 		var d := Vector3(sin(heading), sl, -cos(heading))
 		fwd[i] = d.normalized()
 		curv_a[i] = _keys_value(curv, s)
-		bank[i] = clampf(curv_a[i] * 9.0, -0.30, 0.30) if layout == 4 else 0.0
+		bank[i] = clampf(curv_a[i] * 9.0, -0.30, 0.30) if layout == 4 else clampf(curv_a[i] * 10.0, -0.38, 0.38) if layout == 5 else 0.0
+		if layout == 5:      # حيث تلتقي الطرق: ميل أخف كي لا تنشأ حافة بين السطحين
+			for q in [[588.0, 628.0], [768.0, 808.0], [958.0, 1004.0], [1048.0, 1110.0]]:
+				bank[i] *= 1.0 - 0.80 * smoothstep(q[0] - 14.0, q[0] + 4.0, s) * smoothstep(q[1] + 14.0, q[1] - 4.0, s)
 		heading += curv_a[i] * STEP
 		p += Vector3(sin(heading), 0.0, -cos(heading)) * STEP
 		p.y += sl * STEP
@@ -190,8 +224,11 @@ func junction_ahead(s: float, lead: float) -> int:
 
 
 func _build_branches() -> void:
-	for k in range(BR_PATH.size()):
-		var src: Dictionary = BR_PATH[k]
+	var paths: Array = SnowPath.PATHS if layout == 5 else BR_PATH
+	for k in range(paths.size()):
+		var src: Dictionary = paths[k]
+		var j0: int = src.get("j0", 66)
+		var j1: int = src.get("j1", 66)
 		var n := int(src.len)
 		var b := {"id": src.id, "s0": src.s0, "x0": src.x0, "s1": src.s1, "x1": src.x1, "len": n, "base": pos.size(), "common": [[0.0, 0.0]], "mul": 1.0}
 		var q: Array = src.pts
@@ -226,9 +263,9 @@ func _build_branches() -> void:
 		branches.append(b)
 		# حيث يتلاصق الطريقان: السطح نفسه (نفس الميل والارتفاع)
 		for i in range(n + 2):
-			if i > 66 and i < n - 66:
+			if i > j0 and i < n - j1:
 				continue
-			var first := i <= 66 and i < n / 2
+			var first := i <= j0 and i < n / 2
 			var gp := _gap(br_s(k, i), (b.s0 - 1.0) if first else (b.s1 - 80.0), (b.s0 + 80.0) if first else (b.s1 + 1.0))
 			var w := smoothstep(16.0, 10.8, gp.x)
 			if w <= 0.0:
@@ -269,7 +306,7 @@ func _find_choices() -> void:
 		var l := 0.0
 		while l < 70.0 and _gap(br_s(k, l + 1.0), b.s0 - 2.0, b.s0 + 90.0).x < HALF_W + BR_HALF:
 			l += 1.0
-		choices.append({"s0": float(b.s0), "sg": signf(b.x0), "k": k, "hx": signf(b.x0) * 4.0, "late": float(b.s0) + m, "late_l": l, "name": BR_NAMES[k]})
+		choices.append({"s0": float(b.s0), "sg": signf(b.x0), "k": k, "hx": signf(b.x0) * 4.0, "late": float(b.s0) + m, "late_l": l, "name": br_name(k)})
 	for f in forks:
 		choices.append({"s0": float(f.s0), "sg": float(f.side), "k": -1, "hx": float(f.side) * 4.0, "late": float(f.s0) + 13.0, "late_l": 0.0, "name": "الطريق العلوي"})
 
@@ -332,7 +369,7 @@ func forward(s: float) -> Vector3:
 ## يمين المسار مع ميل المنعطف (كل ما على سطح الطريق يميل معه).
 func right(s: float) -> Vector3:
 	var r := right_flat(s)
-	if layout != 4 or s < 0.0:
+	if layout < 4 or s < 0.0:
 		return r
 	var b := bank_at(s)
 	return (r * cos(b) - Vector3.UP * sin(b)) if absf(b) > 0.0005 else r
@@ -382,6 +419,19 @@ func ground_y(s: float) -> float:
 func deck_h(s: float, x: float) -> float:
 	if not has_heights:
 		return 0.0
+	return base_h(s, x) if kickers.is_empty() else base_h(s, x) + kick_h(s, x)
+
+
+## ارتفاع منحدرات القفز الجليدية (منحدر يغطي مسارًا واحدًا).
+func kick_h(s: float, x: float) -> float:
+	for k in kickers:
+		var q := float(k.s) - s
+		if q >= 0.0 and q <= KICK_LEN and absf(x - float(k.x)) <= KICK_W:
+			return KICK_H * (1.0 - q / KICK_LEN)
+	return 0.0
+
+
+func base_h(s: float, x: float) -> float:
 	var h := 0.0
 	if not common_off.is_empty():
 		h = _keys_value(common_off, s) if s < BR else _keys_value(branches[br_of(s)].common, fposmod(s, BR))
@@ -395,6 +445,19 @@ func deck_h(s: float, x: float) -> float:
 ## سطح مائي يُركض عليه (المنحدر المائي وحوض المنصات في وادي الشلالات).
 func is_wet(s: float) -> bool:
 	return layout == 4 and ((s > 1000.0 and s < 1149.0) or (s > 1164.0 and s < 1232.0))
+
+
+## مقطع تزلج على اللوح؟
+func is_ride(s: float) -> bool:
+	for r in rides:
+		if s >= float(r[0]) and s < float(r[1]):
+			return true
+	return false
+
+
+## سرعة التزلج: كلما اشتد الانحدار زادت.
+func ride_mul(s: float) -> float:
+	return 1.07 + clampf(-forward(s).y, 0.0, 0.16) * 1.05
 
 
 func abyss_y(s: float, x: float) -> float:
@@ -454,6 +517,27 @@ func _log(s: float, x0: float, x1: float) -> void:
 	obstacles.append({"type": "log", "s0": s - 0.55, "s1": s + 0.55, "x0": x0, "x1": x1, "y0": 0.0, "y1": 0.9, "alive": true, "s": s})
 
 
+## كرة ثلج تنحدر على طول الطريق من a إلى b بسرعة v ثم تبدأ من جديد (أبطأ من المتزلج فيلحق بها ويتفاداها).
+func _ball(a: float, b: float, x: float, v := 7.0, phase := 0.0) -> void:
+	obstacles.append({"type": "ball", "s": a, "s0": a, "s1": b, "a": a, "b": b, "x": x, "v": v, "phase": phase,
+		"x0": x - 1.3, "x1": x + 1.3, "y0": 0.0, "y1": 2.4, "radius": 1.25, "alive": true})
+
+
+static func ball_s(o: Dictionary, t: float) -> float:
+	return float(o.a) + fposmod(float(o.v) * t + float(o.phase), float(o.b) - float(o.a))
+
+
+func _gate(s: float, x: float) -> void:
+	gates.append({"s": s, "x": x})
+
+
+func _kick(s: float, x: float, v := 12.5) -> void:
+	kickers.append({"s": s, "x": x, "v": v})
+	for k in range(6):
+		var q := float(k) / 5.0
+		coins.append(Vector3(s + 3.0 + q * 11.0, x, 2.6 + sin(q * PI) * 1.9 - 0.9 * q))
+
+
 ## صخرة تتدحرج عرض الحلبة ذهابًا وإيابًا (x = cx + amp*sin(omega*t + phase)).
 func _roller(s: float, cx := 0.0, amp := 3.2, omega := 1.5, phase := 0.0) -> void:
 	obstacles.append({"type": "roller", "s": s, "s0": s - 0.9, "s1": s + 0.9, "cx": cx, "amp": amp, "omega": omega, "phase": phase,
@@ -493,6 +577,12 @@ func _pad(s: float, x: float) -> void:
 
 
 func _layout() -> void:
+	if layout == 5:
+		_build_branches()
+		SnowTrack.build(self)
+		_find_joins()
+		_find_choices()
+		return
 	if layout == 4:
 		_build_branches()
 		_layout_valley()

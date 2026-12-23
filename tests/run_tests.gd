@@ -29,6 +29,10 @@ func _init() -> void:
 	test_valley_track()
 	_test_routes()
 	_test_route_swipe()
+	test_snow_track()
+	_test_routes(5)
+	_test_route_swipe(5)
+	test_difficulty()
 	_test_items()
 	test_abilities()
 	test_prop_clearance()
@@ -439,8 +443,8 @@ func test_grid_and_punch_fixes() -> void:
 
 
 ## الطرق البديلة: كل طريق يُدخل من جانبه، يلتحم بلا قفزة في الموضع، والأزمنة متقاربة.
-func _test_routes() -> void:
-	TrackData.layout = 4
+func _test_routes(lay := 4) -> void:
+	TrackData.layout = lay
 	TrackData.gold = -1
 	var d := TrackData.new()
 	check(d.branches.size() == 4, "four alternative routes")
@@ -480,11 +484,11 @@ func _test_routes() -> void:
 
 
 ## سحبة واحدة تكفي لتبديل الطريق من أي موضع على العرض، حتى من الحافة المقابلة، وبعد المفترق بقليل.
-func _test_route_swipe() -> void:
-	TrackData.layout = 4
+func _test_route_swipe(lay := 4) -> void:
+	TrackData.layout = lay
 	TrackData.gold = -1
 	var d := TrackData.new()
-	check(d.choices.size() == 6, "six route choices")
+	check(d.choices.size() == (6 if lay == 4 else 4), "all route choices")
 	for i in range(d.choices.size()):
 		var c: Dictionary = d.choices[i]
 		for x0 in [-5.4, -1.8, 0.0, 1.8, 5.4]:
@@ -493,6 +497,7 @@ func _test_route_swipe() -> void:
 				r.track.obstacles.clear()
 				r.track.pits.clear()
 				r.track.launches.clear()
+				r.track.kickers.clear()
 				r.start_race()
 				r.speed = Runner.BASE_SPEED
 				r.s = float(c.s0) - 30.0
@@ -575,6 +580,100 @@ func _test_items() -> void:
 	TrackData.layout = 0
 
 
+## قمة الثلج: تزلج، بوابات، شقلبة، منحدرات قفز، انهيار، وتضاريس مطابقة.
+func test_snow_track() -> void:
+	TrackData.layout = 5
+	TrackData.gold = -1
+	var d := TrackData.new()
+	check(d.max_curvature() <= 1.0 / 22.0, "snow radius >= 22 m (k=%.4f)" % d.max_curvature())
+	check(d.min_self_distance() > 40.0, "snow track never crosses itself")
+	check(d.road_y(1500.0) < d.road_y(20.0) - 90.0, "snow track is a real descent (%.0f m)" % (d.road_y(20.0) - d.road_y(1500.0)))
+	var map: Image = load("res://assets/snow/terrain.res")
+	check(absf(float(map.get_meta("sig")) - ValleyTerrain.signature(d)) < 0.1, "snow terrain matches the track (run tools/bake_terrain.gd)")
+	check(d.hazard_stats().last <= 1450.0, "snow final straight is hazard-free")
+	for l in d.launches:
+		var lr := Runner.new(TrackData.new())
+		lr.track.obstacles.clear()
+		lr.start_race()
+		lr.s = float(l.s) - 1.0
+		lr.y = lr.track.deck_h(lr.s, 0.0)
+		lr.speed = 5.0
+		for i in range(300):
+			lr.step(1.0 / 120.0)
+			if lr.is_grounded() and lr.s > float(l.g1):
+				break
+		check(lr.falls == 0 and lr.s > float(l.g1), "snow launch at %.0f always lands (s=%.0f)" % [l.s, lr.s])
+	for q in [["flip", 0.0], ["wobble", 0.62], ["", -1.0]]:      # شقلبة مبكرة تنجح، ومتأخرة تهتز
+		var r := Runner.new(TrackData.new())
+		r.track.obstacles.clear()
+		r.start_race()
+		r.speed = 17.0
+		var k: Dictionary = r.track.kickers[0]
+		r.s = float(k.s) - 2.0
+		r.x = k.x
+		r.y = r.track.deck_h(r.s, r.x)
+		var ev: Array = []
+		r.trick.connect(func(n): ev.append(n))
+		var air := -1.0
+		for i in range(200):
+			if "kick" in ev and air < 0.0:
+				air = 0.0
+			if air >= 0.0:
+				if float(q[1]) >= 0.0 and absf(air - float(q[1]) - 0.05) < 0.004:
+					r.input.jump = true
+				air += 1.0 / 120.0
+			r.step(1.0 / 120.0)
+		check("kick" in ev, "kicker throws the runner")
+		check(q[0] == "" and not ("flip" in ev or "wobble" in ev) or q[0] in ev, "trick outcome %s: %s" % [q[0], ev])
+	var g := Runner.new(TrackData.new())
+	g.start_race()
+	g.s = float(g.track.gates[0].s) - 3.0
+	g.x = g.track.gates[0].x
+	var pass_n := [0]
+	g.gate_passed.connect(func(c, _i): pass_n[0] = c)
+	for i in range(60):
+		g.step(1.0 / 120.0)
+	check(pass_n[0] == 1 and g.t_boost > 0.0, "slalom gate gives a boost")
+	# سباق كامل: الجميع يصل، والانهيار يحمل الجميع
+	var pr := Runner.new(TrackData.new())
+	var lg := RaceLogic.new(pr, 0, 77)
+	lg.ais[0] = RacerAI.new(0.8, 0.4, 5)
+	lg.start()
+	var t := 0.0
+	while t < 170.0 and not lg.runners.all(func(r2): return r2.state == Runner.State.FINISHED):
+		lg.step(1.0 / 120.0)
+		t += 1.0 / 120.0
+	check(t < 125.0, "snow race: everybody finishes (%.0f s)" % t)
+	check(lg.runners.filter(func(r3): return r3.surfed).size() >= 3, "the avalanche carries the racers")
+	TrackData.layout = 0
+
+
+## المستويات الثلاثة: منافسو الصعب أسرع من المتوسط، والمتوسط أسرع من السهل.
+func test_difficulty() -> void:
+	TrackData.gold = -1
+	for lay in [4, 5]:
+		TrackData.layout = lay
+		var tm: Array = []
+		for lv in range(3):
+			RaceLogic.level = lv
+			var T := 0.0
+			for sd in range(3):
+				var pr := Runner.new(TrackData.new())
+				var lg := RaceLogic.new(pr, 0, 40 + sd)
+				lg.ais[0] = RacerAI.new(0.85, 0.3, sd)      # لاعب ثابت المستوى
+				lg.start()
+				var t := 0.0
+				while t < 170.0 and not lg.runners.all(func(r2): return r2.state == Runner.State.FINISHED):
+					lg.step(1.0 / 60.0)
+					t += 1.0 / 60.0
+				for i in range(1, 4):
+					T += lg.runners[i].finish_time if lg.runners[i].state == Runner.State.FINISHED else 170.0
+			tm.append(snappedf(T / 9.0, 0.1))
+		check(tm[0] > tm[1] + 1.5 and tm[1] > tm[2] + 1.0, "layout %d levels really differ (easy, medium, hard): %s" % [lay, tm])
+	RaceLogic.level = 1
+	TrackData.layout = 0
+
+
 func test_valley_track() -> void:
 	# السقوط في ثغرة الجسر يُحسب سريعًا حتى لو انزلق اللاعب تحت الألواح
 	TrackData.layout = 4
@@ -607,7 +706,7 @@ func test_valley_track() -> void:
 			if Vector2(a.x - b.x, a.z - b.z).length() < 15.0:
 				clear = minf(clear, absf(d.road_y(float(i)) - d.road_y(float(j))))
 	check(clear > 9.0, "stacked track layers keep headroom (%.1f m)" % clear)
-	var map: Image = load(ValleyTerrain.PATH)
+	var map: Image = load("res://assets/valley/terrain.res")
 	check(absf(float(map.get_meta("sig")) - ValleyTerrain.signature(d)) < 0.1, "terrain map matches the track (run tools/bake_terrain.gd)")
 	# كل منصة إطلاق توصل حتى المتعثر إلى الضفة الأخرى
 	for l in d.launches:

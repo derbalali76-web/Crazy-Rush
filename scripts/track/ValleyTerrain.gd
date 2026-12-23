@@ -6,7 +6,16 @@ extends RefCounted
 
 const CELL := 4.0
 const REACH := 76.0
-const PATH := "res://assets/valley/terrain.res"
+static var _for := -1
+
+
+static func path() -> String:
+	return "res://assets/snow/terrain.res" if TrackData.is_snow() else "res://assets/valley/terrain.res"
+
+
+static func _art() -> GDScript:
+	return TrackData.art()
+
 
 static var _buf := PackedFloat32Array()
 static var x0 := 0.0
@@ -16,9 +25,10 @@ static var nz := 0
 
 
 static func load_map() -> void:
-	if not _buf.is_empty():
+	if _for == TrackData.layout:
 		return
-	var im: Image = load(PATH)
+	_for = TrackData.layout
+	var im: Image = load(path())
 	_buf = im.get_data().to_float32_array()
 	x0 = im.get_meta("x0")
 	z0 = im.get_meta("z0")
@@ -43,20 +53,23 @@ static func sample(p: Vector3, ch := 0) -> float:
 ## ارتفاع الأرض كما يراه مقطع واحد من المسار عند بعد جانبي ax على الجانب sd.
 static func profile(d: TrackData, s: float, sd: float, ax: float) -> float:
 	var far := smoothstep(44.0, REACH, ax)
-	if s >= TrackData.BR and ValleyArt.is_sky(s):      # جسر معلق: وادٍ تحته
+	if s >= TrackData.BR and _art().is_sky(s):      # جسر معلق: وادٍ تحته
 		return d.road_y(s) - (12.0 if TrackData.br_of(s) == 3 else 3.5) + ValleyArt.vn(s * 0.05, ax * 0.08) * 1.6 + far * 20.0
-	if s > ValleyArt.SKY[0] + 4.0 and s < ValleyArt.SKY[1]:
+	if TrackData.is_snow():
+		if s < TrackData.BR and SnowArt.is_sky(s):
+			return SnowArt.sky_floor(d, s) + ValleyArt.vn(s * 0.05, ax * 0.08) * 1.6 + far * 22.0
+	elif s > ValleyArt.SKY[0] + 4.0 and s < ValleyArt.SKY[1]:
 		return ValleyArt.SKY_BASE + ValleyArt.vn(s * 0.05, ax * 0.08) * 1.6 + far * 20.0
-	if ValleyArt._in(ValleyArt.CAVE, s):      # الجبل فوق الكهف: لا يقطع الممر أبدًا
+	if _art()._in(_art().CAVE, s):      # الجبل فوق الكهف: لا يقطع الممر أبدًا
 		return d.road_y(s) + 12.5 + ValleyArt.vn(s * 0.05, ax * 0.08) * 2.0 + smoothstep(12.0, 34.0, ax) * 4.0
-	var g := ValleyArt.gorge_at(s)
+	var g: Array = _art().gorge_at(s)
 	if not g.is_empty():
-		var ref := ValleyArt.gorge_ref(d, g) + float(g[2])
+		var ref: float = _art().gorge_ref(d, g) + float(g[2])
 		if ax < float(g[3]) + 1.0:
 			return ref - 2.5 + (far * 16.0 if float(g[3]) > 100.0 else 0.0)
-		return ref + 5.2 + maxf(ValleyArt.hill(s, sd, ax), 1.2)
+		return ref + 5.2 + maxf(_art().hill(s, sd, ax), 1.2)
 	var e := d.center(s) + d.right(s) * (sd * minf(ax, TrackData.EDGE))
-	return e.y + d.deck_h(s, sd * 5.0) + ValleyArt.hill(s, sd, ax)
+	return e.y + d.deck_h(s, sd * 5.0) + _art().hill(s, sd, ax)
 
 
 static func bake() -> Image:
@@ -120,11 +133,11 @@ static func bake() -> Image:
 				if ks[j] * sd > 0.0 and ax > 1.0 / absf(ks[j]) - 1.0:
 					continue
 				var pv := profile(d, ss[j], sd, ax)
-				if ValleyArt.is_sky(ss[j]):
+				if _art().is_sky(ss[j]):
 					if ax < d.half_w(ss[j]) + 3.0:
 						cap = minf(cap, d.road_y(ss[j]) - 1.6)
 					sky = minf(sky, pv)
-				elif ValleyArt._in(ValleyArt.CAVE, ss[j]):
+				elif _art()._in(_art().CAVE, ss[j]):
 					best = minf(best, pv)
 					ground_ax = minf(ground_ax, ax)
 					if ax < 12.0:
@@ -142,7 +155,7 @@ static func bake() -> Image:
 			var o := (iz * w + ix) * 3
 			var near := sqrt(bd)
 			if best > 1e8:
-				best = d.road_y(maxf(bs, 0.0)) + (12.0 if not ValleyArt.is_sky(bs) else -8.0)
+				best = d.road_y(maxf(bs, 0.0)) + (12.0 if not _art().is_sky(bs) else -8.0)
 			out[o] = best
 			out[o + 1] = near
 			out[o + 2] = bs
@@ -157,7 +170,7 @@ static func bake() -> Image:
 ## بصمة المسار: يكشف الاختبار إن تغيّر المسار دون إعادة خبز التضاريس.
 static func signature(d: TrackData) -> float:
 	var v := 0.0
-	for i in range(0, 1500, 25):
+	for i in range(0, int(TrackData.LENGTH), 25):
 		var p := d.center(float(i))
 		v += p.x * 0.31 + p.z * 0.17 + d.road_y(float(i))
 	for b in d.branches:
@@ -172,7 +185,7 @@ static func build(tv: TrackView, parent: Node3D) -> void:
 	load_map()
 	const T := 12
 	var gates: Array = []
-	for e in ValleyArt.CAVE:
+	for e: float in _art().CAVE:
 		gates.append(Vector2(tv.data.center(e).x, tv.data.center(e).z))
 	for tz in range(0, nz - 1, T):
 		for tx in range(0, nx - 1, T):
@@ -189,7 +202,7 @@ static func build(tv: TrackView, parent: Node3D) -> void:
 					var y := at(gx, gz)
 					var dist := at(gx, gz, 1)
 					var near_s := at(gx, gz, 2)
-					if not ValleyArt.is_sky(near_s) and ValleyArt.gorge_at(near_s).is_empty() and not ValleyArt._in(ValleyArt.CAVE, near_s):
+					if not _art().is_sky(near_s) and _art().gorge_at(near_s).is_empty() and not _art()._in(_art().CAVE, near_s):
 						y -= 0.9 * smoothstep(11.5, 8.0, dist)          # تختبئ تحت حافة الطريق المفصلة
 					v.append(Vector3(x0 + gx * CELL, y, z0 + gz * CELL))
 					nrm.append(Vector3(at(gx - 1, gz) - at(gx + 1, gz), CELL * 2.0, at(gx, gz - 1) - at(gx, gz + 1)).normalized())
@@ -212,9 +225,9 @@ static func build(tv: TrackView, parent: Node3D) -> void:
 					var cc := Vector2(x0 + (tx + ix + 0.5) * CELL, z0 + (tz + iz + 0.5) * CELL)
 					if cc.distance_to(gates[0]) < 17.0 or cc.distance_to(gates[1]) < 12.0:
 						continue
-					if mn < 9.0 and (absf(sm - ValleyArt.CAVE[0]) < 7.0 or absf(sm - ValleyArt.CAVE[1]) < 7.0):
+					if mn < 9.0 and (absf(sm - _art().CAVE[0]) < 7.0 or absf(sm - _art().CAVE[1]) < 7.0):
 						continue
-					if mx < 5.5 and not ValleyArt.is_sky(sm) and ValleyArt.gorge_at(sm).is_empty() and not ValleyArt._in(ValleyArt.CAVE, sm):
+					if mx < 5.5 and not _art().is_sky(sm) and _art().gorge_at(sm).is_empty() and not _art()._in(_art().CAVE, sm):
 						continue
 					used = true
 					var a := iz * (T + 1) + ix
@@ -233,7 +246,7 @@ static func build(tv: TrackView, parent: Node3D) -> void:
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			var mi := MeshInstance3D.new()
 			mi.mesh = am
-			mi.material_override = ValleyArt.ground_mat()
+			mi.material_override = _art().ground_mat()
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			parent.add_child(mi)
 			tv.tiles.append({"n": mi, "c": Vector2(x0 + (tx + T * 0.5) * CELL, z0 + (tz + T * 0.5) * CELL)})

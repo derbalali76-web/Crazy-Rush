@@ -9,7 +9,7 @@ static var _mats := {}
 
 static func mesh(n: String) -> Mesh:
 	if not _mesh.has(n):
-		var root := (load(D + n + ".glb") as PackedScene).instantiate()
+		var root := (load((D if not n.begins_with("s_") else "res://assets/snow/") + n + ".glb") as PackedScene).instantiate()
 		_mesh[n] = (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		root.free()
 	return _mesh[n]
@@ -24,6 +24,12 @@ static func mat(kind := "") -> ShaderMaterial:
 		var cm := ShaderMaterial.new()
 		cm.shader = load("res://shaders/cloud.gdshader")
 		_mats[kind] = cm
+	if kind.begins_with("snow") and not _mats.has(kind):
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://shaders/snow.gdshader")
+		sm.set_shader_parameter("noise_tex", noise_tex())
+		sm.set_shader_parameter("emit", {"snow_glow": 0.50, "snow_ice": 0.22, "snow_flag": 0.55, "snow_far": 0.16}.get(kind, 0.0))
+		_mats[kind] = sm
 	if not _mats.has(kind):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/valley.gdshader")
