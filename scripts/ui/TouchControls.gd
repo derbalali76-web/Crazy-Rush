@@ -14,9 +14,11 @@ var item := ""
 var item_roll := 0.0
 var sensitivity := 1.0
 var enabled := true
+var _rd := 0.0
+var _rk := ""
 var lanes := false           # سحبة = مسار واحد
-const LANE_PX := 42.0        # أقصر سحبة محسوبة
-var _ls := {}                # السحبة الجارية: a المرساة، d آخر اتجاه نُفّذ، t آخر حركة
+const LANE_PX := 32.0        # أقصر سحبة محسوبة
+var _fing := {}              # لكل إصبع سحبته: a المرساة، d آخر اتجاه نُفّذ، t آخر حركة، b بدأت فوق زر
 
 const PAD_RADIUS := 92.0   # نصف قطر منطقة التوجيه الافتراضية (بكسل) — غير مرسومة
 const SWIPE_PX := 55.0
@@ -117,7 +119,7 @@ func _track_swipe(pos: Vector2) -> void:
 
 ## سحبة المسارات: تُنفَّذ فور تجاوز العتبة دون انتظار رفع الإصبع. مواصلة السحب في الاتجاه نفسه لا تكررها؛
 ## يكررها توقف قصير أو رفع الإصبع، أما تغيير الاتجاه فيُنفَّذ مباشرة.
-func _lane_move(pos: Vector2) -> void:
+func _lane_move(_ls: Dictionary, pos: Vector2) -> void:
 	var now := Time.get_ticks_msec()
 	var a: Vector2 = _ls.a
 	var dir: Vector2 = _ls.d
@@ -134,7 +136,7 @@ func _lane_move(pos: Vector2) -> void:
 		_ls.t = now
 	_ls.p = pos
 	var v := pos - a
-	var need := LANE_PX / clampf(sensitivity, 0.5, 1.7)
+	var need := LANE_PX / clampf(sensitivity, 0.5, 1.7) * (1.7 if _ls.b else 1.0)      # من فوق زر: سحبة أوضح كي لا تُحسب ضغطة مهتزة
 	if maxf(absf(v.x), absf(v.y)) < need:
 		return
 	if absf(v.x) >= absf(v.y):
@@ -162,6 +164,8 @@ func _down(idx: int, pos: Vector2) -> void:
 		var d: Dictionary = defs[name]
 		if pos.distance_to(d.c) <= d.r * 1.25:
 			_btn_touch[idx] = name
+			if lanes:
+				_new_finger(idx, pos, true)
 			_pressed[name] = int(_pressed.get(name, 0)) + 1
 			match name:
 				"punch": input.punch = true
@@ -172,10 +176,12 @@ func _down(idx: int, pos: Vector2) -> void:
 					if special_cd <= 0.0 and special_enabled:
 						input.special = true
 			return
+	if lanes:      # المسارات: أي إصبع يسحب، فلا تضيع سحبة لأن إصبعًا آخر ما زال على الشاشة
+		_new_finger(idx, pos, false)
+		return
 	# أي مكان آخر على الشاشة: إصبع التوجيه (الأول فقط). حركة أفقية = توجيه، سحب لأعلى/أسفل = قفز/انزلاق.
 	if _pad_touch == -1:
 		_pad_touch = idx
-		_ls = {"a": pos, "d": Vector2.ZERO, "t": Time.get_ticks_msec(), "p": pos}
 		_last_x = pos.x
 		_sw_x = pos.x
 		_sw_t = Time.get_ticks_msec()
@@ -184,15 +190,19 @@ func _down(idx: int, pos: Vector2) -> void:
 		_pad_anchor = pos
 		_pad_pos = pos
 		_steer_y0 = pos.y
-		if not lanes:
-			_update_steer()
+		_update_steer()
+
+
+func _new_finger(idx: int, pos: Vector2, on_btn: bool) -> void:
+	_fing[idx] = {"a": pos, "d": Vector2.ZERO, "t": Time.get_ticks_msec(), "p": pos, "b": on_btn}
 
 
 func _move(idx: int, pos: Vector2) -> void:
-	if idx != _pad_touch:
-		return
 	if lanes:
-		_lane_move(pos)
+		if _fing.has(idx):
+			_lane_move(_fing[idx], pos)
+		return
+	if idx != _pad_touch:
 		return
 	_track_swipe(pos)
 	# ضربة سريعة (Flick) تعطي دفعة توجيه فورية إضافية تتلاشى سريعًا
@@ -220,6 +230,7 @@ func _move(idx: int, pos: Vector2) -> void:
 
 
 func _up(idx: int, _pos: Vector2) -> void:
+	_fing.erase(idx)
 	if idx == _pad_touch:
 		_pad_touch = -1
 		input.steer = 0.0
@@ -248,8 +259,13 @@ func _process(delta: float) -> void:
 	if absf(_flick) > 0.001 and _pad_touch != -1:
 		_flick = move_toward(_flick, 0.0, delta * 2.2)
 		_update_steer()
-	if lanes:
+	_rd -= delta      # الرسم 15 مرة في الثانية، وفورًا عند الضغط أو تغيّر الأداة
+	var key := "%s%s%d%d" % [item, str(_pressed), int(punch_cd > 0.0), int(special_cd > 0.0)]
+	if _rd <= 0.0 or key != _rk:
+		_rd = 0.066
+		_rk = key
 		queue_redraw()
+	if lanes:
 		return
 	# لوحة المفاتيح (للاختبار على الحاسوب)
 	var k := 0.0
@@ -261,7 +277,6 @@ func _process(delta: float) -> void:
 		_kb_steer = move_toward(_kb_steer, k, 7.0 * delta)
 		if _pad_touch == -1:
 			input.steer = _kb_steer
-	queue_redraw()
 
 
 # ------------------------------------------------------------------ رسم

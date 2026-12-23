@@ -37,7 +37,7 @@ const JUMP_BUFFER := 0.14
 const SLIDE_TIME := 0.80
 const STUMBLE_TIME := 0.60
 const INVULN_TIME := 1.50
-const FALL_RESPAWN := 1.50
+const FALL_RESPAWN := 0.55      # زمن السقوط قبل أن تلتقطه فقاعة الإنقاذ
 const PUNCH_RANGE := 2.3
 const PUNCH_WIDTH := 1.25
 const PUNCH_HIT_AT := 0.20      # لحظة وصول القبضة (ذروة المدّ في مقطع اللكمة ≈ 0.22 ث)
@@ -141,12 +141,10 @@ var glow := 0.0                  # أثر درب اليراعات 0..1
 # ---- التحكم بالمسارات: سحبة = مسار واحد، والمنعطفات تلقائية
 const LANE_W := [-4.0, 0.0, 4.0]
 const LANE_BR := [-2.6, 0.0, 2.6]
-const LANE_V := 26.0
-const SNAP := 2.05               # ينحرف المسار إلى بوابة أو سكة أو تيار قريب منه
+const LANE_SNAP := 22.0          # 90% من الانتقال في 0.18 ث
 var lanes := false
 var lane := 1
 var _ln_v := 0.0
-var _snaps: Array = []
 var winging := false             # يطير بالأجنحة
 var wing_lv := 1                 # 0 منخفض، 1 وسط، 2 عالٍ
 var ring_combo := 0
@@ -266,13 +264,17 @@ func step(dt: float) -> void:
 	track.now = time
 	_tick_timers(dt)
 
+	if state == State.FALLING and rescue:
+		_rescue_step(dt)
+		input.clear_events()
+		return
 	if state == State.FALLING:
 		vy -= GRAVITY * dt
 		y += vy * dt
 		s += speed * 0.25 * dt
 		speed = move_toward(speed, 0.0, 6.0 * dt)
-		if t_fall <= 0.0:
-			_respawn()
+		if t_fall <= 0.0 or y < track.deck_h(s, x) - 2.3:      # تلتقطه الفقاعة قبل أن يغيب عن الشاشة
+			_begin_rescue()
 		input.clear_events()
 		return
 
@@ -489,7 +491,10 @@ func guarding() -> bool:
 
 
 func shove_proof() -> bool:
-	return ability == "batboot" and t_dash > 0.0
+	return ability == "batboot" and t_dash > 0.0 or time < peace
+
+
+var peace := 0.0      # لا يُضرب اللاعب في أول ثوانٍ من السباق (أطول في السباق التدريبي)
 
 
 func phasing() -> bool:
@@ -583,20 +588,6 @@ func lane_takes(c: Dictionary) -> bool:
 	return lane == (2 if float(c.sg) > 0.0 else 0)
 
 
-func _build_snaps() -> void:
-	for g in track.gates:
-		_snaps.append([float(g.s) - 10.0, float(g.s) + 0.5, float(g.x)])
-	for g in track.kickers:
-		_snaps.append([float(g.s) - 10.0, float(g.s) + 0.5, float(g.x)])
-	for g in track.rings:
-		_snaps.append([float(g.s) - 10.0, float(g.s) + 0.5, float(g.x)])
-	for g in track.rails_ice:
-		_snaps.append([float(g.s0) - 10.0, float(g.s1), float(g.x)])
-	for g in track.flows:
-		_snaps.append([float(g.s0), float(g.s1), float(g.x)])
-	_snaps.append([-9.0, -8.0, 0.0])      # علامة «بُنيت»
-
-
 func _lane_goal() -> float:
 	var base := lane_x(lane)
 	if hopping:      # الهبوط في وسط القبعة
@@ -605,31 +596,22 @@ func _lane_goal() -> float:
 			var cx := ForestTrack.nearest_cap(rows[hop_row + 1], base, time + maxf(_hop_b - s, 0.0) / maxf(speed, 1.0))
 			return cx if absf(cx - base) < 2.3 else base
 		return base
-	if _snaps.is_empty():
-		_build_snaps()
-	var best := 1e9
-	var goal := base
-	for q in _snaps:
-		if s >= q[0] and s <= q[1] and absf(q[2] - base) < SNAP and q[1] < best:
-			best = q[1]
-			goal = q[2]
-	if best > 1e8 and s < TrackData.BR:
-		for q in track.trails:
-			if s > float(q[0]) and s < float(q[1]):
-				var tx := ForestTrack.trail_x(q, s + speed * 0.06)
-				if absf(tx - base) < 1.4:
-					goal = tx
-	return goal
+	return base
 
 
 ## الانتقال بين المسارات: سريع وناعم، يعمل على الأرض وفي الجو وأثناء الانزلاق، ولا ينجرف في المنعطف.
 func _lane_steer(dt: float) -> void:
 	var rl := track.rails(s)
 	var goal := clampf(_lane_goal(), rl.x, rl.y)
-	var k := (0.40 if t_slip > 0.0 else 1.0) * (0.55 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
-	_ln_v = move_toward(_ln_v, clampf((goal - x) * 15.0, -LANE_V, LANE_V) * k, 420.0 * dt)
+	var w := LANE_SNAP * (0.45 if t_slip > 0.0 else 1.0) * (0.65 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
+	# نابض حرج التخميد بحلّه الدقيق: يبدأ وينتهي بنعومة ولا يتجاوز، والنتيجة نفسها مهما كان عدد الإطارات
+	var e := x - goal
+	var c := _ln_v + w * e
+	var k := exp(-w * dt)
+	var nx := goal + (e + c * dt) * k
+	_ln_v = (_ln_v - w * c * dt) * k
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
-	var nx := x + (_ln_v + shove_v) * dt
+	nx += shove_v * dt
 	if x >= rl.x and x <= rl.y:
 		nx = clampf(nx, rl.x, rl.y)
 	var up := track.deck_h(s, nx) - y if track.has_heights and track.solid_at(s, nx) else 0.0
@@ -821,7 +803,7 @@ func _forest_step(dt: float) -> void:
 	var was := glow
 	var near := false
 	for q in track.trails:
-		if s > float(q[0]) and s < float(q[1]) and absf(x - ForestTrack.trail_x(q, s)) < 1.15 and rel_y() < 2.6:
+		if s > float(q[0]) and s < float(q[1]) and absf(x - ForestTrack.trail_x(q, s)) < 1.6 and rel_y() < 2.6:
 			near = true
 	glow = clampf(glow + (dt / 1.6 if near else -dt / 1.3), 0.0, 1.0)
 	if was < 1.0 and glow >= 1.0:
@@ -838,7 +820,11 @@ func swing_u() -> float:
 
 
 ## مسار الجو المرسوم: قفزات الفطر والكروم. يعيد true إن كان يقود الارتفاع بدل الجاذبية.
-func _air_path(_dt: float, s_was: float) -> bool:
+var _step_dt := 1.0 / 60.0
+
+
+func _air_path(dt: float, s_was: float) -> bool:
+	_step_dt = dt
 	if s >= TrackData.BR or state == State.FALLING or state == State.FINISHED:
 		return false
 	if not hopping and swing < 0:
@@ -865,7 +851,7 @@ func _air_path(_dt: float, s_was: float) -> bool:
 		var u := swing_u()
 		var y0 := y
 		y = track.deck_h(s, x) + ForestTrack.swing_y(u) + _sw_dy * smoothstep(0.45, 0.0, u)
-		vy = clampf((y - y0) * 120.0, -12.0, 12.0)
+		vy = clampf((y - y0) / maxf(dt, 0.001), -12.0, 12.0)
 		_airborne()
 		if u >= 1.0:
 			swing = -1
@@ -903,7 +889,7 @@ func _hop_step() -> bool:
 	var last: bool = hop_row + 1 >= h.rows.size()
 	var y0 := y
 	y = track.deck_h(s, x) + ForestTrack.hop_y(u, 1.0 if hop_big else 0.0) + (_hop_dy * (1.0 - u) if hop_row < 0 else 0.0) - (ForestTrack.CAP_Y * u if last else 0.0)
-	vy = clampf((y - y0) * 120.0, -14.0, 14.0)
+	vy = clampf((y - y0) / maxf(_step_dt, 0.001), -14.0, 14.0)
 	_airborne()
 	if u < 1.0:
 		return true
@@ -930,10 +916,9 @@ func _hop_step() -> bool:
 	hop_big = false
 	flying = false
 	state = State.FALLING
-	t_fall = FALL_RESPAWN * (0.6 if ability == "batboot" else 0.8)
+	t_fall = FALL_RESPAWN * (0.6 if ability == "batboot" else 1.0)
 	focus = 0.0
 	falls += 1
-	_respawn_s = _hop_a
 	_hop_back = true
 	fell.emit()
 	return true
@@ -1195,7 +1180,7 @@ func _check_near(dt: float) -> void:
 	if t_near_cd > 0.0 or t_invuln > 0.0 or state == State.STUMBLE or state == State.FALLING:
 		return
 	var step_s := speed * dt
-	for o in track.obstacles:
+	for o in track.obs_near(s):
 		if not o.alive or s < float(o.s) or s - step_s >= float(o.s):
 			continue
 		var gap := 99.0
@@ -1313,21 +1298,79 @@ func _physics_vertical(dt: float) -> void:
 				t_fall = FALL_RESPAWN * (0.6 if ability == "batboot" else 1.0)
 				focus = 0.0
 				falls += 1
-				_find_respawn()
 				fell.emit()
 
 
-func _find_respawn() -> void:
+# ---- فقاعة الإنقاذ: تحمل الساقط فوق الحفرة وتنزله بعدها، فلا يعود إليها أبدًا
+var rescue := false
+var _rs := {}                   # s0 x0 h0 -> s1 x1، t، T، hop: صف القبعة التي يهبط عليها أو -1
+var _gorge_falls := {}          # رقم الوادي -> كم مرة سقط فيه
+
+
+## أول أرض صلبة بعد الحفرة، في أقرب مسار.
+func _rescue_target() -> Vector2:
+	var from := s
 	var p := track.pit_at(s, x)
-	if not p.is_empty() and p.s1 - p.s0 > 16.0:
-		# فراغ طويل بجانب جسر أو نفق: لا يمكن قفزه، فالعودة قبله فخ لا ينتهي. نعود إلى أقرب عمود صلب بجانب موضع السقوط
-		_respawn_s = maxf(s - 2.0, p.s0 + 0.5)
-	elif not p.is_empty():
-		_respawn_s = p.s0 - 3.0
-	else:
-		_respawn_s = maxf(_respawn_s - 2.0, TrackData.START_S)
-	if s >= TrackData.BR:      # لا تعد إلى ما قبل المفترق
-		_respawn_s = maxf(_respawn_s, TrackData.br_s(TrackData.br_of(s), 1.0))
+	if p.is_empty():
+		p = track.pit_at(s - 1.5, x)
+	if not p.is_empty() and float(p.s1) - float(p.s0) < 90.0:
+		from = maxf(from, float(p.s1) + 1.5)
+	var lim := TrackData.FINISH_S - 2.0
+	if s >= TrackData.BR:
+		var k := TrackData.br_of(s)
+		lim = TrackData.br_s(k, float(track.branches[k].len) - 1.5)
+	for w in track.warps:
+		if s < TrackData.BR and float(w) > s:
+			lim = minf(lim, float(w) - 1.5)
+	var best := Vector2(minf(from, lim), 0.0)
+	var bc := 1e9
+	for i in range(3):
+		var lx := lane_pos(i) if carting else lane_x(i)
+		var t := from
+		var moved := true
+		while moved:
+			moved = false
+			for q in track.pits:
+				if (int(q.mask) & (1 << TrackData.col_of(lx))) != 0 and t > float(q.s0) - 1.0 and t < float(q.s1) + 1.5:
+					t = float(q.s1) + 1.5
+					moved = true
+		var cost := t - from + absf(lx - x) * 0.6
+		if t <= lim and cost < bc:
+			bc = cost
+			best = Vector2(t, lx)
+	return best
+
+
+func _begin_rescue() -> void:
+	var to := _rescue_target()
+	var row := -1
+	if _hop_back:      # وادي الفطر: إلى القبعة التالية، ومن يسقط ثانية تعبر به الفقاعة الوادي كله
+		_hop_back = false
+		_gorge_falls[hop_i] = int(_gorge_falls.get(hop_i, 0)) + 1
+		var rows: Array = track.hops[hop_i].rows
+		if int(_gorge_falls[hop_i]) < 2 and hop_row + 1 < rows.size():
+			row = hop_row + 1
+			to = Vector2(float(rows[row].s), ForestTrack.nearest_cap(rows[row], x, time + 0.8))
+	rescue = true
+	vy = 0.0
+	var pt := track.pit_at(s, x)      # يبتعد عن حافة الحفرة وهو يصعد كي لا يخترق خشبها
+	_rs = {"s0": s, "sb": s if pt.is_empty() else clampf(float(pt.s1) - 1.7, s - 1.6, s), "x0": x, "h0": maxf(y - track.deck_h(s, x), -6.0), "s1": maxf(to.x, s + 0.5), "x1": to.y, "t": 0.0, "T": maxf(1.0, 0.30 + (to.x - s) / 14.0), "hop": row}
+	speed = (float(_rs.s1) - s) / float(_rs.T)
+	trick.emit("rescue")
+
+
+func _rescue_step(dt: float) -> void:
+	_rs.t += dt
+	var u := clampf(float(_rs.t) / float(_rs.T), 0.0, 1.0)
+	s = lerpf(lerpf(_rs.s0, _rs.sb, smoothstep(0.0, 0.2, float(_rs.t))), _rs.s1, smoothstep(0.0, 1.0, clampf((float(_rs.t) - 0.26) / (float(_rs.T) - 0.26), 0.0, 1.0)))      # يرتفع أولًا ثم يعبر
+	x = lerpf(_rs.x0, _rs.x1, smoothstep(0.0, 0.9, u))
+	var rise := smoothstep(0.0, minf(0.40, 0.32 / float(_rs.T)), u)
+	var drop := smoothstep(1.0, 1.0 - minf(0.35, 0.4 / float(_rs.T)), u)
+	y = track.deck_h(s, x) + lerpf(_rs.h0, 1.5 * drop + 0.12 * sin(time * 5.0) * drop, rise)
+	if u >= 1.0:
+		rescue = false
+		_respawn_s = s
+		_respawn()
 
 
 func _respawn() -> void:
@@ -1344,7 +1387,7 @@ func _respawn() -> void:
 	y = track.deck_h(s, x)
 	vy = 0.0
 	lat_v = 0.0
-	speed = BASE_SPEED * 0.6
+	speed = BASE_SPEED * 0.85
 	_pit_jump = false
 	t_trick = -1.0
 	trick_n = 0
@@ -1359,27 +1402,13 @@ func _respawn() -> void:
 	_ln_v = 0.0
 	winging = false
 	swing = -1
-	if _hop_back:      # عد إلى آخر قبعة سليمة وواصل القفز منها
-		_hop_back = false
-		var hr: Array = track.hops[hop_i].rows
-		x = clampf(_hop_ax, -4.4, 4.4)
-		s = _hop_a + 0.01
-		_start_hop(hop_row, _hop_a, 0.0)
-		speed = BASE_SPEED * 0.75
-		if hop_row + 1 < hr.size():
-			_glide(ForestTrack.nearest_cap(hr[hop_row + 1], x, time))
-	if carting or (TrackData.is_volcano() or TrackData.is_city()) and track.clear_ahead(s, x) < 18.0:
-		# عُد على خط سليم، لا أمام الفجوة الطويلة نفسها
-		var bl := 1
-		var bv := -1.0
-		for i in range(3):
-			if track.solid_at(s, lane_pos(i)) and track.clear_ahead(s, lane_pos(i)) - 0.1 * absf(lane_pos(i) - x) > bv:
-				bv = track.clear_ahead(s, lane_pos(i)) - 0.1 * absf(lane_pos(i) - x)
-				bl = i
-		cart_lane = bl
-		x = lane_pos(bl)
-		y = track.deck_h(s, x)
+	if int(_rs.get("hop", -1)) >= 0:      # يواصل القفز من القبعة التي وُضع عليها
+		_start_hop(int(_rs.hop), s, 0.0)
+		state = State.AIR
+	elif carting:
+		cart_lane = 1 if absf(x) < 1.5 else (2 if x > 0.0 else 0)
 		t_hop = 0.0
+	_rs = {}
 	respawned.emit()
 
 
@@ -1395,7 +1424,7 @@ func _punch_update(dt: float) -> void:
 		punch_strike.emit()
 		if rival_hit_now:
 			hit_any = true
-		for o in track.obstacles:
+		for o in track.obs_near(s):
 			if not o.alive or o.type != "crate":
 				continue
 			var ds: float = o.s - s
@@ -1415,7 +1444,7 @@ func _punch_update(dt: float) -> void:
 func _check_pads() -> void:
 	if not _grounded:
 		return
-	for p in track.pads:
+	for p in track.pads_near(s):
 		if p.has("ramp"):      # منصة الإطلاق تعطي دفعتها وحدها
 			continue
 		var near: bool = absf(p.s - s) < 1.6 and absf(p.x - x) < 1.8
@@ -1430,13 +1459,13 @@ func _check_pads() -> void:
 
 
 func _check_coins() -> void:
-	for i in range(track.coins.size()):
+	for i in track.coins_near(s):
 		if coin_alive[i] == 0:
 			continue
 		var c: Vector3 = track.coins[i]
 		if absf(c.x - s) > 0.9:
 			continue
-		if absf(c.y - x) > (2.4 if ability == "fox" else 1.0):
+		if absf(c.y - x) > (2.4 if ability == "fox" else 1.35 if lanes else 1.0):
 			continue
 		var py0 := y - (track.deck_h(c.x, c.y) if TrackData.is_kit() else 0.0)      # العملات نسبةً لسطح الطريق عندها
 		if c.z + 0.3 < py0 or c.z - 0.3 > py0 + height():
@@ -1484,7 +1513,7 @@ func _check_obstacles() -> void:
 	var px1 := x + HALF_X
 	var py0 := rel_y()
 	var py1 := py0 + h
-	for o in track.obstacles:
+	for o in track.obs_near(s):
 		if not o.alive or (phasing() and o.type in PHASE_TYPES):
 			continue
 		if o.type == "hammer":
@@ -1580,6 +1609,8 @@ func _check_obstacles() -> void:
 
 ## إصابة من منافس: تعثّر قصير ثم حماية مؤقتة (لا تُصاب مرتين متتاليتين).
 func take_hit() -> bool:
+	if time < peace:
+		return false
 	if flying or t_invuln > 0.0 or state == State.FALLING or state == State.FINISHED or state == State.WAIT or shove_proof():
 		return false
 	if t_bubble > 0.0:

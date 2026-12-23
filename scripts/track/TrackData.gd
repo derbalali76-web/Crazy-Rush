@@ -28,8 +28,12 @@ static func art() -> GDScript:
 	return ForestArt if layout == 9 else DesertArt if layout == 8 else CityArt if layout == 7 else VolcArt if layout == 6 else SnowArt if layout == 5 else ValleyArt
 
 
+static func br_names() -> Array:
+	return ForestTrack.NAMES if layout == 9 else DesertTrack.NAMES if layout == 8 else CityTrack.NAMES if layout == 7 else VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES
+
+
 static func br_name(k: int) -> String:
-	return (ForestTrack.NAMES if layout == 9 else DesertTrack.NAMES if layout == 8 else CityTrack.NAMES if layout == 7 else VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
+	return br_names()[k]
 
 
 ## البركان (6): حلقة تُقطع ثلاث مرات.
@@ -121,13 +125,92 @@ var now := 0.0                         # زمن السباق (للجسور ال�
 var launches: Array = []               # منصات إطلاق {s, v, g1}: كل من يعبرها يطير فوق فجوة كبيرة
 
 
+## نسخة لمنافس: كل شيء مشترك عدا ما تتغير حالته (العوائق والمسرّعات). كان كل منافس يعيد حساب المسار كله أثناء التحميل.
+static var _blank := false
+
+
+static func copy_of(src: TrackData) -> TrackData:
+	_blank = true
+	var d := TrackData.new()
+	_blank = false
+	for q in src.get_property_list():
+		if int(q.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			d.set(q.name, src.get(q.name))
+	d.obstacles = src.obstacles.map(func(o): return (o as Dictionary).duplicate())
+	d.pads = src.pads.map(func(o): return (o as Dictionary).duplicate())
+	d._ob_bin = {}
+	d._ob_far = {}
+	d._pad_bin = {}
+	d._ob_n = -1
+	d._pad_n = -1
+	return d
+
+
 func _init() -> void:
+	if _blank:
+		return
 	LENGTH = VolcTrack.L * VolcTrack.LAPS + 56.0 if layout == 6 else 1660.0 if layout == 7 else 1660.0 if layout == 9 else 1680.0 if layout == 8 else 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
 	FINISH_S = VolcTrack.L * VolcTrack.LAPS + 26.0 if layout == 6 else 1590.0 if layout == 7 else 1570.0 if layout == 9 else 1570.0 if layout == 8 else 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
 	if short_end > 0.0:
 		FINISH_S = short_end
 	_build_centerline()
 	_layout()
+	if is_kit():
+		if has_heights:
+			_build_height_table()
+		_align_boxes()
+		_align_features()
+
+
+## الصناديق في وسط المسارات تمامًا: كانت أربعة بين المسارات فيمر اللاعب بينها دون أن يلتقطها.
+## ولا صندوق فوق حفرة أو داخل عائق.
+func _align_boxes() -> void:
+	var rows := {}
+	for b in boxes:
+		var k := "%.1f" % float(b.s)
+		if not rows.has(k):
+			rows[k] = []
+		rows[k].append(b)
+	boxes = []
+	for k in rows:
+		var b0: Dictionary = rows[k][0]
+		var s := float(b0.s)
+		var br := s >= BR
+		var lx: Array = [-2.6, 0.0, 2.6] if br else [-4.3, 0.0, 4.3] if b0.has("y") else [-4.0, 0.0, 4.0]
+		if layout == 7 and not br:      # في الأنبوب المسارات أوسع
+			lx = lx.map(func(x): return x * lerpf(1.0, 1.55, clampf(curl(s) * CityTrack.TUBE_R, 0.0, 1.0)))
+		if not b0.has("y"):
+			for off in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 12.0, -12.0]:
+				if lx.all(func(x): return _box_free(s + off, x)):
+					s += off
+					break
+		for x in lx:
+			if b0.has("y"):
+				boxes.append({"s": s, "x": x, "y": b0.y})
+			elif _box_free(s, x):
+				boxes.append({"s": s, "x": x})
+
+
+## البوابات والحلقات والتيارات في وسط أقرب مسار، فلا ينحرف المتسابق عن مساره كي يلحق بها.
+func _align_features() -> void:
+	for list in [gates, rings, flows]:
+		for g in list:
+			var br := float(g.get("s", g.get("s0", 0.0))) >= BR
+			var x := float(g.x)
+			var e := 2.6 if br else (4.3 if list == rings else 4.0)
+			g.x = 0.0 if absf(x) < 1.3 else signf(x) * e
+
+
+func _box_free(s: float, x: float) -> bool:
+	if s < 14.0 or (s >= BR and fposmod(s, BR) < 4.0) or (s < BR and s > FINISH_S - 12.0):
+		return false
+	for q in [-1.6, 0.0, 1.6]:
+		if not solid_at(s + q, x):
+			return false
+	for o in obs_near(s):
+		if o.type in ["crate", "log", "vine", "whirl", "spikes", "door", "tram"] and s > float(o.s0) - 2.2 and s < float(o.s1) + 2.2 and x > float(o.x0) - 0.6 and x < float(o.x1) + 0.6:
+			return false
+	return true
 
 
 # ------------------------------------------------------------------ الخط المركزي
@@ -477,14 +560,12 @@ func side_room(s: float, sd: float) -> float:
 	return 99.0
 
 
-func _idx(s: float) -> Array:
+## رقم النقطة + الكسر في عدد واحد (كانت تعيد مصفوفة جديدة في كل نداء، وهي تُنادى آلاف المرات في الثانية).
+func _fi(s: float) -> float:
 	if s >= BR:
-		var b: Dictionary = branches[br_of(s)]
-		var l := clampf(fposmod(s, BR), 0.0, float(b.len) - 0.001)
-		return [int(b.base) + int(l), l - int(l)]
-	var f := clampf(s / STEP, 0.0, float(count - 1) - 0.001)
-	var i := int(f)
-	return [i, f - float(i)]
+		var b: Dictionary = branches[int(s / BR) - 1]
+		return float(b.base) + clampf(fposmod(s, BR), 0.0, float(b.len) - 0.001)
+	return clampf(s / STEP, 0.0, float(count - 1) - 0.001)
 
 
 func center(s: float) -> Vector3:
@@ -492,19 +573,21 @@ func center(s: float) -> Vector3:
 		return center(s + VolcTrack.L)
 	if s < 0.0:      # خلف خط الانطلاق: امتداد مستقيم (بصري فقط)
 		return pos[0] + fwd[0] * s
-	var a := _idx(s)
-	if _cut.has(a[0]):
-		return pos[a[0]] + fwd[a[0]] * float(a[1])
-	return pos[a[0]].lerp(pos[a[0] + 1], a[1])
+	var v := _fi(s)
+	var i := int(v)
+	if not _cut.is_empty() and _cut.has(i):
+		return pos[i] + fwd[i] * (v - i)
+	return pos[i].lerp(pos[i + 1], v - i)
 
 
 func forward(s: float) -> Vector3:
 	if s < 0.0 and layout == 6:
 		s += VolcTrack.L
-	var a := _idx(s)
-	if _cut.has(a[0]):
-		return fwd[a[0]]
-	return (fwd[a[0]].lerp(fwd[a[0] + 1], a[1])).normalized()
+	var v := _fi(s)
+	var i := int(v)
+	if not _cut.is_empty() and _cut.has(i):
+		return fwd[i]
+	return (fwd[i].lerp(fwd[i + 1], v - i)).normalized()
 
 
 ## يمين المسار مع ميل المنعطف (كل ما على سطح الطريق يميل معه).
@@ -518,18 +601,19 @@ func right(s: float) -> Vector3:
 
 func right_flat(s: float) -> Vector3:
 	var f := forward(s)
-	return Vector3(f.x, 0.0, f.z).normalized().cross(Vector3.UP).normalized()
+	return Vector3(-f.z, 0.0, f.x).normalized()
 
 
 func bank_at(s: float) -> float:
-	var a := _idx(s)
-	if _cut.has(a[0]):
-		return bank[a[0]]
-	return lerpf(bank[a[0]], bank[a[0] + 1], a[1])
+	var v := _fi(s)
+	var i := int(v)
+	if not _cut.is_empty() and _cut.has(i):
+		return bank[i]
+	return lerpf(bank[i], bank[i + 1], v - i)
 
 
 func curve_at(s: float) -> float:
-	return curv_a[_idx(s)[0]]
+	return curv_a[int(_fi(s))]
 
 
 ## إزاحة جانبية: مائلة على الطريق، وأفقية بعد حافته (للمشهد).
@@ -623,6 +707,42 @@ func kick_h(s: float, x: float) -> float:
 
 
 func base_h(s: float, x: float) -> float:
+	if _tab.is_empty() or s < 0.0:
+		return _base_h(s, x)
+	var tb: PackedFloat32Array = _tab[clampi(int((x + HALF_W) / COL_W), 0, 2)] if s < BR else _tab[2 + int(s / BR)]
+	var v := (s if s < BR else fposmod(s, BR)) * 4.0
+	var i := int(v)
+	if i >= tb.size() - 1:
+		return tb[tb.size() - 1]
+	return lerpf(tb[i], tb[i + 1], v - i)
+
+
+## جدول ارتفاعات كل ربع متر، مشترك بين المتسابقين.
+var _tab: Array = []
+static var _tabs := {}
+
+
+func _build_height_table() -> void:
+	var key := "%d_%.1f" % [layout, short_end]
+	if not _tabs.has(key):
+		var out: Array = []
+		for c in range(3):
+			var q := PackedFloat32Array()
+			q.resize(int((LENGTH + 40.0) * 4.0) + 1)
+			for i in range(q.size()):
+				q[i] = _base_h(i * 0.25, COLX[c])
+			out.append(q)
+		for k in range(branches.size()):
+			var q2 := PackedFloat32Array()
+			q2.resize(int(float(branches[k].len) * 4.0) + 5)
+			for i in range(q2.size()):
+				q2[i] = _base_h(BR * (k + 1) + i * 0.25, 0.0)
+			out.append(q2)
+		_tabs[key] = out
+	_tab = _tabs[key]
+
+
+func _base_h(s: float, x: float) -> float:
 	var h := 0.0
 	if not common_off.is_empty():
 		h = _keys_value(common_off, s) if s < BR else _keys_value(branches[br_of(s)].common, fposmod(s, BR))
@@ -691,12 +811,89 @@ func _lit(p: Dictionary) -> bool:
 	return p.has("per") and CityTrack.lit(p, now)
 
 
+# ---- فهرس مكاني: كل متسابق يفحص ما حوله فقط، لا كل ما في الحلبة (كان يستهلك معظم وقت الإطار على الهاتف)
+const BIN := 12.0
+const NONE := []
+var _ob_bin := {}
+var _ob_far := {}
+var _ob_n := -1
+var _pit_bin := {}
+var _pit_n := -1
+var _coin_bin := {}
+var _coin_n := -1
+var _pad_bin := {}
+var _pad_n := -1
+
+
+static func _put(map: Dictionary, a: float, b: float, v) -> void:
+	for k in range(int(floorf(a / BIN)), int(floorf(b / BIN)) + 1):
+		if not map.has(k):
+			map[k] = []
+		map[k].append(v)
+
+
+## العوائق حول s (±4 م).
+func obs_near(s: float) -> Array:
+	if _ob_n != obstacles.size():
+		_index_obstacles()
+	return _ob_bin.get(int(floorf(s / BIN)), NONE)
+
+
+## العوائق من s-3 حتى 27 م أمامه (للقيادة الآلية).
+func obs_ahead(s: float) -> Array:
+	if _ob_n != obstacles.size():
+		_index_obstacles()
+	return _ob_far.get(int(floorf(s / BIN)), NONE)
+
+
+func _index_obstacles() -> void:
+	_ob_n = obstacles.size()
+	_ob_bin = {}
+	_ob_far = {}
+	for o in obstacles:
+		var a := float(o.s0)
+		var b := float(o.s1)
+		if o.type == "ball":
+			a = minf(float(o.a), float(o.b))
+			b = maxf(float(o.a), float(o.b))
+		_put(_ob_bin, a - 4.0, b + 4.0, o)
+		_put(_ob_far, a - 27.0, b + 3.0, o)
+
+
+func pits_near(s: float) -> Array:
+	if _pit_n != pits.size():
+		_pit_n = pits.size()
+		_pit_bin = {}
+		for p in pits:
+			_put(_pit_bin, p.s0, p.s1, p)
+	return _pit_bin.get(int(floorf(s / BIN)), NONE)
+
+
+func coins_near(s: float) -> Array:
+	if _coin_n != coins.size():
+		_coin_n = coins.size()
+		_coin_bin = {}
+		for i in range(coins.size()):
+			var c: Vector3 = coins[i]
+			_put(_coin_bin, c.x - 1.5, c.x + 1.5, i)
+	return _coin_bin.get(int(floorf(s / BIN)), NONE)
+
+
+func pads_near(s: float) -> Array:
+	if _pad_n != pads.size():
+		_pad_n = pads.size()
+		_pad_bin = {}
+		for p in pads:
+			_put(_pad_bin, float(p.s) - 5.0, float(p.s) + 5.0, p)
+	return _pad_bin.get(int(floorf(s / BIN)), NONE)
+
+
 ## هل توجد ألواح تحت النقطة (s, x)؟
 func solid_at(s: float, x: float) -> bool:
 	if s < 0.0:
 		return true
 	var mask_bit := 1 << col_of(x)
-	for p in pits:
+	for p in pits_near(s):
 		if s >= p.s0 and s < p.s1 and (int(p.mask) & mask_bit) != 0 and not _lit(p):
 			return false
 	return true
@@ -718,7 +915,7 @@ func clear_ahead(s: float, x: float, far := 34.0) -> float:
 
 func pit_at(s: float, x: float) -> Dictionary:
 	var mask_bit := 1 << col_of(x)
-	for p in pits:
+	for p in pits_near(s):
 		if s >= p.s0 and s < p.s1 and (int(p.mask) & mask_bit) != 0 and not _lit(p):
 			return p
 	return {}

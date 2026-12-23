@@ -192,6 +192,36 @@ func _ready() -> void:
 			await _touch_test()
 		"measure":
 			await _measure()
+		"cpu":      # زمن السكربت في الإطار أثناء سباق كامل (بلا رسم): --headless --fixed-fps 60
+			var cr := Race.new()
+			cr.skip_intro = true
+			add_child(cr)
+			while cr.phase == Race.Phase.LOADING:
+				await get_tree().process_frame
+			cr.autopilot = RacerAI.new(1.0, 0.3, 5)
+			while cr.phase != Race.Phase.RACING:
+				await get_tree().process_frame
+			cr.set_process(false)
+			var ms: Array = []
+			while cr.phase == Race.Phase.RACING and ms.size() < int(args.get("n", "1500")):
+				if ms.size() % 8 == 0:
+					await get_tree().process_frame
+				var t0 := Time.get_ticks_usec()
+				cr._process(1.0 / 60.0)
+				ms.append((Time.get_ticks_usec() - t0) / 1000.0)
+				if ms[-1] > 3.5:
+					print("SPIKE %.1f ms s=%.0f t=%.2f msg=%s item=%s" % [ms[-1], cr.runner.s, cr.runner.time, cr.hud.banner.text, cr.runner.item])
+			if cr.phase == Race.Phase.FINISHED:      # حتى شاشة النتائج
+				for k in range(420):
+					if k % 8 == 0:
+						await get_tree().process_frame
+					cr._process(1.0 / 60.0)
+				print("FINISHED rank=%d t=%.1f overlay=%s falls=%d" % [cr._final_rank, cr.runner.finish_time, cr.hud.overlay != null, cr.runner.falls])
+			var sum := 0.0
+			for v in ms:
+				sum += v
+			ms.sort()
+			print("CPU layout=%d frames=%d mean=%.2f p95=%.2f p99=%.2f max=%.1f ms" % [TrackData.layout, ms.size(), sum / ms.size(), ms[int(ms.size() * 0.95)], ms[int(ms.size() * 0.99)], ms[-1]])
 		"props":
 			await _scene_props()
 		"trees":
@@ -356,6 +386,7 @@ func _scene_race() -> void:
 			r.logic.items.use(who)
 	match act:
 		"jump": r.runner.input.jump = true
+		"free": r.autopilot = null      # بلا قيادة: يسقط في أول حفرة (اختبار فقاعة الإنقاذ)
 		"slide": r.runner.input.slide = true
 		"punch": r.runner.input.punch = true
 		"fallin":     # سقوط اللاعب في ثغرة الجسر (اختبار الكاميرا)

@@ -4,6 +4,7 @@ extends Node3D
 
 const TRAIL_N := 34
 var _boats: Array = []
+var _tp := {}
 var _wake: Array = []
 var _ropes: Array = []
 var _k: Array = []
@@ -132,11 +133,15 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 				continue
 			var s := maxf(floorf((ps - 3.0) / 1.9) * 1.9, float(q[0]))
 			while s < float(q[1]) and s < ps + 62.0 and n < mm.instance_count:
-				if d.solid_at(s, 0.0):
+				var key := int(s * 10.0)
+				if not _tp.has(key):
+					var x := ForestTrack.trail_x(q, s)
+					_tp[key] = d.world(s, x, d.deck_h(s, x) + 0.55) if d.solid_at(s, 0.0) else Vector3.INF
+				var bp: Vector3 = _tp[key]
+				if bp != Vector3.INF:
 					var t2 := pl.time * 2.2 + s
-					var x := ForestTrack.trail_x(q, s) + 0.28 * sin(t2 * 1.3)
-					var sz := 0.62 + 0.16 * sin(t2 * 2.7)
-					mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * sz), d.world(s, x, d.deck_h(s, x) + 0.55 + 0.25 * sin(t2))))
+					bp += Vector3(0.28 * sin(t2 * 1.3), 0.25 * sin(t2), 0.28 * cos(t2 * 1.1))
+					mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * (0.62 + 0.16 * sin(t2 * 2.7))), bp))
 					n += 1
 				s += 1.9
 	mm.visible_instance_count = n

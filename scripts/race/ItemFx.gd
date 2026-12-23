@@ -5,6 +5,7 @@ extends Node3D
 const POOL := 5
 static var _bm: ShaderMaterial
 var _boxes: MultiMesh
+var _box_p: Array = []
 var _halo: MultiMesh
 var _coco: Array = []
 var _bees: Array = []
@@ -150,13 +151,21 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 	var it := logic.items
 	var nb := 0
 	var cam := get_viewport().get_camera_3d()
+	if _box_p.size() != it.boxes.size():      # المواضع ثابتة: تُحسب مرة واحدة
+		_box_p.clear()
+		for b in it.boxes:
+			_box_p.append([data.prog(b.s), data.world(b.s, b.x, data.deck_h(b.s, b.x) + (0.95 if float(b.y) < 0.0 else float(b.y)))])
+	var fp := data.prog(focus_s)
 	for i in range(it.boxes.size()):
-		var b: Dictionary = it.boxes[i]
-		var near := absf(float(b.s) - focus_s) < 95.0 or (float(b.s) >= TrackData.BR and data.prog(b.s) - data.prog(focus_s) < 90.0 and data.prog(b.s) > data.prog(focus_s) - 10.0)
-		var on := clampf(1.0 - float(b.off) * 4.0, 0.0, 1.0)
-		if not near or on <= 0.0:
+		var gap: float = _box_p[i][0] - fp
+		if gap > 90.0 or gap < -10.0:
 			continue
-		var p := data.world(b.s, b.x, data.deck_h(b.s, b.x) + (0.95 if float(b.y) < 0.0 else float(b.y)) + sin(_t * 2.6 + i) * 0.12)
+		var b: Dictionary = it.boxes[i]
+		var on := clampf(1.0 - float(b.off) * 4.0, 0.0, 1.0)
+		if on <= 0.0:
+			continue
+		var p: Vector3 = _box_p[i][1]
+		p.y += sin(_t * 2.6 + i) * 0.12
 		_boxes.set_instance_transform(nb, Transform3D((Basis(Vector3.UP, _t * 1.3 + i * 0.7) * Basis(Vector3.RIGHT, sin(_t * 1.9 + i) * 0.10)).scaled(Vector3.ONE * on * 1.06), p))
 		_halo.set_instance_transform(nb, Transform3D(Basis.from_scale(Vector3.ONE * on * 1.75), p))
 		nb += 1
@@ -200,9 +209,9 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 		var a := logic.runners[i]
 		var ap := data.world(a.s, a.x, a.y)
 		var bb: MeshInstance3D = _bubble[i]
-		bb.visible = a.t_bubble > 0.0 and (a.t_bubble > 1.2 or fmod(a.t_bubble, 0.24) > 0.10)
+		bb.visible = a.rescue or a.t_bubble > 0.0 and (a.t_bubble > 1.2 or fmod(a.t_bubble, 0.24) > 0.10)
 		bb.global_position = ap + Vector3.UP * 0.95
-		if bb.visible and cam and cam.global_position.distance_to(bb.global_position) < 3.2:
+		if bb.visible and not a.rescue and cam and cam.global_position.distance_to(bb.global_position) < 3.2:
 			bb.visible = false      # لا تحجب الشاشة
 		var f: CPUParticles3D = _chili[i]
 		f.emitting = a.t_chili > 0.0

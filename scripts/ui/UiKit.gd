@@ -112,9 +112,7 @@ static func name_tag(parent: Control, bg_img: Image, r: Rect2, sample_x: int, te
 	pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(pt)
-	var fv := FontVariation.new()
-	fv.base_font = font()
-	fv.variation_embolden = 1.1
+	var fv := bold_font(1.1)
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", fv)
@@ -133,9 +131,7 @@ static func name_tag(parent: Control, bg_img: Image, r: Rect2, sample_x: int, te
 
 ## رقم عدّاد العملات: خط ثقيل أبيض بحدّ داكن ليناسب أرقام الواجهة المرسومة.
 static func num_label(text: String, size := 36) -> Label:
-	var fv := FontVariation.new()
-	fv.base_font = font()
-	fv.variation_embolden = 2.4
+	var fv := bold_font(2.4)
 	var l := label(text, size, Color.WHITE, 10)
 	l.add_theme_font_override("font", fv)
 	l.add_theme_color_override("font_outline_color", Color("0b1450"))
@@ -143,10 +139,21 @@ static func num_label(text: String, size := 36) -> Label:
 
 
 ## نص ثقيل بنمط نصوص الواجهة المرسومة (خط Cairo مُسمَّك + حدّ داكن).
+## خط سميك واحد مشترك لكل درجة: كان لكل رسالة خط جديد، فتُرسم حروفها من الصفر وتوقف الإطار ~15 مللي ثانية.
+static var _bolds := {}
+
+
+static func bold_font(k: float) -> FontVariation:
+	if not _bolds.has(k):
+		var fv := FontVariation.new()
+		fv.base_font = font()
+		fv.variation_embolden = k
+		_bolds[k] = fv
+	return _bolds[k]
+
+
 static func bold_label(text: String, size: int, color: Color, outline_color: Color, outline := 7) -> Label:
-	var fv := FontVariation.new()
-	fv.base_font = font()
-	fv.variation_embolden = 1.0
+	var fv := bold_font(1.0)
 	var l := label(text, size, color, outline)
 	l.add_theme_font_override("font", fv)
 	l.add_theme_color_override("font_outline_color", outline_color)

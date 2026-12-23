@@ -19,6 +19,7 @@ const ODDS := [
 	{"coconut": 22, "bees": 22, "chili": 20, "balloon": 18, "bubble": 10, "slime": 8},
 	{"chili": 28, "bees": 25, "cloud": 20, "coconut": 16, "balloon": 11},
 ]
+const BOX_R := 1.45
 const BOX_BACK := 3.5          # عودة الصندوق
 const ROLL := 0.9              # دوران الأيقونات قبل ظهور الأداة
 const COCO_V := 31.0
@@ -43,6 +44,19 @@ func _init(p_logic: RaceLogic, seed_v: int) -> void:
 		boxes.append({"s": b.s, "x": b.x, "off": 0.0, "y": b.get("y", -1.0)})
 	for i in range(RaceLogic.RACERS):
 		_think.append(Vector2.ZERO)
+
+
+var _box_bin := {}
+
+
+## صناديق قريبة فقط بدل المرور على كل صناديق الحلبة لكل متسابق.
+func _near_boxes(s: float) -> Array:
+	if _box_bin.is_empty():
+		for b in boxes:
+			TrackData._put(_box_bin, float(b.s) - 2.0, float(b.s) + 2.0, b)
+		if _box_bin.is_empty():
+			_box_bin[-999999] = []
+	return _box_bin.get(int(floorf(s / TrackData.BIN)), [])
 
 
 func rank_of(i: int) -> int:
@@ -76,10 +90,14 @@ func pre_step(i: int, dt: float) -> void:
 			r.item = r.next_item
 			_think[i] = Vector2(_rng.randf_range(0.8, 3.0), _rng.randf_range(7.0, 11.0))
 			picked.emit(i, r.item)
-	elif r.item == "":
-		for b in boxes:
-			if b.off <= 0.0 and absf(r.s - float(b.s)) < 1.1 and absf(r.x - float(b.x)) < 1.25 and (r.y - r.track.deck_h(r.s, r.x) < 2.6 if float(b.y) < 0.0 else absf(r.y - r.track.deck_h(r.s, r.x) + 0.6 - float(b.y)) < 1.7) and r.state != Runner.State.FALLING:
+	if (r.item == "" and r.t_roll <= 0.0) or i == logic.player:
+		for b in _near_boxes(r.s):
+			if b.off <= 0.0 and absf(r.s - float(b.s)) < 1.2 and absf(r.x - float(b.x)) < BOX_R and (r.y - r.track.deck_h(r.s, r.x) < 2.6 if float(b.y) < 0.0 else absf(r.y - r.track.deck_h(r.s, r.x) + 0.6 - float(b.y)) < 1.7) and r.state != Runner.State.FALLING:
 				b.off = BOX_BACK
+				if r.item != "" or r.t_roll > 0.0:      # يده ممتلئة: الصندوق يُؤكل أيضًا ويعطي عملات
+					r.coins_got += 3
+					picked.emit(i, "full")
+					break
 				r.next_item = pick(rank_of(i), _rng)
 				r.t_roll = ROLL
 				picked.emit(i, "")
@@ -174,7 +192,7 @@ func _strike(j: int, by: int, k: String) -> void:
 		v.t_item_safe = 1.2
 		blocked.emit(j, k)
 		return
-	if v.t_item_safe > 0.0 or v.state == Runner.State.FALLING:
+	if v.t_item_safe > 0.0 or v.time < v.peace or v.state == Runner.State.FALLING:
 		return
 	v.t_item_safe = SAFE
 	if k == "cloud":

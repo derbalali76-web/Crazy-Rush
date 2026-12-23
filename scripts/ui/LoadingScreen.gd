@@ -105,6 +105,21 @@ func _panel(r: Rect2, fill: Color, edge: Color, radius: float, bw: float) -> Pan
 	return p
 
 
+## يرسم رسائل السباق مرة خلف صورة التحميل كي تُجهَّز حروفها، فلا يتوقف إطار عند أول ظهور لأي رسالة.
+func warm(texts: Array, names: Array) -> void:
+	var vy := get_viewport().get_visible_rect().size.y
+	var t := "\n".join(PackedStringArray(texts))
+	for d in [[t + " 0123456789+×", 0.050, 0.013, true], ["\n".join(PackedStringArray(names)), 0.044, 0.010, true], [Loc.t("خذ المسار الخارجي أو المس هنا") + Loc.t("اسحب مرة أو المس هنا"), 0.028, 0.007, true], [t, 54.0, 10.0, false]]:
+		var l: Label
+		if d[3]:
+			l = UiKit.bold_label(d[0], int(vy * d[1]), Color.WHITE, Color.BLACK, int(vy * d[2]))
+		else:
+			l = UiKit.label(d[0], int(d[1]), Color.WHITE, int(d[2]))
+		l.add_theme_constant_override("line_spacing", int(-vy * 0.06))      # تبقى كلها داخل الشاشة
+		_root.add_child(l)
+		_root.move_child(l, 0)
+
+
 func set_progress(v: float) -> void:
 	_goal = clampf(v, 0.0, 1.0)
 

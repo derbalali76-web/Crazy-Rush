@@ -5,12 +5,14 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float emit = 0.0;
 uniform float win = 1.0;
 uniform float fade0 = 1.5;
+uniform float fade_w = 2.4;
 uniform vec4 tint : source_color = vec4(1.0);
 varying vec3 v_l;
 varying vec3 v_n;
 varying flat float v_r;
 varying float v_up;
 varying float v_k;
+varying float v_y;
 float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
@@ -19,11 +21,12 @@ void vertex() {
 	v_n = NORMAL;
 	v_up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
 	v_k = COLOR.a;
+	v_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
 	float dist = length(VERTEX);
-	float fd = clamp((dist - fade0) / 2.4, 0.0, 1.0);
-	if (fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
+	float fd = clamp((dist - fade0) / fade_w, 0.0, 1.0);
+	if (!(fade0 < 3.0 && v_up > 0.6 && v_y < CAMERA_POSITION_WORLD.y - 0.8) && fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
 	vec3 c = COLOR.rgb * tint.rgb;
 	vec3 e = c * emit;
 	if (v_k < 0.25) {

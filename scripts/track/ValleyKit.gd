@@ -20,6 +20,13 @@ static func noise_tex() -> Texture2D:
 
 
 static func mat(kind := "") -> ShaderMaterial:
+	if kind.ends_with("|near"):      # حاجز ينزلق المتسابق تحته: يشف لحظة أن يصير بينه وبين الكاميرا فلا يغطي الشاشة
+		if not _mats.has(kind):
+			var nm: ShaderMaterial = mat(kind.trim_suffix("|near")).duplicate()
+			nm.set_shader_parameter("fade0", 4.0)
+			nm.set_shader_parameter("fade_w", 1.4)
+			_mats[kind] = nm
+		return _mats[kind]
 	if kind == "sky_cloud" and not _mats.has(kind):
 		var cm := ShaderMaterial.new()
 		cm.shader = load("res://shaders/cloud.gdshader")

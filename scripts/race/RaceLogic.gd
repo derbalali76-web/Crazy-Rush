@@ -43,7 +43,7 @@ func _init(player_runner: Runner, player_slot := 3, seed_v := 1234) -> void:
 			runners.append(player_runner)
 			ais.append(null)
 		else:
-			var r := Runner.new(TrackData.new())
+			var r := Runner.new(TrackData.copy_of(player_runner.track))
 			var lv: Array = LEVELS[level]
 			var sk := rng.randf_range(lv[0], lv[1])
 			var ag := rng.randf_range(lv[2], lv[3])
@@ -217,8 +217,11 @@ func _separate(dt: float) -> void:
 				if dir == 0.0:
 					dir = 1.0 if (i + j) % 2 == 0 else -1.0
 				var push := (SEP_DX - absf(a.x - b.x)) * minf(1.0, SEP_SPEED * dt) * 0.5
-				a.x = clampf(a.x + dir * push, a.lims().x, a.lims().y)
-				b.x = clampf(b.x - dir * push, b.lims().x, b.lims().y)
+				# اللاعب على نظام المسارات لا يُزاح (كان يرتجف حين يلامسه منافس): يبتعد الآخر وحده
+				if not a.lanes:
+					a.x = clampf(a.x + dir * push * (2.0 if b.lanes else 1.0), a.lims().x, a.lims().y)
+				if not b.lanes:
+					b.x = clampf(b.x - dir * push * (2.0 if a.lanes else 1.0), b.lims().x, b.lims().y)
 
 
 func _on_strike(attacker: int) -> void:
@@ -254,7 +257,7 @@ func punch_target(attacker: int) -> Vector2:
 	for j in range(RACERS):
 		var v := runners[j]
 		var d := Vector2(v.x - a.x, v.s - a.s)
-		if j != attacker and d.y > -0.9 and d.y < a.punch_range() + 0.6 and absf(d.x) < a.punch_reach_x() + 0.4 and d.length() < best:
+		if j != attacker and v.time >= v.peace and d.y > -0.9 and d.y < a.punch_range() + 0.6 and absf(d.x) < a.punch_reach_x() + 0.4 and d.length() < best:
 			best = d.length()
 			out = d if d != Vector2.ZERO else Vector2(0.1, 0.1)
 	return out

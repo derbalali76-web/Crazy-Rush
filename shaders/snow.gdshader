@@ -1,6 +1,8 @@
 // عناصر قمة الثلج: لون رأسي + تفاوت ناعم + ضوء قمر بارد + حافة مضيئة من الشفق + بريق ثلج.
 shader_type spatial;
 render_mode cull_back, specular_disabled;
+uniform float fade0 = 1.5;
+uniform float fade_w = 2.2;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float grain = 0.16;
 uniform float emit = 0.0;
@@ -16,8 +18,9 @@ void vertex() {
 	v_wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 void fragment() {
-	float fd = clamp((length(VERTEX) - 1.5) / 2.2, 0.0, 1.0);
-	if (fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
+	float fd = clamp((length(VERTEX) - fade0) / fade_w, 0.0, 1.0);
+	// الأرض تحت الكاميرا لا تشف: كانت خشبات الطريق تتنقّط شفافة أمام اللاعب في المرتفعات
+	if (!(fade0 < 3.0 && v_wn.y > 0.6 && v_wp.y < CAMERA_POSITION_WORLD.y - 0.8) && fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
 	vec3 n = abs(v_wn);
 	vec2 uv = n.y > max(n.x, n.z) ? v_wp.xz : (n.x > n.z ? v_wp.zy : v_wp.xy);
 	float g = texture(noise_tex, uv * 0.16).r * 0.65 + texture(noise_tex, uv * 0.62).r * 0.35;

@@ -720,7 +720,7 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
 					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.0, 1.0))
-					ValleyKit.node("v_log" if o.type == "log" else "v_beam", f, node, "volc")
+					ValleyKit.node("v_log" if o.type == "log" else "v_beam", f, node, "volc" if o.type == "log" else "volc|near")
 			"crate":
 				var f2 := tv._frame_xf(so, o.x, 0.0)
 				f2.basis = f2.basis * Basis(Vector3.UP, (hash1(so, 1.0) - 0.5) * 0.6) * Basis.from_scale(Vector3.ONE * 1.16)

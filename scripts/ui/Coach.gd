@@ -28,6 +28,8 @@ var _ok_t := 0.0
 var _label: Label
 var _skip: Button
 var _wait := 0.0
+var _tw := 400.0
+var _sb := StyleBoxFlat.new()
 
 
 func setup(r: Runner, l: RaceLogic, d: TrackData, c: TouchControls) -> void:
@@ -37,6 +39,10 @@ func setup(r: Runner, l: RaceLogic, d: TrackData, c: TouchControls) -> void:
 	controls = c
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sb.bg_color = Color(0.03, 0.06, 0.22, 0.72)
+	_sb.border_color = Color(0.45, 0.70, 1.0, 0.85)
+	_sb.set_border_width_all(3)
+	_sb.set_corner_radius_all(26)
 	_label = UiKit.label("", 34, Color.WHITE, 9)
 	add_child(_label)
 	_skip = UiKit.button(Loc.t("تخطّي التدريب"), Color("4a6ad8"), Color("2a3f9a"), Vector2(230, 58), 26)
@@ -55,15 +61,26 @@ func _finish(k: String) -> void:
 		done[k] = true
 		cur = ""
 		_ok_t = 0.9
-		_label.text = Loc.t("أحسنت!")
+		_say(Loc.t("أحسنت!"))
 		Snd.sfx("near", -4.0, 1.2)
+
+
+func _say(t: String) -> void:
+	_label.text = t
+	var room := get_viewport_rect().size.x - 700.0
+	var fs := 34
+	_tw = UiKit.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if _tw > room:
+		fs = int(fs * room / _tw)
+		_tw = room
+	_label.add_theme_font_size_override("font_size", fs)
 
 
 func _start(k: String) -> void:
 	cur = k
 	_t = 0.0
 	_lane0 = runner.lane
-	_label.text = Loc.t("اسحب يمينًا أو يسارًا لتبدّل المسار" if k == "steer" and runner.lanes else "مفترق: المسار الخارجي يدخلك الطريق الجديد" if k == "route" and runner.lanes else LESSONS[k][0])
+	_say(Loc.t("اسحب يمينًا أو يسارًا لتبدّل المسار" if k == "steer" and runner.lanes else "مفترق: المسار الخارجي يدخلك الطريق الجديد" if k == "route" and runner.lanes else LESSONS[k][0]))
 
 
 ## العائق القادم الذي يتطلب قفزًا أو انزلاقًا على خط اللاعب.
@@ -145,8 +162,9 @@ func step(delta: float) -> void:
 ## أسفل الوسط: بعيدًا عن لافتة المفترق ورسائل السباق وأزرار اللكم.
 func _panel_rect() -> Rect2:
 	var sz := get_viewport_rect().size
-	var w := minf(sz.x * 0.46, 800.0)
-	return Rect2(sz.x * 0.47 - w * 0.5, sz.y * 0.855, w, 76)
+	# بعرض النص نفسه، بين زر التخطي وزر القدرة
+	var w := clampf(_tw + 80.0, 320.0, sz.x - 640.0)
+	return Rect2((270.0 + sz.x - 370.0) * 0.5 - w * 0.5, sz.y * 0.855, w, 76)
 
 
 func _draw() -> void:
@@ -160,8 +178,7 @@ func _draw() -> void:
 	var c := Vector2(sz.x * 0.33, sz.y * 0.56)
 	if _label.visible:
 		var r := _panel_rect()
-		draw_rect(r, Color(0.03, 0.06, 0.22, 0.62))
-		draw_rect(r, Color(0.45, 0.70, 1.0, 0.75), false, 3.0)
+		draw_style_box(_sb, r)
 	if kind in ["item", "special", "punch"]:
 		var defs := controls._btn_defs()
 		if defs.has(kind):

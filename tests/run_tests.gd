@@ -46,6 +46,8 @@ func _init() -> void:
 	_test_route_swipe(6)
 	for lay in [4, 5, 6, 7, 8, 9]:
 		test_lanes(lay)
+		test_rescue_and_boxes(lay)
+	test_gorge_rescue()
 	test_lane_gestures()
 	test_cups_and_challenges()
 	test_difficulty()
@@ -646,15 +648,113 @@ func test_lanes(lay: int) -> void:
 	TrackData.layout = 0
 
 
+## من يسقط في أي حفرة، من أي مسار وفي أي حلبة، ينزل بعدها ولا يعود إليها. والصناديق تُلتقط من كل مسار.
+func test_rescue_and_boxes(lay: int) -> void:
+	TrackData.layout = lay
+	TrackData.gold = -1
+	var ref := TrackData.new()
+	var bad: Array = []
+	var slow := 0.0
+	var n := 0
+	for p in ref.pits:
+		if p.has("per") or p.get("hop", false):
+			continue
+		for li in range(3):
+			var r := Runner.new(TrackData.copy_of(ref))
+			r.lanes = true
+			r.track.obstacles.clear()
+			r.track.launches.clear()
+			r.start_race()
+			r.speed = Runner.BASE_SPEED
+			r.s = float(p.s0) - 1.0
+			r.lane = li
+			r.x = r.lane_x(li)
+			if (int(p.mask) & (1 << TrackData.col_of(r.x))) == 0:
+				continue
+			r.y = r.track.deck_h(r.s, r.x)
+			var t := 0.0
+			var fell := -1.0
+			n += 1
+			while t < 6.0:
+				r.step(1.0 / 60.0)
+				t += 1.0 / 60.0
+				if r.falls > 0 and fell < 0.0:
+					fell = t
+				if fell >= 0.0 and r.state == Runner.State.RUN:
+					break
+			if fell < 0.0:
+				continue
+			if r.state != Runner.State.RUN or r.falls != 1 or r.s < float(p.s1) or not r.track.solid_at(r.s, r.x):
+				bad.append("%.0f/%d->%.0f" % [p.s0, li, r.s])
+			slow = maxf(slow, t - fell)
+			# ثانية بعد الإنقاذ بلا لمس: لا يسقط من جديد في الحفرة نفسها
+			for q in range(25):
+				r.step(1.0 / 60.0)
+			if r.falls > 1:
+				bad.append("again %.0f/%d" % [p.s0, li])
+	check(n > 0 and bad.is_empty() and slow < 2.6, "rescue %d: %d pit lanes, always set down after the pit in <= %.1f s %s" % [lay, n, slow, bad])
+	var lg := RaceLogic.new(Runner.new(TrackData.copy_of(ref)), 0, 5)
+	var r2 := lg.runners[0]
+	r2.lanes = true
+	r2.state = Runner.State.RUN
+	var miss := 0
+	for b in lg.items.boxes:
+		for hand in ["", "coconut"]:
+			b.off = 0.0
+			r2.item = hand
+			r2.t_roll = 0.0
+			r2.coins_got = 0
+			r2.s = float(b.s) - 1.6
+			r2.lane = r2.near_lane(b.x)
+			r2.x = r2.lane_x(r2.lane)
+			r2.y = r2.track.deck_h(r2.s, r2.x) + (maxf(float(b.y) - 0.6, 0.0))
+			for q in range(16):
+				lg.items.pre_step(0, 1.0 / 60.0)
+				r2.s += 0.28
+				r2.y = r2.track.deck_h(r2.s, r2.x) + (maxf(float(b.y) - 0.6, 0.0))
+			if float(b.off) <= 0.0 or hand != "" and r2.coins_got != 3:
+				miss += 1
+	check(miss == 0, "boxes %d: every box is eaten from its lane, full hand gives coins (%d missed of %d)" % [lay, miss, lg.items.boxes.size() * 2])
+	# كل بوابة وحلقة وتيار في وسط مسار لا يسده عائق
+	var blocked := 0
+	for list in [ref.gates, ref.rings]:
+		for g in list:
+			for o in ref.obs_near(g.s):
+				if o.type in ["crate", "drone"] and absf(float(o.s) - float(g.s)) < 1.5 and absf(float(o.x) - float(g.x)) < 1.3 and (list == ref.gates or int(o.get("lv", -1)) == int(g.get("lv", -2))):
+					blocked += 1
+	check(blocked == 0, "features %d: gates and rings are free (%d blocked)" % [lay, blocked])
+	TrackData.layout = 0
+
+
+## وادي الفطر: السقوط الأول إلى القبعة التالية، والثاني يعبر الوادي كله.
+func test_gorge_rescue() -> void:
+	TrackData.layout = 9
+	var r := Runner.new(TrackData.new())
+	r.lanes = true
+	r.track.obstacles.clear()
+	r.start_race()
+	r.speed = Runner.BASE_SPEED
+	r.s = 190.0
+	r.lane = 1
+	r.y = r.track.deck_h(r.s, 0.0)
+	var t := 0.0
+	while r.s < 290.0 and t < 40.0:      # يلتزم بمسار لا قبعة فيه دائمًا
+		r.lane = 2 if r.hopping and r.hop_row == 2 else r.lane
+		r.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+	check(r.falls <= 2 and t < 14.0 and r.s >= 290.0, "gorge without steering: %d falls, crossed in %.1f s" % [r.falls, t])
+	TrackData.layout = 0
+
+
 func test_lane_gestures() -> void:
 	var tc := TouchControls.new()
 	tc.lanes = true
 	tc.input = RunnerInput.new()
 	var drag := func(pts: Array) -> Array:
 		var out := []
-		tc._ls = {"a": pts[0], "d": Vector2.ZERO, "t": Time.get_ticks_msec(), "p": pts[0]}
+		tc._new_finger(0, pts[0], false)
 		for p in pts:
-			tc._lane_move(p)
+			tc._move(0, p)
 			if tc.input.swipe != 0:
 				out.append("L" if tc.input.swipe < 0 else "R")
 			if tc.input.jump:
@@ -674,6 +774,24 @@ func test_lane_gestures() -> void:
 	check(drag.call(line.call(Vector2(400, 400), Vector2(560, 400)) + line.call(Vector2(560, 400), Vector2(480, 400))) == ["R", "L"], "gesture: reversing without lifting works")
 	check(drag.call(line.call(Vector2(400, 400), Vector2(500, 400)) + line.call(Vector2(500, 400), Vector2(500, 480))) == ["R", "S"], "gesture: right then down")
 	check(drag.call(line.call(Vector2(400, 400), Vector2(420, 412))) == [], "gesture: a small tremble does nothing")
+	# إصبع باقٍ على الشاشة لا يمنع سحبة الإصبع الآخر، وسحبة تبدأ فوق زر تُحسب
+	tc._new_finger(1, Vector2(200, 500), false)
+	check(drag.call(line.call(Vector2(700, 400), Vector2(640, 400))) == ["L"], "gesture: a second finger swipes while the first rests")
+	tc._new_finger(2, Vector2(1400, 600), true)
+	for k in range(12):
+		tc._move(2, Vector2(1400 - k * 6, 600))
+	check(tc.input.swipe == -1, "gesture: a drag that starts on a button is a swipe")
+	tc.input.clear_events()
+	tc._up(2, Vector2.ZERO)
+	tc._move(2, Vector2(1000, 600))
+	check(tc.input.swipe == 0, "gesture: a lifted finger is forgotten")
+	# المهام: لا كتابة على القرص مع كل عملة، والحفظ عند الخروج
+	Missions.reset_for_tests()
+	Missions.save()
+	Missions.add("coins")
+	check(Missions._dirty, "missions: coins do not write to disk one by one")
+	Missions.flush()
+	check(not Missions._dirty, "missions: saved when leaving the race")
 	tc.free()
 
 

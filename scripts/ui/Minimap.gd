@@ -62,10 +62,48 @@ func _heading(s: float) -> float:
 func _process(delta: float) -> void:
 	if logic == null or not is_visible_in_tree():
 		return
+	if _map == null:
+		var bg := ColorRect.new()
+		bg.color = Color(0.04, 0.08, 0.24, 0.62)
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.show_behind_parent = true
+		add_child(bg)
+		_map = Control.new()
+		_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_map.show_behind_parent = true
+		_map.draw.connect(_draw_map)
+		clip_contents = true
+		add_child(_map)
 	var r := logic.runners[logic.player]
 	_c = _p2(r.s, r.x)
 	_rot = lerp_angle(_rot, _heading(r.s), 1.0 - exp(-delta * 5.0))
+	_map.rotation = -_rot
+	_map.position = Vector2(size.x * 0.5, size.y * 0.74) - (_c * SCALE).rotated(-_rot)
 	queue_redraw()
+
+
+## الطرق تُرسم مرة واحدة فقط، وكل إطار يحرّك الرسم ويدوّره (كان يعيد حساب مئات النقاط كل إطار).
+var _map: Control
+
+
+func _draw_map() -> void:
+	for pass_ in range(2):
+		for l in _lines:
+			var pts := PackedVector2Array()
+			for p in l.pts:
+				pts.append(p * SCALE)
+			if pts.size() < 2:
+				continue
+			var main: bool = int(l.k) < 0
+			if pass_ == 0:
+				_map.draw_polyline(pts, Color(0.02, 0.05, 0.18, 0.95), 15.0 if main else 12.0, true)
+			else:
+				_map.draw_polyline(pts, l.col, 9.0 if main else 7.0, true)
+	var f := _finish * SCALE
+	for i in range(4):
+		for j in range(2):
+			_map.draw_rect(Rect2(f + Vector2(-16 + i * 8, -8 + j * 8), Vector2(8, 8)), Color.WHITE if (i + j) % 2 == 0 else Color("20242e"))
 
 
 func _to(p: Vector2) -> Vector2:
@@ -75,29 +113,6 @@ func _to(p: Vector2) -> Vector2:
 func _draw() -> void:
 	if logic == null:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.08, 0.24, 0.62))
-	var view := Rect2(Vector2.ZERO, size).grow(16.0)
-	for pass_ in range(2):
-		for l in _lines:
-			var pts: PackedVector2Array = l.pts
-			var run := PackedVector2Array()
-			for i in range(pts.size()):
-				var q := _to(pts[i])
-				if view.has_point(q):
-					run.append(q)
-				if not view.has_point(q) or i == pts.size() - 1:
-					if run.size() > 1:
-						var main: bool = int(l.k) < 0
-						if pass_ == 0:
-							draw_polyline(run, Color(0.02, 0.05, 0.18, 0.95), 15.0 if main else 12.0, true)
-						else:
-							draw_polyline(run, l.col, 9.0 if main else 7.0, true)
-					run = PackedVector2Array()
-	var f := _to(_finish)
-	if view.has_point(f):
-		for i in range(4):
-			for j in range(2):
-				draw_rect(Rect2(f + Vector2(-16 + i * 8, -8 + j * 8), Vector2(8, 8)), Color.WHITE if (i + j) % 2 == 0 else Color("20242e"))
 	for i in range(logic.runners.size()):
 		if i != logic.player:
 			var r := logic.runners[i]

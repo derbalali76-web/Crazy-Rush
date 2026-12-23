@@ -608,6 +608,15 @@ func debug_pose(phase: float) -> void:
 	gplayer.pause()
 
 
+func pose_ghost(g: Node3D) -> void:
+	if not g.has_meta("sk"):
+		return
+	var sk: Skeleton3D = g.get_meta("sk")
+	for b in range(sk.get_bone_count()):
+		sk.set_bone_pose(b, skeleton.get_bone_pose(b))
+	g.global_transform = global_transform
+
+
 func make_ghost(color := Color(0.45, 0.9, 1.0)) -> Node3D:
 	var g := Node3D.new()
 	var ps: PackedScene = load(glb_path)
@@ -618,6 +627,7 @@ func make_ghost(color := Color(0.45, 0.9, 1.0)) -> Node3D:
 		if c is AnimationPlayer:
 			c.queue_free()
 		elif c is Skeleton3D:
+			g.set_meta("sk", c)
 			for b in range(c.get_bone_count()):
 				c.set_bone_pose(b, skeleton.get_bone_pose(b))
 		elif c is MeshInstance3D:

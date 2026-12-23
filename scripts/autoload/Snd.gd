@@ -56,6 +56,12 @@ func duck(on: bool) -> void:
 	apply_volumes()
 
 
+## كل المؤثرات تُحمَّل أثناء شاشة التحميل، فلا يتوقف إطار عند أول استعمال لأي صوت.
+func preload_sfx() -> void:
+	for n in ["beep", "bees", "boing", "boost", "cheer", "coin", "crate", "fall", "fire", "firework", "go", "hurt", "ice", "jump", "land", "magic", "meteor", "near", "punch", "rail", "rankdown", "rankup", "rocket", "rumble", "shield", "splash", "squawk", "stomp", "swing", "throw", "thunder", "warp", "zap"]:
+		_stream("s_" + n)
+
+
 func _stream(n: String) -> AudioStream:
 	if not _cache.has(n):
 		var s: AudioStream = load(DIR + n + ".ogg") if ResourceLoader.exists(DIR + n + ".ogg") else null

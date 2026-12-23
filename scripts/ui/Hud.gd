@@ -63,6 +63,11 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	# صور العدّ والأدوات تبقى في الذاكرة: تحميلها من القرص عند أول ظهور كان يوقف العدّ التنازلي 25 مللي ثانية لكل رقم
+	for k in FX:
+		_keep.append(Loc.tex(FX[k]) if k == "انطلق!" else load(FX[k]))
+	for k in ["coconut", "bees", "balloon", "slime", "chili", "bubble", "cloud"]:
+		_keep.append(load("res://assets/ui/items/%s.webp" % k))
 	_build()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -349,7 +354,7 @@ func _layout() -> void:
 	center_root.scale = Vector2(s, s)
 	center_root.position = Vector2((vp.x - REF_W * s) * 0.5 + 524.0 * s, 40.0 * s)
 	countdown.position = Vector2((vp.x - 900.0) * 0.5, vp.y * 0.5 - 200)
-	banner.position = Vector2((vp.x - 800.0) * 0.5, vp.y * 0.19)
+	banner.position = Vector2((vp.x - 800.0) * 0.5, vp.y * 0.105)      # فوق لافتة المفترق لا خلفها
 	toast.position = Vector2((vp.x - 900.0) * 0.5, vp.y * 0.18)
 
 
@@ -378,6 +383,7 @@ const FX := {
 	"انطلق!": "res://assets/ui/fx/cd_go.png", "خط النهاية!": "res://assets/ui/fx/finish.png",
 }
 var _fx: TextureRect
+var _keep: Array = []
 
 
 func _show_fx(key: String, height: float, hold: float) -> void:
@@ -422,36 +428,75 @@ func show_countdown(text: String, color := Color("ffd23a")) -> void:
 
 func show_banner(text: String, color := Color("7dffb0")) -> void:
 	if text == "خط النهاية!":
-		_show_fx(text, get_viewport().get_visible_rect().size.y * 0.30, 0.9)
+		if Loc.lang == "ar":
+			_show_fx(text, get_viewport().get_visible_rect().size.y * 0.30, 0.9)
+		else:      # لا صورة بهذه اللغة: نص مترجم
+			show_countdown(Loc.t(text), Color("ffd23a"))
 		var tw := create_tween()
 		tw.tween_property(controls, "modulate:a", 0.0, 0.3)
+		return
+	if not _claim(text, 2):
 		return
 	banner.text = text
 	banner.add_theme_color_override("font_color", color)
 	_banner_t = 0.9
 
 
+## رسالة واحدة فقط على الشاشة: الأهم يزيح الأقل أهمية، ولا تتكرر الرسالة نفسها خلال ثوانٍ (كانت ثلاث طبقات تتراكب فوق المتسابق).
+var _msg_p := 0
+var _msg_until := 0
+var _msg_seen := {}
+
+
+func _claim(text: String, p: int) -> bool:
+	var now := Time.get_ticks_msec()
+	if now < _msg_until and p < _msg_p:
+		return false
+	if p < 3 and not text.contains("×") and not text.begins_with("+") and now - int(_msg_seen.get(text, -99999)) < (6000 if p == 1 else 2500):
+		return false
+	_msg_seen[text] = now
+	_msg_p = p
+	_msg_until = now + 800
+	if _trick:
+		_trick.visible = false
+	if _imsg:
+		_imsg.visible = false
+	banner.text = ""
+	_banner_t = 0.0
+	return true
+
+
 ## إشارة قصيرة قرب اللاعب: إفلات، سحب هوائي، قفزة...
 func show_trick(text: String, color := Color("ffe45a")) -> void:
-	if _trick and is_instance_valid(_trick):
-		_trick.queue_free()
+	if not _claim(text, 1):
+		return
 	var vp := get_viewport().get_visible_rect().size
-	var l := UiKit.bold_label(text, int(vp.y * 0.050), color, Color("1a1040"), int(vp.y * 0.013))
+	if _trick_tw:
+		_trick_tw.kill()
+	if _trick == null:      # تسمية واحدة دائمة: إنشاء تسمية جديدة لكل رسالة يكلف 3–5 مللي ثانية، وتغيير نصها لا يكلف شيئًا
+		_trick = UiKit.bold_label(text, int(vp.y * 0.050), color, Color("1a1040"), int(vp.y * 0.013))
+		root.add_child(_trick)
+	var l := _trick
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	l.visible = true
+	l.modulate.a = 1.0
 	l.size = Vector2(vp.x * 0.6, vp.y * 0.09)
 	l.position = Vector2(vp.x * 0.2, vp.y * 0.125)
 	l.pivot_offset = l.size * 0.5
 	l.scale = Vector2.ONE * 0.4
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(l)
-	_trick = l
-	var tw := create_tween()
-	tw.tween_property(l, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.45)
-	tw.tween_property(l, "modulate:a", 0.0, 0.25)
-	tw.parallel().tween_property(l, "position:y", vp.y * 0.09, 0.25)
-	tw.tween_callback(l.queue_free)
+	_trick_tw = l.create_tween()
+	_trick_tw.tween_property(l, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_trick_tw.tween_interval(0.45)
+	_trick_tw.tween_property(l, "modulate:a", 0.0, 0.25)
+	_trick_tw.parallel().tween_property(l, "position:y", vp.y * 0.09, 0.25)
+	_trick_tw.tween_callback(l.hide)
 
 
+var _trick_tw: Tween
+var _imsg_tw: Tween
+var _imsg_ic: TextureRect
+var _imsg_lb: Label
 var _trick: Label
 var _route: Control
 var _imsg: Control
@@ -459,30 +504,36 @@ var _imsg: Control
 
 ## رسالة أداة مع أيقونتها أعلى منتصف الشاشة.
 func show_item_msg(k: String, text: String, color: Color) -> void:
-	if _imsg and is_instance_valid(_imsg):
-		_imsg.queue_free()
-	banner.text = ""
-	_banner_t = 0.0
+	if not _claim(text, 2):
+		return
 	var vp := get_viewport().get_visible_rect().size
-	var h := HBoxContainer.new()
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.size = Vector2(vp.x * 0.6, vp.y * 0.11)
-	h.position = Vector2(vp.x * 0.2, vp.y * (0.17 if _route != null and is_instance_valid(_route) else 0.285))
-	var ic := TextureRect.new()
-	ic.texture = load("res://assets/ui/items/%s.webp" % k)
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.custom_minimum_size = Vector2.ONE * vp.y * 0.11
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(ic)
-	h.add_child(UiKit.bold_label(text, int(vp.y * 0.050), color, Color("1a1040"), int(vp.y * 0.013)))
-	root.add_child(h)
-	_imsg = h
-	var tw := h.create_tween()
-	tw.tween_interval(1.1)
-	tw.tween_property(h, "modulate:a", 0.0, 0.3)
-	tw.tween_callback(h.queue_free)
+	if _imsg_tw:
+		_imsg_tw.kill()
+	if _imsg == null:
+		var h := HBoxContainer.new()
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.alignment = BoxContainer.ALIGNMENT_CENTER
+		_imsg_ic = TextureRect.new()
+		_imsg_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_imsg_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_imsg_ic.custom_minimum_size = Vector2.ONE * vp.y * 0.11
+		_imsg_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(_imsg_ic)
+		_imsg_lb = UiKit.bold_label(text, int(vp.y * 0.050), color, Color("1a1040"), int(vp.y * 0.013))
+		h.add_child(_imsg_lb)
+		root.add_child(h)
+		_imsg = h
+	_imsg_ic.texture = load("res://assets/ui/items/%s.webp" % k)
+	_imsg_lb.text = text
+	_imsg_lb.add_theme_color_override("font_color", color)
+	_imsg.visible = true
+	_imsg.modulate.a = 1.0
+	_imsg.size = Vector2(vp.x * 0.6, vp.y * 0.11)
+	_imsg.position = Vector2(vp.x * 0.2, vp.y * 0.115)
+	_imsg_tw = _imsg.create_tween()
+	_imsg_tw.tween_interval(1.1)
+	_imsg_tw.tween_property(_imsg, "modulate:a", 0.0, 0.3)
+	_imsg_tw.tween_callback(_imsg.hide)
 
 
 ## لطخات على الشاشة حين يصاب اللاعب (ماء أو نحل).
@@ -512,11 +563,26 @@ func splat(k: String) -> void:
 	tg.tween_callback(g.queue_free)
 
 
-## لافتة المفترق على جهة الطريق البديل.
-func show_route(name_: String, right: bool, golden: bool) -> void:
-	hide_route()
-	if _imsg and is_instance_valid(_imsg):
-		_imsg.queue_free()
+## لافتات المفترقات تُبنى مرة واحدة أثناء التحميل ثم تُظهر وتُخفى (بناؤها لحظة المفترق كان يوقف الإطار 11–18 مللي ثانية).
+var _signs := {}
+var _route_tw: Tween
+
+
+func prepare_routes(list: Array) -> void:
+	show_trick("+")
+	show_item_msg("bubble", "+ ", Color.WHITE)
+	_msg_until = 0
+	_msg_p = 0
+	_trick.visible = false
+	_imsg.visible = false
+	for e in list:
+		_sign(e[0], e[1], e[2])
+
+
+func _sign(name_: String, right: bool, golden: bool) -> PanelContainer:
+	var key := "%s|%d|%d" % [name_, int(right), int(golden)]
+	if _signs.has(key):
+		return _signs[key]
 	var vp := get_viewport().get_visible_rect().size
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -527,32 +593,91 @@ func show_route(name_: String, right: bool, golden: bool) -> void:
 	sb.set_content_margin_all(vp.y * 0.014)
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tx := ("★ " if golden else "") + name_
-	var l := UiKit.bold_label((tx + "  ▶▶") if right else ("◀◀  " + tx), int(vp.y * 0.044), Color.WHITE, Color("1a1040"), int(vp.y * 0.010))
-	l.text_direction = Control.TEXT_DIRECTION_LTR
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UiKit.bold_label(name_, int(vp.y * 0.044), Color.WHITE, Color("1a1040"), int(vp.y * 0.010))
+	var hb := HBoxContainer.new()
+	hb.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_theme_constant_override("separation", int(vp.y * 0.014))
+	hb.add_child(l)
+	var ar := _arrows(vp.y * 0.034, right)
+	hb.add_child(ar)
+	if not right:
+		hb.move_child(ar, 0)
+	if golden:
+		var st := _star(vp.y * 0.040)
+		hb.add_child(st)
+		if right:
+			hb.move_child(st, 0)
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(l)
+	vb.add_child(hb)
 	if Settings.races_played < 10:
 		var l2 := UiKit.bold_label(Loc.t("خذ المسار الخارجي أو المس هنا" if Settings.lane_mode else "اسحب مرة أو المس هنا"), int(vp.y * 0.028), Color("fff2b0"), Color("1a1040"), int(vp.y * 0.007))
-		l2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(l2)
 	p.add_child(vb)
-	_route_sb = sb
-	_route_col = [sb.bg_color, sb.border_color]
 	root.add_child(p)
-	_route = p
 	p.reset_size()
+	p.visible = false
+	p.set_meta("sb", sb)
+	p.set_meta("col", [sb.bg_color, sb.border_color])
+	_signs[key] = p
+	return p
+
+
+## سهمان مرسومان (رمز السهم غير موجود في خط اللعبة، فكان يُبحث عنه في خطوط الجهاز).
+func _arrows(h: float, right: bool) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(h * 1.9, h)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var y0 := (c.size.y - h) * 0.5
+		for k in range(2):
+			var x := k * h * 0.95
+			var pts := PackedVector2Array([Vector2(x, y0), Vector2(x + h * 0.85, y0 + h * 0.5), Vector2(x, y0 + h)])
+			if not right:
+				pts = PackedVector2Array([Vector2(x + h * 0.85, y0), Vector2(x, y0 + h * 0.5), Vector2(x + h * 0.85, y0 + h)])
+			c.draw_colored_polygon(pts, Color.WHITE)
+			pts.append(pts[0])
+			c.draw_polyline(pts, Color("1a1040"), h * 0.12, true))
+	return c
+
+
+func _star(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(h, h)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var pts := PackedVector2Array()
+		for k in range(10):
+			var a := -PI * 0.5 + TAU * k / 10.0
+			pts.append(c.size * 0.5 + Vector2(cos(a), sin(a)) * h * (0.56 if k % 2 == 0 else 0.25))
+		c.draw_colored_polygon(pts, Color("fff6b0")))
+	return c
+
+
+## لافتة المفترق على جهة الطريق البديل.
+func show_route(name_: String, right: bool, golden: bool) -> void:
+	hide_route()
+	if _imsg:
+		_imsg.visible = false
+	var vp := get_viewport().get_visible_rect().size
+	var p := _sign(name_, right, golden)
+	_route = p
+	_route_sb = p.get_meta("sb")
+	_route_col = p.get_meta("col")
+	unmark_route()
+	p.visible = true
+	p.scale = Vector2.ONE
 	p.position = Vector2(vp.x * 0.70 - p.size.x * 0.5 if right else vp.x * 0.32 - p.size.x * 0.5, vp.y * 0.27)
 	p.pivot_offset = p.size * 0.5
 	controls.route_dir = 1 if right else -1
 	controls.route_rect = Rect2(p.position, p.size).grow(vp.y * 0.03)
-	var tw := p.create_tween()
-	tw.set_loops(12)
-	tw.tween_property(p, "scale", Vector2.ONE * 1.09, 0.22)
-	tw.tween_property(p, "scale", Vector2.ONE, 0.22)
-	tw.finished.connect(hide_route)
+	_route_tw = p.create_tween()
+	_route_tw.set_loops(12)
+	_route_tw.tween_property(p, "scale", Vector2.ONE * 1.09, 0.22)
+	_route_tw.tween_property(p, "scale", Vector2.ONE, 0.22)
+	_route_tw.finished.connect(hide_route)
 
 
 var _route_sb: StyleBoxFlat
@@ -581,8 +706,11 @@ var _route_col := [Color.WHITE, Color.WHITE]
 
 func hide_route() -> void:
 	controls.route_dir = 0
+	if _route_tw:
+		_route_tw.kill()
+		_route_tw = null
 	if _route and is_instance_valid(_route):
-		_route.queue_free()
+		_route.visible = false
 	_route = null
 
 
@@ -655,6 +783,9 @@ func set_player(id: String) -> void:
 func show_pause() -> void:
 	# نافذة الإيقاف المؤقت بتصميم المرجع (صورة اللوحة + أزرار حقيقية شفافة فوقها)
 	_clear_overlay()
+	for m in [_fx, _trick, _imsg]:      # رقم العدّ أو رسالة متأخرة كانت تبقى فوق نافذة الإيقاف
+		if m and is_instance_valid(m):
+			m.visible = false
 	var vp := get_viewport().get_visible_rect().size
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)

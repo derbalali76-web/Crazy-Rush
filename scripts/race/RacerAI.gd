@@ -77,7 +77,7 @@ func _wing(r: Runner) -> void:
 			tx = float(g.x)
 			goal = int(g.lv)
 		break
-	for o in r.track.obstacles:
+	for o in r.track.obs_ahead(r.s):
 		if o.type != "drone" and o.type != "holo":
 			continue
 		var d := float(o.s) - r.s
@@ -256,7 +256,7 @@ func _drive(dt: float, r: Runner, others: Array) -> void:
 		var key := "pit%d_%d" % [int(pit.s0), TrackData.col_of(r.x)]
 		if _decide(key, 1.0 - (1.0 - skill) * (0.22 if TrackData.layout >= 6 else 0.5)):
 			r.input.jump = true
-	for o in track.obstacles:
+	for o in track.obs_ahead(r.s):
 		if not o.alive:
 			continue
 		var d: float = o.s0 - r.s
@@ -382,7 +382,7 @@ func _drive(dt: float, r: Runner, others: Array) -> void:
 		for q in range(1, 12):
 			if not track.solid_at(r.s + room * q / 11.0, r.x):
 				fits = false
-		for o in track.obstacles:
+		for o in track.obs_ahead(r.s):
 			if o.alive and o.type != "vine" and o.s > r.s and o.s - r.s < room:
 				fits = false
 	if fits and r.dash_ready() and r.state == Runner.State.RUN and _rng.randf() < 0.02:
@@ -396,7 +396,7 @@ func _dodge_crate(r: Runner, o: Dictionary) -> void:
 	var bd := 1e9
 	for cx in lx:
 		var free := true
-		for q in r.track.obstacles:
+		for q in r.track.obs_ahead(r.s):
 			if q.alive and absf(float(q.s) - float(o.s)) < 3.0 and q.type in ["crate", "log", "vine"] and float(cx) > float(q.x0) - 0.6 and float(cx) < float(q.x1) + 0.6:
 				free = false
 		if free and absf(float(cx) - r.x) < bd:

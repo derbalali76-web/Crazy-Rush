@@ -69,6 +69,7 @@ static func _ensure(now := -1.0) -> void:
 
 
 static func save() -> void:
+	_dirty = false
 	var cf := ConfigFile.new()
 	for s in ["day", "week"]:
 		cf.set_value(s, "period", _d[s]["p"])
@@ -109,7 +110,15 @@ static func add(kind: String, n := 1) -> void:
 		for i in range(ds.size()):
 			if ds[i]["kind"] == kind:
 				_d[s]["prog"][i] = int(_d[s]["prog"][i]) + n
-	save()
+	_dirty = true      # الكتابة على القرص مع كل عملة كانت توقف الإطار؛ تُحفظ عند نهاية السباق أو الخروج
+
+
+static var _dirty := false
+
+
+static func flush() -> void:
+	if _dirty:
+		save()
 
 
 ## عند نهاية السباق

@@ -67,7 +67,7 @@ func _slider_row(cy: float, val: float, mn: float, mx: float, cb: Callable) -> L
 	_style_slider(sl)
 	sl.value_changed.connect(cb)
 	_root.add_child(sl)
-	var l := _lbl(_root, "", Rect2(1440, cy - 30, 100, 60), 44, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
+	var l := _lbl(_root, "", Rect2(1440, cy - 41, 100, 60), 38, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
 	return l
 
 
@@ -101,9 +101,10 @@ func _build_controls() -> void:
 			Settings.save_settings()
 			_refresh())
 		_q_buttons.append(b)
-	var hd := _btn(_root, "HD", Rect2(1397, 366, 146, 64), Color("3b4470"), Color("2a3258"), 34, Color("6b74a8"))
+	var hd := _btn(_root, "", Rect2(1397, 347, 146, 62), Color("3b4470"), Color("2a3258"), 34, Color("6b74a8"))
 	hd.disabled = true
-	_unavailable(_root, Rect2(1393, 347, 152, 62), 15)
+	_unavailable(_root, Rect2(1397, 347, 146, 62), 15, 14)
+	_lbl(_root, "HD", Rect2(1397, 342, 146, 36), 24, Color("dfe5ff"), HORIZONTAL_ALIGNMENT_CENTER, 4)
 
 	# اللغة: ثلاث لغات (العربية / English / Français)
 	_patch(Rect2(1000, 428, 460, 78))
@@ -146,7 +147,7 @@ func _build_controls() -> void:
 	_root.add_child(tb)
 
 	# طريقة التحكم: مسارات (سحبة = مسار) أو توجيه حر
-	_patch(Rect2(905, 684, 645, 78))
+	_patch(Rect2(890, 670, 660, 106))
 	for k in range(2):
 		var cb2 := _btn(_root, Loc.t(["مسارات", "توجيه حر"][k]), Rect2(925 + k * 310, 691, 292, 64), Color("0a3a9a"), Color("062a7a"), 32, Color("2f8cff"))
 		cb2.pressed.connect(func():

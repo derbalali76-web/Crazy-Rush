@@ -575,7 +575,7 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
 					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.0, 1.0))
-					ValleyKit.node("d_high" if o.type == "vine" else "d_cacti" if sec(so) in ["dune", "storm"] else "d_low", f, node, "sand")
+					ValleyKit.node("d_high" if o.type == "vine" else "d_cacti" if sec(so) in ["dune", "storm"] else "d_low", f, node, "sand|near" if o.type == "vine" else "sand")
 			"crate":
 				var f2 := tv._frame_xf(so, o.x, 0.0)
 				f2.basis = f2.basis * Basis(Vector3.UP, (hash1(so, 1.0) - 0.5) * 0.6) * Basis.from_scale(Vector3.ONE * 1.16)
@@ -656,6 +656,10 @@ static func _devil(parent: Node3D) -> void:
 # ------------------------------------------------------------------ كل إطار
 static func tick(tv: TrackView, t: float) -> void:
 	for q in tv.meteors:
+		if not q.has("n"):
+			q["n"] = (q.values()[0] as Node).get_parent()
+		if not (q.n as Node3D).is_visible_in_tree():      # البعيد المخفي لا يُحسب
+			continue
 		if q.has("spikes"):
 			(q.spikes as Node3D).position.y = lerpf(-0.95, 0.06, DesertTrack.spike_k(q.o, t))
 		elif q.has("door"):

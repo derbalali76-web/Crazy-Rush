@@ -529,7 +529,7 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
 					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.0, 1.0))
-					ValleyKit.node("c_low" if o.type == "log" else "c_high", f, node, "city", o.type == "log")
+					ValleyKit.node("c_low" if o.type == "log" else "c_high", f, node, "city" if o.type == "log" else "city|near", o.type == "log")
 			"crate":
 				tv.crate_nodes[tv.crate_key(o)] = [ValleyKit.node("c_crate", tv._frame_xf(so, o.x, 0.0), node, "city")]
 			"roller":
@@ -624,6 +624,10 @@ static func tick(tv: TrackView, t: float) -> void:
 		var p2 := {"per": CityTrack.BEAT * 1.5, "on": CityTrack.BEAT * 0.75, "ph": CityTrack.BEAT * 0.5 * k}
 		panel_mat("bp%d" % k, Color(1.0, 0.72, 0.12), true).set_shader_parameter("on", 1.0 if CityTrack.lit(p2, t) else 0.10)
 	for q in tv.meteors:
+		if not q.has("n"):
+			q["n"] = (q.values()[0] as Node).get_parent()
+		if not (q.n as Node3D).is_visible_in_tree():      # البعيد المخفي لا يُحسب
+			continue
 		if q.has("car"):
 			var cn: Node3D = q.car
 			var cs := TrackData.ball_s(q.o, t)
@@ -643,7 +647,7 @@ static func tick(tv: TrackView, t: float) -> void:
 	for q in tv.flood_nodes:
 		var r: Node3D = q.ring
 		if float(q.t) >= 0.0:
-			q.t = float(q.t) + 0.03
+			q.t = float(q.t) + 1.8 * tv.tick_dt
 			r.scale = Vector3.ONE * maxf(1.0 + float(q.t) * 1.6, 0.01)
 			r.visible = float(q.t) < 0.5
 		else:

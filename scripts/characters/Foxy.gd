@@ -462,7 +462,7 @@ func _process(delta: float) -> void:
 	if body == null or not animated:
 		return
 	_time += delta
-	_lean_s = lerpf(_lean_s, lean, 1.0 - exp(-delta * 7.0))
+	_lean_s = lerpf(_lean_s, lean, 1.0 - exp(-delta * 13.0))
 	_drive_tree(delta)
 	_apply_overlays()
 	_update_chains(delta)
@@ -1036,6 +1036,12 @@ func set_hue(radians: float) -> void:
 			m.set_shader_parameter("hue_shift", radians)
 			cache[src] = m
 		mi.material_override = cache[src]
+
+
+## ينقل طيفًا جاهزًا إلى الوضعية الحالية (بدل إنشاء نموذج كامل في كل مرة).
+func pose_ghost(g: Node3D) -> void:
+	for i in range(mini(g.get_child_count(), _meshes.size())):
+		g.get_child(i).transform = _meshes[i].global_transform
 
 
 ## نسخة جامدة شفافة (للخدعة الوهمية): لقطة من أوضاع المفاصل الحالية تشارك نفس الشبكات.

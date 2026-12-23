@@ -223,6 +223,13 @@ static func whirl(d: TrackData, s: float, x: float) -> void:
 	d.obstacles.append({"type": "whirl", "s": s, "s0": s - 1.7, "s1": s + 1.7, "x": x, "x0": x - 1.7, "x1": x + 1.7, "y0": 0.0, "y1": 0.4, "alive": true})
 
 
-## خط اليراعات المتلوي.
+## خط اليراعات: يسير في وسط مسار نحو 18 م ثم ينتقل إلى جاره، فتتبعه بسحبة.
 static func trail_x(q: Array, s: float) -> float:
-	return 3.3 * sin((s - float(q[0])) * 0.062 + float(q[2]))
+	var u := (s - float(q[0])) / 18.0
+	var i := int(floorf(u))
+	return lerpf(_trail_lane(i, q), _trail_lane(i + 1, q), smoothstep(0.62, 1.0, u - i))
+
+
+const _WALK := [0.0, 1.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0, 0.0, -1.0, 0.0, 1.0]
+static func _trail_lane(i: int, q: Array) -> float:
+	return 4.0 * float(_WALK[posmod(i + int(float(q[2]) * 5.0), _WALK.size())])

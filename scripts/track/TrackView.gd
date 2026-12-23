@@ -993,7 +993,13 @@ func _update_volcano(t: float) -> void:
 			m.boom = false
 
 
+var tick_dt := 0.0166
+var _tick_t := 0.0
+
+
 func update_hammers(t: float) -> void:
+	tick_dt = clampf(t - _tick_t, 0.0, 0.05)
+	_tick_t = t
 	if TrackData.is_volcano():
 		_update_volcano(t)
 	if TrackData.is_city():
@@ -1005,7 +1011,7 @@ func update_hammers(t: float) -> void:
 	for rr in roller_nodes:
 		var ro: Dictionary = rr.o
 		var rnode := rr.node as Node3D
-		if is_instance_valid(rnode):
+		if is_instance_valid(rnode) and (rnode.get_parent() as Node3D).is_visible_in_tree():      # البعيد المخفي لا يُحسب
 			if ro.type == "ball":      # تنحدر على طول الطريق وتتدحرج للأمام
 				var bs := TrackData.ball_s(ro, t)
 				rnode.transform = _frame_xf(bs, ro.x, 0.0)
@@ -1015,7 +1021,11 @@ func update_hammers(t: float) -> void:
 				continue
 			if rr.has("ball"):
 				var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
-				rnode.transform = _frame_xf(ro.s, rxx, 0.0)
+				if not rr.has("f0"):      # مقطع الطريق ثابت: إزاحة جانبية فقط
+					rr["f0"] = _frame_xf(ro.s, 0.0, 0.0)
+					rr["rt"] = data.right(ro.s)
+				var f0: Transform3D = rr.f0
+				rnode.transform = Transform3D(f0.basis, f0.origin + (rr.rt as Vector3) * rxx)
 				(rr.ball as Node3D).rotation.z = -rxx / 1.0
 				continue
 			var rxx: float = ro.cx + ro.amp * sin(ro.omega * t + ro.phase)
@@ -1024,5 +1034,7 @@ func update_hammers(t: float) -> void:
 			(rr.mi as MeshInstance3D).material_override = WaterfallArt.sprite_mat("roller%d" % fr, false)
 	for h in hammer_pivots:
 		var o: Dictionary = h.o
+		if not (h.node as Node3D).is_visible_in_tree():
+			continue
 		var th: float = o.amp * sin(o.omega * t + o.phase)
 		(h.node as Node3D).rotation.z = th

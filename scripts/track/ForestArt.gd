@@ -580,12 +580,16 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 
 static func tick(tv: TrackView, t: float) -> void:
 	for q in tv.meteors:
+		if not q.has("n"):
+			q["n"] = (q.values()[0] as Node).get_parent()
+		if not (q.n as Node3D).is_visible_in_tree():      # البعيد المخفي لا يُحسب
+			continue
 		if q.has("whirl"):
 			(q.whirl as Node3D).rotation.y = t * 4.2
 		elif q.has("cap"):
 			var n: Node3D = q.cap
 			var row: Dictionary = q.row
-			q.sq = maxf(float(q.sq) - 0.045, 0.0)
+			q.sq = maxf(float(q.sq) - 2.7 * tv.tick_dt, 0.0)
 			var xf: Transform3D = q.xf
 			if float(row.amp) > 0.0:
 				xf.origin = tv._frame_xf(row.s, ForestTrack.cap_x(row, q.i, t), ForestTrack.CAP_Y).origin
