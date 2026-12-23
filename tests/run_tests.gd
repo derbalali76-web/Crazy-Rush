@@ -35,7 +35,10 @@ func _init() -> void:
 	test_volcano_track()
 	test_city_track()
 	test_desert_track()
+	test_forest_track()
 	test_hits_after_drops()
+	_test_routes(9)
+	_test_route_swipe(9)
 	_test_routes(8)
 	_test_routes(7)
 	_test_route_swipe(7)
@@ -702,7 +705,7 @@ func test_snow_track() -> void:
 
 ## بعد القفزات الكبيرة ينخفض الطريق أمتارًا: العوائق والعملات يجب أن تبقى فعّالة.
 func test_hits_after_drops() -> void:
-	for lay in [4, 5, 7, 8]:
+	for lay in [4, 5, 7, 8, 9]:
 		TrackData.layout = lay
 		TrackData.gold = -1
 		var d := TrackData.new()
@@ -812,6 +815,107 @@ func test_city_track() -> void:
 			lg.step(1.0 / 60.0)
 			t2 += 1.0 / 60.0
 		check(lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED), "city: everybody finishes (%.0f s)" % t2)
+	TrackData.layout = 0
+
+
+## الغابة: قبعات قافزة، كروم، قوارب، تيارات، دوامات، ويراعات.
+func test_forest_track() -> void:
+	TrackData.layout = 9
+	TrackData.gold = -1
+	var d := TrackData.new()
+	check(d.max_curvature() <= 1.0 / 21.0, "forest radius >= 21 m (k=%.4f)" % d.max_curvature())
+	check(d.min_self_distance() > 40.0, "forest track never crosses itself")
+	var map: Image = load("res://assets/forest/terrain.res")
+	check(absf(float(map.get_meta("sig")) - ValleyTerrain.signature(d)) < 0.1, "forest terrain matches the track (run tools/bake_terrain.gd)")
+	# كل صف قبعات يُبلغ من أي قبعة في الصف السابق خلال زمن قفزة واحدة
+	for h in d.hops:
+		for i in range(1, h.rows.size()):
+			var worst := 0.0
+			for a in h.rows[i - 1].xs:
+				var bd := 99.0
+				for b in h.rows[i].xs:
+					bd = minf(bd, absf(float(a) - float(b)))
+				worst = maxf(worst, bd + float(h.rows[i - 1].amp) + float(h.rows[i].amp) - ForestTrack.CAP_R)
+			var tm := (float(h.rows[i].s) - float(h.rows[i - 1].s)) / (Runner.BASE_SPEED * 1.35)
+			check(worst < Runner.MAX_LAT * tm, "caps row %.0f reachable (%.1f m in %.2f s)" % [h.rows[i].s, worst, tm])
+	for skill in [1.0, 0.0]:      # من يصوّب يعبر، ومن يترك المقود يسقط ثم يعود ولا يعلق
+		var r := Runner.new(TrackData.new())
+		r.track.obstacles.clear()
+		r.start_race()
+		r.speed = Runner.BASE_SPEED
+		r.s = 188.0
+		r.x = 0.0
+		r.y = r.track.deck_h(r.s, 0.0)
+		var ai := RacerAI.new(1.0, 0.0, 3)
+		var ev: Array = []
+		r.trick.connect(func(n): ev.append(n))
+		var t := 0.0
+		while r.s < 290.0 and t < 40.0:
+			if skill > 0.5 or r.falls > 0:
+				ai._forest_air(r) if r.hopping else null
+			r.step(1.0 / 120.0)
+			t += 1.0 / 120.0
+		check(r.s >= 290.0 and (r.falls == 0) == (skill > 0.5) and "bounce" in ev, "mushroom gorge, %s: falls=%d t=%.1f" % ["steering" if skill > 0.5 else "hands off", r.falls, t])
+	# الكرمة: توقيت صحيح أسرع من لا شيء، وكلاهما يصل
+	var spd := []
+	for tap in [-1.0, 0.4, 0.85]:
+		var r := Runner.new(TrackData.new())
+		r.track.obstacles.clear()
+		r.start_race()
+		r.speed = Runner.BASE_SPEED
+		r.s = 846.0
+		r.y = r.track.deck_h(r.s, 0.0)
+		var ev: Array = []
+		r.trick.connect(func(n): ev.append(n))
+		var sent := false
+		var t := 0.0
+		while r.s < 880.0 and t < 10.0:
+			if tap > 0.0 and not sent and r.swing == 0 and r.swing_u() > tap:
+				r.input.jump = true
+				sent = true
+			r.step(1.0 / 120.0)
+			t += 1.0 / 120.0
+		check(r.falls == 0 and "grab" in ev and ("swing_perfect" in ev) == (tap > 0.7), "vine with tap at %.2f: %s" % [tap, ev])
+		spd.append(t)
+	check(spd[2] < spd[0] and absf(spd[1] - spd[0]) < 0.05, "good timing pays: %s" % [spd])
+	# النهر: التيار أسرع والدوامة أبطأ
+	var tms := []
+	for q in ["none", "flow", "whirl"]:
+		var r := Runner.new(TrackData.new())
+		if q != "flow":
+			r.track.flows.clear()
+		r.track.obstacles = r.track.obstacles.filter(func(o): return o.type == "whirl" and q == "whirl" and absf(float(o.s) - 502.0) < 1.0)
+		r.start_race()
+		r.speed = Runner.BASE_SPEED
+		r.s = 476.0
+		r.y = r.track.deck_h(r.s, 0.0)
+		var t := 0.0
+		while r.s < 520.0 and t < 10.0:
+			if r.s < 503.0:
+				r.x = 2.6 if q == "flow" else -2.6 if q == "whirl" else 2.6
+			r.step(1.0 / 120.0)
+			t += 1.0 / 120.0
+		tms.append(t)
+	check(tms[1] < tms[0] - 0.1 and tms[2] > tms[0] + 0.2, "river: current helps, whirlpool costs %s" % [tms])
+	var g := Runner.new(TrackData.new())
+	g.track.obstacles.clear()
+	g.track.pits.clear()
+	g.start_race()
+	g.s = 40.0
+	while g.s < 110.0:
+		g.x = ForestTrack.trail_x(g.track.trails[0], g.s)
+		g.step(1.0 / 120.0)
+	check(g.glow >= 0.99, "following the fireflies fills the glow (%.2f)" % g.glow)
+	for sd in range(3):
+		var pr := Runner.new(TrackData.new())
+		var lg := RaceLogic.new(pr, sd, 90 + sd)
+		lg.ais[sd] = RacerAI.new(0.9, 0.2, sd)
+		lg.start()
+		var t2 := 0.0
+		while t2 < 170.0 and not lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED):
+			lg.step(1.0 / 60.0)
+			t2 += 1.0 / 60.0
+		check(lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED), "forest: everybody finishes (%.0f s)" % t2)
 	TrackData.layout = 0
 
 
@@ -984,7 +1088,7 @@ func test_volcano_track() -> void:
 ## المستويات الثلاثة: منافسو الصعب أسرع من المتوسط، والمتوسط أسرع من السهل.
 func test_difficulty() -> void:
 	TrackData.gold = -1
-	for lay in [4, 5, 6, 7, 8]:
+	for lay in [4, 5, 6, 7, 8, 9]:
 		TrackData.layout = lay
 		var tm: Array = []
 		for lv in range(3):

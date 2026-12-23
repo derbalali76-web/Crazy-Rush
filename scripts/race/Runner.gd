@@ -121,6 +121,23 @@ var _hop_x := 0.0
 const DOOR_GAP := 1.75
 var mounted := false             # على ظهر النعامة
 var flutters := 0                # رفرفة ثانية في الهواء
+var hopping := false             # يقفز بين قبعات الفطر
+var hop_i := 0
+var hop_row := -1                # الصف الذي انطلق منه (-1 = حافة الوادي)
+var _hop_a := 0.0
+var _hop_b := 0.0
+var _hop_ax := 0.0
+var _hop_dy := 0.0
+var hop_big := false             # قفزة مثالية (ضغطة لحظة الهبوط)
+var _hop_tap := 0                # 0 لم يضغط، 1 مبكر، 2 في وقته
+var swing := -1                  # رقم الكرمة
+var swing_x := 0.0
+var _sw_dy := 0.0
+var _sw_tap := 0
+var boating := false             # في قارب الورقة
+var in_flow := false
+var _whirl_cd := 0.0
+var glow := 0.0                  # أثر درب اليراعات 0..1
 var winging := false             # يطير بالأجنحة
 var wing_lv := 1                 # 0 منخفض، 1 وسط، 2 عالٍ
 var ring_combo := 0
@@ -261,10 +278,16 @@ func step(dt: float) -> void:
 		_wing_step(dt)
 	elif TrackData.is_desert():
 		_mount_step()
+	elif TrackData.is_forest():
+		_forest_step(dt)
 	if grind >= 0:
 		_grind_step(dt)
 	elif carting:
 		_cart_steer(dt)
+	elif swing >= 0:
+		x = move_toward(x, swing_x, 9.0 * dt)
+		lat_v = 0.0
+		shove_v = 0.0
 	else:
 		_steer(dt)
 	_speed_update(dt)
@@ -276,6 +299,8 @@ func step(dt: float) -> void:
 	_check_route(s_was)
 	if winging:
 		_check_rings(s_was)
+	elif TrackData.is_forest() and _air_path(dt, s_was):
+		pass
 	elif grind < 0:
 		_physics_vertical(dt)
 	_punch_update(dt)
@@ -325,6 +350,16 @@ func _tick_timers(dt: float) -> void:
 
 
 func _handle_actions() -> void:
+	if hopping or swing >= 0:      # ضغطة القفز = توقيت
+		if input.jump:
+			if hopping and _hop_tap == 0:
+				_hop_tap = 2 if hop_u() > 0.74 else 1
+			elif swing >= 0 and _sw_tap == 0:
+				_sw_tap = 2 if swing_u() > 0.70 else 1
+				trick.emit("swing_ok" if _sw_tap == 2 else "swing_early")
+		input.jump = false
+		input.slide = false
+		t_jump_buf = 0.0
 	if winging:      # أعلى/أسفل = تغيير الارتفاع
 		if input.jump or input.slide:
 			var to := clampi(wing_lv + (1 if input.jump else -1), 0, 2)
@@ -452,7 +487,7 @@ func punch_reach_x() -> float:
 
 
 func _steer(dt: float) -> void:
-	var lim := (RIDE_LAT if riding else MAX_LAT) * k_control * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
+	var lim := (RIDE_LAT if riding or boating else MAX_LAT) * k_control * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
 	var target := clampf(input.steer, -1.0, 1.0) * lim
 	t_glide = maxf(t_glide - dt, 0.0)
 	var aim := _route_aim()
@@ -460,7 +495,7 @@ func _steer(dt: float) -> void:
 		target = clampf((aim - x) * 2.2, -1.0, 1.0) * lim * (1.2 + 0.12 * maxf(absf(aim - x) - 4.0, 0.0))
 		if absf(aim - x) < 0.5:
 			t_glide = 0.0
-	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else (RIDE_ACCEL if riding else LAT_ACCEL) * k_control) * dt)
+	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else (RIDE_ACCEL if riding or boating else LAT_ACCEL) * k_control) * dt)
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
 	var rl := lims()
 	# المنعطف يدفعك إلى الخارج: عليك أن تتمسك بالداخل
@@ -676,6 +711,142 @@ func _check_launch(s_was: float) -> void:
 
 
 ## التزلج: منحدرات القفز، الشقلبات، وبوابات التعرج.
+## الغابة: القارب والتيارات والدوامات ودرب اليراعات.
+func _forest_step(dt: float) -> void:
+	var on := track.is_boat(s) and state != State.FALLING
+	if on != boating:
+		boating = on
+		trick.emit("boat_on" if on else "boat_off")
+	_whirl_cd = maxf(_whirl_cd - dt, 0.0)
+	in_flow = false
+	if boating and _grounded:
+		for f in track.flows:
+			if s > float(f.s0) and s < float(f.s1) and absf(x - float(f.x)) < 1.5:
+				in_flow = true
+	var was := glow
+	var near := false
+	for q in track.trails:
+		if s > float(q[0]) and s < float(q[1]) and absf(x - ForestTrack.trail_x(q, s)) < 1.15 and rel_y() < 2.6:
+			near = true
+	glow = clampf(glow + (dt / 1.6 if near else -dt / 1.3), 0.0, 1.0)
+	if was < 1.0 and glow >= 1.0:
+		trick.emit("glow")
+
+
+func hop_u() -> float:
+	return clampf((s - _hop_a) / maxf(_hop_b - _hop_a, 0.1), 0.0, 1.0)
+
+
+func swing_u() -> float:
+	var q: Array = track.swings[swing]
+	return clampf((s - float(q[0])) / (float(q[1]) - float(q[0])), 0.0, 1.0)
+
+
+## مسار الجو المرسوم: قفزات الفطر والكروم. يعيد true إن كان يقود الارتفاع بدل الجاذبية.
+func _air_path(_dt: float, s_was: float) -> bool:
+	if s >= TrackData.BR or state == State.FALLING or state == State.FINISHED:
+		return false
+	if not hopping and swing < 0:
+		for i in range(track.hops.size()):
+			var h: Dictionary = track.hops[i]
+			if s_was < float(h.s0) and s >= float(h.s0):
+				hop_i = i
+				_start_hop(-1, float(h.s0), rel_y())
+				trick.emit("bounce")
+		for i in range(track.swings.size()):
+			var q: Array = track.swings[i]
+			if s_was < float(q[0]) and s >= float(q[0]):
+				swing = i
+				_sw_tap = 0
+				_sw_dy = clampf(rel_y(), 0.0, 4.0)
+				swing_x = 0.0
+				for vx in ForestTrack.SWING_X:
+					if absf(float(vx) - x) < absf(swing_x - x):
+						swing_x = vx
+				trick.emit("grab")
+	if hopping:
+		return _hop_step()
+	if swing >= 0:
+		var u := swing_u()
+		var y0 := y
+		y = track.deck_h(s, x) + ForestTrack.swing_y(u) + _sw_dy * smoothstep(0.45, 0.0, u)
+		vy = clampf((y - y0) * 120.0, -12.0, 12.0)
+		_airborne()
+		if u >= 1.0:
+			swing = -1
+			vy = 8.0 if _sw_tap == 2 else 2.5
+			if _sw_tap == 2:
+				t_boost = maxf(t_boost, 0.95)
+			trick.emit("swing_perfect" if _sw_tap == 2 else "swing_off")
+			return false
+		return true
+	return false
+
+
+func _airborne() -> void:
+	_grounded = false
+	flying = true
+	t_coyote = 0.0
+	if state != State.STUMBLE:
+		state = State.AIR
+
+
+func _start_hop(row: int, from: float, dy: float) -> void:
+	var h: Dictionary = track.hops[hop_i]
+	hopping = true
+	hop_row = row
+	_hop_a = from
+	_hop_ax = x
+	_hop_dy = clampf(dy, 0.0, 4.0)
+	_hop_b = float(h.rows[row + 1].s) if row + 1 < h.rows.size() else float(h.s1) + 1.0
+	_hop_tap = 0
+
+
+func _hop_step() -> bool:
+	var h: Dictionary = track.hops[hop_i]
+	var u := hop_u()
+	var last: bool = hop_row + 1 >= h.rows.size()
+	var y0 := y
+	y = track.deck_h(s, x) + ForestTrack.hop_y(u, 1.0 if hop_big else 0.0) + (_hop_dy * (1.0 - u) if hop_row < 0 else 0.0) - (ForestTrack.CAP_Y * u if last else 0.0)
+	vy = clampf((y - y0) * 120.0, -14.0, 14.0)
+	_airborne()
+	if u < 1.0:
+		return true
+	hop_big = _hop_tap == 2
+	if last:
+		hopping = false
+		flying = false
+		if hop_big:
+			t_boost = maxf(t_boost, 0.8)
+		hop_big = false
+		return false
+	var row: Dictionary = h.rows[hop_row + 1]
+	var hit := -1
+	for i in range(row.xs.size()):
+		if absf(x - ForestTrack.cap_x(row, i, time)) < ForestTrack.CAP_R:
+			hit = i
+	if hit >= 0:
+		if hop_big:
+			t_boost = maxf(t_boost, 0.75)
+		_start_hop(hop_row + 1, float(row.s), 0.0)
+		trick.emit("bounce_perfect" if hop_big else "bounce")
+		return true
+	hopping = false      # أخطأ القبعة
+	hop_big = false
+	flying = false
+	state = State.FALLING
+	t_fall = FALL_RESPAWN * (0.6 if ability == "batboot" else 0.8)
+	focus = 0.0
+	falls += 1
+	_respawn_s = _hop_a
+	_hop_back = true
+	fell.emit()
+	return true
+
+
+var _hop_back := false
+
+
 func _ride_step(dt: float, s_was: float) -> void:
 	riding = track.is_ride(s)
 	t_surf = maxf(t_surf - dt, 0.0)
@@ -968,6 +1139,14 @@ func _speed_update(dt: float) -> void:
 		tgt *= 1.15
 	elif TrackData.is_desert():
 		tgt *= 1.02
+	if TrackData.is_forest():
+		tgt *= 1.0 + 0.10 * glow
+		if boating:
+			tgt *= 1.24 if in_flow else 1.06
+		elif hopping:
+			tgt *= 1.04
+		elif swing >= 0:
+			tgt *= 1.0 + 0.24 * sin(PI * swing_u())
 	if winging:
 		tgt *= 1.14
 	elif TrackData.is_city():
@@ -1081,6 +1260,16 @@ func _respawn() -> void:
 	t_invuln = INVULN_TIME
 	_rise()
 	winging = false
+	swing = -1
+	if _hop_back:      # عد إلى آخر قبعة سليمة وواصل القفز منها
+		_hop_back = false
+		var hr: Array = track.hops[hop_i].rows
+		x = clampf(_hop_ax, -4.4, 4.4)
+		s = _hop_a + 0.01
+		_start_hop(hop_row, _hop_a, 0.0)
+		speed = BASE_SPEED * 0.75
+		if hop_row + 1 < hr.size():
+			_glide(ForestTrack.nearest_cap(hr[hop_row + 1], x, time))
 	if carting or (TrackData.is_volcano() or TrackData.is_city()) and track.clear_ahead(s, x) < 18.0:
 		# عُد على خط سليم، لا أمام الفجوة الطويلة نفسها
 		var bl := 1
@@ -1241,6 +1430,14 @@ func _check_obstacles() -> void:
 				t_boost = maxf(t_boost, 1.1)
 				trick.emit("devil")
 				return
+			continue
+		if o.type == "whirl":
+			if _whirl_cd <= 0.0 and boating and absf(float(o.s) - s) < 1.6 and absf(float(o.x) - x) < 1.6 and py0 < 0.4:
+				_whirl_cd = 1.2
+				t_slow = maxf(t_slow, 0.75)
+				var wd := signf(x - float(o.x))
+				shove_v = (wd if wd != 0.0 else 1.0) * 9.0
+				trick.emit("whirl")
 			continue
 		if o.type == "tram":
 			if absf(float(o.s) - s) < 1.5 and absf(CityTrack.tram_x(o, time) - x) < 3.4 and py0 < 3.0:

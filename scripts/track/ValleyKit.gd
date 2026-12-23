@@ -9,7 +9,7 @@ static var _mats := {}
 
 static func mesh(n: String) -> Mesh:
 	if not _mesh.has(n):
-		var root := (load(("res://assets/snow/" if n.begins_with("s_") else "res://assets/volcano/" if n.begins_with("v_") else "res://assets/city/" if n.begins_with("c_") else "res://assets/desert/" if n.begins_with("d_") else D) + n + ".glb") as PackedScene).instantiate()
+		var root := (load(("res://assets/snow/" if n.begins_with("s_") else "res://assets/volcano/" if n.begins_with("v_") else "res://assets/city/" if n.begins_with("c_") else "res://assets/desert/" if n.begins_with("d_") else "res://assets/forest/" if n.begins_with("f_") else D) + n + ".glb") as PackedScene).instantiate()
 		_mesh[n] = (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		root.free()
 	return _mesh[n]
@@ -71,6 +71,10 @@ static func mat(kind := "") -> ShaderMaterial:
 			"pad":
 				m.set_shader_parameter("grain", 0.0)
 				m.set_shader_parameter("emit", 0.55)
+			"forest", "forest_rock", "forest_leaf", "forest_in", "forest_house", "forest_lamp", "forest_flower", "forest_cap", "forest_glow", "forest_boat":
+				m.set_shader_parameter("grain", 0.22 if kind in ["forest", "forest_rock", "forest_in"] else 0.08)
+				m.set_shader_parameter("emit", {"forest_in": 0.34, "forest_house": 0.42, "forest_lamp": 0.45, "forest_flower": 0.34, "forest_cap": 0.40, "forest_glow": 0.34, "forest_leaf": 0.10, "forest_boat": 0.18}.get(kind, 0.08))
+				m.set_shader_parameter("tint", {"forest_leaf": Color(0.72, 0.98, 0.92), "forest_rock": Color(0.70, 0.88, 1.02)}.get(kind, Color.WHITE))
 			"sand":
 				m.set_shader_parameter("grain", 0.24)
 				m.set_shader_parameter("emit", 0.06)

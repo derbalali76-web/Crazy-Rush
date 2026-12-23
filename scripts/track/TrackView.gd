@@ -967,6 +967,8 @@ func update_hammers(t: float) -> void:
 		CityArt.tick(self, t)
 	elif TrackData.is_desert():
 		DesertArt.tick(self, t)
+	elif TrackData.is_forest():
+		ForestArt.tick(self, t)
 	for rr in roller_nodes:
 		var ro: Dictionary = rr.o
 		var rnode := rr.node as Node3D

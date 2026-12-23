@@ -102,6 +102,26 @@ func _wing(r: Runner) -> void:
 	r.input.steer = clampf((lane_x - r.x) * 0.9, -1.0, 1.0)
 
 
+## بين الفطر وعلى الكروم: صوّب إلى أقرب قبعة في الصف القادم، واضغط في اللحظة المناسبة.
+func _forest_air(r: Runner) -> void:
+	r.input.steer = 0.0
+	if r.swing >= 0:
+		if r._sw_tap == 0 and r.swing_u() > 0.78 and _decide("sw%d" % r.swing, 0.20 + 0.65 * skill):
+			r.input.jump = true
+		return
+	var rows: Array = r.track.hops[r.hop_i].rows
+	if r.hop_row + 1 < rows.size():
+		var row: Dictionary = rows[r.hop_row + 1]
+		var left := (r._hop_b - r.s) / maxf(r.speed, 1.0)
+		var tx := ForestTrack.nearest_cap(row, r.x, r.time + left)
+		if not _decide("hp%d_%d_%d" % [r.hop_i, r.hop_row, r.falls], 1.0 - (1.0 - skill) * 0.30):
+			tx += 1.9 if tx < 1.0 else -1.9
+		lane_x = tx
+		r.input.steer = clampf((tx - r.x) * 0.9, -1.0, 1.0)
+	if r._hop_tap == 0 and r.hop_u() > 0.82 and _decide("ht%d_%d" % [r.hop_i, r.hop_row], 0.15 + 0.6 * skill):
+		r.input.jump = true
+
+
 func update(dt: float, r: Runner, others: Array) -> void:
 	if r.state == Runner.State.FINISHED or r.state == Runner.State.WAIT:
 		r.input.steer = 0.0
@@ -173,7 +193,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				lane_x = float(b2.x)
 				_lane_t = 0.2
 				break
-	if (TrackData.is_volcano() or TrackData.is_city() or TrackData.is_desert()) and not r.carting and jn < 0 and r.track.clear_ahead(r.s, lane_x) < 24.0:
+	if (TrackData.is_volcano() or TrackData.is_city() or TrackData.is_desert() or TrackData.is_forest()) and not r.carting and jn < 0 and r.track.clear_ahead(r.s, lane_x) < 24.0:
 		var bx := lane_x
 		var bc := -99.0
 		for cx in ([-4.0, 0.0, 4.0] if fk.is_empty() else [lane_x]):
@@ -185,6 +205,15 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		_lane_t = 0.5
 	if TrackData.is_snow():
 		_ride_goals(r, jn < 0)
+	elif TrackData.is_forest() and jn < 0 and r.s < TrackData.BR:
+		for f in r.track.flows:
+			if r.s > float(f.s0) - 14.0 and r.s < float(f.s1) - 3.0 and _decide("fl%.0f" % float(f.s0), 0.25 + 0.6 * skill):
+				lane_x = float(f.x)
+				_lane_t = 0.3
+		for q in r.track.trails:
+			if r.s > float(q[0]) - 6.0 and r.s < float(q[1]) and _decide("tr%.0f_%d" % [q[0], int(r.s / 36.0)], 0.10 + 0.5 * skill):
+				lane_x = ForestTrack.trail_x(q, r.s + r.speed * 0.25)
+				_lane_t = 0.2
 	if _lane_t <= 0.0:
 		_lane_t = _rng.randf_range(1.5, 3.5)
 		lane_x = clampf(lane_x + _rng.randf_range(-2.5, 2.5), -4.8, 4.8)
@@ -195,6 +224,9 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		_cart(r)
 		if _tick > 0.0:
 			return
+	if r.hopping or r.swing >= 0:
+		_forest_air(r)
+		return
 	var steer_target := lane_x
 	if _tick > 0.0:
 		r.input.steer = clampf((steer_target - r.x) * 0.9, -1.0, 1.0)
@@ -204,7 +236,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 	# حفر: اقفز قبل الحافة بمسافة تناسب السرعة (مع احتمال خطأ ضئيل)
 	var lead := r.speed * (0.13 if r.mounted else 0.17) + 0.4
 	var pit := track.pit_at(r.s + lead, r.x)
-	if not pit.is_empty() and r.is_grounded():
+	if not pit.is_empty() and not pit.get("hop", false) and r.is_grounded():
 		var key := "pit%d_%d" % [int(pit.s0), TrackData.col_of(r.x)]
 		if _decide(key, 1.0 - (1.0 - skill) * (0.22 if TrackData.layout >= 6 else 0.5)):
 			r.input.jump = true
@@ -241,6 +273,11 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				_lane_t = 0.3
 			continue
 		if o.type == "devil":
+			continue
+		if o.type == "whirl":
+			if absf(float(o.x) - lane_x) < 2.0 and _decide("wh%.0f_%.0f" % [o.s, o.x], 0.4 + 0.6 * skill):
+				lane_x = clampf(float(o.x) + (2.6 if float(o.x) < 0.0 else -2.6), -4.8, 4.8)
+				_lane_t = 0.4
 			continue
 		if o.type == "tram":      # أين سيكون الترام حين أصل؟
 			if _decide("t%.0f" % o.s, 0.5 + 0.5 * skill):

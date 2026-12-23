@@ -10,6 +10,8 @@ static var _for := -1
 
 
 static func path() -> String:
+	if TrackData.is_forest():
+		return "res://assets/forest/terrain.res"
 	if TrackData.is_desert():
 		return "res://assets/desert/terrain.res"
 	if TrackData.is_volcano():
@@ -58,6 +60,8 @@ static func sample(p: Vector3, ch := 0) -> float:
 static func profile(d: TrackData, s: float, sd: float, ax: float) -> float:
 	if TrackData.is_volcano():
 		return VolcArt.ground_y(d, s, sd, ax)
+	if TrackData.is_forest():
+		return ForestArt.ground_y(d, s, sd, ax)
 	if TrackData.is_desert():
 		return DesertArt.ground_y(d, s, sd, ax)
 	var far := smoothstep(44.0, REACH, ax)

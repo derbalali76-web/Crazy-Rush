@@ -371,6 +371,41 @@ func _apply_ride(delta: float) -> void:
 		skeleton.set_bone_pose_rotation(hb, (pb.inverse() * g).get_rotation_quaternion())
 
 
+var _boat_w := 0.0
+var _swing_w := 0.0
+
+
+## في القارب: راكع مائل للأمام ويداه على الحافتين. وعلى الكرمة: ذراعان ممدودتان لأعلى وساقان تتأرجحان.
+func _apply_forest(delta: float) -> void:
+	_boat_w = move_toward(_boat_w, 1.0 if in_boat else 0.0, delta * 6.0)
+	_swing_w = move_toward(_swing_w, 1.0 if in_swing else 0.0, delta * 8.0)
+	if skeleton == null or _boat_w <= 0.0 and _swing_w <= 0.0:
+		return
+	_find_limbs()
+	if _boat_w > 0.0:
+		var w := smoothstep(0.0, 1.0, _boat_w)
+		var duck := 1.0 if anim == Anim.SLIDE else 0.0
+		var b := Basis(Vector3.BACK, -_lean_s * 0.30 + (sin(_time * 30.0) * 0.25 if anim == Anim.STUMBLE else 0.0)) * Basis(Vector3.RIGHT, -0.22 - 0.65 * duck)
+		body.basis = Basis.IDENTITY.slerp(b.orthonormalized(), w) * Basis.from_scale(body.scale)
+		body.position = Vector3(0, -0.14 - 0.16 * duck + 0.04 * sin(_time * 5.0), 0.10) * w
+		for q in [["lr", 1.0], ["ll", -1.0]]:
+			_aim_bone(_limbs[q[0]][0], Vector3(q[1] * 0.42, -0.30, -0.86).normalized(), w, 1.0, body)
+			_aim_bone(_limbs[q[0]][1], Vector3(q[1] * 0.10, -0.75, 0.65).normalized(), w, 1.0, body)
+		if punch_t < 0.0:
+			for q in [["r", 1.0], ["l", -1.0]]:
+				_aim_bone(_limbs[q[0]][0], Vector3(q[1] * 0.95, -0.55 + 0.2 * sin(_time * 5.0), -0.35).normalized(), w, 1.0, body)
+				_aim_bone(_limbs[q[0]][1], Vector3(q[1] * 0.55, -0.70, -0.50).normalized(), w, 1.0, body)
+	if _swing_w > 0.0:
+		var w2 := smoothstep(0.0, 1.0, _swing_w)
+		body.basis = Basis.IDENTITY.slerp(Basis(Vector3.RIGHT, 0.34 * sin(_time * 3.2)).orthonormalized(), w2) * Basis.from_scale(body.scale)
+		for q in [["r", 1.0], ["l", -1.0]]:
+			_aim_bone(_limbs[q[0]][0], Vector3(q[1] * 0.14, 1.0, -0.22).normalized(), w2, 1.0, body)
+			_aim_bone(_limbs[q[0]][1], Vector3(-q[1] * 0.16, 1.0, -0.10).normalized(), w2, 1.0, body)
+		for q in [["lr", 1.0], ["ll", -1.0]]:
+			_aim_bone(_limbs[q[0]][0], Vector3(q[1] * 0.18, -0.80, -0.55 + 0.35 * q[1]).normalized(), w2, 1.0, body)
+			_aim_bone(_limbs[q[0]][1], Vector3(q[1] * 0.05, -0.85, 0.55).normalized(), w2, 1.0, body)
+
+
 const MOUNT_SEAT := 1.02      # ارتفاع الركوب على النعامة
 var _mount_w := 0.0
 
@@ -509,6 +544,7 @@ func _process(delta: float) -> void:
 	_apply_cart(delta)
 	_apply_wing(delta)
 	_apply_mount(delta)
+	_apply_forest(delta)
 	_apply_punch()
 	_apply_emote(delta)
 	if _stars != null:

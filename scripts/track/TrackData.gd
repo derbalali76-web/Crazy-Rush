@@ -25,11 +25,11 @@ static func is_snow() -> bool:
 
 
 static func art() -> GDScript:
-	return DesertArt if layout == 8 else CityArt if layout == 7 else VolcArt if layout == 6 else SnowArt if layout == 5 else ValleyArt
+	return ForestArt if layout == 9 else DesertArt if layout == 8 else CityArt if layout == 7 else VolcArt if layout == 6 else SnowArt if layout == 5 else ValleyArt
 
 
 static func br_name(k: int) -> String:
-	return (DesertTrack.NAMES if layout == 8 else CityTrack.NAMES if layout == 7 else VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
+	return (ForestTrack.NAMES if layout == 9 else DesertTrack.NAMES if layout == 8 else CityTrack.NAMES if layout == 7 else VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
 
 
 ## البركان (6): حلقة تُقطع ثلاث مرات.
@@ -45,6 +45,11 @@ static func is_city() -> bool:
 ## الصحراء (8): قطع منفصلة تصلها بوابات، ونعام.
 static func is_desert() -> bool:
 	return layout == 8
+
+
+## الغابة (9): وديان فطر وكروم وقوارب أوراق.
+static func is_forest() -> bool:
+	return layout == 9
 
 
 ## حلبات البوابات: المسار قطع منفصلة في العالم.
@@ -107,13 +112,18 @@ var rides: Array = []                  # مقاطع التزلج [s0, s1]
 var wings: Array = []                  # مقاطع الطيران [s0, s1]
 var curls: Array = []                  # مقاطع الأنبوب [s0, s1, نصف القطر]
 var rings: Array = []                  # حلقات الطيران {s, x, y, lv}
+var hops: Array = []                   # وديان الفطر {s0, s1, rows: [{s, xs, amp}]}
+var swings: Array = []                 # كروم التأرجح [s0, s1]
+var boats: Array = []                  # مقاطع القوارب [s0, s1]
+var flows: Array = []                  # تيارات سريعة {s0, s1, x}
+var trails: Array = []                 # دروب اليراعات [s0, s1, طور]
 var now := 0.0                         # زمن السباق (للجسور الضوئية)
 var launches: Array = []               # منصات إطلاق {s, v, g1}: كل من يعبرها يطير فوق فجوة كبيرة
 
 
 func _init() -> void:
-	LENGTH = VolcTrack.L * VolcTrack.LAPS + 56.0 if layout == 6 else 1660.0 if layout == 7 else 1680.0 if layout == 8 else 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
-	FINISH_S = VolcTrack.L * VolcTrack.LAPS + 26.0 if layout == 6 else 1590.0 if layout == 7 else 1570.0 if layout == 8 else 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
+	LENGTH = VolcTrack.L * VolcTrack.LAPS + 56.0 if layout == 6 else 1660.0 if layout == 7 else 1660.0 if layout == 9 else 1680.0 if layout == 8 else 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
+	FINISH_S = VolcTrack.L * VolcTrack.LAPS + 26.0 if layout == 6 else 1590.0 if layout == 7 else 1570.0 if layout == 9 else 1570.0 if layout == 8 else 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
 	if short_end > 0.0:
 		FINISH_S = short_end
 	_build_centerline()
@@ -262,6 +272,10 @@ func _build_centerline() -> void:
 		# المدينة: شبكة شوارع بزوايا قائمة، وتموجات واسعة حيث الطيران والأنبوب
 		curv = _bends_ease([[120, 50, 90, 14], [292, 50, -90, 14], [472, 72, 60, 22], [556, 84, -72, 22], [762, 50, 90, 14], [842, 92, -104, 26], [936, 84, 84, 26], [1056, 50, 90, 14], [1206, 112, -92, 30], [1400, 50, -90, 14]])
 		slope = [[0, 0], [118, 0], [130, 0.03], [165, 0.03], [178, 0], [345, 0], [360, 0.13], [430, 0.13], [442, 0], [470, 0], [486, -0.06], [620, -0.06], [640, 0], [826, 0], [842, 0.03], [930, 0.03], [950, -0.03], [1010, -0.03], [1024, 0], [1110, 0], [1126, 0.12], [1176, 0.12], [1188, 0], [1210, -0.06], [1330, -0.06], [1350, 0], [1700, 0]]
+	if layout == 9:
+		# الغابة: وادي فطر، جسور ملتوية، نهر، صعود ملتف حول الشجرة العظيمة، كروم، نفق جذور، وادٍ ثانٍ، منحدر مائي
+		curv = _bends_ease([[40, 64, 52, 22], [112, 60, -58, 22], [190, 96, 30, 34], [304, 74, -88, 24], [386, 60, 64, 22], [462, 96, 96, 34], [566, 90, -104, 32], [676, 150, 190, 26], [850, 96, -26, 40], [968, 60, -70, 20], [1036, 56, 62, 20], [1112, 92, -34, 36], [1214, 56, -60, 20], [1278, 84, 96, 30], [1370, 72, -84, 28], [1462, 50, 40, 20]])
+		slope = [[0, 0], [40, 0], [60, 0.04], [130, 0.04], [150, 0], [300, 0], [320, -0.04], [430, -0.04], [446, 0], [560, -0.012], [650, 0], [668, 0.05], [690, 0.085], [812, 0.085], [828, 0], [952, 0], [970, -0.05], [1080, -0.05], [1096, 0], [1206, 0], [1222, -0.045], [1260, -0.045], [1274, 0], [1440, -0.01], [1460, 0.03], [1500, 0], [1700, 0]]
 	count = int((LENGTH + 40.0) / STEP) + 1
 	curv_a.resize(count)
 	bank.resize(count)
@@ -276,9 +290,12 @@ func _build_centerline() -> void:
 		var d := Vector3(sin(heading), sl, -cos(heading))
 		fwd[i] = d.normalized()
 		curv_a[i] = _keys_value(curv, s)
-		bank[i] = clampf(curv_a[i] * 9.0, -0.30, 0.30) if layout == 4 else clampf(curv_a[i] * 10.0, -0.38, 0.38) if layout == 5 else clampf(curv_a[i] * 6.0, -0.22, 0.22) if layout == 7 else 0.0
+		bank[i] = clampf(curv_a[i] * 9.0, -0.30, 0.30) if layout == 4 else clampf(curv_a[i] * 10.0, -0.38, 0.38) if layout == 5 else clampf(curv_a[i] * 6.0, -0.22, 0.22) if layout == 7 else clampf(curv_a[i] * 7.5, -0.26, 0.26) if layout == 9 else 0.0
 		if layout == 7:
 			for q in [[64.0, 104.0], [350.0, 384.0], [398.0, 700.0], [820.0, 1030.0], [1122.0, 1392.0]]:      # المفارق والأنبوب والطيران
+				bank[i] *= 1.0 - 0.92 * smoothstep(q[0] - 14.0, q[0] + 4.0, s) * smoothstep(q[1] + 14.0, q[1] - 4.0, s)
+		if layout == 9:      # المفارق والوديان والماء والكروم: بلا ميل
+			for q in [[146.0, 340.0], [436.0, 672.0], [806.0, 984.0], [1078.0, 1246.0], [1284.0, 1440.0]]:
 				bank[i] *= 1.0 - 0.92 * smoothstep(q[0] - 14.0, q[0] + 4.0, s) * smoothstep(q[1] + 14.0, q[1] - 4.0, s)
 		if layout == 5:      # حيث تلتقي الطرق: ميل أخف كي لا تنشأ حافة بين السطحين
 			for q in [[588.0, 628.0], [768.0, 808.0], [958.0, 1004.0], [1048.0, 1110.0]]:
@@ -330,7 +347,7 @@ func junction_ahead(s: float, lead: float) -> int:
 
 
 func _build_branches() -> void:
-	var paths: Array = DesertPath.PATHS if layout == 8 else CityPath.PATHS if layout == 7 else VolcPath.PATHS if layout == 6 else SnowPath.PATHS if layout == 5 else BR_PATH
+	var paths: Array = ForestPath.PATHS if layout == 9 else DesertPath.PATHS if layout == 8 else CityPath.PATHS if layout == 7 else VolcPath.PATHS if layout == 6 else SnowPath.PATHS if layout == 5 else BR_PATH
 	for k in range(paths.size()):
 		var src: Dictionary = paths[k]
 		var j0: int = src.get("j0", 66)
@@ -622,6 +639,13 @@ func is_wet(s: float) -> bool:
 
 
 ## مقطع تزلج على اللوح؟
+func is_boat(s: float) -> bool:
+	for r in boats:
+		if s >= float(r[0]) and s < float(r[1]):
+			return true
+	return false
+
+
 func is_ride(s: float) -> bool:
 	for r in rides:
 		if s >= float(r[0]) and s < float(r[1]):
@@ -827,6 +851,12 @@ func _pad(s: float, x: float) -> void:
 
 
 func _layout() -> void:
+	if layout == 9:
+		_build_branches()
+		ForestTrack.build(self)
+		_find_joins()
+		_find_choices()
+		return
 	if layout == 8:
 		_build_branches()
 		DesertTrack.build(self)
