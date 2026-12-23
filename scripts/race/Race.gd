@@ -1068,9 +1068,9 @@ func on_lap(lp: int) -> void:
 	_shake = maxf(_shake, 0.5)
 	_buzz(200)
 	var tw := create_tween().set_parallel()
-	tw.tween_property(env, "fog_light_color", Color("d8604a") if lp == 1 else Color("ff5a30"), 3.0)
-	tw.tween_property(env, "ambient_light_color", Color("c07aa0") if lp == 1 else Color("e07a70"), 3.0)
-	tw.tween_property(sun, "light_color", Color("ffb880") if lp == 1 else Color("ff9a68"), 3.0)
+	tw.tween_property(env, "fog_light_color", Color("c8647a") if lp == 1 else Color("d86650"), 3.0)
+	tw.tween_property(env, "ambient_light_color", Color("bc92cc") if lp == 1 else Color("c090bc"), 3.0)
+	tw.tween_property(sun, "light_color", Color("ffc698") if lp == 1 else Color("ffb888"), 3.0)
 
 
 ## الانتقال بين الجري والتزلج.
