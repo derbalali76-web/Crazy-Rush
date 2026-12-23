@@ -16,6 +16,7 @@ signal boosted
 signal fell
 signal respawned
 signal finished(time: float)
+signal route_picked(choice: int, take: bool)   # اختار اللاعب بسحبة قبل المفترق
 signal rerouted(branch: int, dy: float)   # دخل طريقًا بديلًا (رقمه) أو عاد إلى الرئيسي (-1)
 signal dashed
 signal trick(kind: String)      # start | draft | near | jump: مكافآت السباق
@@ -114,6 +115,10 @@ var y := 0.0
 var vy := 0.0
 var _ground_dy := 0.0          # تغيّر ارتفاع السطح في آخر خطوة أرضية (لإقلاع المنحدرات)
 var lat_v := 0.0
+var pick := 0                  # قرار المفترق القادم: 1 ادخل، -1 ابقَ، 0 لم يقرر
+var pick_i := -1
+var t_glide := 0.0             # تحول تلقائي سلس إلى glide_x
+var glide_x := 0.0
 var shove_v := 0.0             # دفع جانبي يتلاشى (من لكمة خصم)
 var speed := 0.0
 var time := 0.0
@@ -212,6 +217,8 @@ func step(dt: float) -> void:
 		input.clear_events()
 		return
 
+	if input.swipe != 0:
+		choose_route(track.choice_at(s), input.swipe)
 	_handle_actions()
 	_steer(dt)
 	_speed_update(dt)
@@ -378,15 +385,25 @@ func punch_reach_x() -> float:
 func _steer(dt: float) -> void:
 	var lim := MAX_LAT * k_control * (0.5 if state == State.STUMBLE else (1.45 if ability == "ziko" and t_dash > 0.0 else 1.0))
 	var target := clampf(input.steer, -1.0, 1.0) * lim
+	t_glide = maxf(t_glide - dt, 0.0)
+	var aim := _route_aim()
+	if not is_nan(aim) and state != State.STUMBLE:      # التحول إلى الطريق المختار يكمل وحده
+		target = clampf((aim - x) * 2.2, -1.0, 1.0) * lim * (1.2 + 0.12 * maxf(absf(aim - x) - 4.0, 0.0))
+		if absf(aim - x) < 0.5:
+			t_glide = 0.0
 	lat_v = move_toward(lat_v, target, (SLIP_ACCEL if t_slip > 0.0 else LAT_ACCEL * k_control) * dt)
 	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
-	var rl := track.rails(s)
+	var rl := lims()
 	# المنعطف يدفعك إلى الخارج: عليك أن تتمسك بالداخل
 	var drift := 0.0
 	if TrackData.layout == 4 and state != State.STUMBLE:
 		drift = clampf(-track.curve_at(s) * CURVE_DRIFT, -1.7, 1.7) * (speed / BASE_SPEED)
 	var nx := clampf(x + (lat_v + shove_v + drift) * dt, rl.x, rl.y)
-	if track.has_heights and track.solid_at(s, nx) and track.deck_h(s, nx) > y + 0.7:
+	var up := track.deck_h(s, nx) - y if track.has_heights and track.solid_at(s, nx) else 0.0
+	if up > 0.7 and up < 3.2 and t_glide > 0.0 and absf(glide_x) > 3.0 and s < TrackData.BR:
+		y += up      # قفزة صغيرة إلى الممشى العلوي في أوله
+		vy = maxf(vy, 3.0)
+	elif up > 0.7:
 		# جدار: العمود المجاور أعلى من قدميك (لا تسلق جانبي)
 		nx = x
 		lat_v = 0.0
@@ -394,6 +411,69 @@ func _steer(dt: float) -> void:
 	x = nx
 	if (x >= rl.y - 0.001 and lat_v > 0.0) or (x <= rl.x + 0.001 and lat_v < 0.0):
 		lat_v = 0.0
+
+
+## حدود الحركة؛ أثناء التحول بين طريقين متلاصقين تتسع لموضع المتسابق الحالي.
+func lims() -> Vector2:
+	var rl := track.rails(s)
+	return Vector2(minf(rl.x, x), maxf(rl.y, x)) if t_glide > 0.0 or x < rl.x - 0.3 or x > rl.y + 0.3 else rl
+
+
+func _glide(to: float) -> void:
+	glide_x = to
+	t_glide = 1.6
+
+
+## إلى أين يقود التحول التلقائي (NAN = القيادة للاعب).
+func _route_aim() -> float:
+	if t_glide > 0.0:
+		return glide_x
+	if pick != 0 and pick_i >= 0:
+		var c: Dictionary = track.choices[pick_i]
+		var rem := float(c.s0) - s
+		if rem > 0.0 and rem < 12.0:
+			if pick > 0:
+				return c.hx
+			if x * float(c.sg) > 0.8:
+				return 0.0
+	return NAN
+
+
+## سحبة واحدة نحو طريق = دخوله، والسحبة المعاكسة = البقاء. تعمل قبل المفترق وبعده بقليل.
+func choose_route(i: int, dir: int) -> void:
+	if i < 0 or state == State.FALLING:
+		return
+	var c: Dictionary = track.choices[i]
+	var take := signf(dir) == float(c.sg)
+	if s < float(c.s0):
+		pick = 1 if take else -1
+		pick_i = i
+		route_picked.emit(i, take)
+		return
+	if int(c.k) < 0:      # الممشى العلوي
+		if take and x * float(c.sg) < 2.4 and track.deck_h(s, c.hx) - y < 3.0:
+			_glide(c.hx)
+			if track.deck_h(s + 6.0, c.hx) - y > 0.6 and _grounded:      # وثبة تلقائية إلى الأعلى
+				vy = 10.0 + 0.55 * absf(float(c.hx) - x)
+				_grounded = false
+				state = State.AIR
+			route_picked.emit(i, true)
+		elif not take and x * float(c.sg) > 1.5:
+			_glide(0.0)
+		return
+	if take == (s >= TrackData.BR):      # هو على الطريق المطلوب أصلًا
+		return
+	var b: Dictionary = track.branches[c.k]
+	var g := track._gap(s, TrackData.br_s(c.k, 0.0), TrackData.br_s(c.k, float(c.late_l) + 14.0)) if take else track._gap(s, b.s0, float(c.late) + 14.0)
+	var rel := track.center(s) + track.lateral(s, x) - track.center(g.y)
+	var wy := track.world(s, x, y).y
+	s = g.y
+	x = rel.dot(track.right_flat(s))
+	s += rel.dot(track.forward(s))
+	# نفس الارتفاع في العالم (لا قفزة مرئية)
+	var h0 := track.deck_h(s, x) - (maxf(wy - track.world(s, x, 0.0).y, track.deck_h(s, x)) - y)
+	_glide(0.0 if take else float(c.sg) * 1.5)
+	_reroute(int(c.k) if take else -1, h0)
 
 
 ## خط السباق: داخل المنعطف أقصر، فمن يلتصق به يكسب مسافة.
@@ -415,12 +495,18 @@ func _check_route(s_was: float) -> void:
 	if s < TrackData.BR:
 		for k in range(track.branches.size()):
 			var b: Dictionary = track.branches[k]
-			if s_was < float(b.s0) and s >= float(b.s0) and x * signf(b.x0) > ROUTE_X:
+			if s_was < float(b.s0) and s >= float(b.s0) and _wants(k):
 				h0 = track.deck_h(s, x)
 				s = TrackData.br_s(k, s - float(b.s0))
 				x -= float(b.x0)
+				_glide(clampf(x, -1.5, 1.5))
 				_reroute(k, h0)
 				return
+		if pick_i >= 0 and s >= float(track.choices[pick_i].s0):
+			if pick > 0 and int(track.choices[pick_i].k) < 0:
+				_glide(track.choices[pick_i].hx)
+			pick = 0
+			pick_i = -1
 	else:
 		var b2: Dictionary = track.branches[TrackData.br_of(s)]
 		var l := fposmod(s, TrackData.BR)
@@ -431,7 +517,17 @@ func _check_route(s_was: float) -> void:
 			_reroute(-1, h0)
 
 
+## هل يدخل الطريق البديل k؟ قرار السحبة أولًا، ثم موضعه أو اتجاه إصبعه.
+func _wants(k: int) -> bool:
+	if pick != 0 and pick_i >= 0 and int(track.choices[pick_i].k) == k:
+		return pick > 0
+	var sg := signf(track.branches[k].x0)
+	return x * sg > ROUTE_X or (x * sg > 0.0 and input.steer * sg > 0.35)
+
+
 func _reroute(k: int, h0: float) -> void:
+	pick = 0
+	pick_i = -1
 	var dy := track.deck_h(s, x) - h0
 	y += dy
 	_respawn_s = s

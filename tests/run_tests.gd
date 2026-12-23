@@ -28,6 +28,7 @@ func _init() -> void:
 	test_waterfall_track()
 	test_valley_track()
 	_test_routes()
+	_test_route_swipe()
 	_test_items()
 	test_abilities()
 	test_prop_clearance()
@@ -475,6 +476,56 @@ func _test_routes() -> void:
 		check(jump < 1.3, "route %d joins without a visible jump (%.2f m)" % [k, jump])
 		times.append(T / 4.0)
 	check(times.max() - times.min() < 6.5, "routes take similar time: %s" % [times])
+	TrackData.layout = 0
+
+
+## سحبة واحدة تكفي لتبديل الطريق من أي موضع على العرض، حتى من الحافة المقابلة، وبعد المفترق بقليل.
+func _test_route_swipe() -> void:
+	TrackData.layout = 4
+	TrackData.gold = -1
+	var d := TrackData.new()
+	check(d.choices.size() == 6, "six route choices")
+	for i in range(d.choices.size()):
+		var c: Dictionary = d.choices[i]
+		for x0 in [-5.4, -1.8, 0.0, 1.8, 5.4]:
+			for mode in ["take", "stay", "late", "back"]:
+				var r := Runner.new(TrackData.new())
+				r.track.obstacles.clear()
+				r.track.pits.clear()
+				r.track.launches.clear()
+				r.start_race()
+				r.speed = Runner.BASE_SPEED
+				r.s = float(c.s0) - 30.0
+				r.x = x0
+				r.y = r.track.deck_h(r.s, x0)
+				var sg := int(c.sg)
+				var jump := 0.0
+				var last := d.world(r.s, r.x, r.y)
+				var sent := false
+				for q in range(460):
+					var past: bool = r.s >= TrackData.BR or r.s > float(c.s0) + (3.0 if int(c.k) < 0 else 12.0)
+					if not sent and mode in ["take", "stay"]:
+						r.input.swipe = sg if mode == "take" else -sg
+						sent = true
+					elif not sent and mode == "late" and past:
+						r.input.swipe = sg
+						sent = true
+					elif mode == "back":
+						if q == 0:
+							r.input.swipe = sg
+						elif not sent and (fposmod(r.s, TrackData.BR) > 12.0 if r.s >= TrackData.BR else (int(c.k) < 0 and past)):
+							r.input.swipe = -sg
+							sent = true
+					r.step(1.0 / 120.0)
+					var now := d.world(r.s, r.x, r.y)
+					jump = maxf(jump, now.distance_to(last))
+					last = now
+				var on: bool = (r.s >= TrackData.BR) if int(c.k) >= 0 else r.x * sg > 2.0
+				var want: bool = mode in ["take", "late"]
+				check(on == want, "%s: %s from x=%.1f (s=%.0f x=%.1f)" % [c.name, mode, x0, r.s, r.x])
+				var rl := r.track.rails(r.s)
+				check(r.x > rl.x - 0.4 and r.x < rl.y + 0.4 and r.falls == 0, "%s: %s ends on the road (x=%.1f)" % [c.name, mode, r.x])
+				check(jump < (1.3 if int(c.k) >= 0 else 1.7), "%s: %s is smooth (%.2f)" % [c.name, mode, jump])
 	TrackData.layout = 0
 
 

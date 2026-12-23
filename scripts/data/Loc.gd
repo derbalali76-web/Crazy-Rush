@@ -293,6 +293,8 @@ const T := {
 	"فلفل حار": ["Hot Chili", "Piment fort", "Chile picante", "辣椒"],
 	"فقاعة واقية": ["Bubble Shield", "Bulle protectrice", "Burbuja protectora", "泡泡护盾"],
 	"سحابة الرعد": ["Storm Cloud", "Nuage d'orage", "Nube de tormenta", "雷云"],
+	"الطريق العلوي": ["High Road", "Voie haute", "Ruta alta", "高架路"],
+	"اسحب مرة أو المس هنا": ["Swipe once or tap here", "Glissez une fois ou touchez ici", "Desliza una vez o toca aquí", "滑动一次或点击此处"],
 	"انطلاقة صاروخية!": ["Rocket start!", "Départ fusée !", "¡Salida cohete!", "火箭起步!"],
 	"سحب هوائي!": ["Slipstream!", "Aspiration !", "¡Rebufo!", "尾流加速!"],
 	"إفلات خطير!": ["Close call!", "C'était juste !", "¡Por poco!", "惊险闪避!"],

@@ -490,6 +490,7 @@ func _connect_runner() -> void:
 	runner.punch_hit.connect(_on_punch_hit)
 	runner.trick.connect(_on_trick)
 	runner.rerouted.connect(_on_reroute)
+	runner.route_picked.connect(_on_route_picked)
 	runner.coin_collected.connect(func(i: int):
 		Snd.sfx("coin", -11.0, 1.0 + 0.04 * float(runner.coins_got % 6), 0.0)
 		Missions.add("coins")
@@ -843,12 +844,26 @@ var _hint_j := -1
 
 ## قبل المفترق: لافتة على جهة الطريق البديل باسمه، وبعد الدخول تأكيد.
 func _junction_hint() -> void:
-	var j := data.junction_ahead(runner.s, 46.0) if runner.s < TrackData.BR else -1
+	var j := data.choice_at(runner.s)
+	hud.controls.choosing = j >= 0
+	if j >= 0 and (runner.s >= TrackData.BR or runner.s > float(data.choices[j].s0) + (6.0 if int(data.choices[j].k) < 0 else 14.0)):
+		j = -1      # السحبة المتأخرة تبقى متاحة، لكن اللافتة تختفي
 	if j == _hint_j:
 		return
 	_hint_j = j
 	if j >= 0:
-		hud.show_route(Loc.t(TrackData.BR_NAMES[j]), float(data.branches[j].x0) > 0.0, TrackData.gold == j)
+		var c: Dictionary = data.choices[j]
+		hud.show_route(Loc.t(c.name), float(c.sg) > 0.0, int(c.k) >= 0 and TrackData.gold == int(c.k))
+		if runner.pick != 0 and runner.pick_i == j:
+			hud.mark_route(runner.pick > 0)
+	else:
+		hud.hide_route()
+
+
+func _on_route_picked(_i: int, take: bool) -> void:
+	hud.mark_route(take)
+	Snd.sfx("click", 0.0, 1.3 if take else 0.8)
+	_buzz(35 if take else 15)
 
 
 func _on_reroute(k: int, dy: float) -> void:

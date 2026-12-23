@@ -305,8 +305,12 @@ func _scene_race() -> void:
 		pai.update(1.0 / 120.0, r.runner, r.logic.runners)
 		r.logic.step(1.0 / 120.0)
 		guard += 1
+	if args.has("swipe"):      # --swipe=-1: سحبة عند أول إطار، بلا قيادة آلية
+		r.runner.input.steer = 0.0
+		r.runner.input.swipe = int(args.swipe)
+		pai = null
 	r.autopilot = pai
-	if r.logic.items:
+	if pai != null and r.logic.items:
 		r.logic.items.auto_player = true
 	if args.has("item"):        # --item=coconut: أداة في يد اللاعب، و--use=1 يطلقها فورًا، و--foe=1 يطلقها عليه خصم
 		var who: int = r.logic.player

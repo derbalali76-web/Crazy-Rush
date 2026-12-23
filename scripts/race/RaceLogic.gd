@@ -180,8 +180,8 @@ func _separate(dt: float) -> void:
 				if dir == 0.0:
 					dir = 1.0 if (i + j) % 2 == 0 else -1.0
 				var push := (SEP_DX - absf(a.x - b.x)) * minf(1.0, SEP_SPEED * dt) * 0.5
-				a.x = clampf(a.x + dir * push, a.track.rails(a.s).x, a.track.rails(a.s).y)
-				b.x = clampf(b.x - dir * push, b.track.rails(b.s).x, b.track.rails(b.s).y)
+				a.x = clampf(a.x + dir * push, a.lims().x, a.lims().y)
+				b.x = clampf(b.x - dir * push, b.lims().x, b.lims().y)
 
 
 func _on_strike(attacker: int) -> void:

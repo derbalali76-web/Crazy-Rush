@@ -8,6 +8,7 @@ var slide := false
 var punch := false
 var special := false
 var item := false
+var swipe := 0                 # سحبة أفقية سريعة: -1 يسار، +1 يمين (اختيار الطريق عند المفترق)
 
 
 func clear_events() -> void:
@@ -15,3 +16,4 @@ func clear_events() -> void:
 	slide = false
 	punch = false
 	special = false
+	swipe = 0

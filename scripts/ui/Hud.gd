@@ -456,7 +456,7 @@ func show_item_msg(k: String, text: String, color: Color) -> void:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.size = Vector2(vp.x * 0.6, vp.y * 0.11)
-	h.position = Vector2(vp.x * 0.2, vp.y * 0.285)
+	h.position = Vector2(vp.x * 0.2, vp.y * (0.17 if _route != null and is_instance_valid(_route) else 0.285))
 	var ic := TextureRect.new()
 	ic.texture = load("res://assets/ui/items/%s.webp" % k)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -503,6 +503,8 @@ func splat(k: String) -> void:
 ## لافتة المفترق على جهة الطريق البديل.
 func show_route(name_: String, right: bool, golden: bool) -> void:
 	hide_route()
+	if _imsg and is_instance_valid(_imsg):
+		_imsg.queue_free()
 	var vp := get_viewport().get_visible_rect().size
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -517,20 +519,43 @@ func show_route(name_: String, right: bool, golden: bool) -> void:
 	var l := UiKit.bold_label((tx + "  ▶▶") if right else ("◀◀  " + tx), int(vp.y * 0.044), Color.WHITE, Color("1a1040"), int(vp.y * 0.010))
 	l.text_direction = Control.TEXT_DIRECTION_LTR
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(l)
+	var vb := VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(l)
+	if Settings.races_played < 10:
+		var l2 := UiKit.bold_label(Loc.t("اسحب مرة أو المس هنا"), int(vp.y * 0.028), Color("fff2b0"), Color("1a1040"), int(vp.y * 0.007))
+		l2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(l2)
+	p.add_child(vb)
+	_route_sb = sb
 	root.add_child(p)
 	_route = p
 	p.reset_size()
 	p.position = Vector2(vp.x * 0.70 - p.size.x * 0.5 if right else vp.x * 0.32 - p.size.x * 0.5, vp.y * 0.27)
 	p.pivot_offset = p.size * 0.5
+	controls.route_dir = 1 if right else -1
+	controls.route_rect = Rect2(p.position, p.size).grow(vp.y * 0.03)
 	var tw := p.create_tween()
-	tw.set_loops(5)
+	tw.set_loops(12)
 	tw.tween_property(p, "scale", Vector2.ONE * 1.09, 0.22)
 	tw.tween_property(p, "scale", Vector2.ONE, 0.22)
 	tw.finished.connect(hide_route)
 
 
+var _route_sb: StyleBoxFlat
+
+
+## تأكيد الاختيار: أخضر = سيدخل الطريق، رمادي = باقٍ على الرئيسي.
+func mark_route(take: bool) -> void:
+	if _route == null or not is_instance_valid(_route):
+		return
+	_route_sb.bg_color = Color("1f9e3a") if take else Color(0.25, 0.27, 0.34, 0.75)
+	_route_sb.border_color = Color("d8ffb0") if take else Color(0.6, 0.62, 0.7, 0.8)
+	_route.modulate.a = 1.0 if take else 0.65
+
+
 func hide_route() -> void:
+	controls.route_dir = 0
 	if _route and is_instance_valid(_route):
 		_route.queue_free()
 	_route = null

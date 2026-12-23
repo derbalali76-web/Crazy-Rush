@@ -46,6 +46,8 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		var b: Dictionary = r.track.branches[jn]
 		if not _routes.has(b.id + "*"):
 			_routes[b.id + "*"] = _rng.randf() < (0.62 if TrackData.gold == jn else 0.34)
+		if r.pick_i != jn:
+			r.choose_route(jn, int(signf(b.x0)) * (1 if _routes[b.id + "*"] else -1))
 		var sg := signf(b.x0)
 		lane_x = sg * 4.4 if _routes[b.id + "*"] else (lane_x if lane_x * sg < 0.4 else -sg * 1.2)
 		_lane_t = 0.3

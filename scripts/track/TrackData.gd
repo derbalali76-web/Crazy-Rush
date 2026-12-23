@@ -49,6 +49,9 @@ const BR_PATH := [
 ]
 static var gold := -1                  # الطريق الذهبي لهذا السباق (مسرّعات وعملات إضافية)، يتغير كل مرة
 var branches: Array = []
+## كل قرار طريق {s0, sg: جهته, k: رقم الطريق البديل أو -1 للممشى العلوي, hx, late: آخر s رئيسي للتبديل المتأخر, late_l: مثله على البديل}
+var choices: Array = []
+const PICK_LEAD := 46.0
 var joins: Array = []                  # نطاقات التحام الطرق {a, b, sd, o0, o1}: لا سياج ولا حافة على ذلك الجانب
 const EDGE := 6.6                      # ما بعد هذه المسافة الجانبية لا يتبع ميل المنعطف
 var curv_a := PackedFloat32Array()     # انحناء الخط المركزي عند كل متر (+ يمين)
@@ -255,6 +258,32 @@ func _find_joins() -> void:
 		joins.append({"a": m1, "b": float(b.s1) + 1.5, "sd": signf(b.x1), "o0": br_s(k, l1 - 12.0), "o1": br_s(k, n)})
 		joins.append({"a": br_s(k, 0.0), "b": br_s(k, l0), "sd": -signf(b.x0), "o0": float(b.s0) - 2.0, "o1": m0 + 12.0})
 		joins.append({"a": br_s(k, l1), "b": br_s(k, n + 1.0), "sd": -signf(b.x1), "o0": m1 - 12.0, "o1": float(b.s1) + 2.0})
+
+
+func _find_choices() -> void:
+	for k in range(branches.size()):
+		var b: Dictionary = branches[k]
+		var m := 0.0
+		while m < 70.0 and _gap(b.s0 + m + 1.0, br_s(k, 0.0), br_s(k, 90.0)).x < HALF_W + BR_HALF:
+			m += 1.0
+		var l := 0.0
+		while l < 70.0 and _gap(br_s(k, l + 1.0), b.s0 - 2.0, b.s0 + 90.0).x < HALF_W + BR_HALF:
+			l += 1.0
+		choices.append({"s0": float(b.s0), "sg": signf(b.x0), "k": k, "hx": signf(b.x0) * 4.0, "late": float(b.s0) + m, "late_l": l, "name": BR_NAMES[k]})
+	for f in forks:
+		choices.append({"s0": float(f.s0), "sg": float(f.side), "k": -1, "hx": float(f.side) * 4.0, "late": float(f.s0) + 13.0, "late_l": 0.0, "name": "الطريق العلوي"})
+
+
+## رقم القرار المتاح عند s (قبل المفترق، أو بعده بقليل ما دام الطريقان متلاصقين)، أو -1.
+func choice_at(s: float) -> int:
+	for i in range(choices.size()):
+		var c: Dictionary = choices[i]
+		if s >= BR:
+			if int(c.k) == br_of(s) and fposmod(s, BR) <= float(c.late_l):
+				return i
+		elif s >= float(c.s0) - PICK_LEAD and s <= float(c.late):
+			return i
+	return -1
 
 
 func _gap(s: float, o0: float, o1: float) -> Vector2:
@@ -469,6 +498,7 @@ func _layout() -> void:
 		_layout_valley()
 		_layout_branches()
 		_find_joins()
+		_find_choices()
 		return
 	if layout == 1:
 		_layout_jungle()

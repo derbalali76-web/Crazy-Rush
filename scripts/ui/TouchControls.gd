@@ -17,6 +17,16 @@ var enabled := true
 
 const PAD_RADIUS := 92.0   # نصف قطر منطقة التوجيه الافتراضية (بكسل) — غير مرسومة
 const SWIPE_PX := 55.0
+const ROUTE_PX := 62.0     # سحبة أفقية سريعة لاختيار الطريق
+const ROUTE_MS := 320
+
+var choosing := false       # أمام اللاعب مفترق
+var route_rect := Rect2()   # لافتة المفترق: لمسها يختار الطريق
+var route_dir := 0
+var _sw_x := 0.0
+var _sw_t := 0
+var _sw_dir := 0
+var _sw_last := 0
 
 var _pad_touch := -1
 var _pad_anchor := Vector2.ZERO
@@ -78,7 +88,29 @@ func _input(event: InputEvent) -> void:
 					input.special = true
 
 
+## سحبة سريعة في اتجاه واحد. العكس بعدها مباشرةً يحتاج سحبة أطول، كي لا يلغي رجوع الإصبع الطبيعي الاختيار.
+func _track_swipe(pos: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	var dx := pos.x - _sw_x
+	if now - _sw_t > ROUTE_MS or (_sw_dir != 0 and signf(dx) != 0.0 and int(signf(pos.x - _last_x)) == -_sw_dir):
+		_sw_x = _last_x
+		_sw_t = now
+		dx = pos.x - _sw_x
+	_sw_dir = int(signf(dx))
+	if not choosing:
+		_sw_last = 0
+		return
+	var need := ROUTE_PX / clampf(sensitivity, 0.6, 1.6) * (1.9 if _sw_last == -_sw_dir else 1.0)
+	if absf(dx) >= need and _sw_dir != _sw_last:
+		input.swipe = _sw_dir
+		_sw_last = _sw_dir
+
+
 func _down(idx: int, pos: Vector2) -> void:
+	if route_dir != 0 and route_rect.has_point(pos):
+		input.swipe = route_dir
+		_sw_last = route_dir
+		return
 	var defs := _btn_defs()
 	for name in defs:
 		var d: Dictionary = defs[name]
@@ -98,6 +130,9 @@ func _down(idx: int, pos: Vector2) -> void:
 	if _pad_touch == -1:
 		_pad_touch = idx
 		_last_x = pos.x
+		_sw_x = pos.x
+		_sw_t = Time.get_ticks_msec()
+		_sw_dir = 0
 		_flick = 0.0
 		_pad_anchor = pos
 		_pad_pos = pos
@@ -108,6 +143,7 @@ func _down(idx: int, pos: Vector2) -> void:
 func _move(idx: int, pos: Vector2) -> void:
 	if idx != _pad_touch:
 		return
+	_track_swipe(pos)
 	# ضربة سريعة (Flick) تعطي دفعة توجيه فورية إضافية تتلاشى سريعًا
 	var vx := pos.x - _last_x
 	_last_x = pos.x
