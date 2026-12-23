@@ -9,7 +9,7 @@ static var _mats := {}
 
 static func mesh(n: String) -> Mesh:
 	if not _mesh.has(n):
-		var root := (load((D if not n.begins_with("s_") else "res://assets/snow/") + n + ".glb") as PackedScene).instantiate()
+		var root := (load(("res://assets/snow/" if n.begins_with("s_") else "res://assets/volcano/" if n.begins_with("v_") else D) + n + ".glb") as PackedScene).instantiate()
 		_mesh[n] = (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		root.free()
 	return _mesh[n]
@@ -24,6 +24,22 @@ static func mat(kind := "") -> ShaderMaterial:
 		var cm := ShaderMaterial.new()
 		cm.shader = load("res://shaders/cloud.gdshader")
 		_mats[kind] = cm
+	if kind.begins_with("volc") and not _mats.has(kind):
+		var vm := ShaderMaterial.new()
+		vm.shader = load("res://shaders/volc.gdshader")
+		vm.set_shader_parameter("noise_tex", noise_tex())
+		vm.set_shader_parameter("emit", {"volc_far": 0.10, "volc_sign": 0.12}.get(kind, 0.0))
+		vm.set_shader_parameter("under", {"volc_far": 0.0, "volc_sign": 0.0, "volc_wood": 0.2}.get(kind, 0.35))
+		if kind == "volc_far":      # أبعد من الضباب: يحتفظ بألوانه
+			var fs := Shader.new()
+			fs.code = (vm.shader as Shader).code.replace("cull_back,", "cull_back, fog_disabled,")
+			vm.shader = fs
+			vm.set_shader_parameter("tint", Color(0.92, 0.66, 0.92))
+		if kind == "volc_stone":
+			vm.set_shader_parameter("tint", Color(1.05, 0.98, 1.45))
+		if kind == "volc_wood":
+			vm.set_shader_parameter("tint", Color(0.80, 0.62, 0.62))
+		_mats[kind] = vm
 	if kind.begins_with("snow") and not _mats.has(kind):
 		var sm := ShaderMaterial.new()
 		sm.shader = load("res://shaders/snow.gdshader")

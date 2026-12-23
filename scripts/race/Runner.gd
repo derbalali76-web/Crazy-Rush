@@ -111,6 +111,12 @@ var flying := false              # فوق هاوية بعد منصة إطلاق:
 var _air_big := false            # طيران من منحدر أو منصة (المكافأة كاملة)
 var gate_combo := 0
 var _gate_i := 0
+const CART_HOP := 0.26           # زمن الانتقال بين سكتين
+var carting := false             # داخل عربة المنجم
+var cart_lane := 1               # 0 يسار، 1 وسط، 2 يمين
+var t_hop := 0.0
+var _lane_arm := true
+var _hop_x := 0.0
 const GRIND_X := 1.0
 var grind := -1                  # رقم السكة التي ينزلق فوقها
 var trick_k := 0                 # 0 شقلبة، 1 دوران 360، 2 برغي
@@ -235,11 +241,17 @@ func step(dt: float) -> void:
 		input.clear_events()
 		return
 
-	if input.swipe != 0:
+	if carting and input.swipe != 0 and track.choice_at(s) < 0:
+		cart_shift(input.swipe)
+	elif input.swipe != 0:
 		choose_route(track.choice_at(s), input.swipe)
 	_handle_actions()
+	if TrackData.is_volcano():
+		_volcano_step(dt)
 	if grind >= 0:
 		_grind_step(dt)
+	elif carting:
+		_cart_steer(dt)
 	else:
 		_steer(dt)
 	_speed_update(dt)
@@ -554,6 +566,10 @@ func _wants(k: int) -> bool:
 
 
 func _reroute(k: int, h0: float) -> void:
+	if carting:                      # تبديل السكة أثناء الركوب: يبدأ الانتقال من موضعه الجديد
+		cart_lane = 1 if absf(x) < 1.5 else (2 if x > 0.0 else 0)
+		_hop_x = x
+		t_hop = CART_HOP
 	pick = 0
 	pick_i = -1
 	var dy := track.deck_h(s, x) - h0
@@ -633,6 +649,73 @@ func _ride_step(dt: float, s_was: float) -> void:
 		elif s_was < float(g.s) or s - float(g.s) < 1.0:
 			gate_combo = 0
 		_gate_i += 1
+
+
+## العربة على ثلاث سكك: سحبة أو دفعة توجيه = سكة واحدة، بلا انزلاق حر.
+func cart_shift(dir: int) -> void:
+	if t_hop > 0.06 or state == State.STUMBLE:
+		return
+	var to := clampi(cart_lane + (1 if dir > 0 else -1), 0, 2)
+	if to == cart_lane:
+		return
+	cart_lane = to
+	_hop_x = x
+	t_hop = CART_HOP
+	_lane_arm = false
+	trick.emit("rail")
+
+
+func lane_pos(i: int) -> float:
+	return TrackData.COLX[i] if s < TrackData.BR else [-2.8, 0.0, 2.8][i]
+
+
+func _cart_steer(dt: float) -> void:
+	if absf(input.steer) < 0.28:
+		_lane_arm = true
+	elif _lane_arm and absf(input.steer) > 0.55 and track.choice_at(s) < 0:
+		cart_shift(int(signf(input.steer)))
+	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
+	if absf(shove_v) > 5.0:          # لكمة تقذف العربة إلى السكة المجاورة
+		var d := int(signf(shove_v))
+		shove_v = 0.0
+		cart_shift(d)
+	var goal := lane_pos(cart_lane)
+	var was := x
+	if t_hop > 0.0:
+		t_hop = maxf(t_hop - dt, 0.0)
+		x = lerpf(_hop_x, goal, smoothstep(0.0, 1.0, 1.0 - t_hop / CART_HOP))
+	else:
+		x = lerpf(x, goal, 1.0 - exp(-dt * 16.0))
+	lat_v = (x - was) / maxf(dt, 0.0001)
+
+
+## البركان: ركوب العربة والنزول منها، ومدّ الحمم.
+func _volcano_step(_dt: float) -> void:
+	var on := track.is_ride(s)
+	if on != carting:
+		carting = on
+		if on:
+			cart_lane = 1 if absf(x) < 1.9 else (2 if x > 0.0 else 0)
+			_hop_x = x
+			t_hop = CART_HOP
+			_lane_arm = false
+		trick.emit("cart_on" if on else "cart_off")
+	for f in track.floods:
+		if s > float(f.s0) and s < float(f.s1) and t_invuln <= 0.0 and track.solid_at(s, x):
+			if y < VolcTrack.flood_h(f, time) and state != State.FALLING:
+				burn()
+
+
+## لسعة حمم: قفزة مضحكة وبطء قصير، بلا سقوط.
+func burn() -> void:
+	vy = 9.0
+	y = maxf(y, track.deck_h(s, x) + 0.02)
+	_grounded = false
+	state = State.AIR
+	t_slow = maxf(t_slow, 1.3)
+	t_invuln = 1.6
+	stumbles += 1
+	trick.emit("burn")
 
 
 ## فوق السكة: الموضع مثبت عليها، والقفز ينهيها بطيران كامل، ونهايتها تقذفك.
@@ -744,6 +827,10 @@ func _speed_update(dt: float) -> void:
 		tgt *= track.ride_mul(s)
 	if t_surf > 0.0:
 		tgt *= 1.12
+	if carting:
+		tgt *= 1.16
+	elif TrackData.is_volcano():
+		tgt *= 1.05
 	if grind >= 0:
 		tgt *= 1.13
 	if s >= TrackData.BR:
@@ -852,6 +939,18 @@ func _respawn() -> void:
 	state = State.RUN
 	t_invuln = INVULN_TIME
 	_rise()
+	if carting or TrackData.is_volcano() and track.clear_ahead(s, x) < 18.0:
+		# عُد على خط سليم، لا أمام الفجوة الطويلة نفسها
+		var bl := 1
+		var bv := -1.0
+		for i in range(3):
+			if track.solid_at(s, lane_pos(i)) and track.clear_ahead(s, lane_pos(i)) - 0.1 * absf(lane_pos(i) - x) > bv:
+				bv = track.clear_ahead(s, lane_pos(i)) - 0.1 * absf(lane_pos(i) - x)
+				bl = i
+		cart_lane = bl
+		x = lane_pos(bl)
+		y = track.deck_h(s, x)
+		t_hop = 0.0
 	respawned.emit()
 
 
@@ -965,6 +1064,13 @@ func _check_obstacles() -> void:
 			if d < o.radius * 0.92:
 				_stumble("hammer")
 				return
+			continue
+		if o.type == "meteor":
+			if absf(float(o.s) - s) < 2.2 and absf(float(o.x) - x) < float(o.radius) + 0.2:
+				var md := VolcTrack.meteor_dt(o, time)
+				if md <= 0.0 and md > -0.45 and y - track.deck_h(s, x) < 1.6:
+					_stumble("meteor")
+					return
 			continue
 		if o.type == "ball":
 			if _check_ball(o):

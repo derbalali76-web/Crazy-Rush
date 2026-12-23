@@ -1,0 +1,40 @@
+// عناصر البركان: لون رأسي + حبيبات + ضوء غروب دافئ وظلال بنفسجية + توهج للأجزاء البرتقالية + وهج من الأسفل.
+shader_type spatial;
+render_mode cull_back, specular_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float grain = 0.22;
+uniform float emit = 0.0;
+uniform float under = 0.35;
+uniform vec4 tint : source_color = vec4(1.0);
+varying vec3 v_wp;
+varying vec3 v_wn;
+varying float v_r;
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	v_r = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float k = (1.0 - COLOR.a) * 0.55;
+	if (k > 0.001) VERTEX += inverse(mat3(MODEL_MATRIX)) * (vec3(sin(TIME * 7.0 + v_r * 9.0 + p.y * 2.5), sin(TIME * 11.0 + v_r * 5.0) * 0.8, cos(TIME * 8.0 + p.y * 2.0)) * k * 0.16);
+	v_wp = p;
+	v_wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+void fragment() {
+	float fd = clamp((length(VERTEX) - 1.5) / 2.2, 0.0, 1.0);
+	if (fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
+	vec3 n = abs(v_wn);
+	vec2 uv = n.y > max(n.x, n.z) ? v_wp.xz : (n.x > n.z ? v_wp.zy : v_wp.xy);
+	float g = texture(noise_tex, uv * 0.17).r * 0.65 + texture(noise_tex, uv * 0.66).r * 0.35;
+	float hot = smoothstep(0.52, 0.72, COLOR.r) * step(0.26, COLOR.g / max(COLOR.r, 0.01)) * smoothstep(0.36, 0.52, COLOR.r - COLOR.b);
+	vec3 c = COLOR.rgb * tint.rgb * (1.0 + (g - 0.5) * 2.0 * grain * (1.0 - hot));
+	c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.06, 0.98, 0.98), c, mix(0.74, 1.0, hot));
+	float up = normalize(v_wn).y;
+	ALBEDO = mix(c * mix(0.75, 1.06, smoothstep(-0.8, 0.8, up)), vec3(0.0), hot * 0.6);
+	ROUGHNESS = 1.0;
+	float fl = 0.86 + 0.14 * sin(TIME * 6.0 + v_r * 20.0);
+	EMISSION = COLOR.rgb * hot * 1.55 * fl + COLOR.rgb * emit + vec3(0.42, 0.13, 0.03) * under * smoothstep(0.35, -0.75, up) * (0.5 + g);
+}
+void light() {
+	float w = clamp(dot(NORMAL, LIGHT) * 0.60 + 0.40, 0.0, 1.0);
+	float core = smoothstep(0.10, 0.74, w) * ATTENUATION;
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(vec3(0.38, 0.28, 0.62), vec3(1.06, 0.98, 0.90), core);
+}

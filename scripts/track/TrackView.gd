@@ -6,6 +6,8 @@ const COL_W_VIS := 4.2
 const CHUNK := 60.0
 const WATER_Y := -24.0
 
+signal meteor_hit(pos: Vector3, s: float)
+
 var data: TrackData
 var density := 1.0
 var chunks: Array[Node3D] = []
@@ -16,6 +18,8 @@ var hammer_pivots: Array = []        # [{node, o}]
 var far_nodes: Node3D
 var water: MeshInstance3D
 var valley := false                  # وادي الشلالات المجسم (التخطيط 4)
+var flood_nodes: Array = []          # ألواح مدّ الحمم {n, lap}
+var meteors: Array = []              # حجارة تسقط {o, ring, rock, trail, root}
 var tiles: Array = []                # مربعات تضاريس الوادي {n, c}
 var _ranges: Array = []              # [s0, s1] لكل شريحة
 var _ch_pts: Array = []              # نقاط كل شريحة لحساب بعدها الحقيقي (المسار يمر فوق نفسه)
@@ -31,9 +35,10 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 	art = TrackData.layout == 3
 	valley = TrackData.is_kit()
 	_rng.seed = 20261122
-	var n_chunks := int(ceil(TrackData.LENGTH / CHUNK))
+	var cl := 56.0 if TrackData.is_volcano() else CHUNK      # 11 شريحة تمامًا في كل لفة
+	var n_chunks := int(ceil(TrackData.LENGTH / cl))
 	for ci in range(n_chunks):
-		_ranges.append(Vector2(ci * CHUNK, minf((ci + 1) * CHUNK, TrackData.LENGTH + 20.0)))
+		_ranges.append(Vector2(ci * cl, minf((ci + 1) * cl, TrackData.LENGTH + (0.0 if TrackData.is_volcano() else 20.0))))
 	for k in range(data.branches.size()):      # الطرق البديلة: شرائح خاصة بها
 		var bl := float(data.branches[k].len)
 		var q := 0.0
@@ -881,9 +886,16 @@ func _visible_by_distance(s: float, view_dist: float) -> void:
 			_ch_pts.append(pts)
 	var c := data.center(s)
 	var f := data.forward(s)
-	var vd := minf(view_dist, 175.0)
+	var vd := minf(view_dist, 125.0 if TrackData.is_volcano() else 175.0)
+	var pr := data.prog(s)
 	for i in range(chunks.size()):
 		var on := false
+		if TrackData.is_volcano():      # الحلقة نفسها ثلاث مرات: نسخة واحدة فقط من كل موضع (اللفة التي سيمر بها اللاعب)
+			var ps0 := data.prog(_ranges[i].x)
+			var ps1 := data.prog(_ranges[i].y - 0.1)
+			if ps1 < pr - 62.0 or ps0 > pr - 62.0 + VolcTrack.L - 56.0:
+				chunks[i].visible = false
+				continue
 		for p in _ch_pts[i]:
 			var r: Vector3 = p - c
 			var l := r.length()
@@ -897,7 +909,46 @@ func _visible_by_distance(s: float, view_dist: float) -> void:
 		(t.n as Node3D).visible = l2 < 60.0 or (l2 < vd + 30.0 and r2.dot(Vector2(f.x, f.z)) > -50.0)
 
 
+func _update_volcano(t: float) -> void:
+	for f in flood_nodes:
+		var n: Node3D = f.n
+		if not n.is_visible_in_tree():
+			continue
+		var h := -1.0
+		if int(f.lap) == 1:
+			h = VolcTrack.flood_h(data.floods[0], t)
+		elif int(f.lap) == 2:
+			h = -0.55 + 0.06 * sin(t * 1.7)
+		else:
+			h = -9.0
+		n.position.y = h + 0.10
+	for m in meteors:
+		var root: Node3D = m.root
+		if not root.is_visible_in_tree():
+			continue
+		var dt := VolcTrack.meteor_dt(m.o, t)
+		var warn := clampf(1.0 - dt / 1.35, 0.0, 1.0) if dt > 0.0 else clampf(1.0 + dt / 0.5, 0.0, 1.0)
+		(m.ring as Node3D).visible = warn > 0.0
+		(m.ring as Node3D).scale = Vector3.ONE * (lerpf(1.5, 1.0, warn) if dt > 0.0 else 1.0 + 0.4 * (1.0 - warn))
+		(m.ring as Node3D).rotation.z = t * 2.0
+		var rock: Node3D = m.rock
+		var h2 := maxf(dt, 0.0) * 34.0
+		rock.visible = dt < 1.1 and dt > -0.45
+		rock.position = Vector3(h2 * 0.18, h2 + (0.8 if dt > 0.0 else 0.8 + dt * 3.0), -h2 * 0.25)
+		rock.rotation = Vector3(t * 5.0, t * 3.0, 0)
+		var tr: Node3D = m.trail
+		tr.visible = rock.visible and dt > 0.02
+		tr.position = rock.position + Vector3(0.6, 4.2, -0.9)
+		if dt <= 0.0 and dt > -0.3 and not m.boom:
+			m.boom = true
+			meteor_hit.emit(root.global_position, float(m.o.s))
+		elif dt > 0.2:
+			m.boom = false
+
+
 func update_hammers(t: float) -> void:
+	if TrackData.is_volcano():
+		_update_volcano(t)
 	for rr in roller_nodes:
 		var ro: Dictionary = rr.o
 		var rnode := rr.node as Node3D

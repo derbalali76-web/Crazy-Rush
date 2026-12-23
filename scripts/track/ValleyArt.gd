@@ -307,7 +307,7 @@ static func _ledge_walls(d: TrackData, node: Node3D, s0: float, s1: float) -> vo
 				var b := _p0(d, sn, x)
 				var ha := d.deck_h(s, cx) - d.deck_h(s, 0.0)
 				var hb := d.deck_h(sn, cx) - d.deck_h(sn, 0.0)
-				var cc := Color(0.27, 0.28, 0.29)
+				var cc := Color(0.27, 0.28, 0.29) if not TrackData.is_volcano() else Color(0.46, 0.31, 0.38)
 				_quad(st, [a, b, b + Vector3(0, hb, 0), a + Vector3(0, ha, 0)], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], cc)
 				for e in [[s, d.solid_at(s - 0.6, cx)], [sn, d.solid_at(sn + 0.6, cx)]]:
 					if not e[1]:
@@ -324,7 +324,10 @@ static func _ledge_walls(d: TrackData, node: Node3D, s0: float, s1: float) -> vo
 				var bs := Basis(Vector3.UP, yaw_of(d, r) + (PI * 0.5 if sg < 0.0 else -PI * 0.5) + (PI if hr > 0.5 else 0.0) + (hash1(r, 6.0) - 0.5) * 0.24) * Basis.from_scale(Vector3(0.46 + 0.22 * hash1(r, 4.0), 0.92 + 0.10 * hr, 0.56 + 0.14 * hash1(r, 8.0)))
 				rocks.append(Transform3D(bs, _p0(d, r, sg * 2.45, h2 - 5.9 * (0.94 + 0.10 * hr) + 0.15)))
 			r += 3.6
-	_commit(node, st, _flat_rock())
+	_commit(node, st, _flat_rock() if not TrackData.is_volcano() else VolcArt._rock_mat())
+	if TrackData.is_volcano():      # جدار حجري منحوت: حافة بارزة وأعمدة، بلا صخور معشبة
+		VolcArt._ledge_trim(d, node, s0, s1)
+		return
 	var wa: Array = []
 	var wb: Array = []
 	for i in range(rocks.size()):

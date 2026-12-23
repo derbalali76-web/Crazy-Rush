@@ -151,6 +151,36 @@ def carve():
     x *= 1 + .28 * np.sin(2*np.pi*t*5/2.4) + .16 * np.sin(2*np.pi*t*13/2.4 + 1); w = np.linspace(0, 1, k); y = x[:n].copy(); y[:k] = x[:k] * np.sqrt(w) + x[n:] * np.sqrt(1 - w); save("s_carve", y * .6 / np.abs(y).max(), 3)
     t = np.arange(int(1.1 * SR)) / SR; b = np.sin(2*np.pi*(62*t + 60/16*(1-np.exp(-16*t)))) * np.exp(-t*8) + .8*filt(r.normal(size=len(t)), 1100)*np.exp(-t*9); c = filt(r.normal(size=len(t)), 3500, "high") * (r.random(len(t)) > .985) * np.exp(-np.abs(t - .35)*6) * 2.2; y = np.tanh(1.5*(b + c)); save("s_firework", y * .8 / np.abs(y).max(), 3)
 
+def volcano():
+    """البركان: 148 نبضة/د، ري صغير: طبول قبلية ونحاس درامي — 32 مازورة، حلقة متصلة"""
+    CH["Gm"] = "G Bb D"; CH["A"] = "A C# E"; M = Mix(128, 148); prog = "Dm Dm Bb C Dm Dm Gm A".split() + "Dm C Bb A Dm F Gm A".split() + "Bb C Dm Dm Gm Dm A A".split() + "Dm Bb F C Gm Dm A Dm".split()
+    A_ = ["D5:.75 D5:.25 F5:.5 A5:.5 G5:.5 F5:.5 E5:1", "D5:.75 E5:.25 F5:.5 D5:.5 A4:1.5 -:.5", "Bb5:.75 A5:.25 G5:.5 F5:.5 D5:1 F5:1", "E5:.5 G5:.5 C6:.5 Bb5:.5 G5:1 E5:1", "D5:.75 D5:.25 F5:.5 A5:.5 D6:1 C6:1", "A5:.75 G5:.25 F5:.5 E5:.5 D5:1.5 -:.5", "G5:.5 Bb5:.5 D6:.5 Bb5:.5 G5:1 F5:1", "E5:.5 A5:.5 C#6:.5 E6:.5 A5:1.5 -:.5"]
+    B = ["D6:1.5 C6:.5 Bb5:1 F5:1", "E6:1.5 D6:.5 C6:1 G5:1", "F6:1 E6:.5 D6:.5 A5:2", "D6:.5 E6:.5 F6:.5 D6:.5 A5:2", "G6:1 F6:.5 D6:.5 Bb5:2", "A5:.5 D6:.5 F6:1 E6:.5 D6:1.5", "C#6:1 E6:1 A6:1.5 G6:.5", "E6:.5 C#6:.5 A5:.5 C#6:.5 E6:1.5 -:.5"]
+    for k, l in enumerate(A_): M.seq("brass", l, k * 4, .27, 0, .3, -12); M.seq("lead", l, 32 + k * 4, .26, .1, .3); M.seq("brass", l, 32 + k * 4, .16, -.2, .3, -12)
+    for k, l in enumerate(B): M.seq("lead", l, 64 + k * 4, .27, 0, .35); M.seq("brass", l, 64 + k * 4, .17, .2, .3, -12)
+    for k in range(8): M.seq("lead", (A_ if k < 6 else B)[k], 96 + k * 4, .25, 0, .3); M.seq("pluck", A_[k], 96 + k * 4, .16, -.3, .3, 12)
+    for k, c in enumerate(prog):
+        b = k * 4; q = chord(c, 4); root = m(CH[c].split()[0] + "2"); big = k >= 8
+        for x in q: M.note("pad", x, b, 4, .09, (x % 3 - 1) * .5, .4, 1.0)
+        for e, o in enumerate((0, 0, 12, 0, 0, 12, 0, 7)): M.note("bass", root + o, b + e * .5, .5, .22, 0, .02, .7)
+        for h, d, g in ((0, "tom3", .55), (.75, "tom3", .35), (1.5, "tom2", .42), (2, "tom3", .5), (2.75, "tom1", .32), (3.25, "tom2", .36), (3.5, "tom1", .30)): M.put(drum(d), b + h, g, (h - 2) * .25, .18)
+        for h in (0, 1, 2, 3) if big else (0, 2): M.put(drum("kick"), b + h, .6, 0, .02)
+        for h in (1, 3): M.put(drum("clap"), b + h, .34, .1, .3); M.put(drum("snare"), b + h, .34 if big else .15, 0, .2)
+        for h in range(8): M.put(drum("shk"), b + h * .5, .30 if h % 2 else .18, .4, .1)
+        for h in (.5, 1.5, 2.5, 3.5):
+            for x in q[1:]: M.note("brass", x, b + h, .25, .06, -.3, .25, .7)
+        if k % 8 == 0: M.put(drum("crash"), b, .34, -.2, .3); M.put(drum("boom"), b, .5, 0, .3)
+    M.out("volcano")
+
+def volcfx():
+    """عربة على سكة (حلقة)، صوت تبديل السكة، وسقوط حجر"""
+    r = np.random.default_rng(31); n = int(1.6 * SR); t = np.arange(n) / SR; x = filt(r.normal(size=n + 4410), [90, 900], "band")[4410:] * (.8 + .3 * np.sin(2*np.pi*t*5/1.6)); 
+    for i in range(8):
+        for o, g in ((0, 1), (.055, .7)): j = int((i * .2 + o) * SR); L = min(n - j, 2600); tt = np.arange(L) / SR; x[j:j + L] += g * (np.sin(2*np.pi*210*tt) + .5*np.sin(2*np.pi*930*tt)) * np.exp(-tt * 70) * .55
+    k = 2200; w = np.linspace(0, 1, k); x[:k] = x[:k] * w + x[-1] * (1 - w) * 0; save("s_cart", x * .6 / np.abs(x).max(), 3)
+    t = np.arange(int(.35 * SR)) / SR; y = sum(a * np.sin(2*np.pi*f*t) * np.exp(-t*d) for f, a, d in ((820, 1, 16), (1730, .6, 22), (2890, .4, 30), (240, .8, 24))) + .5 * filt(r.normal(size=len(t)), 2500, "high") * np.exp(-t * 60); save("s_rail", y * .8 / np.abs(y).max(), 3)
+    t = np.arange(int(1.2 * SR)) / SR; y = np.sin(2*np.pi*(44*t + 70/14*(1-np.exp(-14*t)))) * np.exp(-t*5) + .9*filt(r.normal(size=len(t)), 900)*np.exp(-t*7) + .25*filt(r.normal(size=len(t)), 2500, "high")*np.exp(-t*12); y = np.tanh(1.7 * y); save("s_meteor", y * .85 / np.abs(y).max(), 3)
+
 def menu():
     """108 نبضة/د، صول كبير: لحن قافز مرح، 16 مازورة"""
     M = Mix(64, 108); prog = "G D Em C G D C D Em C G D Em C D G".split(); CH["Em"] = "E G B"; CH["D"] = "D F# A"
@@ -233,4 +263,4 @@ def sfx():
     for k, y in fx.items(): n = min(len(y)//2, 220); y = np.array(y, float); y[-n:] *= np.linspace(1, 0, n); y[:40] *= np.linspace(0, 1, 40); save("s_" + k, y / np.abs(y).max() * .85, 3)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "carve", "intro", "finish", "sfx"]: globals()[k]()
+    for k in sys.argv[1:] or ["menu", "race", "snow", "rumble", "carve", "volcano", "volcfx", "intro", "finish", "sfx"]: globals()[k]()

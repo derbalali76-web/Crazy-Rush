@@ -32,6 +32,9 @@ func _init() -> void:
 	test_snow_track()
 	_test_routes(5)
 	_test_route_swipe(5)
+	test_volcano_track()
+	_test_routes(6)
+	_test_route_swipe(6)
 	test_difficulty()
 	_test_items()
 	test_abilities()
@@ -488,7 +491,7 @@ func _test_route_swipe(lay := 4) -> void:
 	TrackData.layout = lay
 	TrackData.gold = -1
 	var d := TrackData.new()
-	check(d.choices.size() == (6 if lay == 4 else 4), "all route choices")
+	check(d.choices.size() == (6 if lay == 4 else 7 if lay == 6 else 4), "all route choices")
 	for i in range(d.choices.size()):
 		var c: Dictionary = d.choices[i]
 		for x0 in [-5.4, -1.8, 0.0, 1.8, 5.4]:
@@ -498,6 +501,7 @@ func _test_route_swipe(lay := 4) -> void:
 				r.track.pits.clear()
 				r.track.launches.clear()
 				r.track.kickers.clear()
+				r.track.floods.clear()
 				r.start_race()
 				r.speed = Runner.BASE_SPEED
 				r.s = float(c.s0) - 30.0
@@ -683,10 +687,83 @@ func test_snow_track() -> void:
 	TrackData.layout = 0
 
 
+## البركان: حلقة من ثلاث لفات تتغير، عربات على السكك، مدّ حمم، وحجارة تسقط.
+func test_volcano_track() -> void:
+	TrackData.layout = 6
+	TrackData.gold = -1
+	var d := TrackData.new()
+	var L := VolcTrack.L
+	check(d.center(5.0).distance_to(d.center(5.0 + L)) < 0.1 and d.center(300.0).distance_to(d.center(300.0 + 2.0 * L)) < 0.1, "volcano: the loop really closes")
+	check(d.center(62.0).distance_to(d.center(383.0)) > 8.0, "volcano: bridge clears the start straight")
+	var sig: Array = []
+	for q in range(3):
+		var a: Array = []
+		for p in d.pits:
+			if p.s0 >= q * L and p.s0 < (q + 1) * L:
+				a.append([int(p.s0 - q * L), p.mask])
+		sig.append(str(a))
+	check(sig[0] != sig[1] and sig[1] != sig[2], "volcano: every lap has a different road")
+	var map: Image = load("res://assets/volcano/terrain.res")
+	check(absf(float(map.get_meta("sig")) - ValleyTerrain.signature(d)) < 0.1, "volcano terrain matches the track (run tools/bake_terrain.gd)")
+	# العربة: تركب وتنزل، وسحبة تنقل سكة واحدة تمامًا
+	var r := Runner.new(TrackData.new())
+	r.track.obstacles.clear()
+	r.track.pits.clear()
+	r.start_race()
+	r.s = VolcTrack.CART[0] - 6.0
+	r.speed = Runner.BASE_SPEED
+	r.y = r.track.deck_h(r.s, 0.0)
+	for q in range(200):
+		r.step(1.0 / 120.0)
+	check(r.carting and absf(r.x) < 0.3, "volcano: boards the cart (x=%.2f)" % r.x)
+	r.input.swipe = 1
+	for q in range(70):
+		r.step(1.0 / 120.0)
+	check(absf(r.x - 4.0) < 0.35, "volcano: one swipe = one rail (x=%.2f)" % r.x)
+	r.input.swipe = 1
+	for q in range(70):
+		r.step(1.0 / 120.0)
+	check(absf(r.x - 4.0) < 0.35, "volcano: no rail beyond the last (x=%.2f)" % r.x)
+	r.input.swipe = -1
+	for q in range(1300):
+		r.step(1.0 / 120.0)
+		if not r.carting:
+			break
+	check(not r.carting and absf(r.x) < 0.6 and r.falls == 0, "volcano: leaves the cart (s=%.0f x=%.2f)" % [r.s, r.x])
+	# مدّ الحمم: يلسع من يبقى أسفل، ولا يمس الممشى العلوي
+	for up in [false, true]:
+		var b := Runner.new(TrackData.new())
+		b.track.obstacles.clear()
+		b.track.pits.clear()
+		b.start_race()
+		b.s = L + 36.0
+		b.x = 4.0 if up else -4.0
+		b.y = b.track.deck_h(b.s, b.x)
+		b.speed = 12.0
+		var bev: Array = []
+		b.trick.connect(func(n): bev.append(n))
+		for q in range(int(VolcTrack.FLOOD_T * 120.0)):
+			b.step(1.0 / 120.0)
+			b.s = minf(b.s, L + 70.0)
+		check(("burn" in bev) != up, "volcano: flood burns only the low street (up=%s)" % up)
+	# سباق كامل من أربعة
+	for sd in range(3):
+		var pr := Runner.new(TrackData.new())
+		var lg := RaceLogic.new(pr, sd, 90 + sd)
+		lg.ais[sd] = RacerAI.new(0.9, 0.2, sd)
+		lg.start()
+		var t := 0.0
+		while t < 170.0 and not lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED):
+			lg.step(1.0 / 60.0)
+			t += 1.0 / 60.0
+		check(lg.runners.all(func(q2): return q2.state == Runner.State.FINISHED), "volcano: everybody finishes (%.0f s)" % t)
+	TrackData.layout = 0
+
+
 ## المستويات الثلاثة: منافسو الصعب أسرع من المتوسط، والمتوسط أسرع من السهل.
 func test_difficulty() -> void:
 	TrackData.gold = -1
-	for lay in [4, 5]:
+	for lay in [4, 5, 6]:
 		TrackData.layout = lay
 		var tm: Array = []
 		for lv in range(3):

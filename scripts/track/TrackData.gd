@@ -25,11 +25,16 @@ static func is_snow() -> bool:
 
 
 static func art() -> GDScript:
-	return SnowArt if layout == 5 else ValleyArt
+	return VolcArt if layout == 6 else SnowArt if layout == 5 else ValleyArt
 
 
 static func br_name(k: int) -> String:
-	return (SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
+	return (VolcTrack.NAMES if layout == 6 else SnowTrack.NAMES if layout == 5 else BR_NAMES)[k]
+
+
+## البركان (6): حلقة تُقطع ثلاث مرات.
+static func is_volcano() -> bool:
+	return layout == 6
 
 
 var count := 0
@@ -82,13 +87,14 @@ var kickers: Array = []                # منحدرات قفز على مسار �
 var gates: Array = []                  # بوابات التعرج {s, x}: المرور بين العلمين دفعة وسلسلة
 var rails_ice: Array = []              # سكك الانزلاق {s0, s1, x}
 const RAIL_H := 0.95
+var floods: Array = []                 # مدّ الحمم {s0, s1, ph}
 var rides: Array = []                  # مقاطع التزلج [s0, s1]
 var launches: Array = []               # منصات إطلاق {s, v, g1}: كل من يعبرها يطير فوق فجوة كبيرة
 
 
 func _init() -> void:
-	LENGTH = 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
-	FINISH_S = 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
+	LENGTH = VolcTrack.L * VolcTrack.LAPS + 56.0 if layout == 6 else 1500.0 if layout == 4 else 1570.0 if layout == 5 else 1060.0
+	FINISH_S = VolcTrack.L * VolcTrack.LAPS + 26.0 if layout == 6 else 1430.0 if layout == 4 else 1500.0 if layout == 5 else 1000.0
 	if short_end > 0.0:
 		FINISH_S = short_end
 	_build_centerline()
@@ -135,7 +141,41 @@ static func _bends_ease(bends: Array) -> Array:
 	return keys
 
 
+## الحلقة: نقاط جاهزة تتكرر كل لفة.
+func _build_loop() -> void:
+	var n := VolcPath.L
+	count = int(LENGTH) + 41
+	pos.resize(count)
+	fwd.resize(count)
+	curv_a.resize(count)
+	bank.resize(count)
+	var p := PackedVector3Array()
+	for i in range(n):
+		p.append(Vector3(VolcPath.LOOP[i * 3], VolcPath.LOOP[i * 3 + 1], VolcPath.LOOP[i * 3 + 2]))
+	var f := PackedVector3Array()
+	var k := PackedFloat32Array()
+	for i in range(n):
+		f.append((p[(i + 1) % n] - p[(i + n - 1) % n]).normalized())
+	for i in range(n):
+		var a0 := f[(i + n - 3) % n]
+		var a1 := f[(i + 3) % n]
+		k.append(Vector2(a0.x, a0.z).angle_to(Vector2(a1.x, a1.z)) / 6.0)
+	for i in range(count):
+		pos[i] = p[i % n]
+		fwd[i] = f[i % n]
+		curv_a[i] = k[i % n]
+		var u := float(i % n)
+		var b := clampf(k[i % n] * 7.0, -0.26, 0.26)
+		# ميل أخف عند المفارق
+		for q in [[108.0, 132.0], [206.0, 224.0], [282.0, 304.0], [416.0, 446.0], [584.0, 608.0]]:
+			b *= 1.0 - 0.85 * smoothstep(q[0] - 12.0, q[0] + 4.0, u) * smoothstep(q[1] + 12.0, q[1] - 4.0, u)
+		bank[i] = b
+
+
 func _build_centerline() -> void:
+	if layout == 6:
+		_build_loop()
+		return
 	var curv := [[0, 0.0], [130, 0.0], [175, 0.0030], [240, 0.0030], [285, -0.0040], [370, -0.0040], [415, 0.0], [530, 0.0],
 		[575, 0.0030], [640, 0.0030], [685, -0.0028], [760, -0.0028], [800, 0.0], [LENGTH + 20, 0.0]]
 	var slope := [[0, 0.0], [210, 0.0], [250, 0.05], [290, 0.05], [330, -0.03], [370, 0.0], [560, 0.0], [600, 0.045],
@@ -226,7 +266,7 @@ func junction_ahead(s: float, lead: float) -> int:
 
 
 func _build_branches() -> void:
-	var paths: Array = SnowPath.PATHS if layout == 5 else BR_PATH
+	var paths: Array = VolcPath.PATHS if layout == 6 else SnowPath.PATHS if layout == 5 else BR_PATH
 	for k in range(paths.size()):
 		var src: Dictionary = paths[k]
 		var j0: int = src.get("j0", 66)
@@ -357,6 +397,8 @@ func _idx(s: float) -> Array:
 
 
 func center(s: float) -> Vector3:
+	if s < 0.0 and layout == 6:
+		return center(s + VolcTrack.L)
 	if s < 0.0:      # خلف خط الانطلاق: امتداد مستقيم (بصري فقط)
 		return pos[0] + fwd[0] * s
 	var a := _idx(s)
@@ -364,6 +406,8 @@ func center(s: float) -> Vector3:
 
 
 func forward(s: float) -> Vector3:
+	if s < 0.0 and layout == 6:
+		s += VolcTrack.L
 	var a := _idx(s)
 	return (fwd[a[0]].lerp(fwd[a[0] + 1], a[1])).normalized()
 
@@ -501,6 +545,16 @@ func solid_at(s: float, x: float) -> bool:
 	return true
 
 
+## كم مترًا أمامك بلا فجوة طويلة (لا تُقفز) على هذا الخط.
+func clear_ahead(s: float, x: float, far := 34.0) -> float:
+	var bit := 1 << col_of(x)
+	var best := far
+	for p in pits:
+		if (int(p.mask) & bit) != 0 and float(p.s1) - float(p.s0) > 6.0 and float(p.s1) - float(p.s0) < 15.0 and int(p.mask) != 7 and float(p.s1) > s and float(p.s0) - s < best:
+			best = maxf(float(p.s0) - s, 0.0)
+	return best
+
+
 func pit_at(s: float, x: float) -> Dictionary:
 	var mask_bit := 1 << col_of(x)
 	for p in pits:
@@ -527,6 +581,11 @@ func _ball(a: float, b: float, x: float, v := 7.0, phase := 0.0) -> void:
 
 static func ball_s(o: Dictionary, t: float) -> float:
 	return float(o.a) + fposmod(float(o.v) * t + float(o.phase), float(o.b) - float(o.a))
+
+
+## حجر بركاني يسقط دوريًا على نقطة معلّمة.
+func _meteor(s: float, x: float, period: float, phase: float) -> void:
+	obstacles.append({"type": "meteor", "s": s, "s0": s - 1.4, "s1": s + 1.4, "x": x, "x0": x - 1.4, "x1": x + 1.4, "y0": 0.0, "y1": 2.0, "period": period, "phase": phase, "radius": 1.5, "alive": true})
 
 
 func _gate(s: float, x: float) -> void:
@@ -592,6 +651,12 @@ func _pad(s: float, x: float) -> void:
 
 
 func _layout() -> void:
+	if layout == 6:
+		_build_branches()
+		VolcTrack.build(self)
+		_find_joins()
+		_find_choices()
+		return
 	if layout == 5:
 		_build_branches()
 		SnowTrack.build(self)

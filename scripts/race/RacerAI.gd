@@ -44,6 +44,25 @@ func _ride_goals(r: Runner, free: bool) -> void:
 			r.input.jump = true
 
 
+## على السكك: اختر سكة سليمة خلال 30 م القادمة، والأقرب إليك أولًا.
+func _cart(r: Runner) -> void:
+	r.input.steer = 0.0
+	if r.t_hop > 0.0:
+		return
+	var best := r.cart_lane
+	var bv := -1e9
+	for i in range(3):
+		var lx := r.lane_pos(i)
+		var clear := r.track.clear_ahead(r.s, lx)
+		var v := minf(clear, 26.0) - 4.0 * absf(i - r.cart_lane)
+		if v > bv:
+			bv = v
+			best = i
+	if best != r.cart_lane and _decide("c%d_%d" % [int(r.s / 14.0), int(r.time / 0.7)], 0.72 + 0.28 * skill):
+		r.cart_shift(1 if best > r.cart_lane else -1)
+	lane_x = r.x
+
+
 func update(dt: float, r: Runner, others: Array) -> void:
 	if r.state == Runner.State.FINISHED or r.state == Runner.State.WAIT:
 		r.input.steer = 0.0
@@ -60,11 +79,15 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		var fid: String = fk.id
 		if not _routes.has(fid):
 			_routes[fid] = _rng.randf() < clampf(0.05 + skill * 0.50 + aggression * 0.06, 0.0, 0.9)
+		if TrackData.is_volcano() and r.s < float(fk.s0) + 4.0:      # الحمم مرتفعة عند وصوله: الأعلى
+			var lp := VolcTrack.lap(r.s)
+			if lp == 2 or (lp == 1 and skill > 0.5 and VolcTrack.flood_h(r.track.floods[0], r.time + (float(fk.s0) + 34.0 - r.s) / 15.0) > -1.0):
+				_routes[fid] = true
 		var col: int = fk.high_col if _routes[fid] else fk.low_col
 		lane_x = TrackData.COLX[col]
 		_lane_t = 1.0
 	# مفترق طرق: قرر مرة واحدة (الطريق الذهبي أكثر إغراءً) والزم جانبك
-	var jn := r.track.junction_ahead(r.s, 48.0)
+	var jn := r.track.junction_ahead(r.s, 24.0 if TrackData.is_volcano() else 48.0)
 	if jn >= 0:
 		var b: Dictionary = r.track.branches[jn]
 		if not _routes.has(b.id + "*"):
@@ -84,11 +107,25 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				lane_x = float(b2.x)
 				_lane_t = 0.2
 				break
+	if TrackData.is_volcano() and not r.carting and jn < 0 and r.track.clear_ahead(r.s, lane_x) < 24.0:
+		var bx := lane_x
+		var bc := -99.0
+		for cx in ([-4.0, 0.0, 4.0] if fk.is_empty() else [lane_x]):
+			var cv := r.track.clear_ahead(r.s, cx) - absf(cx - r.x) * 0.6
+			if cv > bc:
+				bc = cv
+				bx = cx
+		lane_x = bx
+		_lane_t = 0.5
 	if TrackData.is_snow():
 		_ride_goals(r, jn < 0)
 	if _lane_t <= 0.0:
 		_lane_t = _rng.randf_range(1.5, 3.5)
 		lane_x = clampf(lane_x + _rng.randf_range(-2.5, 2.5), -4.8, 4.8)
+	if r.carting:
+		_cart(r)
+		if _tick > 0.0:
+			return
 	var steer_target := lane_x
 	if _tick > 0.0:
 		r.input.steer = clampf((steer_target - r.x) * 0.9, -1.0, 1.0)
@@ -106,6 +143,13 @@ func update(dt: float, r: Runner, others: Array) -> void:
 		if not o.alive:
 			continue
 		var d: float = o.s0 - r.s
+		if o.type == "meteor":
+			if d > -1.0 and d < 15.0 and absf(lane_x - float(o.x)) < 2.2:
+				var md := VolcTrack.meteor_dt(o, r.time + (d + 1.4) / maxf(r.speed, 1.0))
+				if (md < 0.25 or md > float(o.period) - 0.8) and _decide("m%.0f_%d" % [o.s, int(r.time / 3.0)], skill):
+					lane_x = clampf(float(o.x) + (3.1 if float(o.x) < 0.0 else -3.1), -4.8, 4.8)
+					_lane_t = 0.4
+			continue
 		if o.type == "ball":
 			if r.s < TrackData.BR and r.s > float(o.a) - 20.0 and r.s < float(o.b):
 				var bd := TrackData.ball_s(o, r.time) - r.s
@@ -199,7 +243,7 @@ func update(dt: float, r: Runner, others: Array) -> void:
 				fits = false
 	if fits and r.dash_ready() and r.state == Runner.State.RUN and _rng.randf() < 0.02:
 		r.input.special = true
-	r.input.steer = clampf((steer_target - r.x) * 0.9, -1.0, 1.0)
+	r.input.steer = 0.0 if r.carting else clampf((steer_target - r.x) * 0.9, -1.0, 1.0)
 
 
 func _decide(key: String, p: float) -> bool:

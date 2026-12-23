@@ -10,6 +10,8 @@ static var _for := -1
 
 
 static func path() -> String:
+	if TrackData.is_volcano():
+		return "res://assets/volcano/terrain.res"
 	return "res://assets/snow/terrain.res" if TrackData.is_snow() else "res://assets/valley/terrain.res"
 
 
@@ -52,6 +54,8 @@ static func sample(p: Vector3, ch := 0) -> float:
 
 ## ارتفاع الأرض كما يراه مقطع واحد من المسار عند بعد جانبي ax على الجانب sd.
 static func profile(d: TrackData, s: float, sd: float, ax: float) -> float:
+	if TrackData.is_volcano():
+		return VolcArt.ground_y(d, s, sd, ax)
 	var far := smoothstep(44.0, REACH, ax)
 	if s >= TrackData.BR and _art().is_sky(s):      # جسر معلق: وادٍ تحته
 		return d.road_y(s) - (12.0 if TrackData.br_of(s) == 3 else 3.5) + ValleyArt.vn(s * 0.05, ax * 0.08) * 1.6 + far * 20.0
@@ -82,7 +86,9 @@ static func bake() -> Image:
 	var hi := Vector2(-1e9, -1e9)
 	var all: Array = []
 	var s := -57.0
-	while s < TrackData.LENGTH + 36.0:
+	if TrackData.is_volcano():      # لفة واحدة تكفي
+		s = 0.0
+	while s < (VolcTrack.L if TrackData.is_volcano() else TrackData.LENGTH + 36.0):
 		all.append(s)
 		s += 3.0
 	for k in range(d.branches.size()):
@@ -170,7 +176,7 @@ static func bake() -> Image:
 ## بصمة المسار: يكشف الاختبار إن تغيّر المسار دون إعادة خبز التضاريس.
 static func signature(d: TrackData) -> float:
 	var v := 0.0
-	for i in range(0, int(TrackData.LENGTH), 25):
+	for i in range(0, 616 if TrackData.is_volcano() else int(TrackData.LENGTH), 25):
 		var p := d.center(float(i))
 		v += p.x * 0.31 + p.z * 0.17 + d.road_y(float(i))
 	for b in d.branches:

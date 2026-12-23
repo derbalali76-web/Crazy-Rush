@@ -412,4 +412,12 @@ const T := {
 	"دوران 360!": ["360 spin!", "Rotation 360 !", "¡Giro 360!", "旋转360!"],
 	"لفة برغي!": ["Corkscrew!", "Vrille !", "¡Tirabuzón!", "螺旋翻转!"],
 	"انزلاق على السكة!": ["Rail grind!", "Glisse sur le rail !", "¡Deslizamiento en riel!", "轨道滑行!"],
+	"درب الرماد": ["Ash Trail", "Sentier de cendres", "Senda de ceniza", "灰烬小径"],
+	"جسر الفوهة": ["Crater Bridge", "Pont du cratère", "Puente del cráter", "火山口桥"],
+	"السكة القديمة": ["Old Rails", "Vieux rails", "Rieles viejos", "旧铁轨"],
+	"قلب البركان": ["Volcano Heart", "Cœur du volcan", "Corazón del volcán", "火山之心"],
+	"البركان يستيقظ!": ["The volcano wakes!", "Le volcan se réveille !", "¡El volcán despierta!", "火山苏醒了!"],
+	"الانفجار! اللفة الأخيرة": ["Eruption! Final lap", "Éruption ! Dernier tour", "¡Erupción! Última vuelta", "喷发!最后一圈"],
+	"إلى العربة! اسحب لتبديل السكة": ["Mine cart! Swipe to switch rails", "En wagonnet ! Glissez pour changer de rail", "¡Vagoneta! Desliza para cambiar de vía", "矿车!滑动换轨"],
+	"ساخن! ساخن!": ["Hot! Hot!", "Chaud ! Chaud !", "¡Quema! ¡Quema!", "好烫!好烫!"],
 }

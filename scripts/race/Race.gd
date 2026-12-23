@@ -69,6 +69,7 @@ var track_id := "waterfalls"
 var tutorial := false            # السباق التدريبي القصير
 var coach: Coach
 var snow_fx: SnowFx
+var volc_fx: VolcFx
 var _ride_was := false
 var _last_rank := 0
 var _rank_cd := 0.0
@@ -230,12 +231,14 @@ func _setup_environment() -> void:
 		_apply_waterfall_look(pm, prof)
 	elif TrackData.is_kit():
 		_apply_waterfall_look(pm, prof)
-		if TrackData.is_snow():
+		if TrackData.is_volcano():
+			_apply_volcano_look(pm)
+		elif TrackData.is_snow():
 			_apply_snow_look(pm)
 		else:
 			_apply_valley_look(pm)
 		var pano := PanoramaSkyMaterial.new()
-		pano.panorama = load("res://assets/snow/sky.webp" if TrackData.is_snow() else "res://assets/valley/sky.webp")
+		pano.panorama = load("res://assets/volcano/sky.webp" if TrackData.is_volcano() else "res://assets/snow/sky.webp" if TrackData.is_snow() else "res://assets/valley/sky.webp")
 		sky.sky_material = pano
 		sky.process_mode = Sky.PROCESS_MODE_QUALITY
 		sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -261,6 +264,10 @@ func _setup_environment() -> void:
 		sun.rotation_degrees = Vector3(-50, 38, 0)
 		sun.light_color = Color("ffe9c0")
 		sun.light_energy = 1.02
+	if TrackData.is_volcano():      # شمس غروب منخفضة دافئة
+		sun.rotation_degrees = Vector3(-40, 34, 0)
+		sun.light_color = Color("ffd0a0")
+		sun.light_energy = 1.0
 	if TrackData.is_snow():      # ضوء قمر ساطع بارد
 		sun.rotation_degrees = Vector3(-46, -34, 0)
 		sun.light_color = Color("dfe9ff")
@@ -325,6 +332,25 @@ func _apply_valley_look(pm: ProceduralSkyMaterial) -> void:
 	env.fog_sky_affect = 0.0
 	env.adjustment_contrast = 1.05
 	env.adjustment_saturation = 1.07
+	_quality_look()
+	if not Settings.quality_changed.is_connected(_quality_look):
+		Settings.quality_changed.connect(_quality_look)
+
+
+## البركان: غروب بنفسجي برتقالي وضباب رماد دافئ.
+func _apply_volcano_look(pm: ProceduralSkyMaterial) -> void:
+	pm.sky_top_color = Color("4a2880")
+	pm.sky_horizon_color = Color("ff8a54")
+	env.ambient_light_color = Color("b896d8")
+	env.ambient_light_energy = 0.78
+	env.fog_light_color = Color("b8607a")
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 38.0
+	env.fog_depth_end = 340.0
+	env.fog_depth_curve = 0.9
+	env.fog_density = 0.72
+	env.fog_sky_affect = 0.0
+	env.adjustment_saturation = 1.12
 	_quality_look()
 	if not Settings.quality_changed.is_connected(_quality_look):
 		Settings.quality_changed.connect(_quality_look)
@@ -422,6 +448,11 @@ func _build_fx() -> void:
 		logic.items.blocked.connect(_on_item_blocked)
 		logic.items.splashed.connect(_on_item_splash)
 		hud.controls.items_on = true
+	if TrackData.is_volcano():
+		volc_fx = VolcFx.new()
+		add_child(volc_fx)
+		volc_fx.setup(logic, view)
+		hud.lap_label.text = "1/3"
 	if TrackData.is_snow():
 		snow_fx = SnowFx.new()
 		add_child(snow_fx)
@@ -503,7 +534,7 @@ func _build_fx() -> void:
 		_sparks.append(p)
 	# حطام الصناديق
 	var chunk_mb := MeshBuilder.new()
-	chunk_mb.add_rbox(Vector3(0.3, 0.12, 0.3), 0.04, Color("9fe0ff") if TrackData.is_snow() else Color("d49a5a"), Transform3D.IDENTITY, 2)
+	chunk_mb.add_rbox(Vector3(0.3, 0.12, 0.3), 0.04, Color("8a5a40") if TrackData.is_volcano() else Color("9fe0ff") if TrackData.is_snow() else Color("d49a5a"), Transform3D.IDENTITY, 2)
 	var chunk_mesh := chunk_mb.build()
 	for i in range(28):
 		var mi := MeshInstance3D.new()
@@ -795,7 +826,7 @@ func _update_countdown(delta: float) -> void:
 			_rocket_wait = 0.28
 			_try_rocket()
 			Snd.sfx("go", -3.0, 1.0, 0.0)
-			Snd.music("snow" if TrackData.is_snow() else "race", 0.15)
+			Snd.music("volcano" if TrackData.is_volcano() else "snow" if TrackData.is_snow() else "race", 0.15)
 			hud.controls.enabled = true
 
 
@@ -947,6 +978,22 @@ func _on_trick(kind: String) -> void:
 			Snd.sfx("rocket", -3.0)
 			_buzz(50)
 			_shake = maxf(_shake, 0.2)
+		"cart_on":
+			hud.show_trick(Loc.t("إلى العربة! اسحب لتبديل السكة"), Color("ffd23a"))
+			Snd.sfx("rail", -2.0)
+			_buzz(40)
+		"cart_off":
+			hud.show_trick(Loc.t("جريًا!"), Color("ffd23a"))
+			Snd.sfx("jump", -6.0)
+		"rail":
+			Snd.sfx("rail", -7.0, 1.2)
+			_buzz(15)
+		"burn":
+			hud.show_banner(Loc.t("ساخن! ساخن!"), Color("ff6a3a"))
+			Snd.sfx("hurt", -2.0, 1.25)
+			Snd.sfx("fire", -5.0)
+			_shake = maxf(_shake, 0.3)
+			_buzz(80)
 		"spin":
 			Snd.sfx("swing", -4.0, 1.3)
 		"kick":
@@ -1011,6 +1058,19 @@ func _on_avalanche() -> void:
 	Snd.sfx("rumble", 0.0, 1.0, 0.0)
 	_shake = maxf(_shake, 0.35)
 	_buzz(160)
+
+
+## البركان: لفة جديدة، ومسار مختلف.
+func on_lap(lp: int) -> void:
+	hud.lap_label.text = "%d/3" % (lp + 1)
+	hud.show_banner(Loc.t("البركان يستيقظ!") if lp == 1 else Loc.t("الانفجار! اللفة الأخيرة"), Color("ffb03a") if lp == 1 else Color("ff5a3a"))
+	Snd.sfx("rumble", 0.0, 0.9 if lp == 1 else 0.7)
+	_shake = maxf(_shake, 0.5)
+	_buzz(200)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(env, "fog_light_color", Color("d8604a") if lp == 1 else Color("ff5a30"), 3.0)
+	tw.tween_property(env, "ambient_light_color", Color("c07aa0") if lp == 1 else Color("e07a70"), 3.0)
+	tw.tween_property(sun, "light_color", Color("ffb880") if lp == 1 else Color("ff9a68"), 3.0)
 
 
 ## الانتقال بين الجري والتزلج.
@@ -1141,6 +1201,9 @@ func _build_pro_fx() -> void:
 
 func _update_pro_fx(delta: float) -> void:
 	_rocket_wait = maxf(_rocket_wait - delta, 0.0)
+	if volc_fx:
+		volc_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
+		hud.controls.choosing = hud.controls.choosing or runner.carting
 	if snow_fx:
 		snow_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO)
 		_ride_banner()
@@ -1329,6 +1392,9 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	f.riding = r.riding and r.state != Runner.State.FALLING and r.state != Runner.State.FINISHED
 	f.spin = r.t_trick / Runner.TRICK_TIME if r.t_trick >= 0.0 else 0.0
 	f.spin_k = r.trick_k
+	f.in_cart = r.carting and r.state != Runner.State.FALLING
+	if f.in_cart:
+		f.global_position += fr.basis.y * (0.30 + sin(clampf(r.t_hop / Runner.CART_HOP, 0.0, 1.0) * PI) * 0.45)
 	f.grinding = r.grind >= 0
 	f.height_above = r.y - data.deck_h(r.s, r.x)
 	f.set_flash(r.is_invulnerable() and r.state != Runner.State.FALLING and f._hit_t < 0.0)   # لا وميض أثناء الطيران من اللكمة

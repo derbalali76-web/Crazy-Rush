@@ -87,6 +87,7 @@ var _hit_power := 1.0
 var _hit_dir := 0.0
 var char_id := "fox"
 var riding := false             # واقف على لوح التزلج
+var in_cart := false             # داخل عربة المنجم
 var grinding := false            # ينزلق فوق سكة جليدية
 var spin_k := 0                  # نوع الحركة الهوائية
 var spin := 0.0                  # 0..1 شقلبة هوائية
