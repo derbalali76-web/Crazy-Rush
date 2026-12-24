@@ -78,6 +78,7 @@ func _item_text(it: Dictionary) -> String:
 	match str(it.t):
 		"coins": return "+%s" % UiKit.fmt_int(int(it.n))
 		"gems": return "+%d" % int(it.n)
+		"trail", "emote": return Extras.label(str(it.t), int(it.k))
 	return "%s: %s" % [Characters.short_name(it.id), CostumeStoreScreen.costume_name(it.id, int(it.k))]
 
 
@@ -93,21 +94,27 @@ func _show_items() -> void:
 		var x := (i - (n - 1) * 0.5) * gap
 		var node: Node3D
 		var goal := 0.95
-		if it.t == "costume":
-			var f := _hv.add_hero(it.id, int(it.k), x, 0.22, 0.72, 0.35)
+		if it.t in ["costume", "trail", "emote"]:
+			var hid := str(it.get("id", Settings.selected_character))
+			var f := _hv.add_hero(hid, int(it.k) if it.t == "costume" else Rewards.worn(hid), x, 0.22, 0.72, -1.05 if it.t == "trail" else 0.35)
 			node = f.get_parent()
 			goal = 0.22
-			get_tree().create_timer(0.7 + i * 0.25).timeout.connect(func():
-				if is_instance_valid(f):
-					f.start_emote())
+			if it.t == "trail":
+				_hv.run(f)
+				_hv.set_trail(f, int(it.k))
+			else:
+				f.emote_id = int(it.k) if it.t == "emote" else 0
+				var tw := f.create_tween()
+				tw.tween_interval(0.7 + i * 0.25)
+				tw.tween_callback(f.start_emote)
 		else:
 			node = _hv.add_prop("coin" if it.t == "coins" else "gem", x, 0.5, 2.6, 0.0)
-		var lb := UiKit.bold_label(_item_text(it), int(44 * _u) if it.t != "costume" else int(34 * _u), Color.WHITE if it.t != "costume" else Color("ffe45a"), Color("0a1a5a"), int(10 * _u))
+		var lb := UiKit.bold_label(_item_text(it), int(44 * _u) if it.t in ["coins", "gems"] else int(34 * _u), Color.WHITE if it.t in ["coins", "gems"] else Color("ffe45a"), Color("0a1a5a"), int(10 * _u))
 		lb.size = Vector2(440, 76) * _u
 		lb.position = Vector2(sz.x * 0.5 + x * px_per_m - 220 * _u, sz.y * 0.695)
 		lb.modulate.a = 0.0
 		add_child(lb)
-		_items.append({"n": node, "g": goal, "s": node.scale, "d": i * 0.25, "l": lb, "snd": false, "spin": it.t != "costume"})
+		_items.append({"n": node, "g": goal, "s": node.scale, "d": i * 0.25, "l": lb, "snd": false, "spin": it.t in ["coins", "gems"]})
 		node.scale = Vector3.ONE * 0.001
 	if n == 0:
 		_title.text = Loc.t("لا شيء هذه المرة")

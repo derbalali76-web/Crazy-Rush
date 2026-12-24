@@ -60,6 +60,10 @@ var _rival_blobs: Array = []
 
 var player_id := "fox"           # شخصية اللاعب في هذا السباق
 static var forced_costumes := {}      # للتصوير فقط
+static var forced_trail := -1         # للتصوير فقط
+var trail_fx: TrailFx                 # أثر اللاعب المختار من المتجر
+var rival_trail: TrailFx              # منافس واحد على الأكثر يترك أثرًا
+var _rt_i := -1
 static var forced_rivals: Array = []   # للتطوير فقط: منافسون محددون
 var fx: RaceFx
 var _last_leg := false
@@ -505,6 +509,11 @@ func _build_player() -> void:
 	add_child(foxy)
 	if player_id in ["fox", "zain"]:
 		_build_ghosts()
+	foxy.emote_id = Rewards.equipped("emote")
+	var low := int(Settings.quality) == 0
+	trail_fx = TrailFx.make(forced_trail if forced_trail >= 0 else Rewards.equipped("trail"), low)
+	if trail_fx:
+		add_child(trail_fx)
 	_sync_foxy(0.0)
 
 
@@ -537,7 +546,13 @@ func _build_rivals() -> void:
 		rr.landed.connect(func(hard: bool): f.notify_land(hard))
 		rr.stumbled.connect(func(kind: String): f.notify_hit(_hit_power(kind)))
 		rivals.append({"foxy": f, "idx": i, "label": lb, "color": lb.modulate})
+		if randf() < 0.3:
+			f.emote_id = randi_range(1, Extras.EMOTES.size() - 1)
 		k += 1
+	if int(Settings.quality) > 0 and not tutorial and randf() < 0.5 and not rivals.is_empty():
+		_rt_i = randi_range(0, rivals.size() - 1)
+		rival_trail = TrailFx.make(randi_range(1, Extras.TRAILS.size() - 1), true)
+		add_child(rival_trail)
 
 
 func _build_fx() -> void:
@@ -1524,6 +1539,7 @@ func _show_result() -> void:
 		"times_hit": runner.times_hit,
 		"standings": _standings_rows(),
 		"cup": cup,
+		"emote": foxy.emote_id,
 		"prize": get_meta("prize", {}),
 	}
 	r.merge(_perf_summary())
@@ -1553,7 +1569,7 @@ func _standings_rows() -> Array:
 	order.sort_custom(func(a, b): return tm[a] < tm[b])
 	for i in order:
 		var tt := Hud._fmt(real_t(tm[i]))
-		rows.append({"name": names[i], "player": i == logic.player, "time_text": tt, "character": ids[i], "costume": int(costumes.get(ids[i], 0))})
+		rows.append({"name": names[i], "player": i == logic.player, "time_text": tt, "character": ids[i], "costume": int(costumes.get(ids[i], 0)), "emote": _foxy_of(i).emote_id})
 	return rows
 
 
@@ -1583,7 +1599,13 @@ func _track_perf(delta: float) -> void:
 	_auto_cooldown -= delta
 	if _perf_window >= 3.0:
 		var fps := float(_perf_n) / _perf_sum
-		if Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 44.0 and Settings.quality > Settings.Quality.LOW:
+		if Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 44.0 and Settings.hd:      # أول ما يُخفَّف: دقة HD
+			Settings.hd = false
+			Settings.save_settings()
+			Settings.apply_to_viewport(get_viewport(), sun)
+			hud.show_toast(Loc.t("أُوقفت دقة HD لأن الجهاز لا يلحق بها"))
+			_auto_cooldown = 6.0
+		elif Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 44.0 and Settings.quality > Settings.Quality.LOW:
 			Settings.set_quality(Settings.quality - 1)
 			Settings.apply_to_viewport(get_viewport(), sun)
 			hud.show_toast(Loc.t("تم تخفيف الرسومات تلقائيًا إلى: %s (%.0f إطار/ث)") % [Settings.quality_name(), fps])
@@ -1881,6 +1903,12 @@ func _update_camera(delta: float) -> void:
 		_speed_mat.set_shader_parameter("intensity", _speed_i)
 
 
+func _tick_trail(t: TrailFx, f: Foxy, r: Runner, delta: float) -> void:
+	var ground := (r.state == Runner.State.RUN or r.state == Runner.State.SLIDE) and not (r.carting or r.winging or r.boating or r.hopping or r.swing >= 0)
+	var on := phase == Phase.RACING and ground and r.speed > 4.0 and f.visible
+	t.tick(delta, f.global_position, f.global_basis.x.normalized(), on, r.t_dash > 0.0 or r.t_boost > 0.0)
+
+
 func _place_blob(b: MeshInstance3D, r: Runner, show: bool) -> void:
 	var over := show and r.state != Runner.State.FALLING and data.solid_at(r.s, r.x)
 	b.visible = over
@@ -1908,6 +1936,11 @@ func _update_fx(delta: float) -> void:
 	for i in range(rivals.size()):
 		var rv: Dictionary = rivals[i]
 		_place_blob(_rival_blobs[i], logic.runners[rv.idx], no_real_shadows and rv.foxy.visible)
+	if trail_fx:
+		_tick_trail(trail_fx, foxy, runner, delta)
+	if rival_trail:
+		var rtv: Dictionary = rivals[_rt_i]
+		_tick_trail(rival_trail, rtv.foxy, logic.runners[rtv.idx], delta)
 	_dust.global_position = foxy.global_position + Vector3(0, 0.1, 0)
 	_dust.emitting = phase != Phase.INTRO and (runner.state == Runner.State.RUN and not runner.riding) or runner.state == Runner.State.SLIDE
 	_dust.speed_scale = 1.6 if runner.state == Runner.State.SLIDE else 1.0

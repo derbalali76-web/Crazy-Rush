@@ -78,6 +78,7 @@ var in_cart := false             # داخل عربة المنجم
 var grinding := false            # ينزلق فوق سكة جليدية
 var spin_k := 0                  # نوع الحركة الهوائية
 var spin := 0.0                  # 0..1 شقلبة هوائية
+var emote_id := 0           # 0 حركة الشخصية الخاصة، وإلا تعبير من Extras.EMOTES
 var emote_t := -1.0         # >= 0: حركة الاستعراض الخاصة جارية
 var _lean_s := 0.0
 var _prev_hip_y := 0.7

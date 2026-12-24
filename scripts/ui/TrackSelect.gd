@@ -72,6 +72,57 @@ func _levels() -> void:
 			_select(_sel))
 
 
+const VID := Rect2(370, 121, 912, 353)       # الصورة الكبيرة
+var _vp: VideoStreamPlayer
+
+
+## زر التشغيل: لقطات حقيقية من الحلبة مكان الصورة المرسومة. لمسة ثانية توقفها.
+func _video(id: String) -> void:
+	var path := "res://assets/video/%s.ogv" % id
+	_vp = null
+	if not ResourceLoader.exists(path):
+		return
+	var frame := box(VID, Color.BLACK, Color(0, 0, 0, 0), 30, 0)
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	frame.visible = false
+	var v := VideoStreamPlayer.new()
+	v.stream = load(path)
+	v.expand = true
+	v.loop = true
+	v.size = Vector2(VID.size.x, VID.size.x * 272.0 / 576.0)      # يملأ العرض ويُقص من الأعلى والأسفل
+	v.position.y = (VID.size.y - v.size.y) * 0.62
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(v)
+	_vp = v
+	var plate := box(Rect2(378, 128, 426, 74), Color(0.03, 0.10, 0.42, 0.88), Color("5ad0ff"), 38, 4)      # اسم الحلبة فوق الفيديو
+	plate.visible = false
+	var nm := txt(Loc.t("لقطات من الحلبة"), Rect2(378, 128, 426, 74), 34, Color.WHITE, Color("0a1a5a"), 6)
+	nm.visible = false
+	var dot := box(Rect2(379, 389, 92, 92), Color("1f6ae8"), Color("9ae0ff"), 46, 6)
+	var tri := Polygon2D.new()
+	tri.color = Color("ffd23a")
+	dot.add_child(tri)
+	var draw := func(playing: bool):
+		tri.polygon = PackedVector2Array([Vector2(30, 28), Vector2(42, 28), Vector2(42, 64), Vector2(30, 64)]) if playing else PackedVector2Array([Vector2(34, 24), Vector2(68, 46), Vector2(34, 68)])
+	var tri2 := Polygon2D.new()
+	tri2.color = Color("ffd23a")
+	tri2.polygon = PackedVector2Array([Vector2(50, 28), Vector2(62, 28), Vector2(62, 64), Vector2(50, 64)])
+	tri2.visible = false
+	dot.add_child(tri2)
+	draw.call(false)
+	hit(Rect2(366, 376, 116, 116), func():
+		var on := not frame.visible
+		frame.visible = on
+		plate.visible = on
+		nm.visible = on
+		tri2.visible = on
+		draw.call(on)
+		if on:
+			v.play()
+		else:
+			v.stop())
+
+
 static func _fmt(t: float) -> String:
 	if t <= 0.0:
 		return "--:--.--"
@@ -99,7 +150,7 @@ func _select(i: int) -> void:
 	txt(tname, Rect2(1440, 112, 300, 70), 42, Color.WHITE, Color("0a1a5a"), 7)
 	num(_fmt(Settings.best_of(TRACKS[i].id)) if playable else "--:--.--", Rect2(1390, 298, 140, 46), 30)
 	num(UiKit.fmt_int(Settings.total_coins) if playable else "--", Rect2(1385, 400, 215, 50), 32)
-	unavailable(Rect2(375, 385, 100, 100), 10, false)       # معاينة الفيديو
+	_video(TRACKS[i].id)
 	if playable:
 		_levels()
 	# بطاقات الحلبات

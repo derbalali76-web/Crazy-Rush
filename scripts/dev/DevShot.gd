@@ -17,6 +17,8 @@ func _ready() -> void:
 	if args.has("costumes"):      # --costumes=fox:1,kung:3
 		for ck in str(args["costumes"]).split(","):
 			Race.forced_costumes[ck.get_slice(":", 0)] = int(ck.get_slice(":", 1))
+	if args.has("trail"):
+		Race.forced_trail = int(args["trail"])
 	if args.has("rivals"):
 		Race.forced_rivals = Array(str(args["rivals"]).split(","))
 	if args.has("ql"):
@@ -112,6 +114,11 @@ func _ready() -> void:
 				var cz := CostumeStoreScreen.new()
 				cz.char_id = cid
 				add_child(cz)
+				if args.has("tab"):      # --tab=1 آثار، 2 تعابير
+					Rewards.unlock_extra("trail", 2)
+					Rewards.unlock_extra("emote", 1)
+					cz._go_tab(int(args["tab"]))
+					cz._pick_x(int(args.get("x", "5")))
 				if args.has("sel"):
 					cz._pick(int(args["sel"]))
 		"uitest":      # يبني الشاشات الجديدة ويضغط أزرارها. godot --headless res://scenes/DevShot.tscn -- --mode=uitest
@@ -140,6 +147,28 @@ func _ready() -> void:
 			add_child(res)
 			await get_tree().process_frame
 			res.queue_free()
+			for tb in [1, 2]:
+				var ct := CostumeStoreScreen.new()
+				ct.char_id = "bombo"
+				add_child(ct)
+				ct._go_tab(tb)
+				for xk in range(8):
+					ct._pick_x(xk)
+					ct._try_x()
+					await get_tree().process_frame
+				Settings.total_coins = 9000
+				ct._asked = true
+				Rewards.buy_extra(ct._kind(), 4)
+				ct._reset()
+				ct._step(1)
+				await get_tree().process_frame
+				check.call(ct.tab == tb and Rewards.equipped(ct._kind()) == 4, "store tab %d buys, equips and survives a character change" % tb)
+				var rp := RewardPopup.open(ct, [{"t": "trail", "k": 5}, {"t": "emote", "k": 7}, {"t": "coins", "n": 50}], "x", true)
+				rp._press()
+				for fr in range(200):
+					rp._process(1.0 / 60.0)
+				check.call(rp._phase == 3, "chest with a trail and an emote")
+				ct.queue_free()
 			for id in Characters.LIST:
 				for k in range(7):
 					check.call(CostumeStoreScreen.costume_name(id, k) != "", "name")
@@ -148,7 +177,10 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 		"uitour":      # فيديو: القائمة ثم المتجر والشراء ثم المكافآت
-			_ui_tour()
+			if args.has("two"):
+				_ui_tour2()
+			else:
+				_ui_tour()
 		"results":     # --rank=1 --chests=0
 			Rewards.reset_for_tests()
 			Rewards._d.stars = int(args.get("stars", "4"))
@@ -180,7 +212,13 @@ func _ready() -> void:
 		"tracks":     # --sel=4 --lv=1
 			Settings.track = TrackSelect.TRACKS[int(args.get("sel", "0"))].id
 			Settings.difficulty = int(args.get("lv", "1"))
-			add_child(TrackSelect.new())
+			var tsl := TrackSelect.new()
+			add_child(tsl)
+			if args.has("play"):      # تشغيل المعاينة
+				await get_tree().process_frame
+				for bt in tsl._layer.get_children():
+					if bt is Button and (bt as Button).position.distance_to(Vector2(366, 376)) < 2.0:
+						(bt as Button).pressed.emit()
 		"tutorial":   # السباق التدريبي بلاعب آلي حتى الموضع --s
 			var tr := Race.new()
 			tr.tutorial = true
@@ -250,13 +288,27 @@ func _ready() -> void:
 					await get_tree().process_frame
 				hv.vp.get_texture().get_image().save_png("/tmp/chars/icon_%s.png" % pn[0])
 				hv.queue_free()
+		"emoteicons":      # فوكسي في ذروة كل تعبير -> /tmp/chars/emote_<k>.png
+			for ek in range(Extras.EMOTES.size()):
+				var hv3 := HeroView.new()
+				add_child(hv3)
+				hv3.setup(Rect2(0, 0, 512, 512), [2.0, 2.0, 2.0, 2.0, 2.1, 2.0, 2.05, 2.75][ek])
+				hv3.vp.msaa_3d = Viewport.MSAA_4X
+				var ef := hv3.add_hero(str(args.get("ch", "fox")), 0, 0.0, 0.0, 1.0, [0.2, 0.1, 0.35, 0.5, 0.1, 0.15, 0.0, 1.25][ek])
+				ef.emote_id = ek
+				ef.start_emote()
+				for q3 in int([36, 26, 38, 20, 17, 48, 24, 15][ek]):
+					await get_tree().process_frame
+				hv3.vp.get_texture().get_image().save_png("/tmp/chars/emote_%d.png" % ek)
+				hv3.queue_free()
+				await get_tree().process_frame
 		"costumeshots":      # صور الشخصيات بأزيائها للواجهة (بلا خلفية) إلى /tmp/chars/shot_<id>_<k>.png
 			var ids2 := str(args.get("ch", ",".join(PackedStringArray(Characters.LIST.keys())))).split(",")
 			for pid in ids2:
 				for pk in range(int(args.get("k0", "1")), int(args.get("k1", "7"))):
 					var hv2 := HeroView.new()
 					add_child(hv2)
-					hv2.setup(Rect2(0, 0, 400, 480), 2.2)
+					hv2.setup(Rect2(0, 0, 400 * float(args.get("px", "1")), 480 * float(args.get("px", "1"))), 2.2)
 					hv2.vp.msaa_3d = Viewport.MSAA_4X
 					var hf2 := hv2.add_hero(pid, pk, 0.0, 0.0, 1.0, float(args.get("yaw", "0.62")))
 					hf2.anim = Foxy.Anim.RUN
@@ -859,3 +911,41 @@ func _ui_tour() -> void:
 	await w.call(4.0)
 	q._press()
 	await w.call(1.0)
+
+
+## الجولة الثانية: الآثار والتعابير ومعاينة الحلبات.
+func _ui_tour2() -> void:
+	var w := func(s: float): await get_tree().create_timer(s).timeout
+	Rewards.reset_for_tests()
+	Rewards.unlock("zain", 5)
+	Rewards._d.worn["zain"] = 5
+	Rewards._d.day = Rewards.today()
+	Settings.xp = 1720
+	Settings.total_coins = 9850
+	Settings.gems = 6
+	Settings.selected_character = "zain"
+	var m := Menu.new()
+	add_child(m)
+	await w.call(1.8)
+	m._open_costumes()
+	var cs: CostumeStoreScreen = m._settings
+	await w.call(0.9)
+	cs._go_tab(1)
+	for k in [6, 5, 3, 4, 7]:
+		cs._pick_x(k)
+		await w.call(1.5)
+	cs._go_tab(2)
+	for k in [4, 5, 2, 7]:
+		cs._pick_x(k)
+		await w.call(2.3 if k != 2 else 1.5)
+	cs._close()
+	await w.call(0.8)
+	m.queue_free()
+	Settings.track = "city"
+	var ts := TrackSelect.new()
+	add_child(ts)
+	await w.call(0.7)
+	for bt in ts._layer.get_children():
+		if bt is Button and (bt as Button).position.distance_to(Vector2(366, 376)) < 2.0:
+			(bt as Button).pressed.emit()
+	await w.call(4.0)

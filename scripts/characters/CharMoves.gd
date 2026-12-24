@@ -172,6 +172,87 @@ static func pose(id: String, t: float) -> Dictionary:
 	return p
 
 
+## تعابير مشتركة لكل الشخصيات (Extras.EMOTES). k من 1.
+## الرأس كبير، فالذراع المرفوعة تنفتح إلى الجانب والأمام كي تُرى.
+static func _open(s: float, up := 0.78) -> Array:
+	return [Vector3(s * 0.95, 0.36, -0.22).normalized(), Vector3(s * 0.60, up, -0.30).normalized()]
+
+
+static func shared(k: int, t: float) -> Dictionary:
+	var p := {"r": _rest(1.0), "l": _rest(-1.0), "yaw": 0.0, "pitch": 0.0, "roll": 0.0, "pos": Vector3.ZERO, "flip": 0.0, "arm": 1.18}
+	match k:
+		1:
+			# تلويح باليد مع ميل خفيف
+			var u := _k(0.0, 0.22, t)
+			var sw := sin(t * 13.0) * 0.55
+			p.r = _mix(_rest(1.0), [Vector3(0.97, 0.26, -0.28).normalized(), Vector3(0.62 + sw * 0.75, 0.80, -0.30).normalized()], u)
+			p.l = _mix(_rest(-1.0), _hip(-1.0), u)
+			p.roll = -0.10 * u + sin(t * 6.5) * 0.04
+			p.pos = Vector3(0, absf(sin(t * 6.5)) * 0.05, 0)
+		2:
+			# تصفيق أمام الصدر
+			var c := pow(0.5 + 0.5 * cos(t * 15.0), 2.0)
+			for s in [1.0, -1.0]:
+				p["r" if s > 0.0 else "l"] = _mix([Vector3(s * 0.92, -0.30, -0.50).normalized(), Vector3(s * 0.25, 0.25, -1.0).normalized()], [Vector3(s * 0.62, -0.50, -0.80).normalized(), Vector3(s * -0.62, 0.05, -0.80).normalized()], c)
+			p.pos = Vector3(0, absf(sin(t * 7.5)) * 0.10, 0)
+			p.yaw = sin(t * 3.7) * 0.22
+		3:
+			# ضحكة: يمسك بطنه ويهتز ثم يميل إلى الخلف
+			var sh := sin(t * 26.0)
+			var back := _k(0.8, 1.1, t) * (1.0 - _k(1.9, 2.2, t))
+			for s in [1.0, -1.0]:
+				p["r" if s > 0.0 else "l"] = [Vector3(s * 0.75, -0.75, -0.30).normalized(), Vector3(s * -0.78, -0.10, -0.62).normalized()]
+			p.pitch = lerpf(-0.30, 0.26, back) + sh * 0.035
+			p.pos = Vector3(0, absf(sh) * 0.035, 0)
+			p.roll = sin(t * 5.0) * 0.07
+		4:
+			# رقصة النصر: ذراع إلى السماء بالتناوب مع نقلة قدم
+			var b := t * 8.4
+			var side := sin(b * 0.5)
+			var up_ := smoothstep(-0.35, 0.35, side)
+			p.r = _mix([Vector3(0.85, -0.35, -0.35).normalized(), Vector3(-0.35, 0.10, -0.95).normalized()], _open(1.0, 1.1), up_)
+			p.l = _mix([Vector3(-0.85, -0.35, -0.35).normalized(), Vector3(0.35, 0.10, -0.95).normalized()], _open(-1.0, 1.1), 1.0 - up_)
+			p.lr = _mix([Vector3(0.12, -1, 0).normalized(), DOWN], [Vector3(0.45, -0.70, -0.50).normalized(), Vector3(0.05, -1, 0.15).normalized()], 1.0 - up_)
+			p.ll = _mix([Vector3(-0.12, -1, 0).normalized(), DOWN], [Vector3(-0.45, -0.70, -0.50).normalized(), Vector3(-0.05, -1, 0.15).normalized()], up_)
+			p.yaw = side * 0.42
+			p.roll = -side * 0.13
+			p.pos = Vector3(side * 0.10, absf(sin(b)) * 0.10, 0)
+		5:
+			# لفة البطل: ثلاث لفات سريعة ثم وقفة مفتوحة الذراعين
+			var sp := 1.0 - pow(1.0 - clampf(t / 1.25, 0.0, 1.0), 2.2)
+			var en := _k(1.05, 1.30, t)
+			p.yaw = sp * TAU * 3.0
+			p.pos = Vector3(0, sin(clampf(t / 1.25, 0.0, 1.0) * PI) * 0.22, 0)
+			p.r = _mix([Vector3(0.55, -0.55, -0.60).normalized(), Vector3(-0.85, 0.30, -0.45).normalized()], _open(1.0, 0.62), en)
+			p.l = _mix([Vector3(-0.55, -0.55, -0.60).normalized(), Vector3(0.85, 0.30, -0.45).normalized()], _open(-1.0, 0.62), en)
+			p.lr = [Vector3(0.10 + 0.22 * en, -1, 0).normalized(), Vector3(0.05, -1, 0.05).normalized()]
+			p.ll = [Vector3(-0.10 - 0.22 * en, -1, 0).normalized(), Vector3(-0.05, -1, 0.05).normalized()]
+			p.pitch = 0.10 * en
+		6:
+			# موجة تسري من يد إلى يد
+			var w0 := t * 5.2
+			var f := func(o: float) -> float: return sin(w0 - o) * 0.62
+			var u2 := _k(0.0, 0.25, t)
+			p.r = _mix(_rest(1.0), [Vector3(1, f.call(0.9), -0.12).normalized(), Vector3(1, f.call(0.0), -0.22).normalized()], u2)
+			p.l = _mix(_rest(-1.0), [Vector3(-1, f.call(2.3), -0.12).normalized(), Vector3(-1, f.call(3.2), -0.22).normalized()], u2)
+			p.roll = sin(w0 - 1.6) * 0.12 * u2
+			p.pos = Vector3(sin(w0 - 1.6) * 0.06, 0.03 * sin(w0 * 2.0), 0)
+			p.yaw = sin(w0 * 0.5) * 0.12
+		7:
+			# شقلبة خلفية ثم ذراعان مرفوعتان
+			var cr := _k(0.0, 0.22, t) * (1.0 - _k(0.22, 0.34, t))
+			var fl := _k(0.26, 0.92, t)
+			var up2 := _k(0.90, 1.10, t)
+			p.flip = fl * TAU
+			p.pos = Vector3(0, sin(fl * PI) * 1.10 - 0.18 * cr + absf(sin(_k(1.1, 1.5, t) * PI)) * 0.12, 0)
+			for s in [1.0, -1.0]:
+				p["r" if s > 0.0 else "l"] = _mix(_mix(_rest(s), [Vector3(s * 0.35, 0.95, -0.2).normalized(), Vector3(s * 0.10, 1, -0.1).normalized()], _k(0.18, 0.32, t)), _open(s, 0.95), up2)
+			var tk := sin(fl * PI)
+			for q in [["lr", 1.0], ["ll", -1.0]]:
+				p[q[0]] = _mix([Vector3(q[1] * 0.10, -1, 0).normalized(), DOWN], [Vector3(q[1] * 0.14, -0.30, -1).normalized(), Vector3(0, -0.8, 0.6).normalized()], maxf(tk, cr * 0.7))
+	return p
+
+
 ## ساعد الروبوت يدور حول المرفق في مستوى أمامي (لا يمر عبر الجسم).
 static func _swing(base: Array, u: float, a: bool, s: float) -> Array:
 	var going_up := a == (s > 0.0)

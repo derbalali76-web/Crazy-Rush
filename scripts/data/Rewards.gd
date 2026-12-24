@@ -36,7 +36,7 @@ static func _load() -> void:
 
 
 static func _fresh() -> Dictionary:
-	return {"owned": {}, "worn": {}, "stars": 0, "chests": 0, "day": -1, "streak": 0, "level": 1, "opened": 0}
+	return {"owned": {}, "worn": {}, "stars": 0, "chests": 0, "day": -1, "streak": 0, "level": 1, "opened": 0, "trails": [], "emotes": [], "trail": 0, "emote": 0}
 
 
 static func reset_for_tests() -> void:
@@ -110,6 +110,52 @@ static func owned_count(id: String) -> int:
 	return (_d.owned.get(id, []) as Array).size()
 
 
+# ------------------------------------------------------------------ الآثار والتعابير (kind = "trail" أو "emote")
+static func has_extra(kind: String, k: int) -> bool:
+	_load()
+	return k == 0 or k in (_d[kind + "s"] as Array)
+
+
+static func equipped(kind: String) -> int:
+	_load()
+	return clampi(int(_d[kind]), 0, Extras.list(kind).size() - 1)
+
+
+static func equip(kind: String, k: int) -> void:
+	if has_extra(kind, k):
+		_d[kind] = k
+		save()
+
+
+static func unlock_extra(kind: String, k: int) -> void:
+	if not has_extra(kind, k):
+		(_d[kind + "s"] as Array).append(k)
+		save()
+
+
+## يعيد 0 عند النجاح (ويُفعَّل فورًا)، أو عدد العملات الناقصة.
+static func buy_extra(kind: String, k: int) -> int:
+	if not has_extra(kind, k):
+		var pr := int(Extras.list(kind)[k].price)
+		var st = _st()
+		if st == null or st.total_coins < pr:
+			return pr - (int(st.total_coins) if st else 0)
+		st.total_coins -= pr
+		st.save_settings()
+		unlock_extra(kind, k)
+	equip(kind, k)
+	return 0
+
+
+static func random_extra(rng: RandomNumberGenerator) -> Dictionary:
+	var pool := []
+	for kind in ["trail", "emote"]:
+		for k in range(1, Extras.list(kind).size()):
+			if not has_extra(kind, k):
+				pool.append({"t": kind, "k": k})
+	return {} if pool.is_empty() else pool[rng.randi_range(0, pool.size() - 1)]
+
+
 # ------------------------------------------------------------------ بعد السباق
 ## يحسب ويسلّم جوائز السباق. rank من 1.
 static func race(rank: int, coins: int, level := 1, new_best := false) -> Dictionary:
@@ -170,6 +216,11 @@ static func _loot(rng: RandomNumberGenerator, sure_costume: bool) -> Array:
 		if not c.is_empty():
 			unlock(c.id, c.k)
 			out.append({"t": "costume", "id": c.id, "k": c.k})
+	elif rng.randf() < 0.20:      # أو أثر / تعبير
+		var e := random_extra(rng)
+		if not e.is_empty():
+			unlock_extra(e.t, e.k)
+			out.append(e)
 	var coins := rng.randi_range(12, 32) * 10
 	var gems := rng.randi_range(1, 3) if rng.randf() < 0.7 else 0
 	out.append({"t": "coins", "n": coins})

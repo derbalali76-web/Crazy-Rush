@@ -69,12 +69,15 @@ func run(f: Foxy, speed := 8.5) -> void:
 ## يقف ويؤدي حركته الخاصة ثم يعود للركض.
 func emote(f: Foxy, sec := 2.6, back := true) -> void:
 	f.anim = Foxy.Anim.IDLE
+	if f.emote_id > 0 and sec == 2.6:
+		sec = Extras.emote_len(f.emote_id)
 	f.start_emote()
-	get_tree().create_timer(sec).timeout.connect(func():
-		if is_instance_valid(f):
-			f.stop_emote()
-			if back:
-				run(f))
+	var tw := f.create_tween()      # يموت مع المجسم إن بُدّل
+	tw.tween_interval(sec)
+	tw.tween_callback(func():
+		f.stop_emote()
+		if back:
+			run(f))
 
 
 ## قطعة جوائز عند (x, y) بالمتر.
@@ -86,6 +89,33 @@ func add_prop(n: String, x := 0.0, y := 0.0, scale_ := 1.0, yaw := 0.0) -> Node3
 	hold.add_child(CharMeshes.prop(n))
 	vp.add_child(hold)
 	return hold
+
+
+var _stage: Array = []
+var _road: MeshInstance3D
+
+
+## مشهد الآثار: طريق تحت القدمين وكاميرا أعلى قليلًا بدل المنصة.
+func road(on: bool, yaw := -1.25) -> void:
+	for m in _stage:
+		m.visible = not on
+	if on and _road == null:
+		_road = MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(1.5, 14.0)
+		_road.mesh = pm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color("3036b8")
+		_road.material_override = m
+		_road.rotation.y = yaw
+		_road.position.y = 0.19
+		vp.add_child(_road)
+	if _road:
+		_road.visible = on
+	cam.size = units * (1.16 if on else 1.0)
+	cam.position = Vector3(0, units * 0.5 - 0.18 + (3.0 if on else 1.5), -8)
+	cam.look_at(Vector3(0, units * 0.5 - (0.22 if on else 0.18), 0))
 
 
 ## منصة عرض: قرص بنفسجي بإطار ذهبي، والكاميرا تنظر من أعلى قليلًا.
@@ -107,6 +137,7 @@ func stage(r := 0.80) -> void:
 		mi.material_override = m
 		mi.position.y = float(d[2]) + float(d[1]) * 0.5
 		vp.add_child(mi)
+		_stage.append(mi)
 	cam.position = Vector3(0, units * 0.5 - 0.18 + 1.5, -8)
 	cam.look_at(Vector3(0, units * 0.5 - 0.18, 0))
 
@@ -121,7 +152,31 @@ func foxy(i := 0) -> Foxy:
 	return heroes[i].get_child(0) if i < heroes.size() else null
 
 
+var _trail: TrailFx
+var _tr_f: Foxy
+
+
+## أثر خلف بطل يركض في مكانه: الأرض هي التي تتحرك.
+func set_trail(f: Foxy, kind: int) -> void:
+	if _trail:
+		_trail.queue_free()
+		_trail = null
+	_tr_f = f
+	_trail = TrailFx.make(kind)
+	if _trail:
+		vp.add_child(_trail)
+
+
 func _process(delta: float) -> void:
+	if _trail and is_instance_valid(_tr_f):
+		var b := (_tr_f.get_parent() as Node3D).global_basis.orthonormalized()
+		var on := _tr_f.anim == Foxy.Anim.RUN
+		_trail.scroll(b.z * 5.0 * delta)
+		_trail.tick(delta, _tr_f.global_position, b.x, on)
+		_trail._p.direction = b.z + Vector3(0, 0.35, 0)
+		_trail._p.initial_velocity_min = 2.0
+		_trail._p.initial_velocity_max = 3.6
+		_trail._p.spread = 16.0
 	if spin != 0.0:
 		for h in heroes:
 			h.rotation.y += spin * delta

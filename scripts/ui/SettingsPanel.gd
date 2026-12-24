@@ -5,6 +5,7 @@ extends ScreenBase
 const C_ROW := Color("143a94")
 const C_ROW_EDGE := Color("2f6fe0")
 
+var _hd: Button
 var _q_buttons: Array[Button] = []
 var _c_buttons: Array[Button] = []
 var _p_buttons: Array[Button] = []
@@ -102,10 +103,12 @@ func _build_controls() -> void:
 			Settings.save_settings()
 			_refresh())
 		_q_buttons.append(b)
-	var hd := _btn(_root, "", Rect2(1397, 347, 146, 62), Color("3b4470"), Color("2a3258"), 34, Color("6b74a8"))
-	hd.disabled = true
-	_unavailable(_root, Rect2(1397, 347, 146, 62), 15, 14)
-	_lbl(_root, "HD", Rect2(1397, 342, 146, 36), 24, Color("dfe5ff"), HORIZONTAL_ALIGNMENT_CENTER, 4)
+	_hd = _btn(_root, "HD", Rect2(1397, 347, 146, 62), Color("0a3a9a"), Color("062a7a"), 32, Color("2f8cff"))
+	_hd.pressed.connect(func():      # دقة الشاشة الكاملة
+		Settings.hd = not Settings.hd
+		Settings.save_settings()
+		Settings.quality_changed.emit()
+		_refresh())
 
 	# اللغة: ثلاث لغات (العربية / English / Français)
 	_patch(Rect2(1000, 428, 460, 78))
@@ -308,6 +311,10 @@ func _build_advanced() -> void:
 
 # ---------------------------------------------------------------- تحديث الحالة
 func _refresh() -> void:
+	if Settings.hd:
+		_style_btn(_hd, UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, Color("c8ffd0"))
+	else:
+		_style_btn(_hd, Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))
 	for i in range(_q_buttons.size()):
 		var b := _q_buttons[i]
 		if Settings.quality == i:

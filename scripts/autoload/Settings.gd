@@ -16,6 +16,7 @@ var sfx_volume: float = 0.8
 var music_volume: float = 0.7
 var show_fps: bool = false
 var auto_quality: bool = true
+var hd: bool = false              # دقة الشاشة الكاملة وحواف أنعم (للأجهزة القوية)
 var vibration: bool = true
 var waterfall_track: bool = true # حلبة الشلالات الجديدة (10 مقاطع، تجريبية)
 var branch_track: bool = false    # حلبة التفرعات متعددة الارتفاعات (Graybox تجريبي)
@@ -49,6 +50,7 @@ func load_settings() -> void:
 		return
 	quality = clampi(int(cf.get_value("gfx", "quality", Quality.MEDIUM)), 0, 2)
 	auto_quality = bool(cf.get_value("gfx", "auto_quality", true))
+	hd = bool(cf.get_value("gfx", "hd", false))
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
 	lane_mode = bool(cf.get_value("controls", "lanes", true))
@@ -84,6 +86,7 @@ func save_settings() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("gfx", "quality", quality)
 	cf.set_value("gfx", "auto_quality", auto_quality)
+	cf.set_value("gfx", "hd", hd)
 	cf.set_value("gfx", "show_fps", show_fps)
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
 	cf.set_value("controls", "lanes", lane_mode)
@@ -120,6 +123,7 @@ func reset_defaults() -> void:
 	music_volume = 0.7
 	show_fps = false
 	auto_quality = true
+	hd = false
 	vibration = true
 	premium_track = false
 	branch_track = false
@@ -155,6 +159,14 @@ func set_quality(q: int) -> void:
 
 ## معاملات الجودة تُقرأ من مكان واحد.
 func profile() -> Dictionary:
+	var p := _profile()
+	if hd:
+		p.scale = 1.0
+		p.msaa = 4
+	return p
+
+
+func _profile() -> Dictionary:
 	match quality:
 		Quality.LOW:
 			return {"scale": 0.67, "msaa": 0, "shadows": false, "density": 0.35, "view": 150.0, "outline": false, "fog": true}

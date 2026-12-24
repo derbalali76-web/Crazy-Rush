@@ -305,7 +305,7 @@ func _apply_emote(delta: float) -> void:
 		emote_t += delta
 		_em_last = emote_t
 	_find_limbs()
-	var p := CharMoves.pose(char_id, _em_last)
+	var p := CharMoves.shared(emote_id, _em_last) if emote_id > 0 else CharMoves.pose(char_id, _em_last)
 	var w := smoothstep(0.0, 1.0, _em_w)
 	var b := Basis(Vector3.UP, float(p.yaw)) * Basis(Vector3.RIGHT, float(p.pitch) + float(p.flip)) * Basis(Vector3.BACK, float(p.roll))
 	var c := Vector3(0, 1.05, 0) if float(p.flip) != 0.0 else Vector3.ZERO
@@ -314,7 +314,7 @@ func _apply_emote(delta: float) -> void:
 	body.position = ((p.pos as Vector3) + c - b * c) * w
 	for k in ["r", "l", "lr", "ll"]:
 		if p.has(k):
-			_aim_bone(_limbs[k][0], p[k][0], w, 1.0, body)
+			_aim_bone(_limbs[k][0], p[k][0], w, lerpf(1.0, float(p.get("arm", 1.0)), w) if k.length() == 1 else 1.0, body)
 			_aim_bone(_limbs[k][1], p[k][1], w, 1.0, body)
 
 

@@ -1806,6 +1806,38 @@ func test_rewards_and_costumes() -> void:
 	check(Rewards.buy("ziko", 1) == 0 and st.total_coins == 6000 - Rewards.price(1), "an owned costume is never paid twice")
 	Rewards._loaded = false
 	check(Rewards.owns("ziko", 1) and Rewards.worn("ziko") == 1, "owned costumes survive a restart")
+	# الآثار والتعابير
+	for kind in ["trail", "emote"]:
+		var lst := Extras.list(kind)
+		check(lst.size() == 8 and int(lst[0].price) == 0, "%s list has eight entries, first one free" % kind)
+		for k in range(lst.size()):
+			check(ResourceLoader.exists("res://assets/ui/%ss/%d.webp" % [kind, k]) and str(lst[k].name) != "", "%s %d has an icon and a name" % [kind, k])
+		st.total_coins = 100
+		check(Rewards.buy_extra(kind, 3) == int(lst[3].price) - 100 and not Rewards.has_extra(kind, 3), "%s refused without enough coins" % kind)
+		st.total_coins = 9000
+		check(Rewards.buy_extra(kind, 3) == 0 and Rewards.equipped(kind) == 3 and st.total_coins == 9000 - int(lst[3].price), "%s bought and equipped" % kind)
+		Rewards.equip(kind, 5)
+		check(Rewards.equipped(kind) == 3, "a %s that is not owned cannot be equipped" % kind)
+		Rewards.equip(kind, 0)
+		check(Rewards.equipped(kind) == 0 and Rewards.buy_extra(kind, 3) == 0 and st.total_coins == 9000 - int(lst[3].price), "an owned %s is never paid twice" % kind)
+	for k in range(1, Extras.EMOTES.size()):
+		for q in range(0, 40):
+			var ps := CharMoves.shared(k, q * 0.08)
+			for lm in ["r", "l", "lr", "ll"]:
+				if ps.has(lm) and (not (ps[lm][0] as Vector3).is_finite() or (ps[lm][0] as Vector3).length() < 0.5):
+					check(false, "emote %d limb %s is valid at %.2f" % [k, lm, q * 0.08])
+			if (ps.pos as Vector3).y < -0.25 or (ps.pos as Vector3).y > 1.4:
+				check(false, "emote %d stays near the ground" % k)
+	for k in range(1, Extras.TRAILS.size()):
+		var tf := TrailFx.make(k)
+		root.add_child(tf)
+		for q in range(60):
+			tf.tick(0.033, Vector3(sin(q * 0.1), 0, -q * 0.4), Vector3.RIGHT, true, q > 30)
+		check(tf._pts.size() <= TrailFx.N and tf._pow > 0.9 and tf._im.get_surface_count() == 1, "trail %d draws one strip" % k)
+		tf.tick(0.033, Vector3(0, 0, 90), Vector3.RIGHT, true)
+		check(tf._pts.size() == 2, "trail %d restarts after a respawn" % k)
+		tf.free()
+	check(TrailFx.make(0) == null, "no trail node when none is chosen")
 	# جوائز السباق والصندوق
 	Rewards.reset_for_tests()
 	st.total_coins = 0

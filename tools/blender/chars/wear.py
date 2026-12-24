@@ -220,13 +220,18 @@ def frontgap(w0=3.0, k=.12, z0=100): return Node(lambda P: np.where(P[:, 1] > 0,
 def torso_paint(b, col, *a): return P_('torso', b.T, Paint(col, .15), 'hips', 1.0, 1.0)
 def top(b, col, t=1.7, z=(60, 100), neck=(12, 12), gap=None, paint=None, name='top', w=1.2, fur=.05):
     n = INT(OFF(b.T, t), slab(2, *z)); cuts = [ell((0, 3, 108), (neck[0], neck[1] + 8, 13))] + ([gap] if gap else []); return P_(name, SUB(n, *cuts, k=.6), paint or Paint(col, .15).fur(fur, 5), 'hips', .95, w)
-def coat_skirt(b, col, trim=GOLD, zb=42, z0=74, gap=.42, flare=.016, t=1.2, tw=3.0, back=0.0, bone='skirt', wave=0.0, paint=None):
+def coat_skirt(b, col, trim=GOLD, zb=42, z0=74, gap=.42, flare=.016, t=1.2, tw=3.0, back=0.0, bone='skirt', wave=.035, paint=None):
     Rx, Ry = b.R + 2.4, b.R * b.sq + 2.6
     def f(P):
         a = ang(P); k = 1 + flare * (z0 - P[:, 2]) + wave * np.sin(a * 7) * (z0 - P[:, 2]) / 30; q = np.sqrt((P[:, 0] / Rx) ** 2 + (P[:, 1] / Ry) ** 2); d = np.abs(q - k) * (Rx + Ry) / 2 - t; bb = zb - back * cosine(a - np.pi, 1.5); return np.maximum(np.maximum(d, np.maximum(P[:, 2] - z0, bb - P[:, 2])), (gap - np.abs(a)) * Ry if gap > 0 else -9)
     m = 1 + flare * (z0 - zb + back) + wave * 2; n = Node(f, (-Rx * m - 2, -Ry * m - 2, zb - back - 1), (Rx * m + 2, Ry * m + 2, z0 + 1)); p = paint or Paint(col, .15).fur(.05, 5)
     if trim: p.fill(Node(lambda P: np.minimum(P[:, 2] - (zb - back * cosine(ang(P) - np.pi, 1.5)) - tw, (np.abs(ang(P)) - gap) * Ry * (1.15) - tw if gap > 0 else 9), [-INF] * 3, [INF] * 3), trim, .7)
-    return P_('skirt', n, p, bone, 1.0, 1.6, keep=True)
+    A0 = np.linspace(gap, 2 * np.pi - gap, 38) if gap > 0 else np.arange(40) * np.pi / 20
+    def pt(a, v):
+        aa = np.arctan2(np.sin(a), np.cos(a)); bb = zb - back * cosine(aa - np.pi, 1.5); z = z0 + (bb - z0) * v; k = 1 + flare * (z0 - z) + wave * np.sin(aa * 7) * (z0 - z) / 30; r = k / np.sqrt((np.sin(a) / Rx) ** 2 + (np.cos(a) / Ry) ** 2)
+        N = np.c_[np.sin(a) / Rx, np.cos(a) / Ry, np.full(len(a), flare * .8)]; return np.c_[r * np.sin(a), r * np.cos(a), z], N / np.linalg.norm(N, axis=1, keepdims=True)
+    S = sheet(pt, A0, np.linspace(0, 1, 7), gap <= 0, t * .8, .5); ip = Paint(p.base, .1); ip.L = [lambda P, N, C, A: (C * .74, A)]
+    return P_('skirt', n, p, bone, 1.0, 1.6, keep=True, mesh=lambda: S[0], extra=[P_('skirtin', n, ip, bone, 1.0, .5, tex=.5, keep=True, mesh=lambda: S[1], ao=.45)])
 def shorts(b, col, zb=42.5, hem=None, side=None, paint=None, r=13.4, flare=0):
     n = INT(U(ell((0, 0, 60), (b.R + .6, b.R * b.sq, 10.5)), MIR(chain([(9.6 * b.w, 0, 60), (13.9, .3, 44)], [11, r + flare])), k=6), slab(2, zb, 72), k=1.2); p = paint or Paint(col, .2).fur(.05, 5)
     if hem: p.fill(slab(2, zb - 3, zb + 3.2), hem)
@@ -253,7 +258,11 @@ def cape(col, trim=None, em=None, emc=WH, zb=26, w0=17, w1=36, fur=False, z0=97,
     if trim: p.fill(Node(lambda P: np.minimum(P[:, 2] - zb - 4.0 - ragged * 3, (w0 + (w1 - w0) * np.clip((z0 - P[:, 2]) / H, 0, 1) ** .8) - np.abs(P[:, 0]) - 3.2), [-INF] * 3, [INF] * 3), trim, None if fur else .7, w=1.2 if fur else .12)
     if lining: c_ = hexc(lining); p.L.append(lambda P, N, C, A: (np.where((N[:, 1] > .1)[:, None], c_, C), A))
     if em: p.decal(emblem(em, ew, emc), (0, -28, zb + H * .46), (ew * 1.3, ew * 1.3), d=(0, -1, 0), depth=26)
-    return [P_('cape', FURRY(n, 1.3, 4) if fur else n, p, bone, 1.0, 1.5, keep=True)]
+    def pt(s, v):
+        z = z0 + (zb - z0) * v; hw = w0 + (w1 - w0) * v ** .8; x = s * hw; z = np.where(v > .99, zb + ragged * np.abs(((x / 7) % 2) - 1) * 6, z); y = -(Y0 + G * v ** 1.1) + 7.5 * s * s * (1 - .35 * v) + 1.5 * np.sin(x * .33) * v + (1.1 * noise(np.c_[x, 0 * x, z].astype(f32), 4, 3) - .5 if fur else 0)
+        dx = (15 * s * (1 - .35 * v)) / hw + .5 * np.cos(x * .33) * v; N = np.c_[dx, -np.ones(len(s)), np.full(len(s), .16)]; return np.c_[x, y, z], N / np.linalg.norm(N, axis=1, keepdims=True)
+    S = sheet(pt, np.linspace(-1, 1, 19 if ragged == 0 else 25), np.linspace(0, 1, 9), False, .9, .5); ip = Paint(lining or p.base, .1); ip.L = [lambda P, N, C, A: (C * .78, A)]
+    return [P_('cape', n, p, bone, 1.0, 1.5, keep=True, mesh=lambda: S[0], extra=[P_('capein', n, ip, bone, 1.0, .5, tex=.5, keep=True, mesh=lambda: S[1], ao=.45)])]
 def collar_fur(b, col=WH, z=98, R=17, r=6.4): return P_('collar', FURRY(tor((0, 0, z), R * b.w, r, (-8, 0, 0), .86, .85), 1.8, 4), Paint(col).fur(.14, 2.6), 'hips', 1.2, 1.4)
 def scarf(col, tails=True, z=100, R=13.5, r=5.2, em=None, knit=None, front=False, w=1.0):
     p = Paint(col, .15).fur(.10, 5)

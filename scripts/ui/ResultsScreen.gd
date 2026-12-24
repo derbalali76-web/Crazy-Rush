@@ -92,6 +92,7 @@ func _podium(st: Array) -> void:
 		var pd: Dictionary = PODIUM[k]
 		var x := (float(pd.x) - VIEW.get_center().x) / PX_M
 		var f := hv.add_hero(str(st[k].get("character", "fox")), int(st[k].get("costume", 0)), x, (VIEW.end.y - float(pd.y)) / PX_M - 0.10, float(pd.k), [0.0, -0.35, 0.35][k])
+		f.emote_id = int(st[k].get("emote", 0))
 		if k == 0:
 			f.anim = Foxy.Anim.CHEER
 		var tm := Timer.new()
@@ -99,9 +100,10 @@ func _podium(st: Array) -> void:
 		tm.autostart = true
 		add_child(tm)
 		tm.timeout.connect(f.start_emote)
-		get_tree().create_timer(0.5 + 0.7 * k).timeout.connect(func():
-			if is_instance_valid(f) and k > 0:
-				f.start_emote())
+		if k > 0:
+			var tw := f.create_tween()
+			tw.tween_interval(0.5 + 0.7 * k)
+			tw.tween_callback(f.start_emote)
 
 
 func _icon(n: String, r: Rect2) -> TextureRect:

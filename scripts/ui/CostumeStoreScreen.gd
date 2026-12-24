@@ -57,6 +57,8 @@ const SHOW := Rect2(172, 122, 530, 590)
 
 var char_id := "fox"
 var _sel := 0
+var tab := 0                # 0 الأزياء، 1 الآثار، 2 التعابير
+var _pickx := 0             # الأثر أو التعبير المعروض
 var _asked := false          # أول ضغطة شراء تطلب التأكيد
 var _view: HeroView
 var _dyn: Control
@@ -127,9 +129,19 @@ func _build() -> void:
 	txt(Loc.t("الأزياء"), Rect2(1675, 122, 155, 62), 34, Color.WHITE, Color("6a3a00"), 6)
 	txt(Loc.t("المكافآت"), Rect2(800, 120, 185, 62), 32, Color.WHITE, Color("3a0a70"), 6)
 	hit(Rect2(695, 116, 295, 76), _open_rewards)
-	unavailable(Rect2(1280, 116, 270, 76), 17, true, 0.45, 30)
-	unavailable(Rect2(995, 116, 285, 76), 17, true, 0.45, 30)
+	txt(Loc.t("التعابير"), Rect2(1385, 122, 165, 62), 32, Color.WHITE, Color("3a0a70"), 6)
+	txt(Loc.t("الآثار"), Rect2(1100, 122, 170, 62), 32, Color.WHITE, Color("0a1a5a"), 6)
+	for q in [[0, Rect2(1562, 114, 284, 80)], [1, Rect2(1000, 114, 282, 80)], [2, Rect2(1290, 114, 264, 80)]]:
+		var tb: int = q[0]
+		if tb == tab and tab != 0:
+			box((q[1] as Rect2).grow(3), Color(1, 0.85, 0.2, 0.30), Color("ffe45a"), 42, 7)
+		elif tb == 0 and tab != 0:
+			box((q[1] as Rect2), Color(0.05, 0.12, 0.5, 0.42), Color(0, 0, 0, 0), 40, 0)
+		hit(q[1], func(): _go_tab(tb))
 	_showcase()
+	if tab > 0:
+		_build_extras()
+		return
 	# البطاقات
 	for k in range(0 if fox else 1, 7):
 		var r := _card(k)
@@ -196,6 +208,132 @@ func _showcase() -> void:
 		l.position.y = -16
 		b.add_child(l)
 		hit(Rect2(float(a[1]) - 10, 466, 96, 114), func(): _step(d))
+
+
+func _go_tab(n: int) -> void:
+	if n == tab:
+		return
+	Snd.sfx("beep", -8.0)
+	tab = n
+	_asked = false
+	_pickx = Rewards.equipped(_kind()) if n > 0 else 0
+	_reset()
+
+
+func _kind() -> String:
+	return "trail" if tab == 1 else "emote"
+
+
+## لوحة الآثار / التعابير: ثماني بطاقات فوق مكان بطاقات الأزياء، والمجسم يجربها حيًا.
+func _build_extras() -> void:
+	var pn := Rect2(712, 192, 1136, 534)
+	box(pn, Color("1540b8"), Color("6ab8ff"), 34, 6)
+	for k in range(Extras.list(_kind()).size()):
+		var kk := k
+		hit(_xcard(k), func(): _pick_x(kk))
+	hit(Rect2(30, 130, 130, 60), func(): _step(-1))
+	hit(Rect2(30, 735, 130, 70), func(): _step(1))
+	var dy := float(BAR_DY.get(char_id, 0))
+	txt(Loc.t("معاينة"), Rect2(870, 742 + dy, 180, 66), 36, Color.WHITE, Color("3a0a70"), 7)
+	hit(Rect2(735, 725, 420, 110), _try_x)
+	_dyn = Control.new()
+	_dyn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_dyn)
+	_refresh_x()
+
+
+func _xcard(k: int) -> Rect2:
+	return Rect2(728 + (3 - k % 4) * 277.0, 206 + (k / 4) * 256.0, 268, 248)      # من اليمين إلى اليسار
+
+
+func _pick_x(k: int) -> void:
+	if k != _pickx:
+		_pickx = k
+		_asked = false
+		Snd.sfx("beep", -6.0)
+		_refresh_x()
+	elif tab == 2:
+		_try_x()
+
+
+func _try_x() -> void:
+	var f := _view.foxy(_view.heroes.size() - 1) if _view else null
+	if f == null:
+		return
+	if tab == 2:
+		f.emote_id = _pickx
+		_view.emote(f)
+	else:
+		_view.set_trail(f, _pickx)
+	Snd.sfx("boost", -8.0)
+
+
+func _refresh_x(new_model := true) -> void:
+	for c in _dyn.get_children():
+		c.queue_free()
+	_host = _dyn
+	var kind := _kind()
+	var cur := Rewards.equipped(kind)
+	var lst := Extras.list(kind)
+	if new_model:
+		_view.clear()
+		var f := _view.add_hero(char_id, Rewards.worn(char_id), -0.40 if tab == 1 else 0.0, 0.20, 1.0, -1.25 if tab == 1 else 0.35)
+		_view.road(tab == 1)
+		f.emote_id = _pickx if tab == 2 else 0
+		_view.run(f)
+		if tab == 1:
+			_view.set_trail(f, _pickx)
+		else:
+			_view.emote(f)
+	for k in range(lst.size()):
+		var r := _xcard(k)
+		var on := k == _pickx
+		box(r, Color("7a35e0") if on else Color("2458d8"), Color("ffe45a") if on else Color("7ab4ff"), 28, 8 if on else 4)
+		var ic := TextureRect.new()
+		ic.texture = Extras.icon(kind, k)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		ic.position = r.position + Vector2(44, 8)
+		ic.size = Vector2(180, 150)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_host.add_child(ic)
+		txt(Extras.label(kind, k), Rect2(r.position.x + 10, r.position.y + 154, r.size.x - 20, 40), 28, Color.WHITE, Color("0a1a5a"), 6)
+		var pill := Rect2(r.get_center().x - 92, r.position.y + 197, 184, 42)
+		if k == cur:
+			box(pill, Color("ffb61e"), Color("fff0a0"), 20, 2)
+			txt(Loc.t("مُفعَّل"), pill, 25, Color.WHITE, Color("6a3a00"), 5)
+		elif Rewards.has_extra(kind, k):
+			box(pill, Color("1f9a3a"), Color("9affa0"), 20, 2)
+			txt(Loc.t("مملوك"), pill, 25, Color.WHITE, Color("0a3a14"), 5)
+		else:
+			box(pill, Color("0c1f6a"), Color("3a6ad8"), 20, 2)
+			_coin(Vector2(pill.position.x + 36, pill.get_center().y))
+			num(UiKit.fmt_int(int(lst[k].price)), Rect2(pill.position.x + 60, pill.position.y + 1, 110, 40), 28)
+	var dy := float(BAR_DY.get(char_id, 0))
+	txt(Characters.character_name(char_id), Rect2(245, 728 + dy, 330, 44), 30, Color.WHITE, Color("0a1a5a"), 6)
+	txt(Extras.label(kind, _pickx), Rect2(245, 768 + dy, 330, 48), 32, Color("ffd54a"), Color("3a1a00"), 7)
+	if char_id == "fox":
+		txt(Characters.short_name("fox"), Rect2(28, 312, 128, 36), 24, Color.WHITE, Color("0a1a5a"), 5)
+	_buy_x(kind, cur)
+	_host = _root
+
+
+func _buy_x(kind: String, cur: int) -> void:
+	var bar := Rect2(1196, 730 + float(BAR_DY.get(char_id, 0)), 636, 104)
+	if _pickx == cur:
+		box(bar, Color("39427e"), Color("8a9ae0"), 50, 5)
+		txt(Loc.t("مُفعَّل الآن ✓"), bar, 44, Color("dfe8ff"), Color("131a45"), 8)
+		return
+	if Rewards.has_extra(kind, _pickx):
+		box(bar, Color("27c43a"), Color("c8ffa0"), 50, 6)
+		txt(Loc.t("تفعيل"), bar, 46, Color.WHITE, Color("0e5a1c"), 9)
+		hit(bar, func():
+			Rewards.equip(kind, _pickx)
+			Snd.sfx("magic", -3.0)
+			_refresh_x(false))
+		return
+	_price_bar(int(Extras.list(kind)[_pickx].price), func(): return Rewards.buy_extra(kind, _pickx), {"t": kind, "k": _pickx, "id": char_id})
 
 
 func _pick(k: int) -> void:
@@ -273,7 +411,13 @@ func _buy_bar(worn: int) -> void:
 			_view.emote(_view.foxy())
 			_refresh(false))
 		return
-	var pr := Rewards.price(_sel)
+	_price_bar(Rewards.price(_sel), func(): return Rewards.buy(char_id, _sel), {"t": "costume", "id": char_id, "k": _sel})
+
+
+## زر الشراء المشترك: السعر، ثم تأكيد، ثم نافذة «مبروك».
+func _price_bar(pr: int, buy: Callable, prize: Dictionary) -> void:
+	var dy := float(BAR_DY.get(char_id, 0))
+	var bar := Rect2(1196, 730 + dy, 636, 104)
 	var short: int = pr - int(Settings.total_coins)
 	txt(Loc.t("تأكيد؟") if _asked else Loc.t("شراء"), Rect2(1355, 744 + dy, 165, 72), 42, Color.WHITE, Color("6a3a00"), 8)
 	var n := num(UiKit.fmt_int(pr), Rect2(1585, 758 + dy, 170, 52), 36)
@@ -286,11 +430,14 @@ func _buy_bar(worn: int) -> void:
 			return
 		if not _asked:
 			_asked = true
-			_refresh(false)
+			if tab > 0:
+				_refresh_x(false)
+			else:
+				_refresh(false)
 			return
 		_asked = false
-		if Rewards.buy(char_id, _sel) == 0:
-			RewardPopup.open(self, [{"t": "costume", "id": char_id, "k": _sel}], Loc.t("مبروك!"), false).finished.connect(_reset))
+		if int(buy.call()) == 0:
+			RewardPopup.open(self, [prize], Loc.t("مبروك!"), false).finished.connect(_reset))
 
 
 func _open_rewards() -> void:

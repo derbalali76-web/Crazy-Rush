@@ -32,7 +32,7 @@ def weightfn(rule, P):
     elif rule in ('forearm', 'shin', 'thigh', 'armu'): both({'armu': 'arm'}.get(rule, rule), np.ones(n))
     elif rule == 'leg': k = 1 - ss(28, 41, z); h = ss(52, 66, z); both('shin', k); both('thigh', (1 - k) * (1 - h)); W['hips'] = (1 - k) * h
     elif rule == 'shorts': h = ss(50, 64, z); k = .5 + .5 * ss(0, 7, np.abs(x)); q = 1 - h; W['thigh.L'] = np.where(L, q * k, q * (1 - k)); W['thigh.R'] = np.where(L, q * (1 - k), q * k); W['hips'] = h
-    elif rule == 'skirt': h = ss(50, 67, z); k = .5 + .5 * ss(0, 11, np.abs(x)); q = (1 - h) * .92; W['thigh.L'] = np.where(L, q * k, q * (1 - k)); W['thigh.R'] = np.where(L, q * (1 - k), q * k); W['hips'] = 1 - q
+    elif rule == 'skirt': h = ss(50, 67, z); k = .5 + .5 * ss(0, 7, np.abs(x)); q = (1 - h) * .92; W['thigh.L'] = np.where(L, q * k, q * (1 - k)); W['thigh.R'] = np.where(L, q * (1 - k), q * k); W['hips'] = 1 - q
     elif rule == 'ear': f = ss(158 + HDZ, 178 + HDZ, z); both('ear', f); W['head'] = 1 - f
     elif rule == 'earall': both('ear', np.ones(n))
     elif rule == 'wing': f = ss(8, 22, np.abs(x)); both('wing', f); W['hips'] = 1 - f

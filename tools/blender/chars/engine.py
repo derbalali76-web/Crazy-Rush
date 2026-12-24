@@ -266,7 +266,9 @@ class Paint:
 
 GLOW = .10          # ألفا الشيء المشع (0 أقوى .. 0.44)
 class Part:
-    def __init__(s, name, node, paint, bone, h=1.0, w=1.0, tex=1.0, hide=1.2, keep=False):
+    """mesh: دالة تعيد (نقاط، نواظم، مثلثات، مواضع الأوزان) لقطعة قماش رقيقة بشبكة منتظمة بدل النحت. ao: قوة ظل التلامس. extra: قطع ملحقة (البطانة)."""
+    def __init__(s, name, node, paint, bone, h=1.0, w=1.0, tex=1.0, hide=1.2, keep=False, mesh=None, ao=1.0, extra=()):
+        s.mesh, s.ao, s.extra = mesh, ao, list(extra)
         s.name, s.node, s.paint, s.bone, s.h, s.w, s.tex, s.hide, s.keep = name, node, paint if isinstance(paint, Paint) else Paint(paint), bone, h, w, tex, hide, keep
 
 
@@ -399,6 +401,17 @@ def pack(rects, T, pad=3):
     return lo, tryp(lo)
 
 
+MIRB = ('arm', 'sleeve', 'armu', 'forearm', 'shin', 'leg', 'thigh', 'ear', 'earall', 'wing')
+def mirror_half(p, v, f):
+    """القطع المزدوجة (أطراف، أحذية، آذان): يبقى النصف الأيمن فقط ثم يُعكس، والنصفان يتقاسمان النسيج نفسه فتتضاعف دقته."""
+    if p.bone not in MIRB or p.mesh or np.abs(v[:, 0]).min() < 1.0: return None
+    r = v[f].mean(1)[:, 0] > 0; k = r.sum()
+    if k == 0 or k == len(f): return None
+    S = v[v[:, 0] > 0][::7]; d = p.node(S * np.array([-1, 1, 1], f32))
+    if np.abs(d).max() > .6: return None          # غير متناظرة
+    return f[r]
+
+
 def shift_head(parts, dz, zs=1.0):
     """كل ما يتبع الرأس يُنزل dz دون تغيير تعريفه."""
     o = np.array([0, 0, dz], f32)
@@ -407,14 +420,37 @@ def shift_head(parts, dz, zs=1.0):
             n, q = p.node, p.paint; p.node = Node((lambda f: lambda P: f(P - o))(n.f), n.lo + o, n.hi + o); p.paint = (lambda q: lambda P, N: q(P - o, N))(q)
 
 
-def build(parts, weightfn, bones, tris=7000, T=1024, face=None, log=True):
+def sheet(pt, U_, V_, closed, t, tin, trim=True):
+    """قماش من دالة pt(u,v)->(نقاط، ناظم خارجي): سطح خارجي وحافة، وبطانة داخلية بنفس الأوزان فلا يخترق أحدهما الآخر."""
+    nu, nv = len(U_), len(V_); uu, vv = np.meshgrid(U_, V_, indexing='ij'); C0, N0 = pt(uu.ravel(), vv.ravel()); C0, N0 = C0.astype(f32), N0.astype(f32); q = []
+    for i in range(nu - (0 if closed else 1)):
+        for j in range(nv - 1): a, b, c, d = i * nv + j, ((i + 1) % nu) * nv + j, ((i + 1) % nu) * nv + j + 1, i * nv + j + 1; q += [(a, b, c), (a, c, d)]
+    F = np.array(q, np.int32); O, I = C0 + N0 * t, C0 - N0 * tin
+    fn = np.cross(O[F[:, 1]] - O[F[:, 0]], O[F[:, 2]] - O[F[:, 0]])
+    if (fn * N0[F[:, 0]]).sum() < 0: F = F[:, ::-1]
+    # الحافة: الذيل ثم الجانبان المفتوحان
+    ring = [[i * nv + nv - 1 for i in range(nu)] + ([nv - 1] if closed else [])]
+    if not closed: ring += [[j for j in range(nv)], [(nu - 1) * nv + j for j in range(nv)]]
+    vs, ns, fs, wp = [O], [N0], [F], [C0]; off = len(O); cen = C0.reshape(nu, nv, 3)
+    for k, r in enumerate(ring):
+        r = np.array(r); inn = np.array([i - 1 for i in r]) if k == 0 else (r + nv if k == 1 else r - nv); out = C0[r] - C0[inn]; out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6); n = len(r)
+        a, b = np.arange(n - 1), np.arange(1, n); f = np.concatenate([np.stack([a, b, b + n], 1), np.stack([a, b + n, a + n], 1)]); vv_ = np.concatenate([O[r], I[r]]); nn = np.concatenate([out, out]); cr = np.cross(vv_[f[:, 1]] - vv_[f[:, 0]], vv_[f[:, 2]] - vv_[f[:, 0]])
+        if (cr * nn[f[:, 0]]).sum() < 0: f = f[:, ::-1]
+        vs.append(vv_); ns.append(nn); fs.append(f.astype(np.int32) + off); wp.append(np.concatenate([C0[r], C0[r]])); off += 2 * n
+    return (np.concatenate(vs), np.concatenate(ns).astype(f32), np.concatenate(fs), np.concatenate(wp)), (I, -N0, F[:, ::-1].copy(), C0)
+
+
+def build(parts, weightfn, bones, tris=7000, T=1024, face=None, log=True, detail=None):
     """parts -> dict(pos,nor,uv,idx,bi,bw), نسيج RGBA uint8. face=(c, half w, half h, density): منطقة وجه بإسقاط أمامي وكثافة أعلى."""
-    raw = [mesh_part(p, 0) for p in parts]; areas = []
+    raw = [p.mesh()[::2] if p.mesh else mesh_part(p, 0) for p in parts]; areas = []; tris = max(tris - sum(len(r[1]) for p, r in zip(parts, raw) if p.mesh) * .55, tris * .8)
     for p, (v, f) in zip(parts, raw): areas.append((np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1).sum() / 2) ** .62 * p.w)
-    tot = sum(areas); M = []
+    tot = sum(a for a, p in zip(areas, parts) if not p.mesh); M = []
     for i, (p, (v, f)) in enumerate(zip(parts, raw)):
+        if p.mesh: M.append(p.mesh()[:3]); continue
+        hf = mirror_half(p, v, f); mir = hf is not None
+        if mir: u_, inv_ = np.unique(hf, return_inverse=True); v = v[u_]; f = inv_.reshape(-1, 3).astype(np.int32)
         oth = [q for j, q in enumerate(parts) if j != i and np.all(q.node.hi > v.min(0)) and np.all(q.node.lo < v.max(0))] if not p.keep else []
-        M.append(finish_part(p, v, f, max(110, tris * areas[i] / tot), oth))
+        M.append(finish_part(p, v, f, max(110, tris * areas[i] / tot) * (.5 if mir else 1), oth)); p.mir = mir
     VP, VN, VU, VI, VB, VW, rects, info = [], [], [], [], [], [], [], []
     for pi, (p, m) in enumerate(zip(parts, M)):
         if m is None: continue
@@ -431,11 +467,13 @@ def build(parts, weightfn, bones, tris=7000, T=1024, face=None, log=True):
             if dn == 1.0 and len(u) > 8:          # أدر الرقعة إلى أصغر مستطيل
                 (_, _), (w0, h0), an = cv2.minAreaRect(s2.astype(f32)); t = np.radians(an); R2 = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]], f32); s2 = s2 @ R2
                 if np.ptp(s2[:, 0]) > np.ptp(s2[:, 1]): s2 = s2[:, ::-1]
-            s2 = s2 - s2.min(0); d = dn * p.tex; rects.append((s2[:, 0].max() * d + 1e-3, s2[:, 1].max() * d + 1e-3)); info.append((pi, u, inv.reshape(-1, 3), s2 * d))
+            s2 = s2 - s2.min(0); d = dn * p.tex * (.55 if l == 5 and p.name != 'head' else 1.0); rects.append((s2[:, 0].max() * d + 1e-3, s2[:, 1].max() * d + 1e-3)); info.append((pi, u, inv.reshape(-1, 3), s2 * d))
     s, pos = pack(rects, T); off = 0; TU, TP, TN, TI = [], [], [], []
     for k, (pi, u, tri, s2) in enumerate(info):
         v, n, f = M[pi]; uv = (s2 * s + np.array(pos[k]) + .5) / T; VP.append(v[u]); VN.append(n[u]); VU.append(uv); VI.append(tri + off); off += len(u)
-        bi, bw = weightfn(parts[pi].bone, v[u]); VB.append(bi); VW.append(bw); TU.append(uv[tri].reshape(-1, 6)); TP.append(v[u][tri].reshape(-1, 9)); TN.append(n[u][tri].reshape(-1, 9)); TI.append(np.full(len(tri), pi, np.int32))
+        bi, bw = weightfn(parts[pi].bone, (parts[pi].mesh()[3] if parts[pi].mesh else v)[u]); VB.append(bi); VW.append(bw); TU.append(uv[tri].reshape(-1, 6)); TP.append(v[u][tri].reshape(-1, 9)); TN.append(n[u][tri].reshape(-1, 9)); TI.append(np.full(len(tri), pi, np.int32))
+        if getattr(parts[pi], 'mir', False):
+            X = np.array([-1, 1, 1], f32); VP.append(v[u] * X); VN.append(n[u] * X); VU.append(uv); VI.append(tri[:, ::-1] + off); off += len(u); bi, bw = weightfn(parts[pi].bone, v[u] * X); VB.append(bi); VW.append(bw)
     TU, TP, TN, TI = np.concatenate(TU).astype(f32), np.concatenate(TP).astype(f32), np.concatenate(TN).astype(f32), np.concatenate(TI)
     op, on, oi = np.zeros((T * T, 3), f32), np.zeros((T * T, 3), f32), np.full(T * T, -1, np.int32); L = _lib(); P_ = lambda a: a.ctypes.data_as(ctypes.c_void_p)
     L.raster(T, len(TU), P_(TU), P_(TP), P_(TN), P_(TI), P_(op), P_(on), P_(oi))
@@ -449,10 +487,10 @@ def build(parts, weightfn, bones, tris=7000, T=1024, face=None, log=True):
     for pi, p in enumerate(parts):
         m = np.where(oi == pi)[0]
         if len(m) == 0: continue
-        P, N = op[m], on[m]; C, A = p.paint(P, N); ao = np.zeros(len(m), f32)
+        P, N = op[m], on[m]; C, A = p.paint(P, N); C = detail(p, P, N, C, A) if detail else C; ao = np.zeros(len(m), f32)
         for d, w in ((3, .30), (6, .30), (11, .25), (18, .15)):
             s_ = ndi.map_coordinates(G, ((P + N * d - lo) / h).T, order=1, mode='nearest'); ao += w * np.clip(1 - s_ / d, 0, 1)
-        ao = np.clip(ao * 1.15, 0, 1); em = (A < .45); k = np.where(em, 0, ao)[:, None]
+        ao = np.clip(ao * 1.15, 0, 1) * p.ao; em = (A < .45); k = np.where(em, 0, ao)[:, None]
         L_ = (C * np.array([.3, .59, .11], f32)).sum(1, keepdims=True); deep = np.clip(L_ + (C - L_) * 1.25, 0, 1) * np.array([.50, .46, .62], f32)          # الظل أشبع وأميل للبنفسجي
         C = C + (deep - C) * k * .85; C = C * np.where(em, 1, .93 + .09 * N[:, 2])[:, None]
         img[m, :3] = np.clip(C, 0, 1); img[m, 3] = np.clip(A, 0, 1)
