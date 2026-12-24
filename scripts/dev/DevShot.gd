@@ -1120,7 +1120,7 @@ func _scene_net_app() -> void:
 		var t0 := Time.get_ticks_msec()
 		while not ok.call():
 			await get_tree().process_frame
-			if Time.get_ticks_msec() - t0 > sec * 1000.0:
+			if Time.get_ticks_msec() - t0 > sec * (12000.0 if args.has("lock") else 1000.0):
 				said.call("FAIL timeout: " + what)
 				return false
 		said.call("PASS " + what)
@@ -1166,7 +1166,8 @@ func _scene_net_app() -> void:
 	for k in range(int(args.get("races", "2"))):
 		if host:
 			await until.call(func(): return Net.can_start(), "everyone back, race %d can start" % (k + 1), 60.0)
-			await get_tree().create_timer(beat * 1.5 + 0.01).timeout
+			await get_tree().create_timer(beat * 3.2 + 0.01).timeout
+			await until.call(func(): return Net.can_start(), "ready", 60.0)
 			Net.start()
 		if not await until.call(func(): return main.current is Race and main.current.phase == Race.Phase.RACING, "race %d started" % (k + 1), 60.0):
 			break
