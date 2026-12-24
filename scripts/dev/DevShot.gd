@@ -636,6 +636,13 @@ func _scene_race() -> void:
 			r.logic.items.use(who)
 	match act:
 		"jump": r.runner.input.jump = true
+		"plain":      # بلا قيادة ولا مساعد، على خط مستقيم: كل عائق في الطريق يوقفه
+			r.autopilot = null
+			r.runner.assist = 0
+			r.runner._aim(float(args.get("px", "0")))
+			r.runner.x = float(args.get("px", "0"))
+			if args.has("chase"):
+				_chase_hammer(r)
 		"free": r.autopilot = null      # بلا قيادة: يسقط في أول حفرة (اختبار فقاعة الإنقاذ)
 		"slide": r.runner.input.slide = true
 		"thumb":      # قيادة عادية مع إظهار الإصبع
@@ -1281,6 +1288,23 @@ func _dot(r: Race) -> Panel:
 	dot.visible = false
 	r.hud.root.add_child(dot)
 	return dot
+
+
+## يقود المتسابق عمدًا إلى المعلقة المتأرجحة: هل توقفه؟
+func _chase_hammer(r: Race) -> void:
+	for q in r.logic.runners:
+		if q != r.runner:
+			q.s += 34.0
+	r.runner.t_invuln = 0.0
+	var got := [false]
+	r.runner.stumbled.connect(func(k: String): got[0] = got[0] or k == "hammer")
+	while is_instance_valid(r) and not got[0]:
+		for o in r.data.obstacles:
+			var d := float(o.s) - r.runner.s
+			if o.type == "hammer" and d > 0.0 and d < 26.0:
+				r.runner._aim(r.runner.hammer_head(o, r.runner.time + d / maxf(r.runner.speed, 4.0)).y)
+				break
+		await get_tree().process_frame
 
 
 func _show_thumb(r: Race) -> void:

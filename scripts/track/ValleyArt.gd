@@ -205,7 +205,7 @@ static func build_chunk(tv: TrackView, node: Node3D, s0: float, s1: float, ci: i
 
 ## عند أنف المفترق: الطريقان مائلان أحدهما على الآخر فيبقى بينهما شق رفيع، يُسد بشريط على مستوى الطريق.
 static func seam(d: TrackData, st: SurfaceTool, s: float, sn: float, sd: float, room: float, ins: float, col := Color.WHITE) -> void:
-	if room < -1.6 or s >= TrackData.BR:
+	if room < -1.6 or s >= TrackData.BR or d.over_under(s, sd):
 		return
 	var hw := d.half_w(s)
 	var v := []

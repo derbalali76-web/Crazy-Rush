@@ -597,9 +597,48 @@ func sink(s: float, x: float) -> float:
 ## إحداثي الحافة للشيدر: بلا خط حافة حيث يلتصق طريق آخر بهذا الجانب.
 func edge_u(s: float, x: float, kx: float) -> float:
 	var u := clampf(x * kx, -5.9, 5.9)
-	if absf(u) > 4.3 and not joins.is_empty() and side_room(s, signf(x)) < 0.35:
-		return 4.3 * signf(u)
+	if absf(u) > 4.3 and not joins.is_empty():
+		return lerpf(4.3, absf(u), _edge_k(s, signf(x))) * signf(u)
 	return u
+
+
+## الطريق المجاور يمر فوقنا أو تحتنا (جسر) لا بجانبنا.
+func over_under(s: float, sd: float) -> bool:
+	return _beside(s, sd).y > 1.8
+
+
+var _sides := {}      # أثناء البناء فقط: (موضع، جهة) ← (المساحة بجانب الطريق، فرق الارتفاع)
+
+
+func _beside(s: float, sd: float) -> Vector2:
+	var key := s * 4.0 + sd
+	if not _sides.has(key):
+		var v := Vector2(99.0, 0.0)
+		for j in joins:
+			if float(j.sd) == sd and s >= float(j.a) and s <= float(j.b):
+				var g := _gap(s, j.o0, j.o1)
+				v = Vector2((g.x - half_w(s) - half_w(j.o0)) * 0.5, absf(center(g.y).y - center(s).y))
+				break
+		_sides[key] = v
+	return _sides[key]
+
+
+## 1 = حافة عادية، 0 = طريق ملاصق. تتغير بالتدريج كي لا تنكسر آثار العجلات المرسومة على الطريق.
+func _edge_k(s: float, sd: float) -> float:
+	var k := 1.0
+	for i in range(joins.size()):
+		var j: Dictionary = joins[i]
+		if float(j.sd) != sd or (float(j.a) >= BR) != (s >= BR):
+			continue
+		if s >= float(j.a) and s <= float(j.b):
+			var v := _beside(s, sd)
+			if v.y <= 1.8:
+				k = minf(k, smoothstep(0.1, 3.2, v.x))
+		elif i % 4 == 0 and s < float(j.a):          # قبل المفترق
+			k = minf(k, smoothstep(0.0, 14.0, float(j.a) - s))
+		elif i % 4 == 1 and s > float(j.b):          # بعد الالتحام
+			k = minf(k, smoothstep(0.0, 14.0, s - float(j.b)))
+	return k
 
 
 ## رقم النقطة + الكسر في عدد واحد (كانت تعيد مصفوفة جديدة في كل نداء، وهي تُنادى آلاف المرات في الثانية).

@@ -44,6 +44,7 @@ const PUNCH_RANGE := 2.3
 const PUNCH_WIDTH := 1.25
 const PUNCH_HIT_AT := 0.20      # لحظة وصول القبضة (ذروة المدّ في مقطع اللكمة ≈ 0.22 ث)
 const PUNCH_REACH_X := 2.0      # أقصى بُعد جانبي للإصابة (م)
+const KNOCK_V := 9.5             # ≈ مترين جانبًا
 const SHOVE_DECAY := 18.0
 const RIVAL_COOLDOWN := 2.5      # انتظار بعد إصابة منافس فعليًا
 const PUNCH_COOLDOWN := 0.55     # دورة التأرجح (الانتظار 2.5ث يخص ضرب المنافسين لاحقًا)
@@ -1799,14 +1800,14 @@ func _check_obstacles() -> void:
 				continue
 			var head := hammer_head(o, time)
 			if _touches(o, head.x - s, head.y - x, head.z):
-				_stumble("hammer")
+				_knock("hammer", hammer_head(o, time + 0.04).y - head.y, x - head.y)
 				return
 			continue
 		if o.type == "meteor":
 			if absf(float(o.s) - s) < 2.2 and absf(float(o.x) - x) < float(o.radius) + 0.2:
 				var md := VolcTrack.meteor_dt(o, time)
 				if md <= 0.0 and md > -0.45 and y - track.deck_h(s, x) < 1.6:
-					_stumble("meteor")
+					_knock("meteor", 0.0, x - float(o.x))
 					return
 			continue
 		if o.type == "spikes":
@@ -1846,14 +1847,14 @@ func _check_obstacles() -> void:
 			continue
 		if o.type == "ball":
 			if _check_ball(o):
-				_stumble("ball")
+				_knock("ball", 0.0, x - float(o.x))
 				return
 			continue
 		if o.type == "roller":
 			if absf(o.s - s) > 2.5:
 				continue
 			if _touches(o, float(o.s) - s, roller_x(o, time) - x, float(o.radius)):
-				_stumble("roller")
+				_knock("roller", roller_x(o, time + 0.04) - roller_x(o, time), x - roller_x(o, time))
 				return
 			continue
 		if ps1 < o.s0 or ps0 > o.s1:
@@ -1933,6 +1934,17 @@ func cancel_punch() -> void:
 	_punch_resolved = true
 	super_punch = false
 	punch_cancelled.emit()
+
+
+## كتلة ثقيلة تصدمه: توقفه تقريبًا وتقذفه جانبًا مع حركتها، فلا يبدو كأنه مرّ من خلالها.
+func _knock(kind: String, swing_v: float, side: float) -> void:
+	var was := stumbles
+	_stumble(kind)
+	if stumbles == was:      # درعه صدّها
+		return
+	speed *= 0.5
+	var dir := signf(swing_v) if absf(swing_v) > 0.05 else signf(side) if absf(side) > 0.05 else 1.0
+	shove(dir, KNOCK_V)
 
 
 func _stumble(kind: String) -> void:
