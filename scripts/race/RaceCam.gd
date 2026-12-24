@@ -28,6 +28,9 @@ var _pa := Vector3.ZERO
 var _cut := false
 var _lock := -1                  # الطريق الذي سيدخله: تنظر إليه قبل أن يصل
 var _t := 0.0
+var _an := Vector3.ZERO           # النقطة التي تركب عليها، والمتسابق، في الإطار السابق
+var _hr := Vector3.ZERO
+var _bl := Vector3.ZERO           # بين طريقين متباعدي الاتجاه: فرق صغير يذوب بدل قفزة
 
 
 ## نابض حرج التخميد نحو هدف يتحرك بسرعة ثابتة خلال الإطار. feed: كم يعرف من سرعة الهدف (0 يتأخر عنه، 1 لا يتأخر).
@@ -92,6 +95,8 @@ func _pt(s: float, k: float) -> Vector3:
 
 func snap() -> void:
 	_f.clear()
+	_bl = Vector3.ZERO
+	_an = Vector3.INF
 
 
 var calm := false                # للقياس
@@ -149,6 +154,14 @@ func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Tra
 	var gy := _sp("gy", here.y + deck, 9.0, dt, 0.95, 0.6)
 	var an := d.world(s, cx, 0.0) + r.join_off
 	an.y = gy + hop
+	_bl *= exp(-4.0 * dt)
+	if _cut and _an != Vector3.INF:
+		_bl = _an + here - _hr - an
+		_bl.y = 0.0
+		_bl = _bl.limit_length(1.2)
+	an += _bl
+	_an = an
+	_hr = here
 	var up := Vector3.UP
 	if ck > 0.01:      # الأنبوب: فوق المتسابق على جداره
 		an = an.lerp(d.world(s, cx, deck + hop), ck)

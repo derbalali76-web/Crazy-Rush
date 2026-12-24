@@ -57,6 +57,7 @@ func _init() -> void:
 	test_no_clipping()
 	test_camera()
 	test_smooth_forks()
+	test_late_switch()
 	test_haptics()
 	test_swing_blocks()
 	test_net_logic()
@@ -646,6 +647,7 @@ func test_lanes(lay: int) -> void:
 			elif sd % 2 == 1 and rng.randf() < 0.25:
 				r.input.drag = rng.randf_range(-0.5, 0.5)
 			var s0 := r.s
+			var sx := r.x
 			var w0 := r.track.world(r.s, r.x, r.y)
 			r.step(1.0 / 60.0)
 			t += 1.0 / 60.0
@@ -654,6 +656,11 @@ func test_lanes(lay: int) -> void:
 				used[k] = true
 				var b: Dictionary = r.track.branches[k]
 				var ok := s0 < float(b.s0) and fposmod(r.s, TrackData.BR) < 2.0 if r.s >= TrackData.BR else fposmod(s0, TrackData.BR) > float(b.len) - 2.0
+				if not ok and not TrackData.has_warps():      # بعد المفترق مباشرة: مسموح ما دام سطح واحد يجمعهما (لا فراغ بين الطريقين ولا درجة)
+					var ca := r.track.center(s0)
+					var cb := r.track.center(r.s)
+					var l := fposmod(maxf(s0, r.s), TrackData.BR)
+					ok = l < 60.0 and Vector2(ca.x - cb.x, ca.z - cb.z).length() < TrackData.HALF_W + TrackData.BR_HALF and absf(r.track.world(r.s, r.x, r.track.deck_h(r.s, r.x)).y - r.track.world(s0, sx, r.track.deck_h(s0, sx)).y) < 1.3
 				if not ok or not TrackData.has_warps() and r.track.world(r.s, r.x, r.y).distance_to(w0) > 1.4:
 					bad += 1
 			var rl := r.track.rails(r.s)
@@ -2531,6 +2538,94 @@ func test_haptics() -> void:
 
 
 ## المفترقات: من اختار طريقًا يدخله ولو انزاح أو دُفع قليلًا، والانتقال متصل بلا قفزة للمتسابق ولا للكاميرا.
+## بعد خط المفترق: من يوجّه نحو الطريق الآخر ينتقل إليه بلا قفزة، في الاتجاهين، ما دام السطحان ملتصقين.
+func test_late_switch() -> void:
+	for lay in [4, 5, 6, 7, 9]:
+		TrackData.layout = lay
+		TrackData.gold = -1
+		var ref := TrackData.new()
+		var open := []
+		var jump := 0.0
+		var cam := 0.0
+		var swing := 0.0
+		var worst := 99.0
+		var fell := 0
+		for k in range(ref.branches.size()):
+			var b: Dictionary = ref.branches[k]
+			if b.warp or ref.is_ride(float(b.s0) - 2.0) or ref.is_ride(float(b.s0) + 8.0):
+				continue
+			var sg := signf(float(b.x0))
+			for back in [false, true]:
+				var last := -99.0
+				for start in range(0, 34, 2):
+					var r := Runner.new(TrackData.copy_of(ref))
+					r.lanes = true
+					r.rate = 0.9
+					r.track.obstacles.clear()
+					r.start_race()
+					r.s = float(b.s0) - 6.0
+					r.x = sg * 3.4 if back else 0.0
+					r._aim(r.x)
+					r.y = r.track.deck_h(r.s, r.x)
+					r.speed = 13.0
+					var c := RaceCam.new()
+					c.d = r.track
+					c.calm = true
+					var pw := Vector3.ZERO
+					var cw := Vector3.ZERO
+					var yw := 0.0
+					var yv := 0.0
+					var at := -99.0
+					for f in range(260):
+						var m := r.s - float(b.s0) if r.s < TrackData.BR else fposmod(r.s, TrackData.BR)
+						if m > 36.0:
+							break
+						r.input.hold = (-sg if back else sg) if m >= start else 0.0
+						var was := r.s
+						r.step(r.rate / 60.0)
+						if r.state == Runner.State.FALLING:
+							fell += 1
+							break
+						var xf := c.update(r, 1.0 / 60.0)
+						var p := r.track.world(r.s, r.x, r.y) + r.join_off
+						var y := xf.basis.get_euler().y
+						if f > 5 and (was >= TrackData.BR) != (r.s >= TrackData.BR):
+							at = m
+							jump = maxf(jump, p.distance_to(pw) - r.speed / 60.0)
+							cam = maxf(cam, xf.origin.distance_to(cw) - r.speed / 60.0)
+							swing = maxf(swing, absf(wrapf(y - yw, -PI, PI) - yv) * 60.0)
+						yv = wrapf(y - yw, -PI, PI)
+						yw = y
+						pw = p
+						cw = xf.origin
+					if (r.s >= TrackData.BR) != back:
+						last = maxf(last, start)
+				open.append("%s%s %.0f" % [b.id, "<" if back else ">", last])
+				worst = minf(worst, last)
+		check(worst >= 4.0 and fell == 0, "late switch %d: still open after the fork line, last press at (m) %s falls %d" % [lay, open, fell])
+		check(jump < 0.25 and cam < 0.30 and rad_to_deg(swing) < 20.0, "late switch %d: no jump (racer %.2f m, camera %.2f m, turn %.0f deg/s)" % [lay, jump, cam, rad_to_deg(swing)])
+	# حفرة على جهة الطريق قبل المفترق: من اختاره ثم مرّ من الوسط لا يخسر اختياره ولا يُسحب إليها
+	TrackData.layout = 4
+	var pr := Runner.new(TrackData.new())
+	pr.lanes = true
+	pr.track.obstacles.clear()
+	pr.start_race()
+	pr.s = 334.0 - 40.0
+	pr.x = 3.4
+	pr._aim(3.4)
+	pr.y = pr.track.deck_h(pr.s, pr.x)
+	pr.speed = 13.0
+	var drop := false
+	for f in range(420):
+		pr.input.hold = -1.0 if pr.s > 334.0 - 27.0 and pr.s < 334.0 - 14.0 and pr.x > 0.1 else 0.0
+		pr.step(1.0 / 60.0)
+		drop = drop or pr.state == Runner.State.FALLING
+		if pr.s >= TrackData.BR or pr.s > 345.0:
+			break
+	check(pr.s >= TrackData.BR and not drop, "late switch 4: stepping round a hole does not lose the chosen road (s %.0f)" % pr.s)
+	TrackData.layout = 0
+
+
 func test_smooth_forks() -> void:
 	for lay in [4, 5, 6, 7, 9]:
 		TrackData.layout = lay

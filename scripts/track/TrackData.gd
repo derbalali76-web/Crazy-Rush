@@ -672,6 +672,33 @@ func _find_choices() -> void:
 		choices.append({"s0": float(f.s0), "sg": float(f.side), "k": -1, "hx": float(f.side) * 4.0, "late": float(f.s0) + 13.0, "late_l": 0.0, "name": "الطريق العلوي"})
 
 
+## الموضع نفسه منسوبًا إلى الطريق الآخر حيث يتلاصق الطريقان بعد المفترق k: (s, x) على البديل إن كان s رئيسيًا، وبالعكس.
+func across(k: int, s: float, x: float) -> Vector2:
+	var b: Dictionary = branches[k]
+	var p := center(s) + lateral(s, x)
+	var lo := br_s(k, 0.0)
+	var hi := br_s(k, float(b.len) * 0.5)
+	var q := lo + s - float(b.s0)
+	if s >= BR:
+		lo = float(b.s0)
+		hi = lo + 90.0
+		q = lo + fposmod(s, BR)
+	for _i in range(6):
+		q = clampf(q + (p - center(q)).dot(forward(q)), lo, hi)
+	return Vector2(q, (p - center(q)).dot(right_flat(q)))
+
+
+## هل السطحان ملتصقان هنا (لا جدار ولا درجة عالية ولا حفرة)؟ to = نتيجة across.
+func can_cross(s: float, x: float, to: Vector2) -> bool:
+	var rl := rails(to.x)
+	if to.y < rl.x - 0.35 or to.y > rl.y + 0.35 or not solid_at(to.x, to.y):
+		return false
+	for q in [2.0, 4.0, 6.0, 8.0]:      # لا ينقله إلى حافة حفرة لا وقت لرؤيتها
+		if not solid_at(to.x + q, to.y):
+			return false
+	return absf(world(s, x, deck_h(s, x)).y - world(to.x, to.y, deck_h(to.x, to.y)).y) < 1.1
+
+
 ## رقم القرار المتاح عند s (قبل المفترق، أو بعده بقليل ما دام الطريقان متلاصقين)، أو -1.
 func choice_at(s: float) -> int:
 	for i in range(choices.size()):

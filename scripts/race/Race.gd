@@ -1231,10 +1231,13 @@ var _hint_take := false
 func _junction_hint() -> void:
 	var j := data.choice_at(runner.s)
 	hud.controls.choosing = j >= 0
-	if j >= 0 and (runner.s >= TrackData.BR or runner.s > float(data.choices[j].s0) + (6.0 if int(data.choices[j].k) < 0 else 14.0)):
+	if runner.lanes and j >= 0 and int(data.choices[j].k) >= 0 and not TrackData.has_warps():
+		if runner.s >= float(data.choices[j].s0) and _hint_j < 0 or not runner.door_open(j):
+			j = -1
+	elif j >= 0 and (runner.s >= TrackData.BR or runner.s > float(data.choices[j].s0) + (6.0 if int(data.choices[j].k) < 0 else 14.0)):
 		j = -1      # السحبة المتأخرة تبقى متاحة، لكن اللافتة تختفي
 	if runner.lanes and j >= 0 and not TrackData.has_warps() and j == _hint_j:
-		var tk := runner.lane_takes(data.choices[j])
+		var tk := runner.s >= TrackData.BR or runner.s < float(data.choices[j].s0) and runner.lane_takes(data.choices[j])
 		if tk != _hint_take:
 			_hint_take = tk
 			if tk:
@@ -1270,7 +1273,8 @@ func _on_route_picked(_i: int, take: bool) -> void:
 
 func _on_reroute(k: int, dy: float) -> void:
 	if k >= 0:
-		hud.hide_route()
+		if not runner.lanes:
+			hud.hide_route()
 		hud.show_trick(Loc.t("الطريق الذهبي!") if TrackData.gold == k else Loc.t(TrackData.br_name(k)), Color("ffd23a") if TrackData.gold == k else Color("9dff7a"))
 		Snd.sfx("rankup" if TrackData.gold == k else "near", -4.0)
 

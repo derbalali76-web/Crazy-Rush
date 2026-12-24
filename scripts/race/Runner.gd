@@ -372,6 +372,7 @@ func step(dt: float) -> void:
 		_ride_step(dt, s_was)
 	_check_launch(s_was)
 	_check_route(s_was)
+	_cross_roads()
 	if winging:
 		_check_rings(s_was)
 	elif TrackData.is_forest() and _air_path(dt, s_was):
@@ -671,6 +672,7 @@ var _lock_s := -1.0
 var _lock_sg := 0.0
 var lock_k := -1                 # رقم الطريق البديل المختار (للكاميرا)، -1 لا شيء
 var _settle := 0.0
+var _forced_t := 0.0
 const GUIDE_LEAD := 24.0         # متر قبل المفترق: يقوده بنعومة إلى مدخله
 
 
@@ -699,12 +701,22 @@ func _route_guide(dt: float) -> void:
 			lock_k = int(c.k)
 		return
 	against = -input.hold * sg
-	if x * sg < 0.2 or against > 0.3 and x * sg < 1.4:
+	# حفرة على جهة الطريق قبل المفترق تضطره إلى الوسط: لا يُسحب إليها ولا يخسر اختياره بسببها
+	var forced := false
+	var q := s
+	while q < float(c.s0) + 1.0 and not forced:
+		forced = not track.solid_at(q, sg * 3.4)
+		q += 1.0
+	if forced:
+		_forced_t = 0.7
+	else:
+		_forced_t = maxf(_forced_t - dt / rate, 0.0)
+	if x * sg < (-1.6 if _forced_t > 0.0 else 0.2) or against > 0.3 and x * sg < 1.4 and _forced_t <= 0.0:
 		_lock_s = -1.0
 		lock_k = -1
 		return
 	var left := float(c.s0) - s
-	if left < GUIDE_LEAD and against < 0.05 and _hv_dir == 0 and x * sg < 3.4:
+	if left < GUIDE_LEAD and not forced and against < 0.05 and _hv_dir == 0 and x * sg < 3.4:
 		_idle_t = 0.0
 		_aim(move_toward(side_goal(), sg * 3.4, 5.5 / rate * dt))
 
@@ -1207,6 +1219,47 @@ func _check_route(s_was: float) -> void:
 			_aim(clampf(g1 + float(b2.x1), -RAIL, RAIL))
 			_reroute(-1, h0)
 			join_off = (w1 - track.world(s, x, y)).limit_length(1.5)
+
+
+## بعد خط المفترق لا يُغلق الباب: ما دام الطريقان متلاصقين يعبر المتسابق بينهما بمجرد أن توجّهه، في الاتجاهين.
+func _cross_roads() -> void:
+	if not lanes or carting or hopping or winging or swing >= 0 or grind >= 0 or state == State.FALLING or track.branches.is_empty() or TrackData.has_warps():
+		return
+	var i := track.choice_at(s)
+	if i < 0 or int(track.choices[i].k) < 0 or s < float(track.choices[i].s0):
+		return
+	var way := signf(input.hold) if absf(input.hold) > 0.05 else float(_hv_dir) if _hv_dir != 0 else (signf(side_goal() - x) if absf(side_goal() - x) > 0.25 else 0.0)
+	var sg := float(track.choices[i].sg)
+	var on := s >= TrackData.BR
+	if way != (-sg if on else sg):
+		return
+	var k: int = track.choices[i].k
+	var to := track.across(k, s, x)
+	# البعد عن وسط الطريق الحالي مقارنة بالبعد عن وسط الآخر: من صار أقرب إلى الآخر فهو عليه
+	if absf(to.y) > absf(x) - 0.3 and absf(x) < (TrackData.BR_RAIL if on else TrackData.HALF_W - 0.62) - 0.1 or not track.can_cross(s, x, to):
+		return
+	var h0 := track.deck_h(s, x)
+	var w0 := track.world(s, x, y)
+	var g := side_goal() - x
+	_was_x = x
+	s = to.x
+	var rl := track.rails(s)
+	x = clampf(to.y, rl.x, rl.y)
+	_aim(clampf(x + g, rl.x, rl.y))
+	_reroute(-1 if on else k, h0)
+	join_off = join_off + w0 - track.world(s, x, y)
+	join_off = join_off.limit_length(1.5)
+
+
+## هل ما زال الانتقال بين الطريقين ممكنًا هنا (للافتة)؟
+func door_open(i: int) -> bool:
+	var c: Dictionary = track.choices[i]
+	if s < float(c.s0):
+		return true
+	if not lanes or int(c.k) < 0:
+		return false
+	var edge := (TrackData.HALF_W - 0.7) * float(c.sg) if s < TrackData.BR else -TrackData.BR_RAIL * float(c.sg)
+	return track.can_cross(s, edge, track.across(int(c.k), s, edge))
 
 
 ## خرج من بوابة في مكان آخر: في منتصف الطريق وبالسرعة نفسها.

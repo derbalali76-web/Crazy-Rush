@@ -740,6 +740,11 @@ func _scene_race() -> void:
 			_show_touch(r)
 		"thumb":      # قيادة عادية مع إظهار الإصبع
 			_show_thumb(r)
+		"fork":       # --late=6: إصبع يقرر بعد خط المفترق بستة أمتار، و--back=1 يتراجع إلى الطريق الرئيسي
+			r.autopilot = null
+			for o in r.data.obstacles:
+				o.alive = false
+			_late_fork(r, float(args.get("late", "6")), args.has("back"))
 		"weave":      # إصبع مكتوب مسبقًا يُرى على الشاشة: كيف يستجيب المتسابق لسحبات طويلة وقصيرة
 			r.autopilot = null
 			for q in [r.data.obstacles, r.data.pits]:
@@ -1275,6 +1280,32 @@ func _show_touch(r: Race) -> void:
 
 
 const WEAVE := [[0.5, 0.16, 1.0], [1.5, 0.16, -1.0], [2.4, 0.12, -0.5], [3.1, 0.12, -0.5], [4.0, 0.9, 2.0], [5.4, 0.5, -1.6], [6.3, 0.14, 0.9]]
+
+
+func _late_fork(r: Race, late: float, back: bool) -> void:
+	var c := r.hud.controls
+	c.scheme = TouchControls.SIDES
+	var dot := _dot(r)
+	var vp := get_viewport().get_visible_rect().size
+	var ch: Dictionary = r.data.choices[r.data.choice_at(r.runner.s + 30.0)]
+	var was := 0
+	r.runner._aim(float(ch.sg) * 3.4 if back else 0.0)
+	r.runner.x = r.runner.side_goal()
+	while is_instance_valid(r):
+		var s := r.runner.s
+		var m: float = s - float(ch.s0) if s < TrackData.BR else fposmod(s, TrackData.BR)
+		var d := 0
+		if m > late and m < late + 25.0 and (s >= TrackData.BR) == back:
+			d = int(ch.sg) * (-1 if back else 1)
+		if d != was:
+			var at := Vector2(vp.x * (0.88 if d > 0 else 0.12), vp.y * 0.56)
+			c._up(9, at)
+			if d != 0:
+				c._down(9, at)
+				dot.position = at - Vector2(40, 40)
+			was = d
+		dot.visible = d != 0
+		await get_tree().process_frame
 
 
 func _weave(r: Race) -> void:
