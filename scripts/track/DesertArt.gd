@@ -160,9 +160,9 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 			var qa := maxf(-2.0, -hw - cx)
 			var qb := minf(2.0, hw - cx)
 			for q in [[s, qa], [s, qb], [sn, qb], [sn, qa]]:
-				v.append(_p(d, q[0], cx + q[1], 0.02))
+				v.append(_p(d, q[0], cx + q[1], 0.02 + d.sink(q[0], cx + q[1])))
 				uv.append(Vector2(cx + q[1], fposmod(q[0], TrackData.BR)))
-				u2.append(Vector2(clampf((cx + q[1]) * kx, -5.9, 5.9), ins))
+				u2.append(Vector2(d.edge_u(q[0], cx + q[1], kx), ins))
 			ValleyArt._quad(st, v, uv, u2, c0)
 		if k != "sky":
 			for sd in [-1.0, 1.0]:
@@ -575,7 +575,9 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
 					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.0, 1.0))
-					ValleyKit.node("d_high" if o.type == "vine" else "d_cacti" if sec(so) in ["dune", "storm"] else "d_low", f, node, "sand|near" if o.type == "vine" else "sand")
+					var pc := ValleyKit.node("d_high" if o.type == "vine" else "d_cacti" if sec(so) in ["dune", "storm"] else "d_low", f, node, "sand|near" if o.type == "vine" else "sand")
+					if o.type == "vine":
+						pc.mesh = ValleyKit.beam("d_high", i == 0, i == n - 1)
 			"crate":
 				var f2 := tv._frame_xf(so, o.x, 0.0)
 				f2.basis = f2.basis * Basis(Vector3.UP, (hash1(so, 1.0) - 0.5) * 0.6) * Basis.from_scale(Vector3.ONE * 1.16)

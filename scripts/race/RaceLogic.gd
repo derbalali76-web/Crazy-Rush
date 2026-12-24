@@ -8,6 +8,7 @@ signal racer_slowed(victim: int, by: int)
 signal avalanche_started
 signal avalanche_hit(who: int)
 signal trap_sprung(victim: int)
+signal punch_won(winner: int, loser: int)      # لكمتان متقابلتان: الأسبق فاز والأخرى أُلغيت
 
 static var RACERS := 4       # مع الأصدقاء قد يكونون اثنين أو ثلاثة بلا منافسي حاسوب
 const PUNCH_SHOVE := 8.0         # ≈1.8 م: دفعة واضحة للعين
@@ -256,8 +257,11 @@ func _on_strike(attacker: int) -> void:
 					a.shove(-dir, PUNCH_SHOVE)
 					racer_hit.emit(attacker, j)
 				continue
+			var clash := v.punching()
 			if v.take_hit():
 				got = true
+				if clash:
+					punch_won.emit(attacker, j)
 				v.shove(dir, (Runner.SUPER_SHOVE if a.super_punch else PUNCH_SHOVE) * a.k_power)
 				racer_hit.emit(j, attacker)
 	if got:
@@ -348,6 +352,7 @@ func go_online(bots: Array, host: bool, out: Callable) -> void:
 		r.jumped.connect(func(): _tell(i, ["a", 1, false]))
 		r.landed.connect(func(hard: bool): _tell(i, ["a", 2, hard]))
 		r.stumbled.connect(func(kind: String): _tell(i, ["a", 3, kind]))
+		r.punch_cancelled.connect(func(): _tell(i, ["a", 4, false]))
 	if items:
 		items.hit.connect(func(v: int, by: int, k: String): _tell(v, ["ih", by, k]))
 		items.blocked.connect(func(v: int, k: String): _tell(v, ["ib", k]))
@@ -424,27 +429,44 @@ func _net_strike(attacker: int) -> void:
 
 
 func _hit_or_ask(v: int, by: int, dir: float, power: float, first: bool) -> void:
+	var t0 := t_sim - Runner.PUNCH_HIT_AT      # متى رُفعت القبضة
 	if is_remote(v):
-		outbox.call(by, ["hq", v, dir, power, first], v)
+		if first:
+			_claims["%d>%d" % [by, v]] = t0
+		outbox.call(by, ["hq", v, dir, power, first, t0], v)
 	else:
-		_take_hit(v, by, dir, power, first)
+		_take_hit(v, by, dir, power, first, t0)
+
+
+var _claims := {}                # "ضارب>مصاب" -> متى بدأت لكمته (بانتظار رد صاحب المصاب)
+
+
+## لكمتان متقابلتان على هاتفين: كل هاتف يعرف اللكمتين، والأسبق تفوز عند الاثنين.
+func _beaten_to_it(v: int, by: int, t0: float) -> bool:
+	var mine: float = _claims.get("%d>%d" % [v, by], -9.0)
+	return t_sim - mine < 0.9 and (mine < t0 - 0.0001 or absf(mine - t0) <= 0.0001 and v < by)
 
 
 ## يُنفَّذ عند من يحاكي المصاب. first = ضربة أصلية لا مرتدة.
-func _take_hit(v: int, by: int, dir: float, power: float, first: bool) -> void:
+func _take_hit(v: int, by: int, dir: float, power: float, first: bool, t0 := 0.0) -> void:
 	var r := runners[v]
+	if first and _beaten_to_it(v, by, t0):
+		return
 	if first and r.guarding() and r.t_invuln <= 0.0:      # دفاع كونغ: ترتد إلى صاحبها
 		_hit_or_ask(by, v, -dir, PUNCH_SHOVE, false)
 		return
+	var clash := r.punching()
 	if not r.take_hit():
 		return
 	r.shove(dir, clampf(power, 0.0, 24.0))
-	outbox.call(v, ["hit", by, r.shove_v, first], -1)
-	_hit_done(v, by, first)
+	outbox.call(v, ["hit", by, r.shove_v, first, clash], -1)
+	_hit_done(v, by, first, clash)
 
 
-func _hit_done(v: int, by: int, first: bool) -> void:
+func _hit_done(v: int, by: int, first: bool, clash := false) -> void:
 	racer_hit.emit(v, by)
+	if clash:
+		punch_won.emit(by, v)
 	if first and not is_remote(by):
 		runners[by].mark_rival_hit()
 
@@ -466,18 +488,20 @@ func net_event(i: int, ev: Array) -> void:
 					r.landed.emit(bool(ev[2]))
 				3:
 					r.stumbled.emit(str(ev[2]))
+				4:
+					r.punch_cancelled.emit()
 		"ab":
 			r.net_place(float(ev[1]), float(ev[2]))
 			_do_ability(i)
 		"hq":
 			var v := int(ev[1])
 			if v >= 0 and v < RACERS and v != i and not is_remote(v):
-				_take_hit(v, i, signf(float(ev[2])), float(ev[3]), bool(ev[4]))
+				_take_hit(v, i, signf(float(ev[2])), float(ev[3]), bool(ev[4]), float(ev[5]))
 		"hit":
 			var by := int(ev[1])
 			if by >= 0 and by < RACERS and by != i:
 				r.shove_v = float(ev[2])
-				_hit_done(i, by, bool(ev[3]))
+				_hit_done(i, by, bool(ev[3]), bool(ev[4]))
 		_:
 			if items:
 				items.net_event(i, ev)

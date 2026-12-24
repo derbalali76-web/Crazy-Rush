@@ -178,15 +178,16 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				var qa := maxf(-2.0, -hw - cx)
 				var qb := minf(2.0, hw - cx)
 				for q in [[s, qa], [s, qb], [sn, qb], [sn, qa]]:
-					v.append(d.center(q[0]) + d.right(q[0]) * (cx + q[1]) + Vector3(0, d.base_h(q[0], cx) + 0.02, 0))
+					v.append(d.center(q[0]) + d.right(q[0]) * (cx + q[1]) + Vector3(0, d.base_h(q[0], cx) + 0.02 + d.sink(q[0], cx + q[1]), 0))
 					uv.append(Vector2(cx + q[1], fposmod(q[0], TrackData.BR)))
-					uv2.append(Vector2(clampf((cx + q[1]) * kx, -5.9, 5.9), cave))
+					uv2.append(Vector2(d.edge_u(q[0], cx + q[1], kx), cave))
 				ValleyArt._quad(st, v, uv, uv2, c0)
 		for sd in [-1.0, 1.0]:
 			if is_sky(sm):
 				break
 			var room := d.side_room(sm, sd)
-			if room < 0.7:
+			if room < 0.08:
+				ValleyArt.seam(d, st, s, sn, sd, room, cave, c0)
 				continue
 			var kr := minf(room / 6.6, 1.0)
 			var xs := [hw, hw + 1.2 * kr, hw + 3.4 * kr, hw + 6.6 * kr]
@@ -681,7 +682,7 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 		if inr.call(v):
 			ValleyKit.node("v_arch", Transform3D(Basis(Vector3.UP, yaw_of(d, base + v)), _p0(d, base + v, 0.0, 0.1)), node, "volc")
 	for v in [206.0, 214.0, 222.0, 230.0]:
-		if inr.call(v):
+		if inr.call(v) and minf(d.side_room(base + v, -1.0), d.side_room(base + v, 1.0)) > 2.0:      # لا تقف ساق الضلع وسط الطريق البديل
 			ValleyKit.node("v_ribs", Transform3D(Basis(Vector3.UP, yaw_of(d, base + v)).scaled(Vector3.ONE * (0.92 + 0.05 * hash1(v, 1.0))), _p0(d, base + v, 0.0, 0.0)), node, "volc")
 	for e in [[CAVE[0], 1.0], [CAVE[1], -1.0]]:
 		if inr.call(e[0]):
@@ -720,7 +721,9 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
 					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.0, 1.0))
-					ValleyKit.node("v_log" if o.type == "log" else "v_beam", f, node, "volc" if o.type == "log" else "volc|near")
+					var pc := ValleyKit.node("v_log" if o.type == "log" else "v_beam", f, node, "volc" if o.type == "log" else "volc|near")
+					if o.type == "vine":
+						pc.mesh = ValleyKit.beam("v_beam", i == 0, i == n - 1)
 			"crate":
 				var f2 := tv._frame_xf(so, o.x, 0.0)
 				f2.basis = f2.basis * Basis(Vector3.UP, (hash1(so, 1.0) - 0.5) * 0.6) * Basis.from_scale(Vector3.ONE * 1.16)

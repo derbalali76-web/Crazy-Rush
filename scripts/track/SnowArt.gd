@@ -191,15 +191,16 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				var qa := maxf(-2.0, -hw - cx)
 				var qb := minf(2.0, hw - cx)
 				for q in [[s, qa], [s, qb], [sn, qb], [sn, qa]]:
-					v.append(d.center(q[0]) + d.right(q[0]) * (cx + q[1]) + Vector3(0, d.base_h(q[0], cx) + 0.02, 0))
-					uv2.append(Vector2(clampf((cx + q[1]) * kx, -5.9, 5.9), cave))
+					v.append(d.center(q[0]) + d.right(q[0]) * (cx + q[1]) + Vector3(0, d.base_h(q[0], cx) + 0.02 + d.sink(q[0], cx + q[1]), 0))
+					uv2.append(Vector2(d.edge_u(q[0], cx + q[1], kx), cave))
 					uv.append(Vector2(0, q[0]))
 				ValleyArt._quad(st, v, uv, uv2, c0)
 		for sd in [-1.0, 1.0]:
 			if not gorge_at(sm).is_empty() or is_sky(sm) or _in(LAKE, sm):
 				break
 			var room := d.side_room(sm, sd)
-			if room < 0.7:
+			if room < 0.08:
+				ValleyArt.seam(d, st, s, sn, sd, room, cave, c0)
 				continue
 			var kr := minf(room / 6.6, 1.0)
 			var xs := [hw, hw + 1.2 * kr, hw + 3.4 * kr, hw + 6.6 * kr]
@@ -752,7 +753,9 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
 					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.0, 1.0))
-					ValleyKit.node("s_log" if o.type == "log" else "s_beam", f, node, "snow" if o.type == "log" else "snow|near")
+					var pc := ValleyKit.node("s_log" if o.type == "log" else "s_beam", f, node, "snow" if o.type == "log" else "snow|near")
+					if o.type == "vine":
+						pc.mesh = ValleyKit.beam("s_beam", i == 0, i == n - 1)
 			"crate":
 				var f2 := tv._frame_xf(so, o.x, 0.0)
 				f2.basis = f2.basis * Basis(Vector3.UP, (hash1(so, 1.0) - 0.5) * 0.6) * Basis.from_scale(Vector3.ONE * 1.18)

@@ -560,6 +560,48 @@ func side_room(s: float, sd: float) -> float:
 	return 99.0
 
 
+var _mains := {}      # موضع على الطريق البديل ← أقرب موضع ملاصق على الرئيسي (-1 = بعيد)
+
+
+func _main_near(s: float) -> float:
+	if not _mains.has(s):
+		var q := -1.0
+		for j in joins:
+			if s >= float(j.a) and s <= float(j.b):
+				q = _gap(s, j.o0, j.o1).y
+				break
+		_mains[s] = q
+	return _mains[s]
+
+
+## هل تقع نقطة الطريق البديل فوق سطح الطريق الرئيسي؟ هناك يُرسم سطح واحد لا سطحان متراكبان.
+func on_main(s: float, x: float) -> bool:
+	if s < BR or branches.is_empty():
+		return false
+	var q := _main_near(s)
+	if q < 0.0:
+		return false
+	var p := center(s) + lateral(s, x)
+	var c := center(q)
+	var lat := (p - c).dot(right_flat(q))
+	if absf(lat) > HALF_W - 0.02 or not solid_at(q, lat):
+		return false
+	return absf(p.y + deck_h(s, x) - c.y - lateral(q, lat).y - deck_h(q, lat)) < 0.8
+
+
+## هبوط طفيف لسطح الطريق البديل حيث يغطيه الرئيسي.
+func sink(s: float, x: float) -> float:
+	return -0.1 if on_main(s, x) else 0.0
+
+
+## إحداثي الحافة للشيدر: بلا خط حافة حيث يلتصق طريق آخر بهذا الجانب.
+func edge_u(s: float, x: float, kx: float) -> float:
+	var u := clampf(x * kx, -5.9, 5.9)
+	if absf(u) > 4.3 and not joins.is_empty() and side_room(s, signf(x)) < 0.35:
+		return 4.3 * signf(u)
+	return u
+
+
 ## رقم النقطة + الكسر في عدد واحد (كانت تعيد مصفوفة جديدة في كل نداء، وهي تُنادى آلاف المرات في الثانية).
 func _fi(s: float) -> float:
 	if s >= BR:
@@ -934,7 +976,7 @@ func _log(s: float, x0: float, x1: float) -> void:
 ## كرة ثلج تنحدر على طول الطريق من a إلى b بسرعة v ثم تبدأ من جديد (أبطأ من المتزلج فيلحق بها ويتفاداها).
 func _ball(a: float, b: float, x: float, v := 7.0, phase := 0.0) -> void:
 	obstacles.append({"type": "ball", "s": a, "s0": a, "s1": b, "a": a, "b": b, "x": x, "v": v, "phase": phase,
-		"x0": x - 1.3, "x1": x + 1.3, "y0": 0.0, "y1": 2.4, "radius": 1.25, "alive": true})
+		"x0": x - 1.4, "x1": x + 1.4, "y0": 0.0, "y1": 2.7, "radius": 1.4, "alive": true})
 
 
 static func ball_s(o: Dictionary, t: float) -> float:
@@ -976,7 +1018,7 @@ func _tram(s: float, v: float, phase: float) -> void:
 ## طائرة توصيل تحوم على ارتفاع طيران محدد.
 func _drone(s: float, x: float, lv: int) -> void:
 	var y: float = CityTrack.LV[lv]
-	obstacles.append({"type": "drone", "s": s, "s0": s - 0.7, "s1": s + 0.7, "x": x, "x0": x - 1.0, "x1": x + 1.0, "y0": y + 0.1, "y1": y + 1.5, "lv": lv, "alive": true})
+	obstacles.append({"type": "drone", "s": s, "s0": s - 0.7, "s1": s + 0.7, "x": x, "x0": x - 1.4, "x1": x + 1.4, "y0": y + 0.1, "y1": y + 1.5, "lv": lv, "alive": true})
 
 
 ## شعاع إعلانات بعرض الممر على ارتفاع واحد: مر فوقه أو تحته.
@@ -1012,21 +1054,25 @@ func _kick(s: float, x: float, v := 12.5) -> void:
 ## صخرة تتدحرج عرض الحلبة ذهابًا وإيابًا (x = cx + amp*sin(omega*t + phase)).
 func _roller(s: float, cx := 0.0, amp := 3.2, omega := 1.5, phase := 0.0) -> void:
 	obstacles.append({"type": "roller", "s": s, "s0": s - 0.9, "s1": s + 0.9, "cx": cx, "amp": amp, "omega": omega, "phase": phase,
-		"x0": cx - amp - 1.0, "x1": cx + amp + 1.0, "y0": 0.0, "y1": 1.6, "radius": 0.95, "alive": true})
+		"x0": cx - amp - 1.0, "x1": cx + amp + 1.0, "y0": 0.0, "y1": 1.6, "radius": 1.02, "alive": true})
 
 
 func _vine(s: float, x0: float, x1: float) -> void:
-	obstacles.append({"type": "vine", "s0": s - 0.45, "s1": s + 0.45, "x0": x0, "x1": x1, "y0": 1.0, "y1": 3.2, "alive": true, "s": s})
+	obstacles.append({"type": "vine", "s0": s - 0.45, "s1": s + 0.45, "x0": x0, "x1": x1, "y0": 1.0, "y1": 3.2, "alive": true, "s": s, "posts": [x0, x1].filter(func(q): return absf(q) < 4.0)})
+
+
+const CRATE_HALF := {0: 0.65, 1: 0.65, 2: 0.65, 3: 0.65, 5: 0.95, 7: 0.64}
 
 
 func _crate(s: float, xc: float, levels := 1) -> void:
-	obstacles.append({"type": "crate", "s0": s - 0.65, "s1": s + 0.65, "x0": xc - 0.65, "x1": xc + 0.65, "y0": 0.0, "y1": 1.25 * levels, "levels": levels, "alive": true, "s": s, "x": xc})
+	var hw: float = CRATE_HALF.get(layout, 0.78)      # بعرض الصندوق المرئي في كل حلبة
+	obstacles.append({"type": "crate", "s0": s - 0.65, "s1": s + 0.65, "x0": xc - hw, "x1": xc + hw, "y0": 0.0, "y1": 1.25 * levels, "levels": levels, "alive": true, "s": s, "x": xc})
 
 
 func _hammers(s: float, phase := 0.0, omega := 2.1) -> void:
 	for k in range(2):
 		var sgn := -1.0 if k == 0 else 1.0
-		obstacles.append({"type": "hammer", "s": s, "px": 3.0 * sgn, "phase": phase + (0.0 if k == 0 else PI), "omega": omega, "amp": 0.72, "len": 5.45, "pivot_y": 6.2, "radius": 0.8, "alive": true,
+		obstacles.append({"type": "hammer", "s": s, "px": 3.0 * sgn, "phase": phase + (0.0 if k == 0 else PI), "omega": omega, "amp": 0.72, "len": 5.45, "pivot_y": 6.2, "radius": 1.0, "alive": true,
 			"s0": s - 1.3, "s1": s + 1.3, "x0": -6.0, "x1": 6.0, "y0": 0.0, "y1": 3.0})
 
 
@@ -1553,7 +1599,7 @@ func _layout_valley() -> void:
 	_log(844, -2.0, 2.0)
 	# 6) الكهف المتعرج 880-990
 	for c in range(3):
-		tunnels.append({"s0": 896.0, "s1": 962.0, "col": c, "height": 8.2, "cave": true})
+		tunnels.append({"s0": 896.0, "s1": 942.0, "col": c, "height": 8.2, "cave": true})
 	_pad(873, M)
 	_coin_line(886, 902, M, 0.9, 3.5)
 	_hammers(910, 0.0)

@@ -197,11 +197,8 @@ func _load() -> void:
 	_build_rivals()
 	_build_fx()
 	hud.controls.input = runner.input
-	hud.controls.sensitivity = Settings.steer_sensitivity
-	hud.controls.lanes = Settings.lane_mode
-	runner.lanes = Settings.lane_mode
-	runner.glide_k = lerpf(0.85, 1.2, clampf((Settings.steer_sensitivity - 0.5) / 1.1, 0.0, 1.0))
-	runner._aim(runner.x)
+	_apply_controls()
+	hud.settings_closed.connect(_apply_controls)
 	hud.set_coins(0)
 	var ics := []
 	var cls := []
@@ -251,6 +248,17 @@ func _load() -> void:
 	intro.visible = true
 	intro.play_music()
 	phase = Phase.INTRO
+
+
+## إعدادات القيادة: عند البداية وبعد إغلاق الإعدادات أثناء السباق.
+func _apply_controls() -> void:
+	hud.controls.sensitivity = Settings.steer_sensitivity
+	hud.controls.lanes = Settings.lane_mode
+	runner.lanes = Settings.lane_mode
+	runner.glide_k = lerpf(0.9, 1.15, clampf((Settings.steer_sensitivity - 0.5) / 1.1, 0.0, 1.0))
+	runner.assist = 0 if tutorial or not Settings.assist or not Settings.lane_mode else (2 if RaceLogic.level == 0 else 1)
+	runner._aim(runner.x)
+	hud.controls._fing.clear()
 
 
 func _begin_countdown() -> void:
@@ -582,6 +590,7 @@ func _build_rivals() -> void:
 		rr.jumped.connect(func(): f.notify_jump())
 		rr.landed.connect(func(hard: bool): f.notify_land(hard))
 		rr.stumbled.connect(func(kind: String): f.notify_hit(_hit_power(kind)))
+		rr.punch_cancelled.connect(func(): f.punch_t = -1.0)
 		rivals.append({"foxy": f, "idx": i, "label": lb, "color": lb.modulate})
 		if not net.is_empty():
 			f.emote_id = int(net.slots[i].emote)
@@ -764,6 +773,14 @@ func _connect_runner() -> void:
 		Snd.sfx("swing", -7.0)
 		if foxy:
 			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
+	runner.punch_cancelled.connect(func():
+		if foxy:
+			foxy.punch_t = -1.0)
+	logic.punch_won.connect(func(w: int, l: int):
+		if w == logic.player:
+			hud.show_trick(Loc.t("سبقته!"), Color("9dff7a"))
+		elif l == logic.player:
+			hud.show_trick(Loc.t("سبقك باللكمة!"), Color("ff9a8a")))
 	runner.punch_hit.connect(_on_punch_hit)
 	runner.trick.connect(_on_trick)
 	runner.gate_passed.connect(_on_gate)
@@ -1005,6 +1022,7 @@ func _process(delta: float) -> void:
 		view.update_visibility(runner.s, float(Settings.profile().view))
 	view.update_hammers(runner.time if phase != Phase.COUNTDOWN else 0.0)
 	_update_hud()
+	_guide(delta)
 
 
 ## سرعة السباق كله (إعداد اللاعب): المحاكاة تتباطأ بالتساوي للجميع، فتبقى القفزات والمسافات والتوازن كما هي ويزيد وقت رد الفعل.
@@ -1021,6 +1039,7 @@ func _run_sim(delta: float) -> void:
 	if not net.is_empty():
 		delta = _net_delta(delta)
 	pace = curve.at(curve.real(logic.t_sim))
+	runner.rate = pace
 	delta *= pace
 	if coach != null and phase == Phase.RACING:
 		coach.step(delta)
@@ -1742,6 +1761,13 @@ func _update_hud() -> void:
 
 
 # ------------------------------------------------------------------ مزامنة فوكسي
+## للمبتدئين: سهم «اسحب لأعلى أو لأسفل» قبل الحفرة أو الحاجز بلحظة. في أول السباقات ثم في المستوى السهل فقط.
+func _guide(delta: float) -> void:
+	var on := phase == Phase.RACING and not tutorial and Settings.assist and runner.assist > 0 and (Settings.races_played < 8 or RaceLogic.level == 0)
+	var mv := runner.next_move(0.95 * pace) if on else 0
+	hud.swipe_hint(mv, cam.unproject_position(foxy.global_position + Vector3.UP * 2.35), delta)
+
+
 func _sync_foxy(delta: float) -> void:
 	_pose_foxy(foxy, runner)
 	_tick_ghosts(delta)

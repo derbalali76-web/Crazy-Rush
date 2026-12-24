@@ -131,7 +131,8 @@ func unavailable(r: Rect2, fsize := 22, show_tag := true, alpha := 0.55, radius 
 ## الشريط العلوي: عدّاد العملات والجواهر + أزرار + ومنزل. plus_c/plus_g = مستطيلا زرّي + (من كشف الصورة)
 func topbar(plus_c: Rect2, plus_g: Rect2, home: Rect2, home_cb := Callable(), gap := 138.0) -> void:
 	var cy := plus_c.position.y + plus_c.size.y * 0.5
-	num(UiKit.fmt_int(Settings.total_coins), Rect2(plus_c.position.x - 12 - gap, cy - 24, gap, 48), 32)
+	var ct := UiKit.fmt_int(Settings.total_coins)
+	num(ct, Rect2(plus_c.position.x - 12 - gap, cy - 24, gap, 48), 32 if ct.length() < 6 else 27 if ct.length() < 7 else 23)
 	num(UiKit.fmt_int(Settings.gems), Rect2(plus_g.position.x - 12 - gap, cy - 24, gap, 48), 32)
 	hit(plus_c.grow(10), func(): _plus(0))
 	hit(plus_g.grow(10), func(): _plus(1))

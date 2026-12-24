@@ -15,6 +15,26 @@ static func mesh(n: String) -> Mesh:
 	return _mesh[n]
 
 
+## قطعة من حاجز يُنزلق تحته: القوائم التي تقع وسط الطريق تُقصّ فتبقى معلقة، فلا يمر المتسابق المنزلق عبر عمود.
+static func beam(n: String, left: bool, right: bool) -> Mesh:
+	if left and right:
+		return mesh(n)
+	var key := "%s#%d%d" % [n, int(left), int(right)]
+	if not _mesh.has(key):
+		var src := mesh(n)
+		var out := ArrayMesh.new()
+		for q in range(src.get_surface_count()):
+			var a := src.surface_get_arrays(q)
+			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for i in range(vs.size()):
+				if vs[i].y < 1.08 and (vs[i].x < -1.1 and not left or vs[i].x > 1.1 and not right):
+					vs[i].y = 1.08 + 0.02 * vs[i].y
+			a[Mesh.ARRAY_VERTEX] = vs
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		_mesh[key] = out
+	return _mesh[key]
+
+
 static func noise_tex() -> Texture2D:
 	return load("res://assets/valley/grain.png")
 
@@ -109,7 +129,7 @@ static func mat(kind := "") -> ShaderMaterial:
 
 static func node(n: String, xf: Transform3D, parent: Node3D, kind := "", shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh(n)
+	mi.mesh = null if Clear.cut(n, xf.origin) else mesh(n)
 	mi.material_override = mat(kind)
 	mi.transform = xf
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -118,6 +138,8 @@ static func node(n: String, xf: Transform3D, parent: Node3D, kind := "", shadow 
 
 
 static func many(n: String, xfs: Array, parent: Node3D, kind := "", shadow := true, vis := 0.0, cols: Array = [], from := 0.0) -> void:
+	if cols.is_empty():
+		xfs = Clear.keep(n, xfs)
 	if xfs.is_empty():
 		return
 	var mm := MultiMesh.new()

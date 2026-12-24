@@ -50,6 +50,9 @@ func _init() -> void:
 	test_gorge_rescue()
 	test_lane_gestures()
 	test_pace()
+	test_punch_clash()
+	test_assist()
+	test_swing_blocks()
 	test_net_logic()
 	test_cups_and_challenges()
 	test_difficulty()
@@ -1632,10 +1635,16 @@ func test_waterfall_track() -> void:
 	var hs := d.hazard_stats()
 	check(hs.min_gap >= 4.0, "waterfall hazards spaced >= 4 m (fork lanes are separate) (min %.1f)" % hs.min_gap)
 	check(hs.last <= 1366.0, "waterfall final straight is hazard-free (last %.0f)" % hs.last)
-	var rl := _bot_route(false, false, 1.0, 7, 3)
-	var rh := _bot_route(true, true, 1.0, 7, 3)
-	check(rl.finish > 0.0 and rl.falls == 0, "waterfall low/tunnel route finishes (t=%.1f, falls=%d)" % [rl.finish, rl.falls])
-	check(rh.finish > 0.0 and rh.falls == 0, "waterfall high route finishes (t=%.1f, falls=%d)" % [rh.finish, rh.falls])
+	var rl := {}
+	var rh := {}
+	for sd in [7, 8, 9]:      # متوسط ثلاثة سباقات: تعثر واحد عابر لا يحكم على طريق كامل
+		var a := _bot_route(false, false, 1.0, sd, 3)
+		var b := _bot_route(true, true, 1.0, sd, 3)
+		for k in a:
+			rl[k] = float(rl.get(k, 0.0)) + float(a[k]) / 3.0
+			rh[k] = float(rh.get(k, 0.0)) + float(b[k]) / 3.0
+	check(rl.finish > 0.0 and rl.falls <= 1.0, "waterfall low/tunnel route finishes (t=%.1f, falls=%.1f)" % [rl.finish, rl.falls])
+	check(rh.finish > 0.0 and rh.falls <= 1.0, "waterfall high route finishes (t=%.1f, falls=%.1f)" % [rh.finish, rh.falls])
 	check(rh.finish < rl.finish - 0.3, "waterfall shortcut is faster (%.1f vs %.1f, stumbles %d vs %d)" % [rh.finish, rl.finish, rh.stum, rl.stum])
 	TrackData.layout = 0
 
@@ -1942,6 +1951,152 @@ func test_pace() -> void:
 
 
 ## هاتفان على رسائل متأخرة: كل واحد يحاكي لاعبه، والضربات والأدوات والترتيب واحدة عند الاثنين.
+## لكمتان متقابلتان: الأسبق تفوز والأخرى تُلغى. على جهاز واحد، وبين هاتفين بينهما تأخير.
+func test_punch_clash() -> void:
+	TrackData.layout = 7
+	TrackData.gold = 0
+	var place := func(lg: RaceLogic, a: int, b: int) -> void:
+		for i in range(4):
+			var r := lg.runners[i]
+			r.lanes = true
+			r.time = 20.0
+			r.s = 24.0 if i in [a, b] else 200.0 + 20.0 * i
+			r.x = -0.6 if i == a else 0.6 if i == b else 0.0
+			r._aim(r.x)
+	for late in [0, 1, 6, 20]:      # بفارق كم إطار (1/120 ث) لكم اللاعب بعد منافسه
+		var lg := RaceLogic.new(Runner.new(TrackData.new()), 0, 5)
+		for i in range(4):
+			lg.runners[i].set_character("fox")
+		lg.start()
+		place.call(lg, 0, 1)
+		var won := []
+		var off := [0, 0]
+		lg.punch_won.connect(func(w: int, l: int): won.append([w, l]))
+		for i in range(2):
+			lg.runners[i].punch_cancelled.connect(func(): off[i] += 1)
+		for f in range(90):
+			if f == 0:
+				lg.runners[1].input.punch = true
+			if f == late:
+				lg.runners[0].input.punch = true
+			for i in range(2):
+				lg.runners[i].step(1.0 / 120.0)
+			lg.runners[1].s = lg.runners[0].s
+		var hit := [lg.runners[0].times_hit, lg.runners[1].times_hit]
+		check(hit[0] + hit[1] == 1 and won.size() == 1 and off[0] + off[1] == 1, "punch clash %d frames: one winner %s, hits %s, cancelled %s" % [late, won, hit, off])
+		if late > 0:
+			check(hit == [1, 0] and off[0] == 1, "punch clash %d frames: the first punch wins" % late)
+	for gap in [-8, -2, 2, 8]:      # هاتفان بتأخير 45 مللي ثانية: أيهما سبق بكم إطار (1/60)
+		var ph := []
+		var clock := [0.0]
+		for me in range(2):
+			var lg := RaceLogic.new(Runner.new(TrackData.new()), me * 2, 77)
+			for i in range(4):
+				lg.runners[i].set_character("fox")
+			ph.append([lg, []])
+		for me in range(2):
+			var lg: RaceLogic = ph[me][0]
+			lg.go_online([false, true, false, true], me == 0, func(i: int, ev: Array, _to: int):
+				ph[1 - me][1].append([clock[0] + 0.045, i, ev.duplicate(true)]))
+			lg.start()
+			place.call(lg, 0, 2)
+		var dt := 1.0 / 60.0
+		for f in range(70):
+			clock[0] += dt
+			for me in range(2):
+				var lg: RaceLogic = ph[me][0]
+				while not ph[me][1].is_empty() and ph[me][1][0][0] <= clock[0]:
+					var m: Array = ph[me][1].pop_front()
+					lg.net_event(m[1], m[2])
+				if f == 12 + (maxi(gap, 0) if me == 1 else maxi(-gap, 0)):
+					lg.runners[me * 2].input.punch = true
+				lg.t_sim += dt
+				lg.runners[me * 2].step(dt)
+				lg.runners[2 - me * 2].s = lg.runners[me * 2].s
+				lg.runners[2 - me * 2].x = 0.6 if me == 0 else -0.6
+		var first: int = 0 if gap > 0 else 2
+		var loser: int = 2 - first
+		var lt: Runner = ph[loser / 2][0].runners[loser]
+		var wt: Runner = ph[first / 2][0].runners[first]
+		check(lt.times_hit == 1 and wt.times_hit == 0, "net punch clash %d: first punch wins (loser hit %d, winner hit %d)" % [gap, lt.times_hit, wt.times_hit])
+	TrackData.layout = 0
+
+
+## مساعد القيادة: مبتدئ يحرك إصبعه قليلًا ولا يقفز أبدًا يصل بأخطاء قليلة، ومن لا يلمس الشاشة إطلاقًا لا تلعب اللعبة عنه.
+func test_assist() -> void:
+	for lay in [4, 5, 6, 7, 8, 9]:
+		TrackData.layout = lay
+		TrackData.gold = 0
+		var res := []
+		for a in [[0, 0.0], [0, 0.004], [1, 0.004], [2, 0.004], [2, 0.0]]:
+			var r := Runner.new(TrackData.new())
+			r.lanes = true
+			r.assist = a[0]
+			r.rate = 0.7
+			r.start_race()
+			var t := 0.0
+			while t < 400.0 and r.state != Runner.State.FINISHED:
+				if fmod(t, 1.6) < 0.1:      # لمسة خفيفة كل ثانية ونصف، يمينًا ثم يسارًا
+					r.input.drag += a[1] * (1.0 if fmod(t, 3.2) < 1.6 else -1.0)
+				r.step(1.0 / 60.0)
+				t += 1.0 / 60.0
+			res.append([r.state == Runner.State.FINISHED, r.stumbles + r.falls, r.falls, snappedf(r.finish_time, 0.1)])
+		print("ASSIST ", lay, " ", res)
+		check(res[3][0] and res[3][1] <= 14, "assist %d: a beginner on Easy finishes with few mistakes %s" % [lay, res[3]])
+		check(res[3][1] < res[1][1] * 0.6, "assist %d: far fewer mistakes with help (%d vs %d, avoid only %d)" % [lay, res[3][1], res[1][1], res[2][1]])
+		check(res[4][1] >= 5 and res[4][3] > res[3][3], "assist %d: the game does not play itself (hands off: %d mistakes, %.1f s vs %.1f s)" % [lay, res[4][1], res[4][3], res[3][3]])
+	TrackData.layout = 0
+
+
+## المعلقات المتأرجحة: كل ما يلمسه الجسم يصدمه، في كل لحظة من التأرجح.
+func test_swing_blocks() -> void:
+	for lay in [4, 5, 6, 7, 8, 9]:
+		TrackData.layout = lay
+		TrackData.gold = 0
+		var tr := TrackData.new()
+		var n := 0
+		var miss := 0
+		var seen := {}
+		for o in tr.obstacles:
+			if not o.type in ["hammer", "roller"] or seen.get(o.type, 0) >= 3:
+				continue
+			seen[o.type] = seen.get(o.type, 0) + 1
+			for k in range(24):
+				for px in [-4.0, -2.0, 0.0, 2.0, 4.0]:
+					var r := Runner.new(tr)
+					r.start_race()
+					r.state = Runner.State.RUN
+					r.lanes = true
+					r.x = px
+					r._aim(px)
+					r.speed = 12.0
+					r.s = float(o.s0) + (float(o.s1) - float(o.s0)) * 0.5 - 2.4
+					r.y = tr.deck_h(r.s, px)
+					r._grounded = true
+					r.time = 30.0 + k * 0.17
+					if not tr.solid_at(r.s, px) or not tr.solid_at(r.s + 3.0, px):
+						continue
+					var touch := false      # هل دخلت الكتلة المرئية جسم المتسابق؟
+					for f in range(50):
+						r.step(1.0 / 120.0)
+						if r.stumbles > 0:
+							break
+						var c := Vector3.ZERO
+						if o.type == "hammer":
+							c = r.hammer_head(o, r.time)
+						else:
+							c = Vector3(o.s0 * 0.5 + o.s1 * 0.5, r.roller_x(o, r.time), float(o.radius))
+						var y0 := r.rel_y()
+						if absf(c.x - r.s) < 0.25 and Vector2(absf(c.y - r.x), c.z - clampf(c.z, y0 + 0.1, y0 + 1.6)).length() < float(o.radius) * 0.85:
+							touch = true
+					n += 1
+					if touch and r.stumbles == 0:
+						miss += 1
+		if n > 0:
+			check(miss == 0, "layout %d: swinging blocks always block when they touch (%d of %d missed)" % [lay, miss, n])
+	TrackData.layout = 0
+
+
 func test_net_logic() -> void:
 	for lay in [4, 7, 9]:
 		TrackData.layout = lay

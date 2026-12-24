@@ -5,7 +5,7 @@ extends RefCounted
 
 const GORGE := [[219.0, 330.0, -3.6, 17.0], [1149.0, 1232.0, -2.6, 16.0], [1345.0, 1364.0, -9.5, 999.0],
 	[10089.0, 10099.0, -3.0, 12.0], [10163.0, 10174.0, -3.0, 12.0], [20135.0, 20145.0, -5.0, 11.0]]   # بداية، نهاية، مستوى الماء، نصف العرض
-const CAVE := [892.0, 966.0]
+const CAVE := [892.0, 945.0]      # ينتهي قبل أن يلتحم به الطريق البديل: لا جدار وسط الطريق
 const OVERHANG := [248.0, 268.0]       # الممر خلف ستارة الشلال
 const SLIDE := [1000.0, 1149.0]
 const RUINS := [1238.0, 1322.0]
@@ -203,6 +203,21 @@ static func build_chunk(tv: TrackView, node: Node3D, s0: float, s1: float, ci: i
 	_landmarks(tv, node, s0, s1)
 
 
+## عند أنف المفترق: الطريقان مائلان أحدهما على الآخر فيبقى بينهما شق رفيع، يُسد بشريط على مستوى الطريق.
+static func seam(d: TrackData, st: SurfaceTool, s: float, sn: float, sd: float, room: float, ins: float, col := Color.WHITE) -> void:
+	if room < -1.6 or s >= TrackData.BR:
+		return
+	var hw := d.half_w(s)
+	var v := []
+	var uv := []
+	var u2 := []
+	for q in [[s, hw - 0.1], [s, hw + 1.7], [sn, hw + 1.7], [sn, hw - 0.1]]:
+		v.append(_p(d, q[0], sd * q[1], -0.06))
+		uv.append(Vector2(sd * q[1], q[0]))
+		u2.append(Vector2(4.3, ins))
+	_quad(st, v if sd < 0.0 else [v[1], v[0], v[3], v[2]], uv, u2, col)
+
+
 static func _is_wood(s: float) -> bool:
 	return (s >= 219.0 and s <= 330.0) or is_sky(s) or (s >= 1149.0 and s <= 1232.0)
 
@@ -226,14 +241,15 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				var qa := maxf(-2.0, -hw - cx)
 				var qb := minf(2.0, hw - cx)
 				for q in [[s, qa], [s, qb], [sn, qb], [sn, qa]]:
-					v.append(d.center(q[0]) + d.right(q[0]) * (cx + q[1]) + Vector3(0, d.deck_h(q[0], cx) + 0.02, 0))
-					uv2.append(Vector2(clampf((cx + q[1]) * kx, -5.9, 5.9), cave))
+					v.append(d.center(q[0]) + d.right(q[0]) * (cx + q[1]) + Vector3(0, d.deck_h(q[0], cx) + 0.02 + d.sink(q[0], cx + q[1]), 0))
+					uv2.append(Vector2(d.edge_u(q[0], cx + q[1], kx), cave))
 				_quad(st, v, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], uv2)
 		for sd in [-1.0, 1.0]:
 			if not gorge_at(sm).is_empty() or is_sky(sm):
 				break
 			var room := d.side_room(sm, sd)
-			if room < 0.7:
+			if room < 0.08:
+				seam(d, st, s, sn, sd, room, cave)
 				continue
 			var kr := minf(room / 6.6, 1.0)
 			var xs := [hw, hw + 1.2 * kr, hw + 3.4 * kr, hw + 6.6 * kr]
@@ -273,10 +289,17 @@ static func _planks(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 					c1 += 1
 				var a: float = maxf(TrackData.COLX[c] - 2.0, -d.half_w(s))
 				var b: float = minf(TrackData.COLX[c1] + 2.0, d.half_w(s))
+				while a < b - 0.4 and d.on_main(s, a + 0.4):
+					a += 0.4
+				while b > a + 0.4 and d.on_main(s, b - 0.4):
+					b -= 0.4
+				if b - a < 0.9 and s >= TrackData.BR:
+					c = c1 + 1
+					continue
 				var j := hash1(s, float(c))
 				var w := (b - a) + (0.5 if c == 0 else 0.0) * j + (0.5 if c1 == 2 else 0.0) * hash1(s, 5.0)
 				var bs := d.frame(s).basis * Basis(Vector3.UP, (j - 0.5) * 0.035) * Basis(Vector3.BACK, (hash1(s, 9.0) - 0.5) * 0.012) * Basis.from_scale(Vector3(w, 1.0, 1.0 + absf(d.curve_at(s)) * 6.8))
-				xfs.append(Transform3D(bs, _p(d, s, 0.5 * (a + b), 0.02 + 0.03 * (j - 0.5) + (0.02 if int(floorf(s)) % 2 == 0 else 0.0))))
+				xfs.append(Transform3D(bs, _p(d, s, 0.5 * (a + b), (0.02 if s < TrackData.BR or not (d.on_main(s, a) or d.on_main(s, b)) else -0.03) + 0.03 * (j - 0.5) + (0.02 if int(floorf(s)) % 2 == 0 else 0.0))))
 				var k := 0.78 + 0.34 * hash1(s, 3.0)
 				cols.append(Color(0.50 * k, 0.325 * k, 0.180 * k, 1.0))
 				c = c1 + 1
@@ -540,7 +563,7 @@ static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 		ValleyKit.many("rock_d", big, node, "cave", false, 110.0)
 		ValleyKit.many("rock_a", top, node, "cave", false, 110.0)
 		# أشعة شمس من فتحات السقف
-		for sb in [CAVE[0] + 12.0, CAVE[0] + 36.0, CAVE[0] + 60.0]:
+		for sb in [CAVE[0] + 12.0, CAVE[0] + 36.0]:
 			if sb >= s0 and sb < s1:
 				var x := -2.5 if int(sb) % 4 == 0 else 2.0
 				_beam(node, _p0(d, sb, x, 0.05), _p0(d, sb - 1.5, x * 1.7, 8.4), 3.0)
@@ -914,7 +937,9 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
 					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0 * (1.03 if o.type == "log" else 1.0), 1.0, 1.0))
-					ValleyKit.node("log" if o.type == "log" else "lowbeam", f, node, "" if o.type == "log" else "|near")
+					var pc := ValleyKit.node("log" if o.type == "log" else "lowbeam", f, node, "" if o.type == "log" else "|near")
+					if o.type == "vine":
+						pc.mesh = ValleyKit.beam("lowbeam", i == 0, i == n - 1)
 			"crate":
 				var arr: Array = []
 				for lv in range(int(o.levels)):

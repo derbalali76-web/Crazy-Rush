@@ -59,6 +59,8 @@ func _build() -> void:
 	# جدول الترتيب
 	for k in range(mini(st.size(), ROWS.size())):
 		_row(k, st[k])
+	if cup < 0 and data.has("rival_hits"):
+		_my_race()
 	# الأزرار
 	var online: bool = data.get("online", false)
 	txt(Loc.t("الغرفة" if online else "التالي"), Rect2(1080, 715, 160, 80), 40, Color.WHITE, Color("0b4a12"), 7)
@@ -105,6 +107,25 @@ func _podium(st: Array) -> void:
 			var tw := f.create_tween()
 			tw.tween_interval(0.5 + 0.7 * k)
 			tw.tween_callback(f.start_emote)
+
+
+## «سباقك»: أرقام هذا السباق في المساحة تحت الترتيب.
+func _my_race() -> void:
+	var b := Rect2(118, 442, 428, 232)
+	box(b, Color("10339e"), Color("4f8aff"), 26, 3)
+	txt(Loc.t("سباقك"), Rect2(b.position.x, b.position.y + 6, b.size.x, 42), 28, Color("ffe45a"), Color("0a1a5a"), 6)
+	var best := float(data.get("best", 0.0))
+	var rows := [
+		[Loc.t("أفضل زمن"), "%02d:%05.2f" % [int(best) / 60, fmod(best, 60.0)] if best > 0.0 else "-"],
+		[Loc.t("لكمات أصابت"), str(int(data.get("rival_hits", 0)))],
+		[Loc.t("لكمات تلقيتها"), str(int(data.get("times_hit", 0)))],
+		[Loc.t("تعثر وسقوط"), str(int(data.get("stumbles", 0)) + int(data.get("falls", 0)))],
+	]
+	for k in range(rows.size()):
+		var y := b.position.y + 52 + 43 * k
+		box(Rect2(b.position.x + 12, y, b.size.x - 24, 38), Color(0.02, 0.07, 0.33, 0.75), Color(0, 0, 0, 0), 14, 0)
+		txt(rows[k][0], Rect2(b.position.x + 160, y, 238, 38), 24, Color.WHITE, Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT)
+		num(rows[k][1], Rect2(b.position.x + 22, y, 140, 38), 24)
 
 
 func _icon(n: String, r: Rect2) -> TextureRect:

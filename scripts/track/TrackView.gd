@@ -152,7 +152,7 @@ func _lane_marks(node: Node3D, s0: float, s1: float) -> void:
 		var cx := 1.3 if br else 2.0
 		if not data.is_wing(s) and data.curl(s) < 0.01:
 			for sd in [-1.0, 1.0]:
-				if data.solid_at(s, sd * (cx - 0.3)) and data.solid_at(s + 2.0, sd * (cx - 0.3)) and data.solid_at(s, sd * (cx + 0.3)) and data.solid_at(s + 2.0, sd * (cx + 0.3)) and absf(data.deck_h(s, sd * (cx - 0.3)) - data.deck_h(s, sd * (cx + 0.3))) < 0.1:
+				if data.solid_at(s, sd * (cx - 0.3)) and data.solid_at(s + 2.0, sd * (cx - 0.3)) and data.solid_at(s, sd * (cx + 0.3)) and data.solid_at(s + 2.0, sd * (cx + 0.3)) and absf(data.deck_h(s, sd * (cx - 0.3)) - data.deck_h(s, sd * (cx + 0.3))) < 0.1 and not data.on_main(s, sd * cx) and not data.on_main(s + 2.0, sd * cx):
 					any = true
 					var x: float = sd * cx
 					ValleyArt._quad(st, [ValleyArt._p(data, s, x - w, 0.07), ValleyArt._p(data, s, x + w, 0.07), ValleyArt._p(data, s + 2.0, x + w, 0.07), ValleyArt._p(data, s + 2.0, x - w, 0.07)], z, z, Color(1, 1, 1, 0.34))

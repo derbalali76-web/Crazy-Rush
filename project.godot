@@ -4,13 +4,17 @@ config_version=5
 [application]
 
 config/name="Crazy Rush"
-config/version="0.97"
+config/version="0.98"
 config/name_localized={
 "ar": "كريزي راش"
 }
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://assets/icon/icon_512.png"
+boot_splash/bg_color=Color(0.051, 0.102, 0.29, 1)
+boot_splash/image="res://assets/icon/boot.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 
 [autoload]
 

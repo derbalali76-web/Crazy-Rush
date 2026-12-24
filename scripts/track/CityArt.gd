@@ -153,12 +153,15 @@ static func _road(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 			var v := []
 			var uv := []
 			var u2 := []
+			var ec: Array = []      # خطا الحافة المضيئان يختفيان حيث يلتصق طريق آخر
 			for q in [[s, a, hw0], [s, b, hw0], [sn, b, hw1], [sn, a, hw1]]:
 				var x: float = lerpf(-q[2], q[2], q[1])
-				v.append(d.center(q[0]) + d.lateral(q[0], x) + Vector3(0, d.deck_h(q[0], clampf(x, -5.9, 5.9)) + 0.02, 0))
+				v.append(d.center(q[0]) + d.lateral(q[0], x) + Vector3(0, d.deck_h(q[0], clampf(x, -5.9, 5.9)) + 0.02 + (0.0 if tube else d.sink(q[0], x)), 0))
 				uv.append(Vector2(x, fposmod(q[0], TrackData.BR)))
 				u2.append(Vector2(q[2], kind))
-			ValleyArt._quad(st, v, uv, u2)
+			for sd in [-1.0, 1.0]:
+				ec.append(0.0 if d.side_room(sm, sd) < 0.35 else 1.0)
+			ValleyArt._quad(st, v, uv, u2, Color(ec[0], ec[1], 1))
 			var dn := Vector3(0, -0.9, 0)
 			ValleyArt._quad(sl, [v[0] + dn, v[1] + dn, v[2] + dn, v[3] + dn], z, z, under)
 			if k == 0 or (not tube and not _deck_solid(d, sm, TrackData.COLX[k - 1] * hw0 / 6.0)):
@@ -529,7 +532,9 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
 					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.0, 1.0))
-					ValleyKit.node("c_low" if o.type == "log" else "c_high", f, node, "city" if o.type == "log" else "city|near", o.type == "log")
+					var pc := ValleyKit.node("c_low" if o.type == "log" else "c_high", f, node, "city" if o.type == "log" else "city|near", o.type == "log")
+					if o.type == "vine":
+						pc.mesh = ValleyKit.beam("c_high", i == 0, i == n - 1)
 			"crate":
 				tv.crate_nodes[tv.crate_key(o)] = [ValleyKit.node("c_crate", tv._frame_xf(so, o.x, 0.0), node, "city")]
 			"roller":

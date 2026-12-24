@@ -7,6 +7,7 @@ signal resume_pressed
 signal restart_pressed
 signal home_pressed
 signal next_pressed
+signal settings_closed
 
 class ProgressView extends Control:
 	## شريط التقدم بتصميم المرجع: شريط فارغ + تعبئة خضراء + علامة اللاعب + علم النهاية.
@@ -884,8 +885,16 @@ func show_pause(online := false) -> void:
 
 
 func _open_settings() -> void:
+	var card := overlay      # بطاقة الإيقاف تختفي ما دامت الإعدادات مفتوحة
+	if card:
+		card.visible = false
 	var sp := SettingsPanel.new()
+	sp.z_index = 61
 	root.add_child(sp)
+	sp.closed.connect(func():
+		settings_closed.emit()
+		if is_instance_valid(card) and card == overlay:
+			card.visible = true)
 
 
 func hide_overlay() -> void:
@@ -906,3 +915,48 @@ func show_result(r: Dictionary) -> void:
 
 static func _fmt(t: float) -> String:
 	return "%02d:%05.2f" % [int(t / 60.0), fmod(t, 60.0)]
+
+
+# ------------------------------------------------------------------ سهم الإرشاد للمبتدئين
+var _swipe: Control
+var _swipe_dir := 0
+var _swipe_t := 0.0
+
+
+## سهم كبير فوق المتسابق: 1 اسحب لأعلى (قفز)، -1 لأسفل (انزلاق)، 0 إخفاء. at موضع رأسه على الشاشة.
+func swipe_hint(dir: int, at: Vector2, delta: float) -> void:
+	if _swipe == null:
+		if dir == 0:
+			return
+		_swipe = Control.new()
+		_swipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(_swipe)
+		root.move_child(_swipe, 0)
+		for k in range(2):
+			var pts := PackedVector2Array([Vector2(-46, 14), Vector2(0, -30), Vector2(46, 14), Vector2(46, 36), Vector2(0, -8), Vector2(-46, 36)])
+			var bg := Polygon2D.new()
+			var big := PackedVector2Array()
+			for p in Geometry2D.offset_polygon(pts, 7.0, Geometry2D.JOIN_ROUND)[0]:
+				big.append(p)
+			bg.polygon = big
+			bg.color = Color("0a1a5a")
+			var ar := Polygon2D.new()
+			ar.polygon = pts
+			ar.color = Color("ffe23a")
+			bg.add_child(ar)
+			_swipe.add_child(bg)
+	if dir != 0:
+		_swipe_dir = dir
+	_swipe_t += delta
+	_swipe.modulate.a = move_toward(_swipe.modulate.a, 1.0 if dir != 0 else 0.0, delta * 7.0)
+	_swipe.visible = _swipe.modulate.a > 0.01
+	if not _swipe.visible:
+		return
+	var u := get_viewport().get_visible_rect().size.y / 720.0
+	_swipe.scale = Vector2(u, u * float(_swipe_dir)) * 1.3
+	_swipe.position = at
+	for k in range(2):
+		var ph := fmod(_swipe_t * 2.2 + 0.35 * k, 1.0)
+		var c := _swipe.get_child(k) as Node2D
+		c.position.y = 20.0 - ph * 58.0 - 34.0 * k * 0.0
+		c.modulate.a = sin(ph * PI)

@@ -280,6 +280,7 @@ func _build_advanced() -> void:
 	_box(_adv, Rect2(430, 140, 810, 700), Color("0f2f82"), Color("f3b21c"), 44, 8)
 	_lbl(_adv, Loc.t("خيارات متقدمة"), Rect2(430, 150, 810, 80), 56, Color("ffd23a"))
 	var items := [
+		[Loc.t("مساعد القيادة"), "assist"],
 		[Loc.t("عرض عدّاد الأداء (FPS)"), "show_fps"],
 		[Loc.t("تخفيف الرسومات تلقائيًا عند الثقل"), "auto_quality"],
 	]
@@ -298,6 +299,7 @@ func _build_advanced() -> void:
 	# سرعة السباق للجميع: هادئة / متوسطة / سريعة
 	_box(_adv, Rect2(460, y, 750, 84), C_ROW, C_ROW_EDGE, 28, 3)
 	_lbl(_adv, Loc.t("سرعة السباق"), Rect2(960, y, 230, 84), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 4)
+	_lbl(_adv, Loc.t("المساعد يميل عن العوائق حين تريح إصبعك، ويقفز وحده في المستوى السهل"), Rect2(470, y + 92, 730, 56), 22, Color("a8c8ff"), HORIZONTAL_ALIGNMENT_CENTER, 4)
 	for k in range(3):
 		var pb := _btn(_adv, Loc.t(["هادئة", "متوسطة", "سريعة"][k]), Rect2(478 + k * 158, y + 11, 150, 62), Color("0a3a9a"), Color("062a7a"), 28, Color("2f8cff"))
 		pb.pressed.connect(func():

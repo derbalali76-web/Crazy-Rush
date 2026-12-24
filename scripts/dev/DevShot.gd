@@ -142,6 +142,35 @@ func _ready() -> void:
 				rm._draw_view()
 			elif vw == "pick":
 				rm._open_pick()
+		"obaudit":      # كل نوع عائق مع حجمه المنطقي (أحمر) فوق مجسمه: --layout=4 --out=/tmp/ob_4 (ملف لكل نوع)
+			await _scene_obaudit(out)
+			return
+		"peek":      # لقطة من خلف كل موضع: --at=469,30107 --t=0 --out=/tmp/pk
+			var pr2 := Race.new()
+			pr2.skip_intro = true
+			add_child(pr2)
+			while pr2.phase == Race.Phase.LOADING:
+				await get_tree().process_frame
+			pr2.set_process(false)
+			for c in pr2.find_children("*", "CanvasLayer", true, false):
+				c.visible = false
+			for q in str(args.get("at", "50")).split(","):
+				var ps := float(q)
+				pr2.view.update_visibility(ps, 200.0)
+				pr2.view.update_hammers(float(args.get("t", "0")))
+				pr2.cam.fov = 60
+				pr2.cam.global_position = pr2.data.world(maxf(ps - 7.0, TrackData.BR * floorf(ps / TrackData.BR)), 0.0, pr2.data.base_h(ps, 0.0) + 2.6)
+				pr2.cam.look_at(pr2.data.world(ps, 0.0, pr2.data.base_h(ps, 0.0) + 0.8), Vector3.UP)
+				pr2.sun.global_position = pr2.cam.global_position + Vector3(0, 30, 0)
+				for w in range(4):
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, q])
+			get_tree().quit()
+			return
+		"intrude":      # أي مجسم داخل مجال الركض وليس عائقًا؟ --layout=4
+			await _scene_intrude()
+			return
 		"netapp":      # اللعبة نفسها كما يستعملها اللاعب: القائمة، الغرفة، سباقان متتاليان، ثم الخروج
 			await _scene_net_app()
 			return
@@ -214,7 +243,7 @@ func _ready() -> void:
 			Rewards._d.chests = int(args.get("chests", "0"))
 			var pr := Rewards.race(int(args.get("rank", "1")), 46, 1, true)
 			var rz := ResultsScreen.new()
-			rz.data = {"online": args.get("online", "0") == "1", "coins": 46, "prize": pr, "new_best": true, "standings": [
+			rz.data = {"online": args.get("online", "0") == "1", "coins": 46, "prize": pr, "new_best": true, "best": 92.4, "rival_hits": 5, "times_hit": 2, "stumbles": 3, "falls": 1, "standings": [
 				{"name": "أنت (فوكسي)", "player": true, "time_text": "01:32.40", "character": "fox", "costume": 1},
 				{"name": "كونغ", "time_text": "01:33.10", "character": "kung", "costume": 3},
 				{"name": "لولو", "time_text": "01:34.02", "character": "lulu", "costume": 0},
@@ -465,6 +494,13 @@ func _ready() -> void:
 			while pr.phase == Race.Phase.LOADING:
 				await get_tree().process_frame
 			pr.hud.show_pause(args.get("online", "0") == "1")
+			if args.has("open"):      # الإعدادات من نافذة الإيقاف
+				pr.hud._open_settings()
+			if args.has("hint"):
+				pr.hud.overlay.visible = false
+				pr.set_process(false)
+				for q in range(3):
+					pr.hud.swipe_hint(int(args.hint), Vector2(792, 300), 0.08)
 	for i in range(frames):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -639,6 +675,34 @@ func _scene_race() -> void:
 			var p: Runner = r.runner if act == "duel" else v
 			p.t_punch_cd = 0.0
 			p.input.punch = true
+		"clash":      # لكمتان متقابلتان: مرة يسبق اللاعب، ومرة يسبقه الخصم (--gap إطارات)
+			var ci := 0 if r.logic.player != 0 else 1
+			var cv: Runner = r.logic.runners[ci]
+			for rep in range(int(args.get("reps", "2"))):
+				for w in range(40):
+					await get_tree().process_frame
+				for q in r.logic.runners:
+					q.t_invuln = 0.0
+					q.t_punch_cd = 9.0
+					if q != r.runner and q != cv:
+						q.s = r.runner.s + 14.0 + 3.0 * r.logic.runners.find(q)
+				r.runner._aim(-0.9)
+				r.runner.x = -0.9
+				cv.s = r.runner.s + 0.35
+				cv.x = 0.9
+				cv.y = cv.track.deck_h(cv.s, cv.x)
+				cv.speed = r.runner.speed
+				cv.state = Runner.State.RUN
+				var fst: Runner = r.runner if rep % 2 == 0 else cv
+				var snd: Runner = cv if rep % 2 == 0 else r.runner
+				fst.t_punch_cd = 0.0
+				snd.t_punch_cd = 0.0
+				fst.input.punch = true
+				for w in range(int(args.get("gap", "3"))):
+					await get_tree().process_frame
+				snd.input.punch = true
+				for w in range(50):
+					await get_tree().process_frame
 		"special":
 			for w in range(int(args.get("settle", "45"))):
 				await get_tree().process_frame
@@ -1242,3 +1306,186 @@ func _show_thumb(r: Race) -> void:
 			dot.modulate.a = clampf(1.0 - hold * 5.0, 0.0, 1.0)
 		was = t
 		await get_tree().process_frame
+
+
+func _scene_obaudit(out: String) -> void:
+	var r := Race.new()
+	r.skip_intro = true
+	add_child(r)
+	while r.phase == Race.Phase.LOADING:
+		await get_tree().process_frame
+	r.set_process(false)
+	r.hud.visible = false
+	for c in r.find_children("*", "CanvasLayer", true, false):
+		c.visible = false
+	for rv in r.rivals:
+		rv.foxy.visible = false
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1, 0, 0.1, 0.38)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var seen := {}
+	for o in r.data.obstacles:
+		var key := str(o.type) + ("_car" if o.has("car") else "")
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var t := 1.35
+		var mi := MeshInstance3D.new()
+		mi.material_override = m
+		var so: float = o.s
+		var xo := 0.5 * (float(o.x0) + float(o.x1))
+		var yo := 0.5 * (float(o.y0) + float(o.y1))
+		if o.type in ["hammer", "roller", "ball", "meteor"] and not o.has("car"):
+			var sp := SphereMesh.new()
+			sp.radius = r.runner.hit_radius(o)
+			sp.height = sp.radius * 2.0
+			mi.mesh = sp
+			if o.type == "hammer":
+				var h := r.runner.hammer_head(o, t)
+				xo = h.y
+				yo = h.z
+			elif o.type == "roller":
+				xo = r.runner.roller_x(o, t)
+				yo = float(o.radius)
+			elif o.type == "ball":
+				so = TrackData.ball_s(o, t)
+				xo = o.x
+				yo = float(o.radius)
+		else:
+			var bx := BoxMesh.new()
+			bx.size = Vector3(float(o.x1) - float(o.x0), float(o.y1) - float(o.y0), float(o.s1) - float(o.s0))
+			if o.has("car"):
+				so = TrackData.ball_s(o, t)
+				bx.size = Vector3(2.2, 1.4, 2.7)
+				yo = 0.7
+			elif o.type == "tram":
+				xo = CityTrack.tram_x(o, t)
+				bx.size.x = Runner.TRAM_HALF * 2.0
+			elif o.type == "door":
+				xo = DesertTrack.door_x(o, t)
+				bx.size.x = Runner.DOOR_GAP * 2.0
+			elif o.type == "devil":
+				xo = DesertTrack.devil_x(o, t)
+				bx.size.x = 3.4
+			mi.mesh = bx
+		var f := r.data.frame_at(so, xo)
+		var base := r.data.base_h(so, xo) if TrackData.is_kit() else 0.0
+		mi.global_transform = Transform3D(f.basis, r.data.world(so, xo, base + yo))
+		add_child(mi)
+		r.view.update_visibility(so - 5.0, 120.0)
+		r.view.update_hammers(t)
+		var px := clampf(xo + 1.0, -4.0, 4.0)
+		r.runner.s = so - 1.2
+		r.runner.x = px
+		r.runner.y = r.data.deck_h(so - 1.2, px)
+		r.foxy.global_transform = Transform3D(r.data.frame_at(so - 1.2, px).basis, r.data.world(so - 1.2, px, r.runner.y))
+		r.foxy.visible = true
+		r.cam.global_position = r.data.world(so - 7.0, xo * 0.6, base + 2.6)
+		r.cam.look_at(r.data.world(so, xo, base + 1.0), Vector3.UP)
+		r.cam.fov = 50
+		for q in range(4):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, key])
+		mi.queue_free()
+	print("AUDIT ", seen.keys())
+	get_tree().quit()
+
+
+func _scene_intrude() -> void:
+	var r := Race.new()
+	r.skip_intro = true
+	add_child(r)
+	while r.phase == Race.Phase.LOADING:
+		await get_tree().process_frame
+	r.set_process(false)
+	var d := r.data
+	var known := {}
+	for list in [r.view.crate_nodes.values(), [r.view.roller_nodes.map(func(q): return q.node)], [r.view.hammer_pivots.map(func(q): return q.node)]]:
+		for arr in list:
+			for n in arr:
+				known[n] = true
+	for q in r.view.meteors:
+		for v in q.values():
+			if v is Node:
+				known[v] = true
+	var names := {}
+	for k in ValleyKit._mesh:
+		names[ValleyKit._mesh[k]] = k
+	# نقاط الطريق في شبكة
+	var grid := {}
+	var ss: Array = []
+	var s := 0.0
+	while s < TrackData.FINISH_S + 20.0:
+		ss.append(s)
+		s += 0.8
+	for k in range(d.branches.size()):
+		s = 1.0
+		while s < float(d.branches[k].len) - 1.0:
+			ss.append(TrackData.br_s(k, s))
+			s += 0.8
+	for q in ss:
+		var c := d.world(q, 0.0, d.base_h(q, 0.0))
+		var key := Vector2i(int(floorf(c.x / 8.0)), int(floorf(c.z / 8.0)))
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var kk := key + Vector2i(dx, dz)
+				if not grid.has(kk):
+					grid[kk] = []
+				grid[kk].append([q, c, d.right_flat(q), d.forward(q)])
+	var found := {}
+	var stack: Array = [r.view]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if known.has(n):
+			continue
+		stack.append_array(n.get_children())
+		var xfs: Array = []
+		var mesh: Mesh = null
+		if n is MeshInstance3D:
+			mesh = n.mesh
+			xfs = [n.global_transform]
+		elif n is MultiMeshInstance3D and n.multimesh:
+			mesh = n.multimesh.mesh
+			for i in range(n.multimesh.instance_count):
+				xfs.append(n.global_transform * n.multimesh.get_instance_transform(i))
+		if mesh == null:
+			continue
+		var ab := mesh.get_aabb()
+		var verts := PackedVector3Array()
+		for xf in xfs:
+			var wa: AABB = xf * ab
+			if wa.size.y < 0.35 or wa.size.length() > 400.0:
+				continue
+			if verts.is_empty():
+				for sf in range(mesh.get_surface_count()):
+					verts.append_array(mesh.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX])
+			var hit := 0
+			var top := 0.0
+			var at := ""
+			for v in verts:
+				var p: Vector3 = xf * v
+				var cell: Array = grid.get(Vector2i(int(floorf(p.x / 8.0)), int(floorf(p.z / 8.0))), [])
+				for e in cell:
+					var rel: Vector3 = p - e[1]
+					if absf(rel.dot(e[3])) < 0.45 and rel.y > 0.40 and rel.y < 1.6:
+						var x := rel.dot(e[2])
+						var rl := d.rails(e[0])
+						if x > rl.x + 0.25 and x < rl.y - 0.25 and d.solid_at(e[0], x) and rel.y - (d.deck_h(e[0], x) - d.base_h(e[0], 0.0)) > 0.4:
+							hit += 1
+							top = maxf(top, rel.y)
+							if at == "":
+								at = "s=%.0f x=%.1f y=%.1f" % [e[0], x, rel.y]
+							break
+			if hit > 0:
+				var nm: String = names.get(mesh, "%s/%s" % [mesh.get_class(), n.name])
+				if not found.has(nm):
+					found[nm] = []
+				found[nm].append("%s(%d)" % [at, hit])
+				print("CUT %d %s %.2f %.2f %.2f" % [TrackData.layout, nm, xf.origin.x, xf.origin.z, top])
+	for k in found:
+		print("INTRUDE L%d %s x%d: %s" % [TrackData.layout, k, found[k].size(), ", ".join(found[k].slice(0, 7))])
+	print("INTRUDE done L%d" % TrackData.layout)
+	get_tree().quit()

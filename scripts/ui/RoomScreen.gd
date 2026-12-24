@@ -9,6 +9,7 @@ const NAVY := Color("0a1a5a")
 const GREEN := Color("1f9a3a")
 const GRID := ["fox", "bombo", "ziko", "robo", "lulu", "dino", "bibo", "batboot", "kung", "sosu", "zain", "arthur"]
 
+var start_room := false         # من بطاقة «غرفة الأصدقاء»: يفتح غرفته فورًا إن كان على شبكة
 var view := "home"               # home | find | room
 var _body: Control
 var _over: Control                # فوق المجسمات: الأسماء والحالات
@@ -44,6 +45,8 @@ func _build() -> void:
 		_toast(Loc.t(why), 2.6))
 	_net_ok = not Net.nets().is_empty()
 	_go("room" if Net.on() else "home")
+	if start_room and _net_ok and not Net.on():
+		_create()
 
 
 func _home() -> void:

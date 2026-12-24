@@ -51,6 +51,7 @@ void fragment() {
 	float ed = hw - abs(x);
 	vec3 ec = x > 0.0 ? vec3(1.0, 0.20, 0.74) : vec3(0.10, 0.80, 1.0);
 	float pulse = 0.55 + 0.9 * pow(0.5 + 0.5 * sin(s * 0.22 - TIME * 7.0), 6.0);
+	ec *= x > 0.0 ? COLOR.g : COLOR.r;
 	e += ec * ln(ed - 0.30, 0.075, aa) * 1.15 * pulse + ec * 0.16 * smoothstep(1.5, 0.0, ed);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

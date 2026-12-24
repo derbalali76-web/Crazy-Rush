@@ -59,6 +59,10 @@ static func digits(s: String) -> String:
 
 
 const T := {
+	"مساعد القيادة": ["Driving assist", "Aide à la conduite", "Asistente", "驾驶辅助"],
+	"المساعد يميل عن العوائق حين تريح إصبعك، ويقفز وحده في المستوى السهل": ["Steers around obstacles when your finger rests, and jumps by itself on Easy", "Évite les obstacles quand ton doigt se repose, et saute seul en Facile", "Esquiva cuando descansas el dedo y salta solo en Fácil", "手指停下时自动避障,简单难度下自动跳跃"],
+	"سبقته!": ["You were first!", "Plus rapide !", "¡Fuiste primero!", "你抢先了!"],
+	"سبقك باللكمة!": ["Beaten to the punch!", "Il t'a devancé !", "¡Te ganó el golpe!", "被抢先了!"],
 	# --- مع الأصدقاء (واي فاي)
 	"واي فاي": ["Wi-Fi", "Wi-Fi", "Wi-Fi", "Wi-Fi"],
 	"العب مع من حولك": ["Play with people nearby", "Joue avec tes proches", "Juega con los de cerca", "与身边的人一起玩"],
@@ -133,6 +137,10 @@ const T := {
 	"الإصدار": ["Version", "Version", "Versión", "版本"],
 	"لعبة سباق مجانية للجميع": ["A free racing game for everyone", "Un jeu de course gratuit pour tous", "Un juego de carreras gratis para todos", "人人可玩的免费赛车游戏"],
 	"حسابي": ["My account", "Mon compte", "Mi cuenta", "我的账号"],
+	"سباقك": ["Your race", "Ta course", "Tu carrera", "你的比赛"],
+	"لكمات أصابت": ["Punches landed", "Coups réussis", "Golpes dados", "击中次数"],
+	"لكمات تلقيتها": ["Punches taken", "Coups reçus", "Golpes recibidos", "被击中"],
+	"تعثر وسقوط": ["Stumbles & falls", "Chutes", "Tropiezos y caídas", "绊倒与跌落"],
 	"أفضل زمن": ["Best time", "Meilleur temps", "Mejor tiempo", "最佳时间"],
 	"السباقات": ["Races", "Courses", "Carreras", "比赛"],
 	"مجموع العملات": ["Total coins", "Total de pièces", "Monedas totales", "金币总数"],

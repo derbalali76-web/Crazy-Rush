@@ -168,14 +168,19 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 			var qa := maxf(-2.0, -hw - cx)
 			var qb := minf(2.0, hw - cx)
 			for q in [[s, qa], [s, qb], [sn, qb], [sn, qa]]:
-				v.append(_p(d, q[0], cx + q[1], 0.02))
+				v.append(_p(d, q[0], cx + q[1], 0.02 + d.sink(q[0], cx + q[1])))
 				uv.append(Vector2(cx + q[1], fposmod(q[0], TrackData.BR)))
-				u2.append(Vector2(clampf((cx + q[1]) * kx, -5.9, 5.9), ins))
+				u2.append(Vector2(d.edge_u(q[0], cx + q[1], kx), ins))
 			ValleyArt._quad(st, v, uv, u2, c0)
 		if drop_of(k) == 0.0 and k != "river":
 			var c1 := Color(0, 1, 1)
 			for sd in [-1.0, 1.0]:
-				var xs := [hw, hw + 1.2, hw + 3.4, hw + 6.6]
+				var room := d.side_room(sm, sd)
+				if room < 0.08:      # طريق ملاصق: لا عشب بينهما
+					ValleyArt.seam(d, st, s, sn, sd, room, ins, c0)
+					continue
+				var kr := minf(room / 6.6, 1.0)
+				var xs := [hw, hw + 1.2 * kr, hw + 3.4 * kr, hw + 6.6 * kr]
 				for i in range(3):
 					if k == "tunnel" and i > 1:
 						break
@@ -186,7 +191,7 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 						if k == "tunnel" or q[1] < hw + 0.01:
 							v2.append(_p(d, q[0], sd * q[1], 0.02))
 						else:
-							v2.append(_g(d, q[0], sd * q[1], -0.7 if q[1] > hw + 6.5 else 0.0))
+							v2.append(_g(d, q[0], sd * q[1], (-0.7 if kr > 0.99 else -0.25) if q[1] > hw + 6.5 * kr else 0.0))
 						uvs.append(Vector2(sd * q[1], fposmod(q[0], TrackData.BR)))
 						u3.append(Vector2(q[1] + 6.0 - hw + (0.02 if _planked(sm) else 0.0), ins))
 					ValleyArt._quad(st, v2 if sd < 0.0 else [v2[1], v2[0], v2[3], v2[2]], uvs if sd < 0.0 else [uvs[1], uvs[0], uvs[3], uvs[2]], u3 if sd < 0.0 else [u3[1], u3[0], u3[3], u3[2]], c1)

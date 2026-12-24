@@ -18,7 +18,7 @@ var _rd := 0.0
 var _rk := ""
 var lanes := false           # المتسابق يتبع الإصبع
 const LANE_PX := 32.0        # أقصر سحبة رأسية محسوبة
-const DRAG_PX := 125.0       # إزاحة الإصبع التي تنقله من وسط الطريق إلى جانبه
+const DRAG_PX := 118.0       # إزاحة الإصبع التي تنقله من وسط الطريق إلى جانبه
 const SLOP := 8.0            # رجفة الإصبع لا تُحسب
 var _fing := {}              # لكل إصبع: a المرساة، m نوع الحركة (0 لم تتضح، 1 أفقية، 2 رأسية)، d آخر اتجاه رأسي نُفّذ، p آخر موضع، t وقته، v سرعته، b بدأ فوق زر
 
@@ -151,7 +151,7 @@ func _lane_move(f: Dictionary, pos: Vector2) -> void:
 			if absf(v.x) >= absf(v.y):
 				if v.length() > 18.0:
 					f.a = pos
-			elif absf(v.y) >= need and absf(v.y) > absf(v.x) * 1.3:
+			elif absf(v.y) >= need * 1.25 and absf(v.y) > absf(v.x) * 1.7:      # الإبهام يتحرك في قوس: لا يُحسب ميله قفزًا
 				f.m = 2
 				f.d = 0.0
 				_vertical(f, pos, need)
@@ -176,9 +176,9 @@ func _vertical(f: Dictionary, pos: Vector2, need: float) -> void:
 		_feed(f, v.x)
 
 
-## السحب الخاطف يُحسب أطول قليلًا من السحب البطيء: دقة عند التصحيح، وسرعة عند التفادي.
+## المسافة نفسها للإصبع تعطي المسافة نفسها للمتسابق، والسحب الخاطف وحده يزيد قليلًا.
 func _feed(f: Dictionary, dx: float) -> void:
-	var fast := 1.0 + 0.75 * smoothstep(500.0, 2200.0, f.v)
+	var fast := 1.0 + 0.30 * smoothstep(900.0, 2600.0, f.v)
 	input.drag += dx / DRAG_PX * clampf(sensitivity, 0.5, 1.7) * fast
 
 

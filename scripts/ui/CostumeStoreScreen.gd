@@ -51,8 +51,6 @@ const COSTUMES := {
 	"arthur": ["زي الملك الأبيض", "زي الذئب القطبي", "زي الفارس الجليدي", "زي الشتاء الأزرق", "زي العرش الذهبي", "زي ذئب العاصفة"],
 }
 
-## البطاقة المرسومة «مختارة» في كل صورة (نطفئ توهجها حين يُختار غيرها)
-const LIT := {"fox": 1}
 const SHOW := Rect2(172, 122, 530, 590)
 
 var char_id := "fox"
@@ -146,11 +144,14 @@ func _build() -> void:
 	for k in range(0 if fox else 1, 7):
 		var r := _card(k)
 		var p := _price_at(k)
+		# لوحة الاسم: كان نصفه فوق الصورة فلا يُقرأ
+		box(Rect2(r.position.x + 7, p.y - 57, r.size.x - 14, 38), Color(0.03, 0.10, 0.36, 0.86) if k > 0 else Color(0.02, 0.24, 0.30, 0.88), Color(0, 0, 0, 0), 4, 0)
 		txt(costume_name(char_id, k) if k > 0 else Loc.t(FOX_NAMES[0]), Rect2(r.position.x + 12, p.y - 55, r.size.x - 24, 36), 25 if fox else 28, Color.WHITE, Color("0a3a3a") if k == 0 else Color("0a1a5a"), 5)
 		var kk := k
 		hit(r, func(): _pick(kk))
 	if fox:
-		txt(Loc.t("قريبًا"), Rect2(1565, 600, 250, 50), 34)
+		box(Rect2(1571, 616, 234, 60), Color("0d1c66"), Color(0, 0, 0, 0), 24, 0)
+		txt(Loc.t("قريبًا"), Rect2(1565, 618, 250, 50), 32)
 	# التنقل بين الشخصيات
 	hit(Rect2(30, 130, 130, 60), func(): _step(-1))
 	hit(Rect2(30, 735, 130, 70), func(): _step(1))
@@ -364,8 +365,6 @@ func _refresh(new_model := true) -> void:
 	for k in range(0 if fox else 1, 7):
 		var r := _card(k)
 		var p := _price_at(k)
-		if k == int(LIT.get(char_id, 1)) and _sel != k:
-			box(r.grow(9), Color(0.06, 0.16, 0.66, 0.34), Color("2a5ad8"), 38, 11)
 		var pill := Rect2(p.x - 96, p.y - 16, 192, 40) if fox else Rect2(r.get_center().x - 112, p.y - 18, 224, 42)
 		if k == worn:
 			box(pill, Color("ffb61e"), Color("fff0a0"), 20, 2)
