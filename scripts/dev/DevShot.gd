@@ -411,6 +411,8 @@ func _ready() -> void:
 			add_child(lc)
 			lc.position = Vector3(0.0, (1.42 if tight else float(args.get("cy", "0.98"))) - (rows - 1) * gy * 0.5, -9.0)
 			lc.rotation = Vector3(0, PI, 0)
+		"drawlog":      # حمل الرسم أثناء سباق: --layout=4 --every=25
+			await _scene_drawlog()
 		"race":
 			await _scene_race()
 		"camlog":      # قياس الكاميرا بلا رسم: --layout=4 --s=60 --secs=60 --jit=1
@@ -649,6 +651,37 @@ func _scene_camlog() -> void:
 		print("CAM %.4f %.3f %.3f %.3f %.4f %.4f %.4f %.3f %.5f %.5f %.4f %.4f %.4f %d %.2f" % [t, r.runner.s, r.runner.x, r.runner.y, rad_to_deg(atan2(-f.x, -f.z)), rad_to_deg(asin(f.y)), rad_to_deg(b.get_euler().z), r.cam.fov, p.x, p.y, c.x, c.y, c.z, r.runner.state, r.runner.side_v()])
 		if i % 60 == 0:
 			await get_tree().process_frame
+	get_tree().quit()
+
+
+func _scene_drawlog() -> void:
+	var r := Race.new()
+	r.skip_intro = true
+	add_child(r)
+	while r.phase == Race.Phase.LOADING:
+		await get_tree().process_frame
+	r._countdown_t = 99.0
+	r.phase = Race.Phase.RACING
+	r.logic.start()
+	r.hud.controls.enabled = true
+	r.autopilot = RacerAI.new(1.0, 0.3, 5)
+	r.set_process(false)
+	r._reset_camera()
+	var n := 0
+	var hold := args.has("hold")
+	while n < int(args.get("n", "40")) and r.phase == Race.Phase.RACING:
+		for i in range(int(args.get("every", "90"))):
+			r._process(1.0 / 60.0)
+		if hold:
+			r.hud.controls._down(3, Vector2(900, 300))
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var t0 := Time.get_ticks_usec()
+		for k in range(3):
+			r._process(0.0001)
+			await RenderingServer.frame_post_draw
+		print("DRAW s=%.0f calls=%d prim=%dk obj=%d ms=%.1f" % [r.runner.s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), (Time.get_ticks_usec() - t0) / 3000.0])
+		n += 1
 	get_tree().quit()
 
 

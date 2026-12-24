@@ -36,7 +36,7 @@ var _frame_times: Array[float] = []
 var _perf_window := 0.0
 var _perf_sum := 0.0
 var _perf_n := 0
-var _auto_cooldown := 8.0
+var _auto_cooldown := 3.0
 var _dust: CPUParticles3D
 var _debris: Array = []
 var _sparks: Array[CPUParticles3D] = []
@@ -248,7 +248,7 @@ func _apply_controls() -> void:
 	hud.controls.sensitivity = Settings.steer_sensitivity
 	hud.controls.lanes = Settings.lane_mode
 	runner.lanes = Settings.lane_mode
-	runner.glide_k = lerpf(0.9, 1.15, clampf((Settings.steer_sensitivity - 0.5) / 1.1, 0.0, 1.0))
+	runner.glide_k = Runner.sense(Settings.steer_sensitivity)
 	runner.assist = 0 if tutorial or not Settings.assist or not Settings.lane_mode else (2 if RaceLogic.level == 0 else 1)
 	runner._aim(runner.x)
 	hud.controls.scheme = Settings.control
@@ -1775,9 +1775,15 @@ func _track_perf(delta: float) -> void:
 	_perf_sum += delta
 	_perf_n += 1
 	_auto_cooldown -= delta
-	if _perf_window >= 3.0:
+	if _perf_window >= 2.0:
 		var fps := float(_perf_n) / _perf_sum
-		if Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 44.0 and Settings.hd:      # أول ما يُخفَّف: دقة HD
+		if Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 53.0 and not Settings.hd and Settings.res_k > 0.72:
+			# دقة المشهد تنخفض قليلًا قبل أن يُحس البطء (الكتابة والأزرار تبقى حادة)
+			Settings.res_k = maxf(Settings.res_k - (0.15 if fps < 45.0 else 0.08), 0.70)
+			Settings.save_settings()
+			Settings.apply_to_viewport(get_viewport(), sun)
+			_auto_cooldown = 2.0
+		elif Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 44.0 and Settings.hd:      # أول ما يُخفَّف: دقة HD
 			Settings.hd = false
 			Settings.save_settings()
 			Settings.apply_to_viewport(get_viewport(), sun)

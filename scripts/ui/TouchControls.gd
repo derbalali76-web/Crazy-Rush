@@ -50,7 +50,17 @@ var _kb_steer := 0.0
 var _tex_cache: Dictionary = {}
 
 
+var _glow: Control
+
+
 func _ready() -> void:
+	_glow = Control.new()
+	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glow.show_behind_parent = true
+	_glow.draw.connect(func():
+		if lanes and scheme != FOLLOW:
+			_draw_steer(_glow))
+	add_child(_glow)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -296,7 +306,7 @@ func _h_tick(delta: float) -> void:
 			var best := -1
 			for k in _hf:
 				var f: Dictionary = _hf[k]
-				if int(f.m) == 0 and now - int(f.t) >= (120 if _h_steering(k) else 45):
+				if int(f.m) == 0 and now - int(f.t) >= (120 if _h_steering(k) else 25):
 					f.m = 1
 				if int(f.m) == 1 and int(f.o) > best:
 					best = int(f.o)
@@ -472,8 +482,8 @@ func _process(delta: float) -> void:
 	if lanes and scheme != FOLLOW:
 		var was := _vis
 		_h_tick(delta)
-		if absf(was - _vis) > 0.01 or not _hf.is_empty():
-			queue_redraw()
+		if absf(was - _vis) > 0.01 or scheme == THUMB and not _hf.is_empty():
+			_glow.queue_redraw()      # الأثر وحده: إعادة رسم الأزرار كل إطار أثناء الضغط كانت تثقل اللعبة
 	if lanes:
 		return
 	# لوحة المفاتيح (للاختبار على الحاسوب)
@@ -492,22 +502,20 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if input == null:
 		return
-	if lanes and scheme != FOLLOW:
-		_draw_steer()
 	var defs := _btn_defs()
 	for name in defs:
 		_draw_button(name, defs[name])
 
 
 ## أثر خفيف يؤكد لمستك: توهج عند حافة الجهة التي تضغطها، أو حلقة العصا تحت الإبهام. لا أزرار ثابتة.
-func _draw_steer() -> void:
+func _draw_steer(g: Control) -> void:
 	var sz := _vp()
 	if scheme == THUMB:
 		for k in _hf:
 			var f: Dictionary = _hf[k]
 			if _stick(f):
-				draw_arc(f.a, STICK_R * 0.86, 0.0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
-				draw_circle(Vector2(f.p.x, f.a.y), 26.0, Color(1, 1, 1, 0.26))
+				g.draw_arc(f.a, STICK_R * 0.86, 0.0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
+				g.draw_circle(Vector2(f.p.x, f.a.y), 26.0, Color(1, 1, 1, 0.26))
 		return
 	if absf(_vis) < 0.03:
 		return
@@ -518,11 +526,11 @@ func _draw_steer() -> void:
 	var x1 := sz.x - w if right else w
 	var c0 := Color(1.0, 0.86, 0.32, 0.34 * a)
 	var c1 := Color(1.0, 0.86, 0.32, 0.0)
-	draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, sz.y), Vector2(x0, sz.y)]), PackedColorArray([c0, c1, c1, c0]))
+	g.draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, sz.y), Vector2(x0, sz.y)]), PackedColorArray([c0, c1, c1, c0]))
 	var sg := 1.0 if right else -1.0
 	for i in range(2):
 		var c := Vector2(x0 - sg * (sz.x * 0.030 + 22.0 * i), sz.y * 0.46)
-		draw_polyline(PackedVector2Array([c + Vector2(-9.0 * sg, -20), c + Vector2(9.0 * sg, 0), c + Vector2(-9.0 * sg, 20)]), Color(1, 1, 1, (0.75 - 0.3 * i) * a), 6.0, true)
+		g.draw_polyline(PackedVector2Array([c + Vector2(-9.0 * sg, -20), c + Vector2(9.0 * sg, 0), c + Vector2(-9.0 * sg, 20)]), Color(1, 1, 1, (0.75 - 0.3 * i) * a), 6.0, true)
 
 
 func _draw_button(name: String, d: Dictionary) -> void:

@@ -20,6 +20,7 @@ var _vib: Object = null
 var _fx: Object = null
 var _use: Object = null
 var _tried := false
+var _made := {}
 var _busy_to := 0
 var _weight := 0
 var last := ""                 # للاختبار
@@ -56,10 +57,12 @@ func play(kind: String) -> void:
 		return
 	if not _tried:
 		_open()
-	Input.vibrate_handheld(maxi(long, 40), top / 255.0)      # احتياط: يستبدله الاهتزاز الدقيق فورًا إن عمل
 	if _vib == null:
+		Input.vibrate_handheld(maxi(long, 40), top / 255.0)
 		return
-	var e: Variant = _fx.createWaveform(PackedInt64Array(t), PackedInt32Array(a), -1)
+	if not _made.has(kind):
+		_made[kind] = _fx.createWaveform(PackedInt64Array(t), PackedInt32Array(a), -1)
+	var e: Variant = _made[kind]
 	if e != null:
 		if _use != null:
 			_vib.vibrate(e, _use)
@@ -67,6 +70,7 @@ func play(kind: String) -> void:
 			_vib.vibrate(e)
 	if e == null or JavaClassWrapper.get_exception() != null:
 		_vib = null
+		Input.vibrate_handheld(maxi(long, 40), top / 255.0)
 		Settings.haptic_state = BAD
 		Settings.save_settings()
 

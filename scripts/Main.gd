@@ -7,8 +7,6 @@ var _greeted := false
 
 func _ready() -> void:
 	Net.race_starting.connect(_start_net_race)
-	if DisplayServer.screen_get_refresh_rate() > 100.0:      # شاشة 120: ستون إطارًا ثابتة أنعم من عدد يتذبذب، وأبرد للهاتف
-		Engine.max_fps = 60
 	_show_menu()
 
 

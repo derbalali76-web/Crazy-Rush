@@ -18,6 +18,7 @@ var sfx_volume: float = 0.8
 var music_volume: float = 0.7
 var show_fps: bool = false
 var auto_quality: bool = true
+var res_k: float = 1.0            # تخفيض تلقائي لدقة المشهد على هذا الهاتف
 var hd: bool = false              # دقة الشاشة الكاملة وحواف أنعم (للأجهزة القوية)
 var vibration: bool = true
 var haptic_state: int = 0          # حالة الاهتزاز الدقيق على هذا الهاتف (Haptics)
@@ -56,6 +57,7 @@ func load_settings() -> void:
 	quality = clampi(int(cf.get_value("gfx", "quality", Quality.MEDIUM)), 0, 2)
 	auto_quality = bool(cf.get_value("gfx", "auto_quality", true))
 	hd = bool(cf.get_value("gfx", "hd", false))
+	res_k = clampf(float(cf.get_value("gfx", "res_k", 1.0)), 0.7, 1.0)
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
 	control = clampi(int(cf.get_value("controls", "scheme", 0)), 0, 2)
@@ -96,6 +98,7 @@ func save_settings() -> void:
 	cf.set_value("gfx", "quality", quality)
 	cf.set_value("gfx", "auto_quality", auto_quality)
 	cf.set_value("gfx", "hd", hd)
+	cf.set_value("gfx", "res_k", res_k)
 	cf.set_value("gfx", "show_fps", show_fps)
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
 	cf.set_value("controls", "scheme", control)
@@ -168,12 +171,14 @@ func set_best(id: String, t: float) -> void:
 
 func set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
+	res_k = 1.0
 	quality_changed.emit()
 
 
 ## معاملات الجودة تُقرأ من مكان واحد.
 func profile() -> Dictionary:
 	var p := _profile()
+	p.scale *= res_k
 	if hd:
 		p.scale = 1.0
 		p.msaa = 4

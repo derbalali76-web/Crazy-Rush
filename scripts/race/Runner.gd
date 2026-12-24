@@ -917,10 +917,10 @@ func _lane_steer(dt: float) -> void:
 
 
 # ---- القيادة بالضغط: يميل ما دمت ضاغطًا، يبدأ بلطف ويزداد، ويتوقف بنعومة حيث رفعت إصبعك. لا مسارات تشدّه ولا سحب
-const HOLD_V0 := 4.6             # م/ث في أول الضغطة: تعديل دقيق
-const HOLD_V1 := 8.8             # بعد أن تطول: عبور الطريق كله في نحو ثانية
-const HOLD_T := 0.42
-const HOLD_K := 11.0             # نعومة البداية والتوقف
+const HOLD_V0 := 6.4             # م/ث في أول الضغطة: تعديل دقيق
+const HOLD_V1 := 10.2            # بعد أن تطول: عبور الطريق كله في نحو ثانية
+const HOLD_T := 0.28
+const HOLD_K := 15.0             # نعومة البداية والتوقف
 const TAP_X := 1.15              # النقرة الواحدة
 var _hv_dir := 0
 var _hv_t := 0.0
@@ -928,6 +928,11 @@ var _hv_x0 := 0.0
 var _hv_tap := false
 var _cart_hold := 0
 var _cart_rep := 0.0
+
+
+## الحساسية 50%..160% -> سرعة الميل واستجابته: من 0.6 إلى 1.55 (كان الفرق كله 12% فلا يُحس).
+static func sense(v: float) -> float:
+	return remap(clampf(v, 0.5, 1.0), 0.5, 1.0, 0.6, 1.0) if v < 1.0 else remap(minf(v, 1.6), 1.0, 1.6, 1.0, 1.55)
 
 
 func _hold_steer(dt: float, rl: Vector2) -> bool:
@@ -953,7 +958,7 @@ func _hold_steer(dt: float, rl: Vector2) -> bool:
 	var grip := glide_k * (0.55 if t_slip > 0.0 else 1.0) * (0.6 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
 	var wide := clampf(lane_x(2) / 4.0, 0.8, 1.6) * (1.2 if winging else 1.0)
 	var want := _hv_dir * amt * lerpf(HOLD_V0, HOLD_V1, smoothstep(0.0, HOLD_T, _hv_t)) * grip * wide / rate
-	var k := HOLD_K / rate * (0.6 if t_slip > 0.0 else 1.0)
+	var k := HOLD_K / rate * clampf(glide_k, 0.75, 1.4) * (0.6 if t_slip > 0.0 else 1.0)
 	var e := exp(-k * dt)      # الحل الدقيق: الحركة نفسها مهما كان عدد الإطارات
 	var nx := x + want * dt + (_ln_v - want) * (1.0 - e) / k
 	_ln_v = want + (_ln_v - want) * e
