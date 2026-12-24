@@ -784,6 +784,8 @@ func _assist(dt: float) -> void:
 				break
 		if is_nan(best) or cost > maxf(now_d, 1.0) / maxf(speed, 1.0) * ASSIST_V / rate * 1.35 + 0.6:
 			return
+		if assist == 1 and cost > 1.1:      # خارج المستوى السهل: تصحيح صغير فقط، فلا يتحرك المتسابق من تلقاء نفسه مسافة تُلحظ
+			return
 		_as_x = best
 	var was := lane
 	_aim(move_toward(g, _as_x, ASSIST_V / rate * dt))

@@ -20,6 +20,7 @@ var show_fps: bool = false
 var auto_quality: bool = true
 var hd: bool = false              # دقة الشاشة الكاملة وحواف أنعم (للأجهزة القوية)
 var vibration: bool = true
+var haptic_state: int = 0          # حالة الاهتزاز الدقيق على هذا الهاتف (Haptics)
 var waterfall_track: bool = true # حلبة الشلالات الجديدة (10 مقاطع، تجريبية)
 var branch_track: bool = false    # حلبة التفرعات متعددة الارتفاعات (Graybox تجريبي)
 var nature3d: bool = true        # نباتات وصخور ثلاثية الأبعاد (اختبار A/B)
@@ -61,6 +62,7 @@ func load_settings() -> void:
 	control_set = bool(cf.get_value("controls", "scheme_set", false))
 	pace = clampi(int(cf.get_value("controls", "pace", 1)), 0, 2)
 	vibration = bool(cf.get_value("controls", "vibration", true))
+	haptic_state = int(cf.get_value("controls", "haptic_state", 0))
 	premium_track = bool(cf.get_value("gfx", "premium_track", false))
 	nature3d = bool(cf.get_value("gfx", "nature3d", true))
 	branch_track = bool(cf.get_value("gfx", "branch_track", false))
@@ -100,6 +102,7 @@ func save_settings() -> void:
 	cf.set_value("controls", "scheme_set", control_set)
 	cf.set_value("controls", "pace", pace)
 	cf.set_value("controls", "vibration", vibration)
+	cf.set_value("controls", "haptic_state", haptic_state)
 	cf.set_value("gfx", "premium_track", premium_track)
 	cf.set_value("gfx", "nature3d", nature3d)
 	cf.set_value("gfx", "branch_track", branch_track)

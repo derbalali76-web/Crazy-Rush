@@ -1,0 +1,179 @@
+class_name RaceCam
+extends RefCounted
+## كاميرا السباق: تركب خلف المتسابق نفسه (لا خلف نقطة متأخرة عنه)، فيبقى قرب وسط الشاشة دائمًا، وما يتحرك هو العالم.
+## كل حركة نابض حرج التخميد بحل دقيق: لا بداية مفاجئة ولا ارتداد، والنتيجة واحدة عند 30 و60 إطارًا.
+## - تنظر إلى حيث يذهب الطريق (تسبق المنعطف)، وتلتفت وتميل قليلًا مع توجيهك.
+## - تميل مع الصعود والهبوط، ولا تتمايل مع كل قفزة صغيرة.
+## - الاهتزاز دوران قصير يخبو، لا إزاحة عشوائية.
+
+const DIST := 5.15
+const HEIGHT := 3.0             # يرى ما أمام المتسابق من فوق رأسه: لا يختبئ الصندوق خلفه
+const PITCH := 0.182             # نحو 10.4 درجات إلى أسفل
+const FOV := 56.0
+const FOLLOW_X := 0.90           # قرب حافة الطريق تبقى الكاميرا أقرب قليلًا إلى الوسط
+const LOOK_BACK := 2.0
+const LOOK_FAR := 9.0            # متر: من هنا يؤخذ اتجاه الطريق
+const LEAD := 0.0070             # التفات مع التوجيه (راديان لكل م/ث): نحو 3.5 درجات في أقصى سرعة جانبية
+const TOP := 0.16                # أعلى موضع للمتسابق: 9 درجات فوق وسط الشاشة
+const LEAN := 0.0036             # ميل مع التوجيه: نحو درجتين
+
+var d: TrackData
+var pos := Vector3.ZERO
+var look := Vector3.ZERO
+var trauma := 0.0
+var _f := {}                     # الاسم -> [القيمة، السرعة، آخر هدف]
+var _px := 0.0
+var _ps := 0.0
+var _pa := Vector3.ZERO
+var _t := 0.0
+
+
+## نابض حرج التخميد نحو هدف يتحرك بسرعة ثابتة خلال الإطار. feed: كم يعرف من سرعة الهدف (0 يتأخر عنه، 1 لا يتأخر).
+func _sp(k: String, to: float, w: float, dt: float, feed := 0.5, step := 1e9) -> float:
+	if not _f.has(k) or dt <= 0.0:
+		if not _f.has(k):
+			_f[k] = [to, 0.0, to]
+		return _f[k][0]
+	var q: Array = _f[k]
+	var v: float = (to - q[2]) / dt
+	var t0: float = q[2]
+	if absf(to - q[2]) > step:      # قفزة في الهدف نفسه: يلحقها النابض دون أن يعدّها سرعة
+		v = 0.0
+		t0 = to
+	var lag := 2.0 * v * (1.0 - feed) / w
+	var y: float = q[0] - (t0 - lag)
+	var yv: float = q[1] - v
+	var e := exp(-w * dt)
+	var c := (yv + w * y) * dt
+	q[0] = to - lag + (y + c) * e
+	q[1] = v + (yv - w * c) * e
+	q[2] = to
+	return q[0]
+
+
+func _angle(k: String, to: float, w: float, dt: float, feed: float) -> float:
+	if _f.has(k):      # أقصر التفاف
+		to = _f[k][2] + wrapf(to - _f[k][2], -PI, PI)
+	return _sp(k, to, w, dt, feed, 0.5)
+
+
+## نقطة على الطريق بعد k متر من s: تكمل مستقيمة بعد طرف الطريق البديل، وعند البوابات التي ينقطع عندها الطريق.
+func _pt(s: float, k: float) -> Vector3:
+	var o := s + k
+	var a := d.center(s)
+	if s >= TrackData.BR:
+		var b0 := TrackData.BR * floorf(s / TrackData.BR)
+		var ln := float(d.branches[TrackData.br_of(s)].len) - 0.01
+		var l := clampf(o - b0, 0.0, ln)
+		var p := d.center(b0 + l)
+		p.y += d.base_h(b0 + l, 0.0)
+		return p + d.forward(b0 + l) * (o - b0 - l)
+	var e := d.center(o)
+	if (e - a).length() > absf(k) * 1.25 + 0.5:
+		e = a + d.forward(s) * k
+		e.y += d.base_h(s, 0.0)
+		return e
+	e.y += d.base_h(maxf(o, 0.0), 0.0)
+	return e
+
+
+func snap() -> void:
+	_f.clear()
+
+
+var calm := false                # للقياس
+
+
+func shake(v: float) -> void:
+	if calm:
+		return
+	trauma = maxf(trauma, clampf(v * 1.7, 0.0, 1.0))
+
+
+## boost 0..1، pull إضافة للمسافة (لقطة النهاية)، zoom إضافة لزاوية العدسة.
+func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Transform3D:
+	_t += dt
+	var s := r.s
+	var here := d.world(s, r.x, 0.0)
+	if (here - _pa).length() > 60.0 * dt + 2.5:      # انتقل عبر بوابة: لقطة جديدة لا طيران
+		snap()
+	_pa = here
+	var down := r.state == Runner.State.FALLING and not r.rescue
+	# الجانب
+	if absf(r.x - _px) > 1.2 or (s >= TrackData.BR) != (_ps >= TrackData.BR):      # تغيّر الطريق فتغيّر معنى x لا مكان المتسابق
+		if _f.has("x"):
+			_f.x[0] += r.x - _px
+			_f.x[2] = r.x
+	_px = r.x
+	_ps = s
+	var off := _sp("off", r.x * (1.0 - FOLLOW_X), 5.0, dt, 0.5, 0.3)
+	var cx := _sp("x", r.x, 10.0, dt, 0.62) - off
+	var vx := clampf((r.side_v() - r.shove_v) * r.rate, -9.0, 9.0)
+	var steer := 0.0 if r.state in [Runner.State.FINISHED, Runner.State.WAIT, Runner.State.FALLING] else vx
+	var lead := _sp("lead", steer * LEAD, 5.5, dt, 0.0)
+	# الاتجاه والانحدار: من قاطع طويل على الطريق أمامه
+	var a := _pt(s, -LOOK_BACK)
+	var b := _pt(s, LOOK_FAR)
+	var v := b - a
+	var flat := Vector2(v.x, v.z).length()
+	var yaw := _angle("yaw", atan2(-v.x, -v.z), 7.5, dt, 0.45) - lead
+	var ck := d.curl(s) * CityTrack.TUBE_R if TrackData.is_city() and s < TrackData.BR else 0.0
+	var slope := _sp("slope", clampf(atan2(v.y, flat), -0.36, 0.36) * 0.86, 4.5, dt, 0.4)
+	# الارتفاع: الأرض تحته بنعومة، والقفزة العادية لا ترفع الكاميرا إلا قليلًا
+	var deck := d.deck_h(s, r.x)
+	var rel := r.y - deck
+	if rel < 0.0:
+		rel = 0.0 if r.is_grounded() else maxf(rel, -0.2 if r.rescue else -0.9) * 0.3
+	else:
+		rel = minf(rel, 1.5) * 0.28 + maxf(rel - 1.5, 0.0) * 0.92
+	if down:
+		rel = minf(rel, 0.0)
+	var hop := _sp("hop", rel, 8.0, dt, 0.4)
+	var gy := _sp("gy", here.y + deck, 9.0, dt, 0.95, 0.6)
+	var an := d.world(s, cx, 0.0)
+	an.y = gy + hop
+	var up := Vector3.UP
+	if ck > 0.01:      # الأنبوب: فوق المتسابق على جداره
+		an = an.lerp(d.world(s, cx, deck + hop), ck)
+		up = Vector3.UP.lerp(d.frame_at(s, cx).basis.y, ck * 0.82).normalized()
+	var dir := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	dir = (dir - up * dir.dot(up)).normalized()
+	var rt := dir.cross(up).normalized()
+	var fwd := dir * cos(slope) + up * sin(slope)
+	var over := fwd.rotated(rt, PI * 0.5)
+	var air := 1.0 if r.winging else 0.0
+	var ride := 1.0 if r.mounted else 0.0
+	var spd := clampf((r.speed - Runner.BASE_SPEED) * 0.09, -0.35, 0.7)
+	var dist := _sp("dist", DIST + spd + boost * 0.55 + air * 0.7 + ride * 0.5 + pull, 5.0, dt, 0.0)
+	var high := _sp("high", HEIGHT + air * 0.5 + ride * 0.7 + (0.18 if r.state == Runner.State.SLIDE else 0.0), 5.0, dt, 0.0)
+	var p := an - fwd * dist + over * high
+	# لا تحت سطح الطريق خلفه، ولا فوق سقف النفق
+	var need := 0.0
+	if not down and ck < 0.3:
+		need = maxf(_pt(s, -dist).y + 1.65 - p.y, 0.0)
+	p.y += _sp("lift", need, 9.0, dt, 0.8)
+	if d.has_heights:
+		var cl := d.ceiling_at(s, r.x)
+		if cl < INF:
+			p.y = minf(p.y, d.center(s).y + cl - 0.8)
+	# ينظر أمامه بزاوية ثابتة عن الطريق: لا تتأرجح مع القفزات
+	var gaze := fwd.rotated(rt, -PITCH)
+	# في القفزات الكبيرة ترفع رأسها كي لا يخرج المتسابق من أعلى الشاشة
+	var seen := (d.world(s, r.x, r.y + 1.0) - p).normalized()
+	var high_up := asin(clampf(seen.dot(gaze.cross(-rt).normalized()), -1.0, 1.0))
+	gaze = gaze.rotated(rt, _sp("aim", maxf(high_up - TOP, 0.0) if not down else 0.0, 11.0, dt, 0.85))
+	var bs := Basis.looking_at(gaze, up)
+	var lean := _sp("lean", -steer * LEAN, 6.0, dt, 0.0) - _sp("bank", d.bank_at(s) * 0.5 * (1.0 - clampf(ck, 0.0, 1.0)), 5.0, dt, 0.5)
+	var sh := Vector3.ZERO
+	if trauma > 0.0:
+		var q := trauma * trauma
+		trauma = maxf(trauma - dt * 1.9, 0.0)
+		sh = Vector3(sin(_t * 71.0) + 0.5 * sin(_t * 113.0 + 1.0), sin(_t * 83.0 + 2.0) + 0.5 * sin(_t * 127.0), sin(_t * 61.0 + 4.0)) * q * Vector3(0.024, 0.018, 0.030)
+	bs = bs * Basis.from_euler(Vector3(sh.x, sh.y, lean + sh.z))
+	pos = p
+	look = p + gaze * (dist + 7.0)
+	fov = _sp("fov", FOV + clampf(r.speed - Runner.BASE_SPEED, 0.0, 9.0) * 0.35 + boost * 5.0 + zoom, 5.5, dt, 0.0)
+	return Transform3D(bs, p)
+
+
+var fov := FOV

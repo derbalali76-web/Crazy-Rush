@@ -10,9 +10,6 @@ signal room_requested             # مع الأصدقاء: العودة إلى �
 
 enum Phase { LOADING, COUNTDOWN, RACING, FINISHED, INTRO }
 
-const FOLLOW_DIST := 4.9
-const FOLLOW_HEIGHT := 2.35
-const LOOK_AHEAD := 7.5
 
 var data: TrackData
 var runner: Runner
@@ -24,7 +21,6 @@ var foxy: Foxy
 var view: TrackView
 var hud: Hud
 var cam: Camera3D
-var _cam_ref := 0.0            # ارتفاع السطح المرجعي للكاميرا (ناعم): يتبع الصعود والهبوط في الحلبات متعددة الارتفاعات
 var sun: DirectionalLight3D
 var env: Environment
 var phase: int = Phase.LOADING
@@ -32,7 +28,6 @@ var paused := false
 
 var _cam_pos := Vector3.ZERO
 var _cam_look := Vector3.ZERO
-var _cam_fwd := Vector3(0, 0, -1)
 var _shake := 0.0
 var _countdown_t := 0.0
 var _count_stage := 4
@@ -54,7 +49,6 @@ var autopilot: RacerAI          # للاختبار/اللقطات فقط
 var _speed_rect: ColorRect
 var _speed_mat: ShaderMaterial
 var _speed_i := 0.0
-var _roll := 0.0
 var _blob: MeshInstance3D
 var _rival_blobs: Array = []
 
@@ -72,7 +66,6 @@ var item_fx: ItemFx
 var track_id := "waterfalls"
 var tutorial := false            # السباق التدريبي القصير
 var coach: Coach
-var _tube_roll := 0.0
 var snow_fx: SnowFx
 var volc_fx: VolcFx
 var city_fx: CityFx
@@ -760,6 +753,7 @@ func _connect_runner() -> void:
 		Snd.sfx("land", -6.0 if hard else -13.0)
 		if hard:
 			_shake = maxf(_shake, 0.12)
+			_buzz(30)
 		if foxy:
 			foxy.notify_land(hard)
 		_puff())
@@ -800,13 +794,16 @@ func _connect_runner() -> void:
 		hud.set_coins(runner.coins_got)
 		_spark(data.world(data.coins[i].x, data.coins[i].y, data.coins[i].z)))
 	runner.boosted.connect(func():
-		Snd.sfx("boost", -5.0))
+		Snd.sfx("boost", -5.0)
+		Haptics.play("boost"))
 	runner.fell.connect(func():
 		Snd.sfx("fall", -6.0)
+		Haptics.play("heavy")
 		hud.show_banner(Loc.t("سقطت!"), Color("ff9a8a")))
 	runner.finished.connect(_on_finished)
 	runner.dashed.connect(func():
 		Missions.add("ability")
+		Haptics.play("boost")
 		_ghost_timer = 0.0)
 
 
@@ -826,8 +823,7 @@ static func _hit_power(kind: String) -> float:
 
 
 func _buzz(ms: int) -> void:
-	if Settings.vibration and OS.has_feature("mobile"):
-		Input.vibrate_handheld(ms)
+	Haptics.play("tick" if ms <= 20 else "soft" if ms <= 35 else "firm" if ms <= 50 else "hit" if ms <= 80 else "heavy")
 
 
 func _puff() -> void:
@@ -928,6 +924,7 @@ func _on_finished(t: float) -> void:
 	_final_rank = _final_standings.find(logic.player) + 1
 	hud.show_banner("خط النهاية!", Color("ffe45a"))
 	_slow_t = 0.55       # لقطة بطيئة لحظة العبور
+	Haptics.play("win" if _final_rank == 1 else "hit")
 	for c in _confetti:
 		c.restart()
 		c.emitting = true
@@ -1092,6 +1089,7 @@ func _update_countdown(delta: float) -> void:
 			if stage == 2 and Settings.races_played < 6:
 				hud.show_trick(Loc.t("المس لحظة «انطلق!»"), Color("fff2b0"))
 			Snd.sfx("beep", -4.0, 1.0, 0.0)
+			Haptics.play("soft")
 		elif stage == 0:
 			hud.show_countdown("انطلق!", Color("7dffb0"))      # الصورة تُختار بلغة اللعبة داخل Hud
 			phase = Phase.RACING
@@ -1099,6 +1097,7 @@ func _update_countdown(delta: float) -> void:
 			_rocket_wait = 0.28
 			_try_rocket()
 			Snd.sfx("go", -3.0, 1.0, 0.0)
+			Haptics.play("firm")
 			Snd.music("forest" if TrackData.is_forest() else "desert" if TrackData.is_desert() else "city" if TrackData.is_city() else "volcano" if TrackData.is_volcano() else "snow" if TrackData.is_snow() else "race", 0.15)
 			hud.controls.enabled = true
 
@@ -1270,7 +1269,6 @@ func _on_route_picked(_i: int, take: bool) -> void:
 
 
 func _on_reroute(k: int, dy: float) -> void:
-	_cam_ref += dy
 	if k >= 0:
 		hud.hide_route()
 		hud.show_trick(Loc.t("الطريق الذهبي!") if TrackData.gold == k else Loc.t(TrackData.br_name(k)), Color("ffd23a") if TrackData.gold == k else Color("9dff7a"))
@@ -1298,7 +1296,7 @@ func _on_trick(kind: String) -> void:
 		"start":
 			hud.show_trick(Loc.t("انطلاقة صاروخية!"), Color("ff9a3a"))
 			Snd.sfx("rocket", -3.0)
-			_buzz(50)
+			Haptics.play("boost")
 			_shake = maxf(_shake, 0.2)
 		"rescue":
 			Snd.sfx("shield", -4.0, 1.25)
@@ -1421,7 +1419,7 @@ func _on_trick(kind: String) -> void:
 		"launch":
 			hud.show_trick(Loc.t("إلى الأعلى!"), Color("9df0ff"))
 			Snd.sfx("rocket", -2.0, 1.1)
-			_buzz(45)
+			Haptics.play("boost")
 			_shake = maxf(_shake, 0.25)
 		"near":
 			hud.show_trick(Loc.t("إفلات خطير!"), Color("ffe45a"))
@@ -1948,40 +1946,24 @@ func _tick_ghosts(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ الكاميرا
-var _cam_x := 0.0
-var _cam_side := Vector3.ZERO
-
-
-var _want_pos := Vector3.ZERO
-var _want_look := Vector3.ZERO
-var _cx_was := 0.0
-
-
-## لحاق ناعم بهدف متحرك، بالحل الدقيق: المسافة بين الكاميرا والمتسابق ثابتة ولو تفاوت زمن الإطارات (كان تفاوته يهز الصورة).
-func _chase(cur: Vector3, was: Vector3, now: Vector3, k: float, dt: float) -> Vector3:
-	var e := exp(-k * dt)
-	var mv := now - was
-	if dt <= 0.0 or mv.length() > 60.0 * dt + 0.2:      # قفزة في الموضع (انتقال أو بداية): لحاق عادي
-		return cur.lerp(now, 1.0 - e)
-	var lag := mv / dt / k
-	return now - lag + (cur - was + lag) * e
+var rig := RaceCam.new()
 
 
 func _reset_camera() -> void:
-	_cam_x = runner.x * 0.74
-	_cam_side = data.right_flat(runner.s) * _cam_x if runner.lanes else Vector3.ZERO
-	var f := data.frame(runner.s)
-	_cam_ref = data.deck_h(runner.s, runner.x) if data.has_heights else 0.0
-	var base := data.world(runner.s, 0.0 if runner.lanes else runner.x * 0.7, _cam_ref)
-	var fw := data.forward(runner.s)
-	_cam_fwd = fw
-	_cam_pos = base - fw * FOLLOW_DIST + Vector3.UP * FOLLOW_HEIGHT
-	_cam_look = base + fw * LOOK_AHEAD + Vector3.UP * 0.8
-	_want_pos = _cam_pos
-	_want_look = _cam_look
-	_cx_was = _cam_x
-	cam.global_position = _cam_pos
-	cam.look_at(_cam_look, Vector3.UP)
+	rig.d = data
+	rig.snap()
+	_place_camera(0.0)
+
+
+func _place_camera(delta: float) -> void:
+	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
+	if _shake > 0.0:
+		rig.shake(_shake)
+		_shake = 0.0
+	cam.global_transform = rig.update(runner, delta, boost_k, -minf(_finish_t * 2.2, 3.0) if phase == Phase.FINISHED else 0.0, -7.0 if _slow_t > 0.0 else 0.0)
+	cam.fov = rig.fov
+	_cam_pos = rig.pos
+	_cam_look = rig.look
 
 
 ## بعد خط النهاية تلتف الكاميرا إلى أمام اللاعب وهو يحتفل.
@@ -2009,102 +1991,12 @@ func _update_camera(delta: float) -> void:
 	if phase == Phase.FINISHED and _finish_t > 0.45:
 		_finish_camera(delta)
 		return
-	var s_use := runner.s
-	var fw := data.forward(s_use)
-	var down := runner.state == Runner.State.FALLING and not runner.rescue
-	var ln := runner.lanes and not (TrackData.is_city() and data.curl(s_use) > 0.001)
-	# دوران سلس مع المنعطف + ميل جانبي (Roll) يتناسب مع سرعة الانعطاف
-	var turn := _cam_fwd.cross(fw).y
-	_cam_fwd = _cam_fwd.lerp(fw, 1.0 - exp(-delta * 5.0)).normalized()
-	_roll = lerpf(_roll, clampf(turn * 3.0, -0.06, 0.06) - (data.bank_at(s_use) * 0.55 if data.bank.size() > 0 else 0.0) - runner.lat_v / Runner.MAX_LAT * (0.015 if ln else 0.03), 1.0 - exp(-delta * 4.0))
-	var tgt_ref := data.deck_h(s_use, runner.x) if data.has_heights else 0.0
-	_cam_ref = lerpf(_cam_ref, tgt_ref, 1.0 - exp(-delta * 3.2))
-	if not down and not runner.rescue and data.launches.size() > 0:
-		_cam_ref = minf(_cam_ref, maxf(runner.y + 0.25, tgt_ref - 0.1))      # (من يسقط في حفرة لا يجر الكاميرا تحت الطريق) هبوط طويل بعد منصة إطلاق: الكاميرا تنزل معه
-	var y_rel := runner.y - _cam_ref
-	if y_rel < 0.0 and (down or not runner.is_grounded()):
-		y_rel = maxf(y_rel, -0.2 if runner.rescue else -1.6)   # عند السقوط تبقى الكاميرا فوق الطريق تنظر أمامها
-	# القفزة العادية تصل ~2 م؛ ما فوقها (قفزة روبو الصاروخية) تلحقه الكاميرا بالكامل كي لا يخرج من الشاشة
-	var y_follow := _cam_ref + y_rel * 0.55 + maxf(y_rel - 1.6, 0.0) * 0.6
-	if down:
-		y_follow = _cam_ref + maxf(y_rel, -1.0) * 0.2
-	# الكاميرا تتبع الجانب بنسبة أقل (يبقى المسار أمامك واضحًا) وتتقدم قليلًا باتجاه الحركة الجانبية
-	# على نظام المسارات: إزاحة جانبية واحدة ناعمة تُضاف للموضع والهدف معًا، فتنزلق الكاميرا موازية للطريق ولا تلتف
-	var cx_to := runner.x * 0.74
-	_cam_x = _chase(Vector3(_cam_x, 0, 0), Vector3(_cx_was, 0, 0), Vector3(cx_to, 0, 0), 6.5, delta).x if ln else runner.x * 0.70
-	_cx_was = cx_to
-	var base := data.world(s_use, 0.0 if ln else clampf(runner.x * 0.70 + runner.lat_v * 0.06, -4.6, 4.6), y_follow)
-	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
-	var extra_h := 0.0
-	var extra_d := clampf(runner.speed - Runner.BASE_SPEED, 0.0, 8.0) * 0.10 + boost_k * 0.7
-	if phase == Phase.FINISHED:
-		extra_d = -minf(_finish_t * 2.2, 3.4)
-		extra_h = minf(_finish_t * 0.5, 0.9)
-	var want_pos := base - _cam_fwd * (FOLLOW_DIST + extra_d) + Vector3.UP * (FOLLOW_HEIGHT + extra_h + (0.3 if runner.state == Runner.State.SLIDE else 0.0))
-	# حماية: لا تنزل الكاميرا تحت سطح الجسر ولا تخرج عن حواف المسار (لا اختراق للمجسمات الجانبية)
-	var deck := data.center(s_use).y + _cam_ref
-	if not down:
-		want_pos.y = maxf(want_pos.y, deck + 1.7)
-	if data.has_heights:
-		# داخل النفق: لا ترتفع الكاميرا فوق السقف
-		var cl := data.ceiling_at(s_use, runner.x)
-		if cl < INF:
-			want_pos.y = minf(want_pos.y, data.center(s_use).y + cl - 0.8)
-	if runner.mounted:
-		want_pos += Vector3.UP * 0.75 - _cam_fwd * 0.5
-	var ahead_h := 0.0
-	if data.has_heights:
-		# تطلّع للأمام: الكاميرا تميل نحو ارتفاع السطح القادم (يُشعر بالصعود والهبوط)
-		ahead_h = (data.deck_h(s_use + LOOK_AHEAD, runner.x) - tgt_ref) * 0.65
-	var want_look := base + _cam_fwd * LOOK_AHEAD + data.right(s_use) * (0.0 if ln else runner.lat_v * 0.10) + Vector3.UP * (0.75 + y_rel * 0.25 + ahead_h)
-	if TrackData.is_city() and s_use < TrackData.BR:
-		var ck := data.curl(s_use) * CityTrack.TUBE_R
-		if ck > 0.01 and runner.state != Runner.State.FALLING:
-			# الأنبوب: الكاميرا تصعد الجدار مع اللاعب وتميل معه، ودائمًا داخل الأنبوب
-			var cx := runner.x * 0.86
-			var bk := maxf(s_use - FOLLOW_DIST * 0.88 - extra_d * 0.6, 0.0)
-			var hb := y_rel * 0.4
-			want_pos = want_pos.lerp(data.world(bk, cx, _cam_ref + 3.9 + hb), ck)
-			want_look = want_look.lerp(data.world(s_use + LOOK_AHEAD, cx, tgt_ref + 0.9 + hb), ck)
-			_tube_roll = lerpf(_tube_roll, cx * data.curl(s_use) * 0.62, 1.0 - exp(-delta * 5.0))
-		else:
-			_tube_roll = lerpf(_tube_roll, 0.0, 1.0 - exp(-delta * 5.0))
-		if runner.winging:      # في الجو: أبعد قليلًا وأعلى كي يظهر الجناحان والحلقات
-			want_pos += Vector3.UP * 0.5 - _cam_fwd * 0.7
-	_cam_pos = _chase(_cam_pos, _want_pos, want_pos, 8.0, delta)
-	_cam_look = _chase(_cam_look, _want_look, want_look, 10.0, delta)
-	_want_pos = want_pos
-	_want_look = want_look
-	if runner.vy < -7.0 and not down and data.launches.size() > 0:
-		_cam_pos.y = lerpf(_cam_pos.y, want_pos.y, 1.0 - exp(-delta * 22.0))
-		_cam_look.y = lerpf(_cam_look.y, want_look.y, 1.0 - exp(-delta * 22.0))
-	if TrackData.is_snow() and not down:
-		# نزول حاد: الطريق خلف المتزلج أعلى منه، فلا تهبط الكاميرا تحته
-		var sb := s_use - FOLLOW_DIST - extra_d - 0.6
-		if s_use < TrackData.BR or fposmod(s_use, TrackData.BR) > 9.0:
-			sb = maxf(sb, 0.0)
-			if data.solid_at(sb, 0.0):
-				var fl := data.center(sb).y + data.base_h(sb, 0.0) + 1.75
-				if _cam_pos.y < fl:
-					_cam_pos.y = lerpf(_cam_pos.y, fl, 1.0 - exp(-delta * 30.0))
-	var shake_off := Vector3.ZERO
-	if _shake > 0.0:
-		_shake = maxf(_shake - delta * 1.4, 0.0)
-		# اهتزاز ناعم (جيبي) بدل العشوائي: لا يسبب إزعاجًا
-		var tt := Time.get_ticks_msec() * 0.001
-		shake_off = Vector3(sin(tt * 53.0), sin(tt * 61.0 + 1.3), 0.0) * _shake * 0.25
-	var side := data.right_flat(s_use) * _cam_x if ln else Vector3.ZERO
-	_cam_side = _cam_side.lerp(side, 1.0 - exp(-delta * 30.0)) if ln else Vector3.ZERO
-	cam.global_position = _cam_pos + _cam_side + shake_off
-	cam.look_at(_cam_look + _cam_side, Vector3.UP)
-	cam.rotate_object_local(Vector3(0, 0, 1), _roll + _tube_roll)
-	var fov_goal := (-7.0 if _slow_t > 0.0 else 0.0) + 55.0 + boost_k * 6.0 + clampf(runner.speed - Runner.BASE_SPEED, 0.0, 8.0) * 0.25
-	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 4.0))
+	_place_camera(delta)
 	# الشمس تتبع اللاعب كي تبقى الظلال حادة
 	sun.global_position = foxy.global_position + Vector3(0, 30, 0)
 	# خطوط السرعة: خفيفة دائمًا وأقوى مع التيربو
-	var si := clampf((runner.speed - 14.0) / 18.0, 0.0, 0.25) + boost_k * 0.45
-	_speed_i = lerpf(_speed_i, si, 1.0 - exp(-delta * 5.0))
+	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
+	_speed_i = lerpf(_speed_i, clampf((runner.speed - 14.0) / 18.0, 0.0, 0.25) + boost_k * 0.45, 1.0 - exp(-delta * 5.0))
 	if _speed_mat:
 		_speed_mat.set_shader_parameter("intensity", _speed_i)
 

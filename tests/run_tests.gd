@@ -55,6 +55,8 @@ func _init() -> void:
 	test_assist()
 	test_hold_control()
 	test_no_clipping()
+	test_camera()
+	test_haptics()
 	test_swing_blocks()
 	test_net_logic()
 	test_cups_and_challenges()
@@ -2432,3 +2434,79 @@ func test_no_clipping() -> void:
 			deep = maxf(deep, 0.9 - g.rel_y())
 	check(g.stumbles == 1 and deep < 0.45, "clip: tripping on a log goes over it, not through it (deepest %.2f m, %d stumble)" % [deep, g.stumbles])
 	TrackData.layout = 0
+
+
+## الكاميرا: المتسابق داخل وسط الشاشة دائمًا، والحركة ناعمة، والنتيجة نفسها عند 30 و60 إطارًا.
+func test_camera() -> void:
+	for lay in [4, 5, 6, 7, 8, 9]:
+		TrackData.layout = lay
+		TrackData.gold = 0
+		var ends := []
+		for fps in [60, 30]:
+			var r := Runner.new(TrackData.new())
+			r.lanes = true
+			r.rate = 0.75
+			var ai := RacerAI.new(0.92, 0.0, 7)
+			ai.press = true
+			var c := RaceCam.new()
+			c.d = r.track
+			c.calm = true
+			r.start_race()
+			c.snap()
+			var wide := 0.0
+			var tall := Vector2(1, 0)
+			var turn := 0.0
+			var was := 0.0
+			var bad := 0
+			var n := 0
+			var xs := 0.0
+			var t := 0.0
+			var last := Vector3.ZERO
+			for fr in range(45 * fps):
+				for q in range(120 / fps):      # السباق نفسه في الحالتين، والكاميرا وحدها أقل إطارات
+					ai.update(r.rate / 120.0, r, [r])
+					r.step(r.rate / 120.0)
+				t += 1.0 / fps
+				var xf := c.update(r, 1.0 / fps)
+				if not xf.is_finite():
+					bad += 1
+					break
+				var p := xf.affine_inverse() * r.track.world(r.s, r.x, r.y + 0.9)
+				var sy := 0.5 - p.y / -p.z / (2.0 * tan(deg_to_rad(c.fov * 0.5)))
+				var sx := p.x / -p.z / (2.0 * tan(deg_to_rad(c.fov * 0.5)) * 2.2)
+				if p.z >= 0.0:
+					bad += 1
+				if t > 1.0:
+					wide = maxf(wide, absf(sx))
+					xs += absf(sx)
+					n += 1
+					if r.state != Runner.State.FALLING and r.y > r.track.deck_h(r.s, r.x) - 1.0:
+						tall = Vector2(minf(tall.x, sy), maxf(tall.y, sy))
+				var yw := xf.basis.get_euler().y
+				if last.distance_to(xf.origin) < 3.0:
+					turn = maxf(turn, absf(wrapf(yw - was, -PI, PI)) * fps)
+				was = yw
+				last = xf.origin
+			ends.append([last, c.fov])
+			if fps == 60:
+				check(bad == 0 and wide < 0.22 and xs / n < 0.07, "camera %d: racer near the middle (mean %.3f, worst %.3f of the width)" % [lay, xs / n, wide])
+				check(tall.x > 0.22 and tall.y < 0.93, "camera %d: racer never leaves the screen (%.2f to %.2f)" % [lay, tall.x, tall.y])
+				check(rad_to_deg(turn) < 75.0, "camera %d: no sudden swing (%.0f deg/s)" % [lay, rad_to_deg(turn)])
+		check((ends[0][0] as Vector3).distance_to(ends[1][0]) < 0.12, "camera %d: same place at 60 and 30 fps (%.3f m)" % [lay, (ends[0][0] as Vector3).distance_to(ends[1][0])])
+	TrackData.layout = 0
+
+
+func test_haptics() -> void:
+	var ok := true
+	var src := FileAccess.get_file_as_string("res://scripts/autoload/Haptics.gd")
+	var P: Dictionary = load("res://scripts/autoload/Haptics.gd").get_script_constant_map().P
+	for k in P:
+		var q: Array = P[k]
+		ok = ok and q[0].size() == q[1].size() and q[0].size() % 2 == 0 and q[1].max() <= 255 and q[1][1] > 0
+		for i in range(1, q[0].size(), 2):
+			ok = ok and q[0][i] >= 25      # أقصر من ذلك لا يُحس على أغلب الهواتف
+	var race := FileAccess.get_file_as_string("res://scripts/race/Race.gd")
+	for k in ["tick", "soft", "firm", "hit", "heavy", "boost", "win"]:
+		ok = ok and "\"%s\"" % k in race
+	check(ok and "createForUsage(19)" in src, "haptics: %d patterns, all long enough to feel and all used" % P.size())
+	check("permissions/vibrate=true" in FileAccess.get_file_as_string("res://export_presets.cfg"), "haptics: vibrate permission in the build")

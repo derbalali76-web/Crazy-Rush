@@ -1,110 +1,66 @@
-"""أيقونات التطبيق من التصميم الأصلي (assets/icon/icon_original_1254.png). python3 tools/make_icon.py
-الأيقونة المتكيفة في أندرويد لا يظهر منها إلا الوسط (72 من 108)، فيُصغَّر التصميم ليظهر كله وتُمدّ خلفيته تحت القصّ."""
+"""أيقونات التطبيق: وجه فوكسي من التصميم الأصلي كبيرًا على خلفية زرقاء. python3 tools/make_icon.py
+الأيقونة المتكيفة في أندرويد لا يظهر منها عادةً إلا الوسط (72 من 108)، فالوجه كله داخله وما حوله امتداد حقيقي."""
 import os, math
 import cairocffi as C
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'icon')
 SRC = Image.open(os.path.join(R, 'icon_original_1254.png')).convert('RGB')
 N = SRC.width
 
 
-def rr_mask(inset, rad, k=1):
-    m = Image.new('L', (N * k, N * k))
-    ImageDraw.Draw(m).rounded_rectangle((inset * k, inset * k, (N - 1 - inset) * k, (N - 1 - inset) * k), rad * k, fill=255)
-    return np.array(m.resize((N, N), Image.LANCZOS) if k > 1 else m)
+def disc(n, r=None, k=2):
+    r = r or n / 2; c = n * k / 2
+    m = Image.new('L', (n * k, n * k)); ImageDraw.Draw(m).ellipse((c - r * k, c - r * k, c + r * k - 1, c + r * k - 1), fill=255)
+    return m.resize((n, n), Image.LANCZOS)
 
 
-def extended(pad):
-    """التصميم بلا إطاره الذهبي، وخلفيته ممتدة بانعكاس حوافه ثم تنعيمها."""
-    im = np.array(SRC)
-    logo = Image.new('L', (N, N))
-    ImageDraw.Draw(logo).polygon([(300, 165), (318, 95), (372, 38), (560, 14), (800, 4), (842, 6), (858, 24), (905, 20), (962, 62), (968, 130), (948, 190), (880, 220), (870, 300), (368, 342), (258, 268)], fill=255)
-    logo = np.array(logo) > 127
-    frame = rr_mask(30, 292) > 127                 # داخل الإطار الذهبي
-    clean = im.copy()                              # الخلفية بلا شعار: منها تُمدّ الحواف
-    k = 8
-    sm = cv2.resize(im, (N // k, N // k), interpolation=cv2.INTER_AREA)
-    hole = cv2.dilate((logo | ~frame).astype(np.uint8), np.ones((17, 17), np.uint8))
-    sm = cv2.inpaint(sm, cv2.resize(hole, (N // k, N // k), interpolation=cv2.INTER_NEAREST), 4, cv2.INPAINT_TELEA)
-    sm = cv2.resize(cv2.GaussianBlur(sm, (0, 0), 2), (N, N), interpolation=cv2.INTER_CUBIC)
-    clean[hole > 0] = sm[hole > 0]
-    inner = frame
-    big = np.zeros((N + 2 * pad, N + 2 * pad, 3), np.uint8); big[pad:-pad, pad:-pad] = im
-    ok = np.zeros(big.shape[:2], bool); ok[pad:-pad, pad:-pad] = inner
-    dist, lab = cv2.distanceTransformWithLabels((~ok).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-    ys, xs = np.nonzero(ok)
-    ly = np.zeros(lab.max() + 1, np.int32); lx = ly.copy()
-    ly[lab[ok]] = ys; lx[lab[ok]] = xs
-    Y, X = np.mgrid[0:big.shape[0], 0:big.shape[1]]
-    by, bx = ly[lab], lx[lab]
-    ry = np.clip(2 * by - Y, 0, big.shape[0] - 1); rx = np.clip(2 * bx - X, 0, big.shape[1] - 1)
-    bad = ~ok[ry, rx]; ry[bad] = by[bad]; rx[bad] = bx[bad]
-    big2 = np.zeros_like(big); big2[pad:-pad, pad:-pad] = clean
-    fill = big2[ry, rx]
-    soft = cv2.GaussianBlur(fill, (0, 0), 14)
-    w = np.clip(dist / 26.0, 0, 1)[..., None]
-    lg = np.zeros(big.shape[:2], np.uint8); lg[pad:-pad, pad:-pad] = logo * 255
-    a = np.maximum(ok * 255.0, lg)
-    a = np.maximum(cv2.GaussianBlur(a, (0, 0), 1.2), 0)[..., None] / 255.0
-    out = big * a + (fill * (1 - w) + soft * w) * (1 - a)
-    return Image.fromarray(out.clip(0, 255).astype(np.uint8))
+def back(S):
+    """أزرق مشع بأشعة سرعة منحنية. الإحداثيات بوحدة dp (لوحة 108)."""
+    s = C.ImageSurface(C.FORMAT_ARGB32, S, S); c = C.Context(s); c.scale(S / 108, S / 108)
+    g = C.RadialGradient(54, 50, 3, 54, 54, 60)
+    for p, col in ((0, (.62, .95, 1.)), (.30, (.16, .72, 1.)), (.62, (.05, .42, .95)), (1, (.05, .16, .62))): g.add_color_stop_rgb(p, *col)
+    c.set_source(g); c.paint(); n = 14
+    for i in range(n):
+        a = 2 * math.pi * i / n + .12; w = math.pi / n * .92
+        g = C.RadialGradient(54, 52, 14, 54, 52, 62); g.add_color_stop_rgba(0, 1, 1, 1, 0); g.add_color_stop_rgba(.45, .75, .95, 1, .30); g.add_color_stop_rgba(1, .45, .75, 1, .16)
+        c.move_to(54, 52)
+        for t in list(range(13)) + [-q for q in range(12, -1, -1)]:
+            r = 90 * abs(t) / 12; q = a + .0065 * r + (w if t < 0 else 0); c.line_to(54 + r * math.cos(q), 52 + r * math.sin(q))
+        c.close_path(); c.set_source(g); c.fill()
+    a = np.frombuffer(bytes(s.get_data()), np.uint8).reshape(S, S, 4)[..., :3][..., ::-1]
+    return Image.fromarray(a.copy()).convert('RGBA')
 
 
-def layers():
-    """طبقتان حقيقيتان: الرسم في الأمامية، وخلفية من ألوانه بأشعة سرعة داخل دائرة كاملة.
-    الهاتف العادي يقص الوسط (72 من 108) فلا يرى طرف الدائرة، والواجهة التي ترسم الطبقات كاملة بلا قص (كما ظهر على هاتف علي) تراها أيقونة دائرية نظيفة."""
-    s, down = 0.226, 8.0
-    pad = int((432 / s - N) / 2) + 60
-    e = np.array(extended(pad)).astype(np.float32)
-    M = e.shape[0]
-    c = M / 2.0
-    # الأمامية: ما داخل الإطار الذهبي بحافة ذائبة + الشعار كاملًا
-    ins = np.zeros((M, M), np.uint8); ins[pad:-pad, pad:-pad] = rr_mask(58, 262)
-    ins = cv2.GaussianBlur(ins, (0, 0), 14).astype(np.float32)
-    lg = Image.new('L', (N, N))
-    ImageDraw.Draw(lg).polygon([(300, 165), (318, 95), (372, 38), (560, 14), (800, 4), (842, 6), (858, 24), (905, 20), (962, 62), (968, 130), (948, 190), (880, 220), (870, 300), (368, 342), (258, 268)], fill=255)
-    lm = np.zeros((M, M), np.uint8); lm[pad:-pad, pad:-pad] = np.array(lg)
-    al = np.maximum(ins, cv2.GaussianBlur(lm, (0, 0), 1.2).astype(np.float32))
-    # الخلفية: امتداد مذاب حول الرسم ثم أشعة زرقاء
-    near = cv2.resize(cv2.GaussianBlur(cv2.resize(e, (M // 4, M // 4), interpolation=cv2.INTER_AREA), (0, 0), 7), (M, M), interpolation=cv2.INTER_CUBIC)
-    Y, X = np.mgrid[0:M, 0:M].astype(np.float32)
-    r = np.hypot(X - c, Y - c) * s
-    k = np.clip((r - 141) / 22.0, 0, 1)[..., None]; k = k * k * (3 - 2 * k)
-    ray = np.sin(np.arctan2(Y - c, X - c) * 16.0)
-    ray = np.clip(ray * 5.0, -1, 1)[..., None]
-    v = np.clip((Y - c) * s / 432 + 0.5, 0, 1)[..., None]
-    blue = np.float32([66, 170, 255]) * (1 - v) + np.float32([28, 74, 214]) * v
-    burst = np.clip(blue * (1.0 + 0.10 * ray) + 8 * np.maximum(ray, 0), 0, 255)
-    bg = near * (1 - k) + burst * k
-    h = 216 / s
-    def crop(z, dy):
-        t = np.float32([[1, 0, -(c - h)], [0, 1, -(c - h) + dy / s]])
-        z = cv2.warpAffine(z, t, (round(2 * h), round(2 * h)), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        return cv2.resize(z, (432, 432), interpolation=cv2.INTER_AREA)
-    fg = np.dstack([crop(e, down), crop(al, down)])
-    return Image.fromarray(np.clip(fg, 0, 255).astype(np.uint8), 'RGBA'), Image.fromarray(np.clip(crop(bg, down), 0, 255).astype(np.uint8), 'RGB')
+def fox(S, k=.50, cx=668, cy=590):
+    """فوكسي من التصميم الأصلي (assets/icon/fox_cut.png، من tools/icon_cut.py)، بخط أبيض رفيع وظل."""
+    f = cv2.imread(os.path.join(R, 'fox_cut.png'), cv2.IMREAD_UNCHANGED).astype(np.float32); f[..., :3] *= f[..., 3:] / 255
+    z = k * S / 432; o = cv2.warpAffine(f, np.float32([[z, 0, S / 2 - cx * z], [0, z, S / 2 - cy * z]]), (S, S), flags=cv2.INTER_CUBIC)
+    a = np.clip(o[..., 3:], 0, 255); rgb = np.clip(o[..., :3] / np.maximum(a / 255, 1e-3), 0, 255)
+    h = cv2.cvtColor(rgb.astype(np.uint8), cv2.COLOR_BGR2HSV).astype(np.float32); h[..., 1:] = np.clip(h[..., 1:] * (1.06, 1.05), 0, 255)
+    im = Image.fromarray(np.dstack([cv2.cvtColor(h.astype(np.uint8), cv2.COLOR_HSV2RGB), a[..., 0].astype(np.uint8)]), 'RGBA'); u = S / 432
+    hard = Image.fromarray(cv2.dilate(np.array(im.getchannel('A')), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * round(4 * u) + 1,) * 2))).filter(ImageFilter.GaussianBlur(.8 * u))
+    out = Image.new('RGBA', (S, S)); sh = Image.new('RGBA', (S, S), (4, 20, 90, 0))
+    sh.putalpha(hard.filter(ImageFilter.GaussianBlur(7 * u)).point(lambda v: int(v * .62))); out.alpha_composite(ImageChops.offset(sh, 0, round(4 * u)))
+    w = Image.new('RGBA', (S, S), (255, 255, 255, 0)); w.putalpha(hard); out.alpha_composite(w); out.alpha_composite(im); return out
 
 
-def disc(size, k=4):
-    m = Image.new('L', (size * k, size * k)); ImageDraw.Draw(m).ellipse((0, 0, size * k - 1, size * k - 1), fill=255)
-    return m.resize((size, size), Image.LANCZOS)
+ROUND = 97.4      # قطر دائرة الخلفية (dp): مشغّل هاتف علي يعرض اللوحة كلها بلا قص، فتظهر بحجم بقية الأيقونات تمامًا. القص العادي (72) لا يرى حافتها.
 
 
 def adaptive():
-    fg, bg = layers()
-    fg.save(os.path.join(R, 'adaptive_fg_432.png'))
-    b = bg.convert('RGBA'); b.putalpha(disc(432)); b.save(os.path.join(R, 'adaptive_bg_432.png'))
+    b, f = back(1296), fox(1296)
+    f.putalpha(ImageChops.multiply(f.getchannel('A'), disc(1296, ROUND * 6))); b.putalpha(disc(1296, ROUND * 6))
+    b.resize((432, 432), Image.LANCZOS).save(os.path.join(R, 'adaptive_bg_432.png')); f.resize((432, 432), Image.LANCZOS).save(os.path.join(R, 'adaptive_fg_432.png'))
 
 
 def legacy():
-    """أيقونة الأجهزة القديمة: الدائرة نفسها التي يراها الجهاز الحديث، بلا إطار."""
-    fg, bg = layers()
-    a = bg.convert('RGBA'); a.alpha_composite(fg); a = a.crop((72, 72, 360, 360)).resize((192, 192), Image.LANCZOS)
-    a.putalpha(disc(192)); a.save(os.path.join(R, 'main_192.png'))
-    e = extended(40); e.crop((26, 26, e.width - 26, e.height - 26)).resize((512, 512), Image.LANCZOS).save(os.path.join(R, 'icon_512.png'))
+    """الأجهزة القديمة: الدائرة نفسها. وصورة المتجر 512: مربع كامل يقصّه المتجر بنفسه."""
+    q = back(1296); q.alpha_composite(fox(1296)); a = q.crop((180, 180, 1116, 1116))
+    m = a.resize((192, 192), Image.LANCZOS); m.putalpha(disc(192)); m.save(os.path.join(R, 'main_192.png'))
+    a.resize((512, 512), Image.LANCZOS).convert('RGB').save(os.path.join(R, 'icon_512.png'))
 
 
 def mono():

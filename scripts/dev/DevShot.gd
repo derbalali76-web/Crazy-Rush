@@ -413,6 +413,8 @@ func _ready() -> void:
 			lc.rotation = Vector3(0, PI, 0)
 		"race":
 			await _scene_race()
+		"camlog":      # قياس الكاميرا بلا رسم: --layout=4 --s=60 --secs=60 --jit=1
+			await _scene_camlog()
 		"intro":     # شاشة التحميل + المقدمة + العدّ
 			var ir := Race.new()
 			ir.short_intro = args.get("short", "0") == "1"
@@ -609,6 +611,47 @@ func _scene_fox() -> void:
 
 
 ## يشغّل السباق فعليًا: يبدأ مباشرة ويقفز الزمن إلى موضع s المطلوب بمحاكاة حقيقية.
+func _scene_camlog() -> void:
+	var r := Race.new()
+	r.skip_intro = true
+	add_child(r)
+	while r.phase == Race.Phase.LOADING:
+		await get_tree().process_frame
+	r.set_process(false)
+	r._countdown_t = 99.0
+	r.phase = Race.Phase.RACING
+	r.logic.start()
+	var ai := RacerAI.new(0.92, 0.3, 11)
+	ai.press = true
+	for q in r.data.branches.size():
+		ai._routes[r.data.branches[q].id + "*"] = str(q) in str(args.get("br", "-"))
+	_warp_routes(ai, r)
+	r.autopilot = ai
+	r.logic.items.auto_player = true
+	r.rig.calm = args.has("still")
+	r._reset_camera()
+	var t := 0.0
+	var i := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	print("CAM t s x y yaw pitch roll fov px py cx cy cz st lat vis")
+	while t < float(args.get("secs", "60")) and r.phase == Race.Phase.RACING:
+		var dt := 1.0 / 60.0
+		if args.has("jit"):      # هاتف يتذبذب بين 30 و60 إطارًا
+			dt = [1.0 / 60.0, 1.0 / 60.0, 1.0 / 45.0, 1.0 / 30.0][rng.randi() % 4]
+		r._process(dt)
+		t += dt
+		i += 1
+		var b := r.cam.global_basis
+		var f := -b.z
+		var p := r.cam.unproject_position(r.foxy.global_position + Vector3.UP * 0.9) / get_viewport().get_visible_rect().size
+		var c := r.cam.global_position
+		print("CAM %.4f %.3f %.3f %.3f %.4f %.4f %.4f %.3f %.5f %.5f %.4f %.4f %.4f %d %.2f" % [t, r.runner.s, r.runner.x, r.runner.y, rad_to_deg(atan2(-f.x, -f.z)), rad_to_deg(asin(f.y)), rad_to_deg(b.get_euler().z), r.cam.fov, p.x, p.y, c.x, c.y, c.z, r.runner.state, r.runner.side_v()])
+		if i % 60 == 0:
+			await get_tree().process_frame
+	get_tree().quit()
+
+
 func _scene_race() -> void:
 	var r := Race.new()
 	r.skip_intro = true

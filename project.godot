@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Crazy Rush"
-config/version="0.99"
+config/version="0.99.1"
 config/name_localized={
 "ar": "كريزي راش"
 }
@@ -21,6 +21,7 @@ boot_splash/use_filter=true
 Settings="*res://scripts/autoload/Settings.gd"
 Snd="*res://scripts/autoload/Snd.gd"
 Net="*res://scripts/autoload/Net.gd"
+Haptics="*res://scripts/autoload/Haptics.gd"
 
 [display]
 

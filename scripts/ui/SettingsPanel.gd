@@ -146,6 +146,7 @@ func _build_controls() -> void:
 	tb.focus_mode = Control.FOCUS_NONE
 	tb.pressed.connect(func():
 		Settings.vibration = not Settings.vibration
+		Haptics.play("test")      # يحس بها فورًا: ثلاث نبضات
 		Settings.save_settings()
 		_refresh())
 	_root.add_child(tb)
