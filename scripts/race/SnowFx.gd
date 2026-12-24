@@ -154,7 +154,7 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 		_carve.stop()
 	_avalanche(logic, d, ps)
 	# صقيع الشاشة
-	var ava_near := clampf(1.0 - absf(logic.ava_s - pl.prog()) / 16.0, 0.0, 1.0) if logic.ava_s > 0.0 and logic.ava_s < float(SnowTrack.AVA[1]) else 0.0
+	var ava_near := clampf(1.0 - absf(logic.ava_s - pl.lap_prog()) / 16.0, 0.0, 1.0) if pl.lap == logic.ava_lap and logic.ava_s > 0.0 and logic.ava_s < float(SnowTrack.AVA[1]) else 0.0
 	var am := maxf(clampf(pl.t_surf * 1.2, 0.0, 1.0), ava_near * 0.6)
 	var cur: float = _frost_rect.get_meta("a", 0.0)
 	cur = lerpf(cur, am, 1.0 - exp(-delta * 5.0))
@@ -162,7 +162,7 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 	_frost_rect.visible = cur > 0.02
 	_frost.set_shader_parameter("amount", cur)
 	# ألعاب نارية فوق القرية مع اقتراب النهاية
-	if pl.prog() > TrackData.FINISH_S - 95.0:
+	if pl.lap >= TrackData.LAPS - 1 and pl.lap_prog() > TrackData.FINISH_S - 95.0:
 		_fire_t -= delta
 		if _fire_t <= 0.0:
 			_fire_t = _rng.randf_range(0.35, 0.8)

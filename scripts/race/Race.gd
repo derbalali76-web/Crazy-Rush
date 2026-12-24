@@ -119,7 +119,7 @@ func _ready() -> void:
 	_load()
 
 
-const WARM := ["أرض زلقة!", "أنت في الصدارة!", "أوه! اصطدام", "أُبطئت!", "إفلات خطير!", "إلى الأعلى!", "إلى العربة! اسحب لتبديل السكة", "إلى القوارب! اتبع التيار", "اركب النعامة! اسحب لأعلى مرتين", "اسحب لأعلى للشقلبة!", "الطريق الذهبي!", "المقطع الأخير!", "انزلاق على السكة!", "انطلاقة صاروخية!", "انهيار ثلجي خلفك!", "تأرجح! اسحب لأعلى قرب النهاية", "توقيت رائع!", "جريًا!", "دوامة!", "رفرفة!", "ساخن! ساخن!", "سحابة رعد فوقك!", "سحب هوائي!", "سرعة اليراعات!", "سقطت!", "طيران! اسحب لأعلى ولأسفل", "قفزة رائعة!", "قفزة مثالية!", "مبكر قليلًا", "هبوط مهتز!", "أصابك!", "أصبت", "صددتها!", "سرب نحل يطاردك!", "حلقات", "بوابات"]
+const WARM := ["أرض زلقة!", "أنت في الصدارة!", "أوه! اصطدام", "أُبطئت!", "إفلات خطير!", "إلى الأعلى!", "إلى العربة! بدّل السكة يمينًا أو يسارًا", "إلى القوارب! اتبع التيار", "اركب النعامة! اسحب لأعلى مرتين", "اسحب لأعلى للشقلبة!", "الطريق الذهبي!", "المقطع الأخير!", "انزلاق على السكة!", "انطلاقة صاروخية!", "انهيار ثلجي خلفك!", "تأرجح! اسحب لأعلى قرب النهاية", "توقيت رائع!", "جريًا!", "دوامة!", "رفرفة!", "ساخن! ساخن!", "سحابة رعد فوقك!", "سحب هوائي!", "سرعة اليراعات!", "سقطت!", "طيران! اسحب لأعلى ولأسفل", "قفزة رائعة!", "قفزة مثالية!", "مبكر قليلًا", "هبوط مهتز!", "أصابك!", "أصبت", "صددتها!", "سرب نحل يطاردك!", "حلقات", "بوابات"]
 
 
 func _load() -> void:
@@ -258,7 +258,8 @@ func _apply_controls() -> void:
 	runner.glide_k = lerpf(0.9, 1.15, clampf((Settings.steer_sensitivity - 0.5) / 1.1, 0.0, 1.0))
 	runner.assist = 0 if tutorial or not Settings.assist or not Settings.lane_mode else (2 if RaceLogic.level == 0 else 1)
 	runner._aim(runner.x)
-	hud.controls._fing.clear()
+	hud.controls.scheme = Settings.control
+	hud.controls.reset_fingers()
 
 
 func _begin_countdown() -> void:
@@ -632,10 +633,7 @@ func _build_fx() -> void:
 		forest_fx = ForestFx.new()
 		add_child(forest_fx)
 		forest_fx.setup(logic)
-	if TrackData.is_desert():
-		desert_fx = DesertFx.new()
-		add_child(desert_fx)
-		desert_fx.setup(logic)
+	if TrackData.is_desert() or TrackData.LAPS > 1:
 		_warp_rect = ColorRect.new()
 		_warp_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_warp_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -644,6 +642,14 @@ func _build_fx() -> void:
 		wl.layer = 0
 		add_child(wl)
 		wl.add_child(_warp_rect)
+	_lap_text(0)
+	_calm = [env.fog_light_color, env.ambient_light_color, sun.light_color]
+	if TrackData.LAPS > 1 and TrackData.loops() == 1:
+		_lap_gate = _build_lap_gate()
+	if TrackData.is_desert():
+		desert_fx = DesertFx.new()
+		add_child(desert_fx)
+		desert_fx.setup(logic)
 	if TrackData.is_city():
 		city_fx = CityFx.new()
 		add_child(city_fx)
@@ -652,7 +658,6 @@ func _build_fx() -> void:
 		volc_fx = VolcFx.new()
 		add_child(volc_fx)
 		volc_fx.setup(logic, view)
-		hud.lap_label.text = "1/3"
 	if TrackData.is_snow():
 		snow_fx = SnowFx.new()
 		add_child(snow_fx)
@@ -786,6 +791,7 @@ func _connect_runner() -> void:
 	runner.gate_passed.connect(_on_gate)
 	logic.avalanche_started.connect(_on_avalanche)
 	runner.rerouted.connect(_on_reroute)
+	runner.lap_started.connect(_on_new_lap)
 	runner.route_picked.connect(_on_route_picked)
 	runner.coin_collected.connect(func(i: int):
 		Snd.sfx("coin", -11.0, 1.0 + 0.04 * float(runner.coins_got % 6), 0.0)
@@ -932,6 +938,7 @@ func _on_finished(t: float) -> void:
 			Snd.music("menu", 1.5))
 	hud.controls.enabled = false
 	runner.input.steer = 0.0
+	hud.controls.reset_fingers()
 	if net.is_empty():
 		_settle()
 
@@ -951,13 +958,14 @@ func _settle() -> void:
 		Settings.tutorial_done = true
 		coach.queue_free()
 		coach = null
-	var old := Settings.best_of(track_id)
+	var rec := Settings.rec_id(track_id, TrackData.LAPS)      # لكل عدد لفات رقمه القياسي
+	var old := Settings.best_of(rec)
 	var new_best := not tutorial and (old <= 0.0 or t < old)
 	if new_best:
-		Settings.set_best(track_id, t)
+		Settings.set_best(rec, t)
 	Settings.save_settings()
-	set_meta("prize", Rewards.race(_final_rank, runner.coins_got, RaceLogic.level, new_best and old > 0.0))
-	Missions.report_race(_final_rank, t)
+	set_meta("prize", Rewards.race(_final_rank, runner.coins_got, RaceLogic.level, new_best and old > 0.0, TrackData.LAPS))
+	Missions.report_race(_final_rank, t / TrackData.LAPS)
 	Ranking.report_race(_final_rank, runner.coins_got)
 	if cup >= 0:
 		Ranking.report_cup(_standings_rows().map(func(e): return "me" if e.player else e.character))
@@ -1023,6 +1031,11 @@ func _process(delta: float) -> void:
 	view.update_hammers(runner.time if phase != Phase.COUNTDOWN else 0.0)
 	_update_hud()
 	_guide(delta)
+	if hud.controls.tilt_missing():
+		Settings.control = 0
+		Settings.save_settings()
+		_apply_controls()
+		hud.show_banner(Loc.t("هاتفك بلا حسّاس ميل: عدنا إلى لمس الجانبين"), Color("ffd23a"))
 
 
 ## سرعة السباق كله (إعداد اللاعب): المحاكاة تتباطأ بالتساوي للجميع، فتبقى القفزات والمسافات والتوازن كما هي ويزيد وقت رد الفعل.
@@ -1059,7 +1072,7 @@ func _run_sim(delta: float) -> void:
 	var ab_cd := float(runner.ability_def().cd)
 	hud.controls.special_total = ab_cd
 	hud.controls.special_cd = runner.t_dash_cd / ab_cd
-	if phase == Phase.RACING and not _last_leg and runner.prog() > TrackData.FINISH_S * 0.86:
+	if phase == Phase.RACING and not _last_leg and runner.lap >= TrackData.LAPS - 1 and runner.lap_prog() > TrackData.FINISH_S * 0.86:
 		_last_leg = true
 		hud.show_banner(Loc.t("المقطع الأخير!"), Color("ff9a3a"))
 		Snd.music_pitch(1.06)
@@ -1234,7 +1247,7 @@ func _junction_hint() -> void:
 		return
 	if TrackData.has_warps():      # أسماء البوابات مكتوبة فوقها
 		if j >= 0 and _hint_j < 0:
-			hud.show_trick(Loc.t("اختر بوابتك: اسحب يمينًا أو يسارًا"), Color("8dffb0"))
+			hud.show_trick(Loc.t("اختر بوابتك: يمينًا أو يسارًا أو في الوسط"), Color("8dffb0"))
 		_hint_j = j
 		return
 	_hint_j = j
@@ -1361,7 +1374,7 @@ func _on_trick(kind: String) -> void:
 			Snd.sfx("swing", -7.0, 1.35 if kind == "wing_up" else 0.95)
 			_buzz(12)
 		"cart_on":
-			hud.show_trick(Loc.t("إلى العربة! اسحب لتبديل السكة"), Color("ffd23a"))
+			hud.show_trick(Loc.t("إلى العربة! بدّل السكة يمينًا أو يسارًا"), Color("ffd23a"))
 			Snd.sfx("rail", -2.0)
 			_buzz(40)
 		"cart_off":
@@ -1437,7 +1450,7 @@ func _on_gate(combo: int, _i: int) -> void:
 
 
 func _on_avalanche() -> void:
-	if runner.prog() > float(SnowTrack.AVA[1]):
+	if runner.lap != logic.ava_lap or runner.lap_prog() > float(SnowTrack.AVA[1]):
 		return
 	hud.show_banner(Loc.t("انهيار ثلجي خلفك!"), Color("ff9a8a"))
 	Snd.sfx("rumble", 0.0, 1.0, 0.0)
@@ -1445,17 +1458,77 @@ func _on_avalanche() -> void:
 	_buzz(160)
 
 
+## رقم اللفة على الشاشة. البركان حلقة: كل دورة حول الجبل لفة.
+func _lap_text(loop: int) -> void:
+	hud.lap_label.text = "%d/%d" % [runner.lap * TrackData.loops() + loop + 1, TrackData.LAPS * TrackData.loops()]
+
+
+const LAP_COL := {4: Color(0.25, 0.95, 0.45), 5: Color(0.35, 0.80, 1.0), 7: Color(1.0, 0.35, 0.90), 8: Color(1.0, 0.72, 0.20), 9: Color(0.70, 0.45, 1.0)}
+var _calm: Array = []             # ألوان البركان وهو نائم
+var _lap_gate: MeshInstance3D      # دوامة داخل قوس النهاية: تنقل إلى قوس البداية، وتختفي في اللفة الأخيرة
+
+
+func _build_lap_gate() -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(12.6, 8.4)
+	m.mesh = q
+	var sm: ShaderMaterial = DesertArt.portal_mat().duplicate()
+	sm.set_shader_parameter("col", LAP_COL.get(TrackData.layout, Color(0.25, 0.95, 0.45)))
+	m.material_override = sm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var f := data.frame(TrackData.FINISH_S)
+	m.transform = Transform3D(f.basis, data.world(TrackData.FINISH_S + 0.35, 0.0, data.deck_h(TrackData.FINISH_S, 0.0) + 1.7))
+	m.visibility_range_end = 150.0
+	view.add_child(m)
+	return m
+
+
+## عبر القوس إلى لفة جديدة: ومضة قصيرة والكاميرا خلفه عند قوس البداية بالحركة نفسها.
+func _on_new_lap(lp: int) -> void:
+	_lap_text(0)
+	view.reset_lap()
+	_reset_camera()
+	view.update_visibility(runner.s, float(Settings.profile().view))
+	_vis_n = 0
+	if _lap_gate:
+		var c: Color = LAP_COL.get(TrackData.layout, Color.WHITE)
+		_warp_rect.color = Color(lerpf(c.r, 1.0, 0.5), lerpf(c.g, 1.0, 0.5), lerpf(c.b, 1.0, 0.5), 0.96)
+		create_tween().tween_property(_warp_rect, "color:a", 0.0, 0.5)
+		Snd.sfx("warp", -2.0)
+	var last := lp >= TrackData.LAPS - 1
+	if last and _lap_gate:
+		_lap_gate.visible = false
+	if TrackData.is_volcano():
+		on_lap(0)
+	else:
+		hud.show_banner(Loc.t("اللفة الأخيرة!") if last else Loc.t("لفة جديدة!"), Color("ff9a3a") if last else Color("7dffb0"))
+		Snd.sfx("rankup", -3.0)
+	if last:
+		Snd.music_pitch(1.04)
+	_buzz(120)
+
+
 ## البركان: لفة جديدة، ومسار مختلف.
 func on_lap(lp: int) -> void:
-	hud.lap_label.text = "%d/3" % (lp + 1)
-	hud.show_banner(Loc.t("البركان يستيقظ!") if lp == 1 else Loc.t("الانفجار! اللفة الأخيرة"), Color("ffb03a") if lp == 1 else Color("ff5a3a"))
+	_lap_text(lp)
+	if lp == 0:
+		hud.show_banner(Loc.t("هدأ البركان... قليلًا"), Color("ffd0a0"))
+		_volc_tint(_calm[0], _calm[1], _calm[2])
+		return
+	var last := lp == VolcTrack.LAPS - 1 and runner.lap >= TrackData.LAPS - 1
+	hud.show_banner(Loc.t("البركان يستيقظ!") if lp == 1 else Loc.t("الانفجار! اللفة الأخيرة") if last else Loc.t("الانفجار!"), Color("ffb03a") if lp == 1 else Color("ff5a3a"))
 	Snd.sfx("rumble", 0.0, 0.9 if lp == 1 else 0.7)
 	_shake = maxf(_shake, 0.5)
 	_buzz(200)
+	_volc_tint(Color("c8647a") if lp == 1 else Color("d86650"), Color("bc92cc") if lp == 1 else Color("c090bc"), Color("ffc698") if lp == 1 else Color("ffb888"))
+
+
+func _volc_tint(fog: Color, amb: Color, light: Color) -> void:
 	var tw := create_tween().set_parallel()
-	tw.tween_property(env, "fog_light_color", Color("c8647a") if lp == 1 else Color("d86650"), 3.0)
-	tw.tween_property(env, "ambient_light_color", Color("bc92cc") if lp == 1 else Color("c090bc"), 3.0)
-	tw.tween_property(sun, "light_color", Color("ffc698") if lp == 1 else Color("ffb888"), 3.0)
+	tw.tween_property(env, "fog_light_color", fog, 3.0)
+	tw.tween_property(env, "ambient_light_color", amb, 3.0)
+	tw.tween_property(sun, "light_color", light, 3.0)
 
 
 ## الانتقال بين الجري والتزلج.
@@ -1602,7 +1675,7 @@ func _update_pro_fx(delta: float) -> void:
 	_track_rank(delta)
 	if phase == Phase.RACING and not data.branches.is_empty():
 		_junction_hint()
-	var near := runner.prog() > TrackData.FINISH_S - 120.0
+	var near := runner.lap_prog() > TrackData.FINISH_S - 120.0 or phase == Phase.FINISHED
 	for f in crowd:
 		if f.visible != near:
 			f.visible = near
@@ -1634,7 +1707,7 @@ func _show_result() -> void:
 		"time": real_t(runner.finish_time),
 		"coins": runner.coins_got,
 		"coins_total": _total_coins,
-		"best": Settings.best_of(track_id) if not tutorial else t_best(),
+		"best": Settings.best_of(Settings.rec_id(track_id, TrackData.LAPS)) if not tutorial else t_best(),
 		"new_best": get_meta("new_best", false),
 		"stumbles": runner.stumbles,
 		"falls": runner.falls,
@@ -1671,7 +1744,7 @@ func _standings_rows() -> Array:
 	var tm := {}
 	for i in _final_standings:
 		var r := logic.runners[i]
-		tm[i] = r.finish_time if r.state == Runner.State.FINISHED else r.time + maxf(TrackData.FINISH_S - r.prog(), 0.0) / (maxf(r.prog(), 1.0) / maxf(r.time, 1.0))
+		tm[i] = r.finish_time if r.state == Runner.State.FINISHED else r.time + maxf(TrackData.race_len() - r.prog(), 0.0) / (maxf(r.prog(), 1.0) / maxf(r.time, 1.0))
 	var order: Array = _final_standings.duplicate()
 	order.sort_custom(func(a, b): return tm[a] < tm[b])
 	for i in order:
@@ -1753,10 +1826,10 @@ func _update_hud() -> void:
 	var cols := []
 	for rv in rivals:
 		var rr := logic.runners[rv.idx]
-		vals.append((rr.prog() - TrackData.START_S) / (TrackData.FINISH_S - TrackData.START_S))
+		vals.append((rr.prog() - TrackData.START_S) / (TrackData.race_len() - TrackData.START_S))
 		cols.append(rv.color)
 	hud.set_rivals(vals, cols)
-	hud.progress_view.value = clampf((runner.prog() - TrackData.START_S) / (TrackData.FINISH_S - TrackData.START_S), 0.0, 1.0)
+	hud.progress_view.value = clampf((runner.prog() - TrackData.START_S) / (TrackData.race_len() - TrackData.START_S), 0.0, 1.0)
 	hud.progress_view.queue_redraw()
 
 
@@ -1827,7 +1900,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 		Runner.State.SLIDE:
 			f.anim = Foxy.Anim.SLIDE
 		Runner.State.STUMBLE:
-			f.anim = Foxy.Anim.STUMBLE
+			f.anim = Foxy.Anim.SLIDE if r.ducking() else Foxy.Anim.STUMBLE
 		Runner.State.FALLING:
 			f.anim = Foxy.Anim.JUMP if r.rescue else Foxy.Anim.FALL
 		Runner.State.FINISHED:
@@ -1879,6 +1952,21 @@ var _cam_x := 0.0
 var _cam_side := Vector3.ZERO
 
 
+var _want_pos := Vector3.ZERO
+var _want_look := Vector3.ZERO
+var _cx_was := 0.0
+
+
+## لحاق ناعم بهدف متحرك، بالحل الدقيق: المسافة بين الكاميرا والمتسابق ثابتة ولو تفاوت زمن الإطارات (كان تفاوته يهز الصورة).
+func _chase(cur: Vector3, was: Vector3, now: Vector3, k: float, dt: float) -> Vector3:
+	var e := exp(-k * dt)
+	var mv := now - was
+	if dt <= 0.0 or mv.length() > 60.0 * dt + 0.2:      # قفزة في الموضع (انتقال أو بداية): لحاق عادي
+		return cur.lerp(now, 1.0 - e)
+	var lag := mv / dt / k
+	return now - lag + (cur - was + lag) * e
+
+
 func _reset_camera() -> void:
 	_cam_x = runner.x * 0.74
 	_cam_side = data.right_flat(runner.s) * _cam_x if runner.lanes else Vector3.ZERO
@@ -1889,6 +1977,9 @@ func _reset_camera() -> void:
 	_cam_fwd = fw
 	_cam_pos = base - fw * FOLLOW_DIST + Vector3.UP * FOLLOW_HEIGHT
 	_cam_look = base + fw * LOOK_AHEAD + Vector3.UP * 0.8
+	_want_pos = _cam_pos
+	_want_look = _cam_look
+	_cx_was = _cam_x
 	cam.global_position = _cam_pos
 	cam.look_at(_cam_look, Vector3.UP)
 
@@ -1929,7 +2020,7 @@ func _update_camera(delta: float) -> void:
 	var tgt_ref := data.deck_h(s_use, runner.x) if data.has_heights else 0.0
 	_cam_ref = lerpf(_cam_ref, tgt_ref, 1.0 - exp(-delta * 3.2))
 	if not down and not runner.rescue and data.launches.size() > 0:
-		_cam_ref = minf(_cam_ref, runner.y + 0.25)      # هبوط طويل بعد منصة إطلاق: الكاميرا تنزل معه
+		_cam_ref = minf(_cam_ref, maxf(runner.y + 0.25, tgt_ref - 0.1))      # (من يسقط في حفرة لا يجر الكاميرا تحت الطريق) هبوط طويل بعد منصة إطلاق: الكاميرا تنزل معه
 	var y_rel := runner.y - _cam_ref
 	if y_rel < 0.0 and (down or not runner.is_grounded()):
 		y_rel = maxf(y_rel, -0.2 if runner.rescue else -1.6)   # عند السقوط تبقى الكاميرا فوق الطريق تنظر أمامها
@@ -1939,7 +2030,9 @@ func _update_camera(delta: float) -> void:
 		y_follow = _cam_ref + maxf(y_rel, -1.0) * 0.2
 	# الكاميرا تتبع الجانب بنسبة أقل (يبقى المسار أمامك واضحًا) وتتقدم قليلًا باتجاه الحركة الجانبية
 	# على نظام المسارات: إزاحة جانبية واحدة ناعمة تُضاف للموضع والهدف معًا، فتنزلق الكاميرا موازية للطريق ولا تلتف
-	_cam_x = lerpf(_cam_x, runner.x * 0.74, 1.0 - exp(-delta * 5.5)) if ln else runner.x * 0.70
+	var cx_to := runner.x * 0.74
+	_cam_x = _chase(Vector3(_cam_x, 0, 0), Vector3(_cx_was, 0, 0), Vector3(cx_to, 0, 0), 6.5, delta).x if ln else runner.x * 0.70
+	_cx_was = cx_to
 	var base := data.world(s_use, 0.0 if ln else clampf(runner.x * 0.70 + runner.lat_v * 0.06, -4.6, 4.6), y_follow)
 	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
 	var extra_h := 0.0
@@ -1978,8 +2071,10 @@ func _update_camera(delta: float) -> void:
 			_tube_roll = lerpf(_tube_roll, 0.0, 1.0 - exp(-delta * 5.0))
 		if runner.winging:      # في الجو: أبعد قليلًا وأعلى كي يظهر الجناحان والحلقات
 			want_pos += Vector3.UP * 0.5 - _cam_fwd * 0.7
-	_cam_pos = _cam_pos.lerp(want_pos, 1.0 - exp(-delta * 8.0))
-	_cam_look = _cam_look.lerp(want_look, 1.0 - exp(-delta * 10.0))
+	_cam_pos = _chase(_cam_pos, _want_pos, want_pos, 8.0, delta)
+	_cam_look = _chase(_cam_look, _want_look, want_look, 10.0, delta)
+	_want_pos = want_pos
+	_want_look = want_look
 	if runner.vy < -7.0 and not down and data.launches.size() > 0:
 		_cam_pos.y = lerpf(_cam_pos.y, want_pos.y, 1.0 - exp(-delta * 22.0))
 		_cam_look.y = lerpf(_cam_look.y, want_look.y, 1.0 - exp(-delta * 22.0))
@@ -2069,6 +2164,9 @@ func _update_fx(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ إيقاف مؤقت
+var _ctl_was := false
+
+
 func _on_pause() -> void:
 	if phase == Phase.LOADING or phase == Phase.FINISHED or paused:
 		return
@@ -2076,11 +2174,16 @@ func _on_pause() -> void:
 	if net.is_empty():      # مع الأصدقاء لا يتوقف السباق
 		get_tree().paused = true
 	Snd.duck(true)
+	_ctl_was = hud.controls.enabled      # لمس لوحة الإيقاف لا يوجّه المتسابق
+	hud.controls.enabled = false
+	hud.controls.reset_fingers()
 	hud.show_pause(not net.is_empty())
 
 
 func _on_resume() -> void:
 	paused = false
+	hud.controls.enabled = _ctl_was or phase == Phase.RACING
+	hud.controls.reset_fingers()
 	get_tree().paused = false
 	Snd.duck(false)
 	hud.hide_overlay()

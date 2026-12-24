@@ -478,7 +478,7 @@ static func _bridge(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				var rel := c - p
 				if absf(rel.dot(d.forward(s))) < 6.6 and absf(rel.dot(d.right_flat(s))) < 11.5 and c.y < p.y - 5.0:
 					ok = false
-			var f := Transform3D(Basis(Vector3.UP, yaw_of(d, s)), _p0(d, s, 0.0, -0.06))
+			var f := Transform3D(Basis(Vector3.UP, yaw_of(d, s)), _p0(d, s, 0.0, -0.40))
 			f.basis = f.basis * Basis(Vector3.BACK, -d.bank_at(s))
 			piers.append([f, ok])
 		s += 14.0

@@ -80,7 +80,8 @@ func _start(k: String) -> void:
 	cur = k
 	_t = 0.0
 	_x0 = runner.x
-	_say(Loc.t("المتسابق يتبع إصبعك: اسحب يمينًا أو يسارًا" if k == "steer" and runner.lanes else "مفترق: اذهب إلى حافة الطريق لتدخل الطريق الجديد" if k == "route" and runner.lanes else LESSONS[k][0]))
+	var tap_jump := runner.lanes and controls.scheme in [TouchControls.THUMB, TouchControls.TILT]
+	_say(Loc.t(["اضغط على يمين الشاشة أو يسارها ليميل المتسابق", "ضع إبهامك الأيسر وحرّكه يمينًا ويسارًا", "أمل الهاتف يمينًا ويسارًا", "المتسابق يتبع إصبعك: اسحب يمينًا أو يسارًا"][controls.scheme] if k == "steer" and runner.lanes else ("المس الشاشة لتقفز" if controls.scheme == TouchControls.TILT else "المس يمين الشاشة لتقفز") if k == "jump" and tap_jump else "مفترق: اذهب إلى حافة الطريق لتدخل الطريق الجديد" if k == "route" and runner.lanes else LESSONS[k][0]))
 
 
 ## العائق القادم الذي يتطلب قفزًا أو انزلاقًا على خط اللاعب.
@@ -189,6 +190,15 @@ func _draw() -> void:
 		return
 	var from := c
 	var to := c
+	if kind == "h" and controls.scheme != TouchControls.FOLLOW:
+		_draw_drive(sz)
+		return
+	if kind == "up" and controls.scheme in [TouchControls.THUMB, TouchControls.TILT]:
+		var at := Vector2(sz.x * (0.70 if controls.scheme == TouchControls.THUMB else 0.5), sz.y * 0.52)
+		var tk := fposmod(_t * 1.5, 1.0)
+		draw_arc(at, 24.0 + 60.0 * tk, 0.0, TAU, 48, Color(1.0, 0.88, 0.30, 1.0 - tk), 8.0, true)
+		_hand(at + Vector2(0, 10.0 * sin(_t * 9.4)), 1.0)
+		return
 	match kind:
 		"h":
 			var q := sin(_t * 3.2)
@@ -209,6 +219,39 @@ func _draw() -> void:
 	draw_line(from, from.lerp(to, e), Color(1.0, 0.88, 0.30, 0.75 * a), 14.0, true)
 	_tip(to, (to - from).normalized(), 0.35 + 0.6 * e)
 	_hand(from.lerp(to, e) + Vector2(0, 8), a)
+
+
+## درس القيادة بحسب الطريقة المختارة.
+func _draw_drive(sz: Vector2) -> void:
+	var q := sin(_t * 2.6)
+	var sd := signf(q)
+	var k := smoothstep(0.15, 0.6, absf(q))
+	match controls.scheme:
+		TouchControls.SIDES:
+			var x0 := sz.x if sd > 0.0 else 0.0
+			var x1 := x0 - sd * sz.x * 0.20
+			var a := Color(1.0, 0.86, 0.30, 0.50 * k)
+			var b := Color(1.0, 0.86, 0.30, 0.0)
+			draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, sz.y), Vector2(x0, sz.y)]), PackedColorArray([a, b, b, a]))
+			var p := Vector2(sz.x * (0.86 if sd > 0.0 else 0.14), sz.y * 0.50)
+			draw_arc(p, 30.0 + 26.0 * k, 0.0, TAU, 48, Color(1, 1, 1, 0.8 * k), 6.0, true)
+			_hand(p + Vector2(0, 14.0 * (1.0 - k)), k)
+		TouchControls.THUMB:
+			var c := Vector2(sz.x * 0.17, sz.y * 0.56)
+			draw_circle(c, 92.0, Color(0.02, 0.05, 0.2, 0.30))
+			draw_arc(c, 92.0, 0.0, TAU, 56, Color(1, 1, 1, 0.8), 5.0, true)
+			_tip(c + Vector2(112, 0), Vector2.RIGHT, 0.4 + 0.6 * maxf(q, 0.0))
+			_tip(c - Vector2(112, 0), Vector2.LEFT, 0.4 + 0.6 * maxf(-q, 0.0))
+			_hand(c + Vector2(q * 58.0, 4), 1.0)
+		TouchControls.TILT:
+			var c2 := Vector2(sz.x * 0.5, sz.y * 0.46)
+			draw_set_transform(c2, q * 0.30, Vector2.ONE)
+			draw_rect(Rect2(-120, -62, 240, 124), Color(0.04, 0.06, 0.16, 0.85))
+			draw_rect(Rect2(-120, -62, 240, 124), Color.WHITE, false, 6.0)
+			draw_rect(Rect2(-102, -48, 204, 96), Color(0.35, 0.72, 1.0, 0.8))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_tip(c2 + Vector2(170, 20), Vector2(0.35, 0.94), 0.35 + 0.65 * maxf(q, 0.0))
+			_tip(c2 + Vector2(-170, 20), Vector2(-0.35, 0.94), 0.35 + 0.65 * maxf(-q, 0.0))
 
 
 func _tip(p: Vector2, d: Vector2, a: float) -> void:

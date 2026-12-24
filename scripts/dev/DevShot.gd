@@ -28,6 +28,7 @@ func _ready() -> void:
 		Settings.selected_character = args["pc"]
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
 	TrackData.layout = int(args.get("layout", "0"))
+	TrackData.LAPS = int(args.get("laps", "1"))
 	Race.forced_gold = true
 	TrackData.gold = int(args.get("gold", "-1"))
 	var mode: String = args.get("mode", "fox")
@@ -121,6 +122,16 @@ func _ready() -> void:
 					cz._pick_x(int(args.get("x", "5")))
 				if args.has("sel"):
 					cz._pick(int(args["sel"]))
+		"control":      # شاشة اختيار طريقة القيادة: --t=1.2
+			var cp := ControlPick.new()
+			add_child(cp)
+			cp._t = float(args.get("t", "0.6"))
+			for w in range(int(args.get("frames", "3"))):
+				await get_tree().process_frame
+			if args.has("pick"):
+				cp.pick(int(args.pick))
+				for w in range(int(args.get("after", "5"))):
+					await get_tree().process_frame
 		"room":      # شاشة غرفة الواي فاي: --view=home|find|none|room|guest|pick
 			var vw: String = args.get("view", "home")
 			var rm := RoomScreen.new()
@@ -160,6 +171,8 @@ func _ready() -> void:
 				pr2.view.update_hammers(float(args.get("t", "0")))
 				pr2.cam.fov = 60
 				pr2.cam.global_position = pr2.data.world(maxf(ps - 7.0, TrackData.BR * floorf(ps / TrackData.BR)), 0.0, pr2.data.base_h(ps, 0.0) + 2.6)
+				if args.has("side"):      # من الجانب ومن أعلى: --side=9 --up=6 --back=4
+					pr2.cam.global_position = pr2.data.world(ps - float(args.get("back", "0")), 0.0, pr2.data.base_h(ps, 0.0)) + pr2.data.right_flat(ps) * float(args.side) + Vector3.UP * float(args.get("up", "5"))
 				pr2.cam.look_at(pr2.data.world(ps, 0.0, pr2.data.base_h(ps, 0.0) + 0.8), Vector3.UP)
 				pr2.sun.global_position = pr2.cam.global_position + Vector3(0, 30, 0)
 				for w in range(4):
@@ -168,6 +181,8 @@ func _ready() -> void:
 				get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, q])
 			get_tree().quit()
 			return
+		"solid":      # هل يخترق جسم المتسابق أي مجسم في أي موضع يستطيع الوصول إليه؟ فحص تصادم حقيقي مثلثًا مثلثًا
+			await _scene_solid()
 		"intrude":      # أي مجسم داخل مجال الركض وليس عائقًا؟ --layout=4
 			await _scene_intrude()
 			return
@@ -645,6 +660,8 @@ func _scene_race() -> void:
 				_chase_hammer(r)
 		"free": r.autopilot = null      # بلا قيادة: يسقط في أول حفرة (اختبار فقاعة الإنقاذ)
 		"slide": r.runner.input.slide = true
+		"touch":      # قيادة بلمس جانبي الشاشة، والإصبع ظاهر
+			_show_touch(r)
 		"thumb":      # قيادة عادية مع إظهار الإصبع
 			_show_thumb(r)
 		"weave":      # إصبع مكتوب مسبقًا يُرى على الشاشة: كيف يستجيب المتسابق لسحبات طويلة وقصيرة
@@ -1063,6 +1080,7 @@ func _scene_net() -> void:
 	var tag := "[%s]" % args.get("name", "P")
 	Settings.player_name = args.get("name", "P")
 	Settings.lane_mode = args.get("lanes", "1") == "1"
+	Settings.control = int(args.get("control", "0"))
 	var said := func(s: String): print("%s %.2f %s" % [tag, Net.clock(), s])
 	Net.closed.connect(func(w: String): said.call("CLOSED " + w))
 	Net.host_lost.connect(func(): said.call("HOST_LOST"))
@@ -1072,6 +1090,7 @@ func _scene_net() -> void:
 		Net.set_opt("track", args.get("track", "waterfalls"))
 		Net.set_opt("bots", args.get("bots", "1") == "1")
 		Net.set_opt("pace", int(args.get("pace", "1")))
+		Net.set_opt("laps", int(args.get("laps", "1")))
 		while Net.players.size() < int(args.get("n", "2")):
 			await get_tree().process_frame
 		await get_tree().create_timer(1.0).timeout
@@ -1099,6 +1118,7 @@ func _scene_net() -> void:
 	r.net = c
 	r.track_id = c.track
 	TrackData.layout = TrackSelect.layout_of(c.track)
+	TrackData.LAPS = int(c.get("laps", 1))
 	r.short_intro = true
 	add_child(r)
 	while r.phase == Race.Phase.LOADING:
@@ -1143,6 +1163,39 @@ func _scene_net() -> void:
 
 func hud_open(r: Race) -> bool:
 	return r.phase == Race.Phase.FINISHED and r.hud.overlay != null
+
+
+## يقود الحاسوب بلمسات حقيقية على جانبي الشاشة.
+func _show_touch(r: Race) -> void:
+	r.autopilot.press = true
+	var c := r.hud.controls
+	c.scheme = TouchControls.SIDES
+	var dot := _dot(r)
+	var vp := get_viewport().get_visible_rect().size
+	var was := 0
+	var jump := 0.0
+	var at := Vector2.ZERO
+	var up := 1.0
+	r.runner.jumped.connect(func():
+		jump = 0.24
+		up = 1.0)
+	r.runner.slid.connect(func():
+		jump = 0.24
+		up = -1.0)
+	while is_instance_valid(r):
+		var d: int = r.autopilot._pr_dir
+		if d != was:
+			c._up(9, at)
+			if d != 0:
+				at = Vector2(vp.x * (0.88 if d > 0 else 0.12), vp.y * 0.56)
+				c._down(9, at)
+			was = d
+		dot.visible = d != 0 or jump > 0.0
+		dot.position = at - Vector2(40, 40)
+		if jump > 0.0:
+			jump -= 1.0 / 30.0
+			dot.position = Vector2(vp.x * (0.12 if at.x > vp.x * 0.5 else 0.80), vp.y * (0.52 - up * 0.10 + up * 0.8 * jump)) - Vector2(40, 40)
+		await get_tree().process_frame
 
 
 const WEAVE := [[0.5, 0.16, 1.0], [1.5, 0.16, -1.0], [2.4, 0.12, -0.5], [3.1, 0.12, -0.5], [4.0, 0.9, 2.0], [5.4, 0.5, -1.6], [6.3, 0.14, 0.9]]
@@ -1416,6 +1469,161 @@ func _scene_obaudit(out: String) -> void:
 		mi.queue_free()
 	print("AUDIT ", seen.keys())
 	get_tree().quit()
+
+
+func _scene_solid() -> void:
+	var r := Race.new()
+	r.skip_intro = true
+	add_child(r)
+	while r.phase == Race.Phase.LOADING:
+		await get_tree().process_frame
+	r.set_process(false)
+	var d := r.data
+	var names := {}
+	for k in ValleyKit._mesh:
+		names[ValleyKit._mesh[k]] = k
+	var space := get_viewport().world_3d.space
+	var who := {}
+	var shapes := {}      # Mesh -> Shape
+	var stack: Array = [r.view]
+	var n_inst := 0
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Label3D or n is CPUParticles3D or n is GPUParticles3D:
+			continue
+		stack.append_array(n.get_children())
+		var xfs: Array = []
+		var mesh: Mesh = null
+		if n is MeshInstance3D:
+			mesh = n.mesh
+			xfs = [n.global_transform]
+		elif n is MultiMeshInstance3D and n.multimesh:
+			mesh = n.multimesh.mesh
+			for i in range(n.multimesh.instance_count):
+				xfs.append(n.global_transform * n.multimesh.get_instance_transform(i))
+		if mesh == null or mesh is QuadMesh or mesh == TrackProtos.get_mesh("coin"):
+			continue
+		var nm: String = names.get(mesh, "")
+		if nm == "":
+			var q: Node = n
+			var path := String(n.name)
+			while q.get_parent() != null and q.get_parent() != r.view:
+				q = q.get_parent()
+				path = String(q.name) + "/" + path
+			nm = "~" + path
+			var sm: Material = n.material_override
+			if sm == null and mesh.get_surface_count() > 0:
+				sm = mesh.surface_get_material(0)
+			if sm is ShaderMaterial and sm.shader:
+				nm += ":" + sm.shader.resource_path.get_file().get_basename()
+			if sm is BaseMaterial3D and (sm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or sm.blend_mode == BaseMaterial3D.BLEND_MODE_ADD):
+				continue      # ضوء أو ضباب
+			if sm is ShaderMaterial and sm.shader and (sm.shader.code.contains("blend_add") or sm.shader.code.contains("ALPHA =")):
+				continue
+			nm += "(%s %d)" % [mesh.get_class(), mesh.get_faces().size() / 3]
+		var ck := -1
+		var up_n: Node = n
+		while up_n != null and up_n != r.view:
+			if r.view.chunks.has(up_n):
+				ck = r.view.chunks.find(up_n)
+			up_n = up_n.get_parent()
+		if not shapes.has(mesh):
+			shapes[mesh] = mesh.create_trimesh_shape()
+		if shapes[mesh] == null:
+			continue
+		for xf in xfs:
+			if absf(xf.basis.determinant()) < 0.0001:
+				continue
+			var body := PhysicsServer3D.body_create()
+			PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+			PhysicsServer3D.body_set_space(body, space)
+			# المقياس غير المنتظم لا تقبله الفيزياء في التحويل: يُخبز في الشكل
+			var bs: Basis = xf.basis
+			if not (bs.get_scale().is_equal_approx(Vector3.ONE)):
+				var f: PackedVector3Array = (shapes[mesh] as ConcavePolygonShape3D).get_faces()
+				var g := PackedVector3Array()
+				g.resize(f.size())
+				for i in range(f.size()):
+					g[i] = bs * f[i]
+				var cs := ConcavePolygonShape3D.new()
+				cs.backface_collision = true
+				cs.set_faces(g)
+				who[body] = [nm, xf.origin, cs, ck]
+				PhysicsServer3D.body_add_shape(body, cs.get_rid())
+				PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), xf.origin))
+			else:
+				(shapes[mesh] as ConcavePolygonShape3D).backface_collision = true
+				who[body] = [nm, xf.origin, shapes[mesh], ck]
+				PhysicsServer3D.body_add_shape(body, shapes[mesh].get_rid())
+				PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, xf)
+			n_inst += 1
+	for i in range(3):
+		await get_tree().physics_frame
+	print("SOLID bodies ", n_inst)
+	var ds := get_viewport().world_3d.direct_space_state
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.30
+	cap.height = 1.15
+	var pq := PhysicsShapeQueryParameters3D.new()
+	pq.shape = cap
+	var ss: Array = []
+	var s := 4.0
+	while s < TrackData.FINISH_S + 14.0:
+		ss.append(s)
+		s += 0.6
+	for k in range(d.branches.size()):
+		s = 0.5
+		while s < float(d.branches[k].len) - 0.2:
+			ss.append(TrackData.br_s(k, s))
+			s += 0.6
+	var found := {}
+	for q in ss:
+		var rl := d.rails(q)
+		var xs: Array = [rl.x, rl.y]
+		var x := ceilf(rl.x / 0.6) * 0.6
+		while x < rl.y:
+			xs.append(x)
+			x += 0.6
+		for x2 in xs:
+			if not d.solid_at(q, x2):
+				continue
+			var up := d.deck_h(q, x2)
+			var by_wall := false      # بجانب جدار الممشى يقف الجسم على بعد WALL_X
+			for dir in [-1.0, 1.0]:
+				var pw: float = x2 + dir * (Runner.WALL_X - 0.01)
+				if d.has_heights and TrackData.col_of(pw) != TrackData.col_of(x2) and d.solid_at(q, pw) and d.deck_h(q, pw) - up > 0.7:
+					by_wall = true
+			if by_wall:
+				continue
+			var o := d.world(q, x2, up + 1.02)
+			pq.transform = Transform3D(Basis(), o)
+			for h in ds.intersect_shape(pq, 24):
+				var w: Array = who.get(h.rid, ["?", Vector3.ZERO, null, -1])
+				var skip := false
+				if TrackData.is_volcano() and int(w[3]) >= 0:      # نسخ اللفات الأخرى مخفية
+					var rg: Vector2 = r.view._ranges[w[3]]
+					var pr := d.prog(q)
+					skip = d.prog(rg.y - 0.1) < pr - 62.0 or d.prog(rg.x) > pr - 62.0 + VolcTrack.L - 56.0
+				for ob in d.obs_near(q):
+					if q > float(ob.s0) - 1.2 and q < float(ob.s1) + 1.2:
+						skip = true
+				if skip:
+					continue
+				var key := "%s@%.0f,%.0f" % [w[0], w[1].x, w[1].z] if not String(w[0]).begins_with("~") else "%s#%d" % [w[0], int(q / 6.0)]
+				if not found.has(key):
+					found[key] = [w[0], q, q, x2, x2, 0, w[1]]
+				var e: Array = found[key]
+				e[1] = minf(e[1], q)
+				e[2] = maxf(e[2], q)
+				e[3] = minf(e[3], x2)
+				e[4] = maxf(e[4], x2)
+				e[5] += 1
+	var keys := found.keys()
+	keys.sort_custom(func(a, b): return found[a][1] < found[b][1])
+	for k in keys:
+		var e: Array = found[k]
+		print("SOLID %s s %.1f..%.1f x %.1f..%.1f n=%d org %.2f %.2f %.2f" % [e[0], e[1], e[2], e[3], e[4], e[5], e[6].x, e[6].y, e[6].z])
+	print("SOLID done ", keys.size())
 
 
 func _scene_intrude() -> void:

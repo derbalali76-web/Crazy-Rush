@@ -17,7 +17,7 @@ signal race_state(slot: int, st: PackedFloat32Array)
 
 const PORT := 42424
 const FIND_PORT := 42425
-const PROTO := 2                 # يزيد كلما تغيّر شكل الرسائل
+const PROTO := 3                 # يزيد كلما تغيّر شكل الرسائل
 const MAX := 4
 const ROOM_TTL := 6.0
 const JOIN_WAIT := 6.0
@@ -29,7 +29,7 @@ enum { OFF, JOINING, ROOM, LOADING, RACE }
 var phase := OFF
 var hosting := false
 var players := {}                # رقم الجهاز -> {name, char, costume, trail, emote, at}   at: room | pick | race
-var opts := {"track": "waterfalls", "level": 1, "bots": true, "pace": 1}
+var opts := {"track": "waterfalls", "level": 1, "bots": true, "pace": 1, "laps": 1}
 var cfg := {}                    # السباق الجاري
 var rooms := {}                  # عنوان -> بيانات غرفة ظهرت في البحث
 var me := {}
@@ -108,7 +108,7 @@ func host() -> bool:
 	rtt = 0.0
 	_fill_me()
 	players = {1: me.duplicate()}
-	opts = {"track": Settings.track, "level": Settings.difficulty, "bots": true, "pace": Settings.pace}
+	opts = {"track": Settings.track, "level": Settings.difficulty, "bots": true, "pace": Settings.pace, "laps": Settings.laps}
 	_find = PacketPeerUDP.new()
 	_find.set_broadcast_enabled(true)      # على أندرويد: يسمح للهاتف باستقبال النداء العام
 	if _find.bind(FIND_PORT) != OK:
@@ -465,7 +465,7 @@ func start() -> void:
 	_loaded.clear()
 	_load_t = LOAD_WAIT
 	_share()
-	_begin.rpc({"seed": rng.randi() & 0x7fffffff, "gold": rng.randi() & 0xffff, "track": opts.track, "level": opts.level, "pace": opts.pace, "slots": slots})
+	_begin.rpc({"seed": rng.randi() & 0x7fffffff, "gold": rng.randi() & 0xffff, "track": opts.track, "level": opts.level, "pace": opts.pace, "laps": opts.laps, "slots": slots})
 
 
 @rpc("authority", "call_local", "reliable")

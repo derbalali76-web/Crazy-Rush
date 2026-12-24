@@ -53,19 +53,57 @@ def extended(pad):
     return Image.fromarray(out.clip(0, 255).astype(np.uint8))
 
 
+def layers():
+    """طبقتان حقيقيتان: الرسم في الأمامية، وخلفية من ألوانه بأشعة سرعة داخل دائرة كاملة.
+    الهاتف العادي يقص الوسط (72 من 108) فلا يرى طرف الدائرة، والواجهة التي ترسم الطبقات كاملة بلا قص (كما ظهر على هاتف علي) تراها أيقونة دائرية نظيفة."""
+    s, down = 0.226, 8.0
+    pad = int((432 / s - N) / 2) + 60
+    e = np.array(extended(pad)).astype(np.float32)
+    M = e.shape[0]
+    c = M / 2.0
+    # الأمامية: ما داخل الإطار الذهبي بحافة ذائبة + الشعار كاملًا
+    ins = np.zeros((M, M), np.uint8); ins[pad:-pad, pad:-pad] = rr_mask(58, 262)
+    ins = cv2.GaussianBlur(ins, (0, 0), 14).astype(np.float32)
+    lg = Image.new('L', (N, N))
+    ImageDraw.Draw(lg).polygon([(300, 165), (318, 95), (372, 38), (560, 14), (800, 4), (842, 6), (858, 24), (905, 20), (962, 62), (968, 130), (948, 190), (880, 220), (870, 300), (368, 342), (258, 268)], fill=255)
+    lm = np.zeros((M, M), np.uint8); lm[pad:-pad, pad:-pad] = np.array(lg)
+    al = np.maximum(ins, cv2.GaussianBlur(lm, (0, 0), 1.2).astype(np.float32))
+    # الخلفية: امتداد مذاب حول الرسم ثم أشعة زرقاء
+    near = cv2.resize(cv2.GaussianBlur(cv2.resize(e, (M // 4, M // 4), interpolation=cv2.INTER_AREA), (0, 0), 7), (M, M), interpolation=cv2.INTER_CUBIC)
+    Y, X = np.mgrid[0:M, 0:M].astype(np.float32)
+    r = np.hypot(X - c, Y - c) * s
+    k = np.clip((r - 141) / 22.0, 0, 1)[..., None]; k = k * k * (3 - 2 * k)
+    ray = np.sin(np.arctan2(Y - c, X - c) * 16.0)
+    ray = np.clip(ray * 5.0, -1, 1)[..., None]
+    v = np.clip((Y - c) * s / 432 + 0.5, 0, 1)[..., None]
+    blue = np.float32([66, 170, 255]) * (1 - v) + np.float32([28, 74, 214]) * v
+    burst = np.clip(blue * (1.0 + 0.10 * ray) + 8 * np.maximum(ray, 0), 0, 255)
+    bg = near * (1 - k) + burst * k
+    h = 216 / s
+    def crop(z, dy):
+        t = np.float32([[1, 0, -(c - h)], [0, 1, -(c - h) + dy / s]])
+        z = cv2.warpAffine(z, t, (round(2 * h), round(2 * h)), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        return cv2.resize(z, (432, 432), interpolation=cv2.INTER_AREA)
+    fg = np.dstack([crop(e, down), crop(al, down)])
+    return Image.fromarray(np.clip(fg, 0, 255).astype(np.uint8), 'RGBA'), Image.fromarray(np.clip(crop(bg, down), 0, 255).astype(np.uint8), 'RGB')
+
+
+def disc(size, k=4):
+    m = Image.new('L', (size * k, size * k)); ImageDraw.Draw(m).ellipse((0, 0, size * k - 1, size * k - 1), fill=255)
+    return m.resize((size, size), Image.LANCZOS)
+
+
 def adaptive():
-    s = 0.2235                                     # التصميم كله داخل الدائرة المرئية (قطرها 288 من 432)
-    pad = int((432 / s - N) / 2) + 2
-    e = extended(pad)
-    c = e.width / 2.0; h = 216 / s
-    e = e.crop((round(c - h), round(c - h), round(c + h), round(c + h))).resize((432, 432), Image.LANCZOS)
-    e.save(os.path.join(R, 'adaptive_bg_432.png'))
-    Image.new('RGBA', (432, 432), (0, 0, 0, 0)).save(os.path.join(R, 'adaptive_fg_432.png'))
+    fg, bg = layers()
+    fg.save(os.path.join(R, 'adaptive_fg_432.png'))
+    b = bg.convert('RGBA'); b.putalpha(disc(432)); b.save(os.path.join(R, 'adaptive_bg_432.png'))
 
 
 def legacy():
-    a = SRC.copy(); a.putalpha(Image.fromarray(rr_mask(6, 236, 3)))
-    a.resize((192, 192), Image.LANCZOS).save(os.path.join(R, 'main_192.png'))
+    """أيقونة الأجهزة القديمة: الدائرة نفسها التي يراها الجهاز الحديث، بلا إطار."""
+    fg, bg = layers()
+    a = bg.convert('RGBA'); a.alpha_composite(fg); a = a.crop((72, 72, 360, 360)).resize((192, 192), Image.LANCZOS)
+    a.putalpha(disc(192)); a.save(os.path.join(R, 'main_192.png'))
     e = extended(40); e.crop((26, 26, e.width - 26, e.height - 26)).resize((512, 512), Image.LANCZOS).save(os.path.join(R, 'icon_512.png'))
 
 

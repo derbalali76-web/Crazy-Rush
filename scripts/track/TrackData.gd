@@ -8,6 +8,8 @@ const HALF_W := 6.0
 const COL_W := 4.0
 static var LENGTH := 1060.0       # وادي الشلالات (4) أطول: 1500 / 1430
 static var FINISH_S := 1000.0
+const GATE_S := 26.0                # قوس البداية: من يعبر النهاية في لفة غير أخيرة يخرج منه
+static var LAPS := 1                # كم مرة تُقطع الحلبة في هذا السباق
 static var short_end := -1.0      # خط نهاية مبكر (سباق التدريب)
 const START_S := 8.0
 
@@ -57,6 +59,19 @@ static func is_forest() -> bool:
 
 
 ## حلبات البوابات: المسار قطع منفصلة في العالم.
+## لفات الحلبة نفسها داخل المسافة الواحدة (البركان حلقة تُقطع ثلاث مرات).
+static func loops() -> int:
+	return VolcTrack.LAPS if layout == 6 else 1
+
+
+static func lap_len() -> float:
+	return FINISH_S - GATE_S
+
+
+static func race_len() -> float:
+	return FINISH_S + lap_len() * (LAPS - 1)
+
+
 static func has_warps() -> bool:
 	return layout == 8
 
@@ -158,8 +173,29 @@ func _init() -> void:
 	if is_kit():
 		if has_heights:
 			_build_height_table()
+		_drop_shared()
 		_align_boxes()
 		_align_features()
+
+
+## عائق على طريق يقع فعليًا داخل مجال طريق ملاصق له: من يركض هناك كان يمر عبره. يُحذف.
+func _drop_shared() -> void:
+	if joins.is_empty():
+		return
+	obstacles = obstacles.filter(func(o):
+		if not o.has("x0") and not o.has("x") and not o.has("cx"):
+			return true
+		var so := float(o.get("s", o.s0))
+		if minf(side_room(so, -1.0), side_room(so, 1.0)) > 4.5:
+			return true
+		var a := float(o.get("x0", float(o.get("x", o.get("cx", 0.0))) - 0.6))
+		var b := float(o.get("x1", float(o.get("x", o.get("cx", 0.0))) + 0.6))
+		for i in range(5):
+			var x := lerpf(a, b, i / 4.0)
+			var p := center(so) + lateral(so, x) + Vector3(0, deck_h(so, x), 0)
+			if absf(other_deck(p, so, -0.1) - p.y) < 1.6:
+				return false
+		return true)
 
 
 ## الصناديق في وسط المسارات تمامًا: كانت أربعة بين المسارات فيمر اللاعب بينها دون أن يلتقطها.
@@ -411,14 +447,123 @@ func prog(s: float) -> float:
 ## حدود الحركة الجانبية (الطريق البديل أضيق، ويضيق قبل الالتحام كي يدخل المتسابق الطريق الرئيسي بلا قفزة).
 func rails(s: float) -> Vector2:
 	if s < BR:
-		var hw := HALF_W - 0.45
+		var hw := HALF_W - 0.62      # كتف المتسابق لا يخترق السياج
+		if layout == 9 and s > 278.0 and s < 289.0:      # منحدر الطريق المعلق يرتفع من الحافة اليسرى هنا
+			return Vector2(-1.2, hw)
 		if layout == 7:
 			hw = lerpf(hw, CityTrack.TUBE_W, curl(s) * CityTrack.TUBE_R)
-			hw = lerpf(hw, CityTrack.WING_W, wing_k(s))
+			hw = lerpf(hw, CityTrack.WING_W - 0.2, wing_k(s))
 		return Vector2(-hw, hw)
 	var b: Dictionary = branches[br_of(s)]
 	var q := smoothstep(float(b.len) - 22.0, float(b.len) - 4.0, fposmod(s, BR))
-	return Vector2(lerpf(-3.95, maxf(-3.95, -5.5 - b.x1), q), lerpf(3.95, minf(3.95, 5.5 - b.x1), q))
+	return Vector2(lerpf(-BR_RAIL, maxf(-BR_RAIL, -5.38 - b.x1), q), lerpf(BR_RAIL, minf(BR_RAIL, 5.38 - b.x1), q))
+
+
+## عند أطراف الطريق البديل يعلو سطح الرئيسي سطحه قليلًا: يصعد المتسابق فوق ما يراه بدل أن تغوص قدماه فيه (للعرض فقط).
+func lift(s: float, x: float) -> float:
+	if _br_lift.is_empty():
+		_make_lift()
+	var t: Array = _br_lift[br_of(s)]
+	var f := clampf(fposmod(s, BR), 0.0, t.size() - 1.001)
+	var i := int(f)
+	if t[i] == null and t[i + 1] == null:
+		return 0.0
+	var g := clampf((x + 4.2) / 1.2, 0.0, 6.999)
+	var j := int(g)
+	var a := 0.0 if t[i] == null else lerpf(t[i][j], t[i][j + 1], g - j)
+	var c := 0.0 if t[i + 1] == null else lerpf(t[i + 1][j], t[i + 1][j + 1], g - j)
+	return lerpf(a, c, f - i)
+
+
+func _make_lift() -> void:
+	for j in range(branches.size()):
+		var a: Array = []
+		for i in range(int(branches[j].len) + 2):
+			var bs := br_s(j, minf(i, float(branches[j].len) - 0.1))
+			var row = null
+			if minf(side_room(bs, -1.0), side_room(bs, 1.0)) < 0.6:
+				var q := PackedFloat32Array()
+				for m in range(8):
+					var x := -4.2 + 1.2 * m
+					var p := center(bs) + lateral(bs, x) + Vector3(0, deck_h(bs, x), 0)
+					var up := other_deck(p, bs, 0.1) - p.y
+					q.append(up if up > 0.0 and up < 1.5 else 0.0)
+				row = q
+			a.append(row)
+		_br_lift.append(a)
+
+
+const BR_RAIL := 3.80
+var _br_pts: Array = []
+var _br_lift: Array = []
+
+
+## سطح أي طريق آخر يمر بهذه النقطة (INF = لا شيء). own = موضع الطريق الذي نبني بجانبه. للأرض والأسوار: لا تعلو طريقًا مجاورًا.
+func other_deck(p: Vector3, own: float, pad := 0.8) -> float:
+	on_branch(Vector3.INF)
+	var best := INF
+	for k in range(branches.size()):
+		if own >= BR and br_of(own) == k:
+			continue
+		var pts: PackedVector3Array = _br_pts[k]
+		var bi := -1
+		var bd := 30.0
+		for i in range(pts.size()):
+			var q := pts[i]
+			var dd := (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z)
+			if dd < bd:
+				bd = dd
+				bi = i
+		if bi >= 0:
+			var bs := br_s(k, float(bi))
+			var lat := (p - pts[bi]).dot(right_flat(bs))
+			if absf(lat) < BR_HALF + pad and solid_at(bs, clampf(lat, -3.9, 3.9)):
+				best = minf(best, pts[bi].y + lateral(bs, lat).y + deck_h(bs, clampf(lat, -3.9, 3.9)))
+	if own >= BR:
+		var m := _main_near(own)
+		if m < 0.0:      # بعيد عن المفترقات: بحث عام
+			var bd := 400.0
+			var q := 0.0
+			while q < FINISH_S:
+				var c := center(q)
+				var dd := (c.x - p.x) * (c.x - p.x) + (c.z - p.z) * (c.z - p.z)
+				if dd < bd and absf(c.y - p.y) < 3.0:
+					bd = dd
+					m = q
+				q += 8.0
+		if m >= 0.0:
+			var bq := m
+			var b2 := 1e9
+			for i in range(-8, 9):
+				var c := center(m + i)
+				var d2 := (c.x - p.x) * (c.x - p.x) + (c.z - p.z) * (c.z - p.z)
+				if d2 < b2:
+					b2 = d2
+					bq = m + i
+			var l2 := (p - center(bq)).dot(right_flat(bq))
+			if absf(l2) < HALF_W + pad and b2 < 60.0 and solid_at(bq, clampf(l2, -5.9, 5.9)):
+				best = minf(best, center(bq).y + lateral(bq, l2).y + deck_h(bq, clampf(l2, -5.9, 5.9)))
+	return best
+
+
+## هل تقع نقطة من العالم داخل مجال الجري على طريق بديل (بهامش pad وارتفاع up)؟ لفتح ممر في جدار أو إزاحة ديكور.
+func on_branch(p: Vector3, pad := 0.6, up := 5.0) -> bool:
+	if branches.is_empty():
+		return false
+	if _br_pts.is_empty():
+		for k in range(branches.size()):
+			var pts := PackedVector3Array()
+			var l := 0.0
+			while l <= float(branches[k].len):
+				pts.append(center(br_s(k, l)))
+				l += 1.0
+			_br_pts.append(pts)
+	for pts in _br_pts:
+		for c in pts:
+			var d := p - c as Vector3
+			if absf(d.x) < BR_HALF + pad and absf(d.z) < BR_HALF + pad and d.y > -0.6 and d.y < up and d.x * d.x + d.z * d.z < (BR_HALF + pad) * (BR_HALF + pad):
+				return true
+	return false
 
 
 ## المفترق القادم خلال lead متر على الطريق الرئيسي (أو -1).
@@ -764,6 +909,8 @@ func world(s: float, x: float, y: float = 0.0) -> Vector3:
 		var f := frame_at(s, x)
 		var h := base_h(s, 0.0)      # انخفاض الطريق رأسي، وما فوق السطح عمودي على الجدار
 		return f.origin + Vector3.UP * h + f.basis.y * (y - h)
+	if s >= BR and not joins.is_empty():
+		y += lift(s, x)
 	return center(s) + right(s) * x + Vector3.UP * y
 
 

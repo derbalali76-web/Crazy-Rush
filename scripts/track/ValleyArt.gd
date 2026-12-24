@@ -187,7 +187,7 @@ static func _commit(node: Node3D, st: SurfaceTool, mat: Material, shadow := fals
 # ------------------------------------------------------------------ الشريحة
 static func build_chunk(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int) -> void:
 	var d := tv.data
-	ValleyTerrain.load_map()
+	ValleyTerrain.load_map(tv.data)
 	_tree_c = tree_pos(d)
 	_tent_pos = []
 	for t in TENTS:
@@ -344,8 +344,8 @@ static func _ledge_walls(d: TrackData, node: Node3D, s0: float, s1: float) -> vo
 			if h2 > 0.7 and d.solid_at(r - 1.7, cx) and d.solid_at(r + 1.7, cx):
 				# واجهة النموذج (+z) نحو الطريق السفلي
 				var hr := hash1(r, 2.0)
-				var bs := Basis(Vector3.UP, yaw_of(d, r) + (PI * 0.5 if sg < 0.0 else -PI * 0.5) + (PI if hr > 0.5 else 0.0) + (hash1(r, 6.0) - 0.5) * 0.24) * Basis.from_scale(Vector3(0.46 + 0.22 * hash1(r, 4.0), 0.92 + 0.10 * hr, 0.56 + 0.14 * hash1(r, 8.0)))
-				rocks.append(Transform3D(bs, _p0(d, r, sg * 2.45, h2 - 5.9 * (0.94 + 0.10 * hr) + 0.15)))
+				var bs := Basis(Vector3.UP, yaw_of(d, r) + (PI * 0.5 if sg < 0.0 else -PI * 0.5) + (PI if hr > 0.5 else 0.0) + (hash1(r, 6.0) - 0.5) * 0.24) * Basis.from_scale(Vector3(0.46 + 0.22 * hash1(r, 4.0), 0.92 + 0.10 * hr, 0.44 + 0.06 * hash1(r, 8.0)))
+				rocks.append(Transform3D(bs, _p0(d, r, sg * 2.66, h2 - 5.9 * (0.94 + 0.10 * hr) + 0.15)))
 			r += 3.6
 	_commit(node, st, _flat_rock() if not TrackData.is_volcano() else VolcArt._rock_mat())
 	if TrackData.is_volcano():      # جدار حجري منحوت: حافة بارزة وأعمدة، بلا صخور معشبة
@@ -483,6 +483,7 @@ static func _shell(d: TrackData, st: SurfaceTool, s0: float, s1: float, a0: floa
 		c = Color(c.r * (0.72 + gl * 1.5) + gl * 0.16, c.g * (0.70 + gl * 1.0) + gl * 0.07, c.b * (0.78 + gl * 0.35), 1.0)
 		return [p, c]
 	var s := s0
+	var hole := minf(minf(d.side_room(s0, -1.0), d.side_room(s1 - 0.1, -1.0)), minf(d.side_room(s0, 1.0), d.side_room(s1 - 0.1, 1.0))) < 90.0
 	while s < s1 - 0.01:
 		var sn := minf(s + ds, s1)
 		for k in range(n):
@@ -490,6 +491,8 @@ static func _shell(d: TrackData, st: SurfaceTool, s0: float, s1: float, a0: floa
 			var B: Array = pt.call(sn, k)
 			var C: Array = pt.call(sn, k + 1)
 			var D: Array = pt.call(s, k + 1)
+			if hole and (d.on_branch(A[0]) or d.on_branch(B[0]) or d.on_branch(C[0]) or d.on_branch(D[0])):      # طريق بديل يخرج من هنا
+				continue
 			# مثلثات مستقلة: أوجه صخرية حادة
 			for tri in [[A, C, B], [A, D, C]]:
 				var nn: Vector3 = ((tri[1][0] - tri[0][0]) as Vector3).cross(tri[2][0] - tri[0][0]).normalized()
@@ -548,6 +551,8 @@ static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 				var h := hash1(r, sd)
 				debris.append(Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3.ONE * (0.55 + 0.6 * h)), _p0(d, r + h * 2.0, sd * (7.5 + h * 0.6), -0.15)))
 			r += 4.2
+		var off_br := func(x: Transform3D): return not d.on_branch(x.origin, 1.6, 6.0)
+		debris = debris.filter(off_br)
 		ValleyKit.many("rock_c", debris, node, "", false, 70.0)
 		# كتل بارزة على الجدران والسقف: تكسر نعومة الغلاف
 		var big: Array = []
@@ -560,6 +565,7 @@ static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 				if h > 0.25:
 					top.append(Transform3D(Basis(Vector3.UP, h * 9.0) * Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3.ONE * (0.75 + 0.5 * h)), _p0(d, r + h * 4.0, sd * (2.0 + 4.0 * h), 9.4)))
 			r += 5.0
+		big = big.filter(off_br)
 		ValleyKit.many("rock_d", big, node, "cave", false, 110.0)
 		ValleyKit.many("rock_a", top, node, "cave", false, 110.0)
 		# أشعة شمس من فتحات السقف

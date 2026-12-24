@@ -150,12 +150,14 @@ func _build_controls() -> void:
 		_refresh())
 	_root.add_child(tb)
 
-	# طريقة التحكم: مسارات (سحبة = مسار) أو توجيه حر
+	# طريقة التحكم
 	_patch(Rect2(890, 670, 660, 106))
-	for k in range(2):
-		var cb2 := _btn(_root, Loc.t(["يتبع الإصبع", "توجيه مستمر"][k]), Rect2(925 + k * 310, 691, 292, 64), Color("0a3a9a"), Color("062a7a"), 32, Color("2f8cff"))
+	for k in range(3):
+		var cb2 := _btn(_root, Loc.t(ControlPick.CARDS[k][0]), Rect2(905 + k * 216, 691, 208, 64), Color("0a3a9a"), Color("062a7a"), 28, Color("2f8cff"))
+		cb2.add_theme_constant_override("h_separation", 0)
 		cb2.pressed.connect(func():
-			Settings.lane_mode = k == 0
+			Settings.control = k
+			Settings.control_set = true
 			Settings.save_settings()
 			_refresh())
 		_c_buttons.append(cb2)
@@ -324,7 +326,7 @@ func _refresh() -> void:
 		else:
 			_style_btn(b, Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))
 	for i in range(_c_buttons.size()):
-		if Settings.lane_mode == (i == 0):
+		if Settings.control == i:
 			_style_btn(_c_buttons[i], UiKit.C_GOLD_TOP, UiKit.C_GOLD_BOT, Color("fff0a0"))
 		else:
 			_style_btn(_c_buttons[i], Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))

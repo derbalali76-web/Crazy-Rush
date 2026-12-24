@@ -23,6 +23,7 @@ var ais: Array = []            # RacerAI أو null للاعب
 var player := 0
 var ava_s := -1.0             # مقدمة الانهيار الثلجي (‎-1 لم يبدأ)
 var ava_t := 0.0
+var ava_lap := 0
 static var level := 1            # 0 سهل، 1 متوسط، 2 صعب
 ## [أدنى مهارة، أعلى مهارة، عدوانية دنيا، عليا، سرعة أساس دنيا، عليا، حين يتقدم، حين يتأخر، أقصى مضاعف]
 const LEVELS := [[0.30, 0.55, 0.08, 0.35, 0.905, 0.930, 0.955, 1.02, 1.0], [0.62, 0.95, 0.25, 0.85, 0.945, 0.980, 0.965, 1.05, 1.08], [0.94, 1.0, 0.65, 1.0, 1.000, 1.016, 0.99, 1.07, 1.12]]
@@ -128,21 +129,25 @@ func step(dt: float) -> void:
 func _avalanche(dt: float) -> void:
 	if ava_s < 0.0:
 		for r in runners:
-			if r.prog() > float(SnowTrack.AVA[0]) and r.prog() < float(SnowTrack.AVA[1]) and r.state != Runner.State.FINISHED:
+			if r.lap == ava_lap and r.lap_prog() > float(SnowTrack.AVA[0]) and r.lap_prog() < float(SnowTrack.AVA[1]) and r.state != Runner.State.FINISHED:
 				ava_s = float(SnowTrack.AVA[0]) - 34.0
+				ava_t = 0.0
 				avalanche_started.emit()
 				return
 		return
 	ava_t += dt
 	if ava_s > float(SnowTrack.AVA[1]) + 30.0:
+		if ava_lap < TrackData.LAPS - 1:      # انهيار جديد في اللفة التالية
+			ava_lap += 1
+			ava_s = -1.0
 		return
 	ava_s += dt * (22.5 if ava_t > 1.0 else 14.0)
 	if ava_s > float(SnowTrack.AVA[1]):
 		return
 	for i in range(RACERS):
 		var r := runners[i]
-		var p := r.prog()
-		if not is_remote(i) and not r.surfed and p < ava_s + 0.5 and p > float(SnowTrack.AVA[0]) and r.state != Runner.State.FALLING:
+		var p := r.lap_prog()
+		if r.lap == ava_lap and not is_remote(i) and not r.surfed and p < ava_s + 0.5 and p > float(SnowTrack.AVA[0]) and r.state != Runner.State.FALLING:
 			r.surfed = true
 			r.t_surf = 1.5 + 0.35 * (rank_of(i) - 1)
 			r.t_boost = maxf(r.t_boost, r.t_surf)
@@ -215,8 +220,11 @@ func _update_traps(dt: float) -> void:
 const SEP_DS := 1.3
 const SEP_DX := 1.3
 const SEP_SPEED := 14.0
+const CART_GAP := 2.5
 
 func _separate(dt: float) -> void:
+	for i in range(RACERS):
+		runners[i].rail_k = 1.0
 	for i in range(RACERS):
 		var a := runners[i]
 		if a.state == Runner.State.FINISHED or a.state == Runner.State.FALLING:
@@ -224,6 +232,14 @@ func _separate(dt: float) -> void:
 		for j in range(i + 1, RACERS):
 			var b := runners[j]
 			if b.state == Runner.State.FINISHED or b.state == Runner.State.FALLING:
+				continue
+			if a.carting and b.carting:      # عربتان على سكة واحدة: الخلفية تتباطأ حتى تنفصلا، فلا تتداخلان
+				if absf(a.s - b.s) < CART_GAP and absf(a.x - b.x) < 1.5 and absf(a.y - b.y) < 1.4:
+					var front := a if a.s > b.s or a.s == b.s and i < j else b
+					var rear := b if front == a else a
+					var near := 1.0 - absf(a.s - b.s) / CART_GAP
+					front.rail_k = maxf(front.rail_k, 1.0 + 0.12 * near)
+					rear.rail_k = minf(rear.rail_k, minf(0.98, front.speed / maxf(rear.speed, 1.0)) - 0.24 * near)
 				continue
 			if absf(a.s - b.s) < SEP_DS and absf(a.x - b.x) < SEP_DX and absf(a.y - b.y) < 1.0:
 				var dir := signf(a.x - b.x)

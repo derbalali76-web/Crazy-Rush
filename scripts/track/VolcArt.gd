@@ -142,7 +142,7 @@ static func build_chunk(tv: TrackView, node: Node3D, s0: float, s1: float, _ci: 
 		_ground(tv.data, node, s0, s1)
 		return
 	var d := tv.data
-	ValleyTerrain.load_map()
+	ValleyTerrain.load_map(tv.data)
 	_ground(d, node, s0, s1)
 	_decks(d, node, s0, s1)
 	_pit_walls(d, node, s0, s1)
@@ -190,6 +190,7 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				ValleyArt.seam(d, st, s, sn, sd, room, cave, c0)
 				continue
 			var kr := minf(room / 6.6, 1.0)
+			var near := room < 14.0
 			var xs := [hw, hw + 1.2 * kr, hw + 3.4 * kr, hw + 6.6 * kr]
 			for k in range(3):
 				var v2 := []
@@ -201,7 +202,12 @@ static func _ground(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 					elif q[1] < hw + 0.01:
 						v2.append(_p(d, q[0], sd * q[1], 0.02))
 					else:
-						v2.append(_g(d, q[0], sd * q[1], (-0.7 if kr > 0.99 else -0.25) if q[1] > hw + 6.5 * kr else 0.0))
+						var gv := _g(d, q[0], sd * q[1], (-0.7 if kr > 0.99 else -0.25) if q[1] > hw + 6.5 * kr else 0.0)
+						if near:      # لا تعلو الأرض طريقًا مجاورًا
+							var od := d.other_deck(gv, sm, 1.6)
+							if gv.y > od - 0.3 and gv.y < od + 5.0:
+								gv.y = od - 0.3
+						v2.append(gv)
 					uvs.append(Vector2(sd * q[1], q[0]))
 					u2.append(Vector2(maxf(q[1] + 6.0 - hw, 6.0) if cave < 0.5 else 3.4, cave))
 				ValleyArt._quad(st, v2 if sd < 0.0 else [v2[1], v2[0], v2[3], v2[2]], uvs if sd < 0.0 else [uvs[1], uvs[0], uvs[3], uvs[2]], u2 if sd < 0.0 else [u2[1], u2[0], u2[3], u2[2]], c0 if cave > 0.5 else Color.WHITE)
@@ -230,7 +236,7 @@ static func _decks(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 				var xb := minf(TrackData.COLX[c] + 2.0, hw) + (0.7 if c == 2 else 0.0)
 				ValleyArt._quad(st, [_p(d, s, xa) + dn, _p(d, s, xb) + dn, _p(d, sn, xb) + dn, _p(d, sn, xa) + dn], z, z, Color(0.36, 0.16, 0.14))
 				for e in [[c == 0, xa, -1.0, hw], [c == 2, xb, 1.0, hw]]:
-					if e[0]:
+					if e[0] and d.side_room(sm, e[2]) > 0.75:      # لا حافة حجرية وسط ملتقى الطريقين
 						var a := _p(d, s, e[2] * e[3], 0.02)
 						var b := _p(d, sn, e[2] * e[3], 0.02)
 						var oa: Vector3 = d.right(s) * (float(e[2]) * 0.7)
@@ -243,14 +249,17 @@ static func _decks(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 	while s < s1:
 		var v := u(s) if s < TrackData.BR else -1.0
 		if v >= 0.0 and v > BRIDGE[0] + 2.0 and v < BRIDGE[1] - 12.0 and int(v - BRIDGE[0] - 4.0) % 14 == 0:
-			if absf(v - 384.0) > 8.0:      # خط الانطلاق يمر تحت الجسر هنا
-				var f := Transform3D(Basis(Vector3.UP, yaw_of(d, s)), _p0(d, s, 0.0, -0.06))
-				piers.append(f)
+			for o in [[0.0, 1.0], [0.0, 0.8], [-3.0, 0.9], [-4.0, 0.75], [3.0, 0.8], [0.0, 0.6]]:      # طريق الانطلاق يمر تحت الجسر: الدعامة وقوسها يقفان خارجه
+				var off: float = o[0]
+				var f := Transform3D(Basis(Vector3.UP, yaw_of(d, s + off)) * Basis.from_scale(Vector3(1.0, 1.0, o[1])), _p0(d, s + off, 0.0, -0.06 - absf(sin(d.bank_at(s + off))) * 6.6))      # رأسه تحت أخفض طرف للطريق المائل
+				if _pier_ok(d, f, floorf(s / L) * L):
+					piers.append(f)
+					break
 		if v >= 0.0 and _in(TRESTLE, s, -1.0) and int(v) % 8 == 0:
-			var f2 := Transform3D(Basis(Vector3.UP, yaw_of(d, s)), _p0(d, s, 0.0, -0.1))
+			var f2 := Transform3D(d.frame(s).basis, _p0(d, s, 0.0, -0.1))      # يميل مع السكة
 			bents.append(f2)
 		if s >= TrackData.BR and is_sky(s) and int(fposmod(s, TrackData.BR)) % 12 == 6 and d.solid_at(s, 0.0):
-			var top := _p(d, s, 0.0, -1.2)
+			var top := _p(d, s, 0.0, -2.6)
 			cols.append(Transform3D(Basis(Vector3.UP, s).scaled(Vector3(0.75, (top.y - LAVA_Y + 2.0) / 9.8, 1.0)), Vector3(top.x, LAVA_Y - 2.0, top.z)))
 		s += 1.0
 	ValleyKit.many("v_pier", piers, node, "volc", true)
@@ -267,6 +276,18 @@ static func _decks(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 						beams.append(ValleyArt._strut(_p(d, s, x + dx, -0.12), _p(d, s + 4.0, x + dx, -0.12), 0.20))
 		s += 4.0
 	ValleyKit.many("pole", beams, node, "volc_wood", true)
+
+
+static func _pier_ok(d: TrackData, f: Transform3D, base: float) -> bool:
+	for i in range(24):
+		var p := f * Vector3(-7.0 + 2.0 * (i % 8), 0, [0.0, -11.2, -14.0][i / 8])
+		var q := 30.0
+		while q < 92.0:
+			var c := d.center(base + q)
+			if (c.x - p.x) * (c.x - p.x) + (c.z - p.z) * (c.z - p.z) < 58.0:
+				return false
+			q += 2.0
+	return true
 
 
 static func _pit_walls(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
@@ -290,10 +311,14 @@ static func _pit_walls(d: TrackData, node: Node3D, s0: float, s1: float) -> void
 			while b > a and d.solid_at(b - 1.0, TrackData.COLX[col]):
 				b -= 2.0
 			var edges := [[[a, x0], [a, x1]], [[b, x1], [b, x0]]]
-			if col > 0 and (int(p.mask) & (1 << (col - 1))) == 0:
-				edges.append([[b, x0], [a, x0]])
-			if col < 2 and (int(p.mask) & (1 << (col + 1))) == 0:
-				edges.append([[a, x1], [b, x1]])
+			var ea := a
+			while ea < b - 0.01:      # الجانب يتبع انحناء الطريق وميله
+				var eb := minf(ea + 2.0, b)
+				if col > 0 and (int(p.mask) & (1 << (col - 1))) == 0:
+					edges.append([[eb, x0], [ea, x0]])
+				if col < 2 and (int(p.mask) & (1 << (col + 1))) == 0:
+					edges.append([[ea, x1], [eb, x1]])
+				ea = eb
 			var deep := -7.0 if wide else -1.7
 			for e in edges:
 				var q0 := _p(d, e[0][0], e[0][1], 0.02)
@@ -425,6 +450,7 @@ static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 		c = c.lerp(Color(0.80, 0.36, 0.14), gl * 0.42 * (1.0 - 0.5 * sa))
 		return [p, c]
 	var s := a
+	var hole := d.side_room(a, -1.0) < 90.0 or d.side_room(b, -1.0) < 90.0 or d.side_room(a, 1.0) < 90.0 or d.side_room(b, 1.0) < 90.0
 	while s < b - 0.01:
 		var sn := minf(s + 2.0, b)
 		for k in range(n):
@@ -432,6 +458,8 @@ static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 			var B: Array = pt.call(sn, k)
 			var C: Array = pt.call(sn, k + 1)
 			var D: Array = pt.call(s, k + 1)
+			if hole and (d.on_branch(A[0]) or d.on_branch(B[0]) or d.on_branch(C[0]) or d.on_branch(D[0])):      # السكة القديمة تخرج من هنا
+				continue
 			for tri in [[A, C, B], [A, D, C]]:
 				var nn: Vector3 = ((tri[1][0] - tri[0][0]) as Vector3).cross(tri[2][0] - tri[0][0]).normalized()
 				if nn.dot(d.center(s) + Vector3(0, 3.0, 0) - tri[0][0]) < 0.0:
@@ -451,6 +479,8 @@ static func _cave(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 	s = ceilf(a / 9.0) * 9.0
 	while s < b:
 		for q in [[-6.9, -0.3, -6.3, 7.2], [6.9, -0.3, 6.3, 7.2], [-6.9, 7.1, 6.9, 7.1], [-6.4, 5.4, -4.2, 7.1], [6.4, 5.4, 4.2, 7.1]]:
+			if hole and (d.on_branch(_p0(d, s, q[0], maxf(q[1], 0.5)), 0.2) or d.on_branch(_p0(d, s, q[2], q[3]), 0.2)):
+				continue
 			fr.append(ValleyArt._strut(_p0(d, s, q[2], q[3]), _p0(d, s, q[0], q[1]), 0.30))
 		s += 9.0
 	ValleyKit.many("pole", fr, node, "volc_wood", true)
@@ -499,6 +529,7 @@ static func _cave_props(tv: TrackView, node: Node3D, a: float, b: float) -> void
 						P["v_rock_c"].append(Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3.ONE * (0.7 + 0.5 * h)), _p0(d, s, sd * 7.5, -0.15)))
 		s += 3.0
 	for k in P.keys():
+		P[k] = P[k].filter(func(x: Transform3D): return not d.on_branch(x.origin, 1.2, 5.0))
 		ValleyKit.many(k, P[k], node, "volc" if k in ["v_lamp", "v_cart"] else "volc_cave", false, 56.0)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -601,7 +632,13 @@ static func _edges(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 			var v := u(s) if s < TrackData.BR else -1.0
 			var cv := d.curve_at(sm)
 			if is_sky(sm) or (v > 118.0 and v < 332.0 and sd > 0.0) or absf(cv) > 0.012 and signf(cv) != sd or v >= 0.0 and v < 22.0 or s >= TrackData.BR and TrackData.br_of(s) == 0 and sd < 0.0:
-				rail.append(SnowArt._edge_xf(d, s, sd, 0.42))
+				var ex := SnowArt._edge_xf(d, s, sd, 0.42)
+				var shut := false
+				for e in [-2.0, 0.0, 2.0]:      # لا سور يقطع مدخل طريق أو مخرجه
+					var ep: Vector3 = ex * Vector3(e, 0, 0)
+					shut = shut or absf(d.other_deck(ep, sm, 0.1) - ep.y) < 1.6
+				if not shut:
+					rail.append(ex)
 		s += 4.0
 	ValleyKit.many("v_railing", rail, node, "volc", true, 100.0)
 
@@ -623,7 +660,7 @@ static func _landmarks(tv: TrackView, node: Node3D, s0: float, s1: float) -> voi
 		if lit and d.side_room(s, sd) > 3.0:
 			var off := d.half_w(s) + (1.0 if is_sky(s) else 1.7 if not _in(CAVE, s, 2.0) else 1.3)
 			var p := _p(d, s, sd * off) if is_sky(s) or _in(CAVE, s, 2.0) else _g(d, s, sd * off)
-			if not (is_sky(s) and not d.solid_at(s, sd * 4.0)):
+			if not (is_sky(s) and not d.solid_at(s, sd * 4.0)) and absf(d.other_deck(p, s, 0.6) - p.y) > 2.0:
 				tor.append(Transform3D(Basis(Vector3.UP, s).scaled(Vector3.ONE * 0.9), p))
 				gl.append(Transform3D(Basis.from_scale(Vector3.ONE * 5.0), p + Vector3(0, 3.2, 0)))
 				if not is_sky(s):
@@ -720,7 +757,7 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				var n := maxi(1, int(round(ln / 4.0)))
 				for i in range(n):
 					var f := tv._frame_xf(so, float(o.x0) + ln * (i + 0.5) / n, 0.0)
-					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.0, 1.0))
+					f.basis = f.basis * Basis.from_scale(Vector3(ln / n / 4.0, 1.34 if o.type == "vine" and d.is_ride(so) else 1.0, 1.0))      # فوق السكة: أعلى من حافة العربة
 					var pc := ValleyKit.node("v_log" if o.type == "log" else "v_beam", f, node, "volc" if o.type == "log" else "volc|near")
 					if o.type == "vine":
 						pc.mesh = ValleyKit.beam("v_beam", i == 0, i == n - 1)

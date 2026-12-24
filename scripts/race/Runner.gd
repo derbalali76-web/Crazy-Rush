@@ -18,6 +18,7 @@ signal boosted
 signal fell
 signal respawned
 signal finished(time: float)
+signal lap_started(lap: int)
 signal route_picked(choice: int, take: bool)   # اختار اللاعب بسحبة قبل المفترق
 signal rerouted(branch: int, dy: float)   # دخل طريقًا بديلًا (رقمه) أو عاد إلى الرئيسي (-1)
 signal dashed
@@ -126,6 +127,7 @@ const TRAM_HALF := 3.36
 const CAR_HALF := Vector2(1.10, 1.36)      # نصف عرض السيارة الطائرة وطولها
 const BODY_H := 1.72             # أعلى الرأس: للعوائق المعلقة والمتدحرجة التي تلامسه من أعلى أو من الجانب
 const BODY_X := 0.40
+const WALL_X := 0.55              # بُعد الجسم عن جدار الممشى الجانبي
 var mounted := false             # على ظهر النعامة
 var flutters := 0                # رفرفة ثانية في الهواء
 var hopping := false             # يقفز بين قبعات الفطر
@@ -187,6 +189,7 @@ var super_punch := false        # اللكمة الجارية خارقة (بوم
 
 var state: int = State.WAIT
 var s := TrackData.START_S
+var lap := 0                   # كم مرة أكمل الحلبة
 var x := 0.0
 var y := 0.0
 var vy := 0.0
@@ -212,6 +215,9 @@ var crates_broken := 0
 var t_slide := 0.0
 var t_stumble := 0.0
 var t_invuln := 0.0
+var t_halt := 0.0               # اصطدم بشيء صلب: يتوقف لحظة عنده ثم يتخطاه، ولا يخترقه
+var _held := 0.0
+var rail_k := 1.0               # عربة خلف عربة على السكة نفسها
 var t_fall := 0.0
 var t_punch := -1.0
 var t_punch_cd := 0.0
@@ -303,6 +309,8 @@ func step(dt: float) -> void:
 		_saves = 0
 	if carting and lanes and input.route != 0:
 		cart_shift(input.route)
+	elif carting and lanes and (input.hold != 0.0 or _cart_hold != 0):
+		_cart_held(dt)
 	elif carting and lanes and input.drag != 0.0:
 		_cart_drag = clampf(_cart_drag + input.drag, -0.8, 0.8)
 		if absf(_cart_drag) > 0.42 and t_hop <= 0.06 and state != State.STUMBLE:
@@ -326,6 +334,12 @@ func step(dt: float) -> void:
 			_assist(dt)
 		if input.drag != 0.0:
 			_drag(input.drag)
+		if input.hold != 0.0:
+			_idle_t = 0.0
+			_saves = 0
+			_as_x = NAN
+			if hopping:      # فوق قبعات الفطر: الضغط يختار القبعة، والقفزة تحمله إليها
+				_drag(input.hold * HOLD_V1 * 0.8 * dt / rate / lane_x(2))
 	elif input.swipe != 0:
 		choose_route(track.choice_at(s), input.swipe)
 	_handle_actions()
@@ -352,7 +366,7 @@ func step(dt: float) -> void:
 		_steer(dt)
 	_speed_update(dt)
 	var s_was := s
-	s += speed * dt * line_gain()
+	s += speed * dt * line_gain() * (0.08 if t_halt > 0.0 else 1.0) * rail_k
 	if TrackData.is_snow():
 		_ride_step(dt, s_was)
 	_check_launch(s_was)
@@ -369,7 +383,9 @@ func step(dt: float) -> void:
 	_check_near(dt)
 	if state != State.FALLING and state != State.FINISHED:
 		_check_obstacles()
-	if s >= TrackData.FINISH_S and s < TrackData.BR and state != State.FINISHED:
+	if s >= TrackData.FINISH_S and s < TrackData.BR and state != State.FINISHED and lap < TrackData.LAPS - 1:
+		_next_lap()
+	elif s >= TrackData.FINISH_S and s < TrackData.BR and state != State.FINISHED:
 		state = State.FINISHED
 		finish_time = time
 		y = maxf(y, track.deck_h(s, x))
@@ -379,6 +395,11 @@ func step(dt: float) -> void:
 
 func _tick_timers(dt: float) -> void:
 	t_invuln = maxf(t_invuln - dt, 0.0)
+	if t_halt > 0.0:
+		t_halt = maxf(t_halt - dt, 0.0)
+		_held += dt
+	else:
+		_held = maxf(_held - dt * 0.5, 0.0)
 	t_punch_cd = maxf(t_punch_cd - dt, 0.0)
 	t_dash_cd = maxf(t_dash_cd - dt, 0.0)
 	t_dash = maxf(t_dash - dt, 0.0)
@@ -586,7 +607,7 @@ func _steer(dt: float) -> void:
 		nx = x
 		lat_v = 0.0
 		shove_v = 0.0
-	x = nx
+	x = _wall_stop(nx)
 	if (x >= rl.y - 0.001 and lat_v > 0.0) or (x <= rl.x + 0.001 and lat_v < 0.0):
 		lat_v = 0.0
 
@@ -857,6 +878,8 @@ func side_v() -> float:
 ## الركض نحو الهدف: يتسارع، ثم يعبر بسرعة محدودة، ثم يهدأ قبل أن يصل. على الأرض وفي الجو وأثناء الانزلاق، بلا انجراف في المنعطف.
 func _lane_steer(dt: float) -> void:
 	var rl := track.rails(s)
+	if not hopping and _hold_steer(dt, rl):
+		return
 	var raw := _lane_goal()
 	var goal := clampf(raw, rl.x, rl.y)
 	if goal != raw and not hopping:
@@ -882,8 +905,111 @@ func _lane_steer(dt: float) -> void:
 		_ln_v = 0.0
 		shove_v = 0.0
 		_aim(x)
+	var wl := _wall_stop(nx)
+	if wl != nx:
+		_ln_v = 0.0
+		shove_v = 0.0
+		nx = wl
 	x = nx
 	lat_v = clampf(_ln_v * 0.8, -8.0, 8.0)
+
+
+# ---- القيادة بالضغط: يميل ما دمت ضاغطًا، يبدأ بلطف ويزداد، ويتوقف بنعومة حيث رفعت إصبعك. لا مسارات تشدّه ولا سحب
+const HOLD_V0 := 4.6             # م/ث في أول الضغطة: تعديل دقيق
+const HOLD_V1 := 8.8             # بعد أن تطول: عبور الطريق كله في نحو ثانية
+const HOLD_T := 0.42
+const HOLD_K := 11.0             # نعومة البداية والتوقف
+const TAP_X := 1.15              # النقرة الواحدة
+var _hv_dir := 0
+var _hv_t := 0.0
+var _hv_x0 := 0.0
+var _hv_tap := false
+var _cart_hold := 0
+var _cart_rep := 0.0
+
+
+func _hold_steer(dt: float, rl: Vector2) -> bool:
+	var h := input.hold
+	if absf(h) < 0.04 or state == State.FALLING:
+		h = 0.0
+	var amt := absf(h)
+	var rt := dt / rate
+	if h != 0.0:
+		var d := int(signf(h))
+		if d != _hv_dir:
+			_hv_dir = d
+			_hv_t = 0.0
+			_hv_x0 = x
+		_hv_tap = input.hold_tap
+	elif _hv_dir == 0:
+		return false
+	if input.hold_cut:
+		_hv_tap = false
+	_hv_t += rt
+	if h == 0.0 and _hv_tap and _hv_t < 0.5 and (x - _hv_x0) * _hv_dir + absf(_ln_v) * rate / HOLD_K < TAP_X:
+		amt = 1.0      # نقرة: يكمل خطوته
+	var grip := glide_k * (0.55 if t_slip > 0.0 else 1.0) * (0.6 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
+	var wide := clampf(lane_x(2) / 4.0, 0.8, 1.6) * (1.2 if winging else 1.0)
+	var want := _hv_dir * amt * lerpf(HOLD_V0, HOLD_V1, smoothstep(0.0, HOLD_T, _hv_t)) * grip * wide / rate
+	var k := HOLD_K / rate * (0.6 if t_slip > 0.0 else 1.0)
+	var e := exp(-k * dt)      # الحل الدقيق: الحركة نفسها مهما كان عدد الإطارات
+	var nx := x + want * dt + (_ln_v - want) * (1.0 - e) / k
+	_ln_v = want + (_ln_v - want) * e
+	if shove_v != 0.0:
+		nx += shove_v * dt
+		shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
+	if x >= rl.x and x <= rl.y:
+		if nx < rl.x or nx > rl.y:
+			_ln_v = 0.0
+		nx = clampf(nx, rl.x, rl.y)
+	else:      # الطريق ضاق: يعود إلى حدّه بنعومة
+		nx = lerpf(nx, clampf(nx, rl.x, rl.y), 1.0 - exp(-9.0 * dt))
+	if track.has_heights and track.solid_at(s, nx) and track.deck_h(s, nx) - y > 0.7:
+		nx = x
+		_ln_v = 0.0
+		shove_v = 0.0
+	var wl := _wall_stop(nx)
+	if wl != nx:
+		_ln_v = 0.0
+		shove_v = 0.0
+		nx = wl
+	x = nx
+	var was := lane
+	_aim(clampf(x, rl.x, rl.y))
+	_lane_moved(was)
+	if amt == 0.0 and absf(_ln_v) < 0.25:
+		_hv_dir = 0
+	lat_v = clampf(_ln_v * 0.8, -8.0, 8.0)
+	return true
+
+
+## في العربة: كل ضغطة سكة، ومن يبقى ضاغطًا ينتقل إلى التالية بعد لحظة.
+func _cart_held(dt: float) -> void:
+	var d := 0 if absf(input.hold) < (0.35 if _cart_hold != 0 else 0.5) else int(signf(input.hold))
+	if d == 0:
+		_cart_hold = 0
+		return
+	_idle_t = 0.0
+	_saves = 0
+	_cart_rep -= dt / rate
+	if d != _cart_hold or _cart_rep <= 0.0:
+		var was := cart_lane
+		cart_shift(d)
+		if cart_lane != was or t_hop <= 0.06:
+			_cart_rep = 0.40
+			_cart_hold = d
+
+
+## للجسم عرض: يقف بجانب جدار الممشى العالي ولا يغوص كتفه فيه.
+func _wall_stop(nx: float) -> float:
+	if not track.has_heights:
+		return nx
+	for dir in [-1.0, 1.0]:
+		var p: float = nx + dir * WALL_X
+		if TrackData.col_of(p) != TrackData.col_of(nx) and track.solid_at(s, p) and track.deck_h(s, p) - y > 0.7:
+			var edge := 2.0 if absf(p - 2.0) < WALL_X + 0.01 else -2.0
+			return edge - dir * WALL_X
+	return nx
 
 
 ## إلى أين يقود التحول التلقائي (NAN = القيادة للاعب).
@@ -937,8 +1063,37 @@ func line_gain() -> float:
 	return clampf(1.0 / maxf(1.0 - track.curve_at(s) * x, 0.5), 0.86, 1.18)
 
 
-func prog() -> float:
+## موضعه داخل اللفة الحالية (على الطريق الرئيسي).
+func lap_prog() -> float:
 	return track.prog(s)
+
+
+## ما قطعه من السباق كله.
+func prog() -> float:
+	return track.prog(s) + lap * TrackData.lap_len()
+
+
+## عبر قوس النهاية وبقيت لفات: يخرج من قوس البداية في الموضع والسرعة نفسيهما، وتعود الصناديق والعملات.
+func _next_lap() -> void:
+	var rel := y - track.deck_h(s, x)
+	lap += 1
+	s -= TrackData.lap_len()
+	var rl := track.rails(s)
+	x = clampf(x, rl.x, rl.y)
+	_aim(clampf(side_goal(), rl.x, rl.y))
+	y = track.deck_h(s, x) + maxf(rel, 0.0)
+	_respawn_s = s
+	pick = 0
+	pick_i = -1
+	t_glide = 0.0
+	_gate_i = 0
+	_ring_i = 0
+	_gorge_falls.clear()
+	surfed = false
+	for o in track.obstacles:
+		o.alive = true
+	coin_alive.fill(1)
+	lap_started.emit(lap)
 
 
 ## المفترق: من يعبر خطه وهو على جانب الطريق البديل يدخله، ومن يبلغ نهاية البديل يعود إلى الرئيسي.
@@ -1319,6 +1474,7 @@ func lane_pos(i: int) -> float:
 
 
 func _cart_steer(dt: float) -> void:
+	_hv_dir = 0
 	if absf(input.steer) < 0.28:
 		_lane_arm = true
 	elif _lane_arm and absf(input.steer) > 0.55 and track.choice_at(s) < 0:
@@ -1784,6 +1940,7 @@ func rel_y() -> float:
 
 func _check_obstacles() -> void:
 	if t_invuln > 0.0:
+		_pass_solid()
 		return
 	var h := height()
 	var ps0 := s - HALF_D
@@ -1813,11 +1970,13 @@ func _check_obstacles() -> void:
 		if o.type == "spikes":
 			if ps1 > float(o.s0) and ps0 < float(o.s1) and px1 > float(o.x0) and px0 < float(o.x1) and py0 < 0.75 and DesertTrack.spike_k(o, time) > 0.42:
 				_stumble("spikes")
+				_vault()
 				return
 			continue
 		if o.type == "door":
 			if absf(float(o.s) - s) < 0.75 and absf(DesertTrack.door_x(o, time) - x) > DOOR_GAP - HALF_X * 0.7:
 				_stumble("door")
+				_block(DesertTrack.door_x(o, time) - x)
 				return
 			continue
 		if o.type == "devil":
@@ -1843,6 +2002,7 @@ func _check_obstacles() -> void:
 		if o.type == "tram":
 			if absf(float(o.s) - s) < 1.5 and absf(CityTrack.tram_x(o, time) - x) < TRAM_HALF + HALF_X * 0.7 and py0 < 3.0:
 				_stumble("roller")
+				_block(0.0)
 				return
 			continue
 		if o.type == "ball":
@@ -1863,6 +2023,8 @@ func _check_obstacles() -> void:
 			for px in o.posts:
 				if absf(float(px) - x) < HALF_X + 0.2 and absf(float(o.s) - s) < 0.6:
 					_stumble("log")
+					t_halt = 0.12
+					shove(1.0 if x >= float(px) else -1.0, 6.0)
 					return
 		if px1 < o.x0 or px0 > o.x1:
 			continue
@@ -1879,7 +2041,75 @@ func _check_obstacles() -> void:
 				trick.emit("trait")
 				continue
 		_stumble(o.type)
+		if o.type == "log":
+			_vault()
+		elif o.type == "vine":
+			t_halt = 0.12
 		return
+
+
+## تعثر بجذع أو أشواك: يتوقف لحظة ثم يتشقلب فوقها.
+func _vault() -> void:
+	if state != State.STUMBLE or carting or boating or hopping:
+		return
+	t_halt = 0.13
+	vy = 9.0
+	y = maxf(y, track.deck_h(s, x) + 0.002)
+	_grounded = false
+
+
+## باب أو ترام يسد الطريق: يقف عنده ويُدفع نحو الفتحة حتى يخلو الطريق.
+func _block(side: float) -> void:
+	if _held < 0.9:
+		t_halt = maxf(t_halt, 0.10)
+		if absf(side) > 0.05:
+			shove_v = signf(side) * 9.0
+
+
+## محمي بعد تعثر أو إصابة: لا يخسر مرة ثانية، لكنه لا يخترق شيئًا أيضًا — يقفز وينحني ويكسر ما أمامه من تلقاء نفسه.
+func _pass_solid() -> void:
+	if carting or boating or hopping or winging or flying or swing >= 0 or grind >= 0 or t_dash > 0.0 and phasing():
+		return
+	for o in track.obs_near(s):
+		if not o.alive:
+			continue
+		if o.type == "door":
+			if absf(float(o.s) - s) < 0.75 and absf(DesertTrack.door_x(o, time) - x) > DOOR_GAP - HALF_X * 0.7:
+				_block(DesertTrack.door_x(o, time) - x)
+			continue
+		if o.type == "tram":
+			if absf(float(o.s) - s) < 1.5 and absf(CityTrack.tram_x(o, time) - x) < TRAM_HALF + HALF_X * 0.7 and rel_y() < 3.0:
+				_block(0.0)
+			continue
+		if not o.type in ["log", "vine", "crate", "spikes"] or x + HALF_X < float(o.x0) or x - HALF_X > float(o.x1):
+			continue
+		var d := float(o.s0) - s
+		if d < -1.3 or d > speed * 0.15 + 0.5:
+			continue
+		if o.type == "crate":
+			if d < HALF_D and rel_y() < float(o.y1):
+				o.alive = false
+				punch_hit.emit(o)
+		elif o.type == "vine":
+			if _grounded and state != State.STUMBLE:
+				state = State.SLIDE
+				t_slide = maxf(t_slide, 0.22)
+		elif d > 0.0 and _grounded and (o.type == "log" or DesertTrack.spike_k(o, time + 0.15) > 0.2):
+			vy = 8.6
+			y = maxf(y, track.deck_h(s, x) + 0.002)
+			_grounded = false
+			if state != State.STUMBLE:
+				state = State.AIR
+
+
+## متعثر تحت حاجز معلق: ينحني (للعرض).
+func ducking() -> bool:
+	if state != State.STUMBLE or rel_y() > 0.5:
+		return false
+	for o in track.obs_near(s):
+		if o.type == "vine" and o.alive and absf(float(o.s) - s) < 1.7 and x > float(o.x0) - HALF_X and x < float(o.x1) + HALF_X:
+			return true
+	return false
 
 
 ## إصابة من منافس: تعثّر قصير ثم حماية مؤقتة (لا تُصاب مرتين متتاليتين).
@@ -1981,7 +2211,7 @@ var _n_was := Vector3(-99, 0, 0)
 const NET_KEEP := 0.35           # أقصى زمن نتوقع فيه قبل أن نبطئه
 const NET_SNAP := 7.0            # فرق أكبر من هذا يُصحَّح فورًا
 const NET_F := ["s", "x", "y", "vy", "speed", "lat_v", "shove_v", "t_dash", "t_boost", "t_invuln", "t_slow", "t_slip", "t_bubble", "t_chili", "t_stumble", "t_surf", "t_shield", "focus", "glow", "t_trick", "t_hop", "t_roll", "swing_x", "finish_time"]
-const NET_I := ["state", "lane", "cart_lane", "wing_lv", "swing", "grind", "hop_i", "hop_row", "trick_k", "trick_n", "coins_got"]
+const NET_I := ["state", "lap", "lane", "cart_lane", "wing_lv", "swing", "grind", "hop_i", "hop_row", "trick_k", "trick_n", "coins_got"]
 const NET_B := ["riding", "flying", "carting", "mounted", "hopping", "boating", "winging", "rescue", "super_punch", "_grounded", "hop_big", "surfed", "_snap"]
 
 

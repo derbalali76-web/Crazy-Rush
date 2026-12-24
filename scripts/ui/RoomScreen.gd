@@ -383,6 +383,19 @@ func _draw_options() -> void:
 			hit(q[0].grow(8), func():
 				Snd.sfx("click", -4.0)
 				Net.set_opt("track", TrackSelect.TRACKS[posmod(ti + q[2], TrackSelect.TRACKS.size())].id))
+	# عدد اللفات فوق صورة الحلبة
+	var per := VolcTrack.LAPS if int(tr.layout) == 6 else 1
+	box(Rect2(662, 492, 420, 48), Color(0.02, 0.05, 0.25, 0.80), Color(0, 0, 0, 0), 14, 0)
+	txt(Loc.t("اللفات"), Rect2(950, 491, 124, 48), 27, Color.WHITE, NAVY, 5)
+	for k in range(3):
+		var lb := Rect2(858 - k * 94, 496, 88, 40)
+		var lon: bool = int(Net.opts.get("laps", 1)) == k + 1
+		box(lb, Color("2a9ad8") if lon else Color("16308c"), Color.WHITE if lon else Color("3a5cb8"), 18, 3 if lon else 1)
+		num(str((k + 1) * per), lb, 26).modulate = Color.WHITE if lon else Color("a8b8ec")
+		if host:
+			hit(lb.grow(3), func():
+				Snd.sfx("click", -4.0)
+				Net.set_opt("laps", k + 1))
 	# المستوى والسرعة ومنافسو الحاسوب
 	var rows := [["المنافسون", "level", TrackSelect.LEVELS, TrackSelect.LEVEL_COL], ["السرعة", "pace", ["هادئة", "متوسطة", "سريعة"], [Color("2a9ad8"), Color("2a9ad8"), Color("2a9ad8")]]]
 	for i in range(2):

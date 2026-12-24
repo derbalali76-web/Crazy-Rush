@@ -158,10 +158,10 @@ static func random_extra(rng: RandomNumberGenerator) -> Dictionary:
 
 # ------------------------------------------------------------------ بعد السباق
 ## يحسب ويسلّم جوائز السباق. rank من 1.
-static func race(rank: int, coins: int, level := 1, new_best := false) -> Dictionary:
+static func race(rank: int, coins: int, level := 1, new_best := false, laps := 1) -> Dictionary:
 	_load()
 	var i := clampi(rank - 1, 0, 3)
-	var bonus := int(round(RANK_COINS[i] * float(LEVEL_MUL[clampi(level, 0, 2)]) / 5.0)) * 5
+	var bonus := int(round(RANK_COINS[i] * float(LEVEL_MUL[clampi(level, 0, 2)]) * (1.0 + 0.7 * (laps - 1)) / 5.0)) * 5
 	var gems := (1 + (1 if level == 2 else 0) if rank == 1 else 0) + (1 if new_best else 0)
 	var stars: int = RANK_STARS[i]
 	_d.stars = int(_d.stars) + stars

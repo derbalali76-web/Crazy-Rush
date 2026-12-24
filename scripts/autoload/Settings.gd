@@ -11,6 +11,8 @@ var quality: int = Quality.MEDIUM
 var steer_sensitivity: float = 1.0      # 0.5 .. 1.5
 var pace: int = 1                    # سرعة السباق: 0 هادئة، 1 متوسطة، 2 سريعة
 const PACE := [0.76, 0.86, 1.0]      # السرعات الثابتة في النسخ السابقة (لتحويل الأزمنة القديمة)؛ الحالية في Pace.gd
+var control: int = 0               # القيادة: 0 لمس الجانبين، 1 إبهام واحد، 2 إمالة الهاتف
+var control_set: bool = false      # اختارها اللاعب بنفسه (شاشة الاختيار قبل أول سباق)
 var lane_mode: bool = true          # سحبة = مسار (الافتراضي)، أو توجيه حر
 var sfx_volume: float = 0.8
 var music_volume: float = 0.7
@@ -27,6 +29,7 @@ var best_time: float = 0.0        # أفضل زمن في وادي الشلالا
 var best_times: Dictionary = {}   # لبقية الحلبات: معرّف -> زمن
 var track: String = "waterfalls"  # آخر حلبة مختارة
 var difficulty: int = 1           # 0 سهل، 1 متوسط، 2 صعب
+var laps: int = 1                 # كم لفة في السباق (للبركان: كم مرة تُقطع لفاته الثلاث)
 var tutorial_done: bool = false
 var assist: bool = true           # مساعد القيادة: يتفادى العوائق حين يرتاح الإصبع، ويقفز وحده في المستوى السهل
 var total_coins: int = 0
@@ -54,7 +57,8 @@ func load_settings() -> void:
 	hd = bool(cf.get_value("gfx", "hd", false))
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
-	lane_mode = bool(cf.get_value("controls", "lanes", true))
+	control = clampi(int(cf.get_value("controls", "scheme", 0)), 0, 2)
+	control_set = bool(cf.get_value("controls", "scheme_set", false))
 	pace = clampi(int(cf.get_value("controls", "pace", 1)), 0, 2)
 	vibration = bool(cf.get_value("controls", "vibration", true))
 	premium_track = bool(cf.get_value("gfx", "premium_track", false))
@@ -72,6 +76,7 @@ func load_settings() -> void:
 			best_times[k] = float(best_times[k]) / PACE[1]
 	track = str(cf.get_value("progress", "track", "waterfalls"))
 	difficulty = clampi(int(cf.get_value("progress", "difficulty", 1)), 0, 2)
+	laps = clampi(int(cf.get_value("progress", "laps", 1)), 1, 3)
 	assist = bool(cf.get_value("controls", "assist", true))
 	tutorial_done = bool(cf.get_value("progress", "tutorial_done", int(cf.get_value("progress", "races", 0)) > 0))
 	total_coins = int(cf.get_value("progress", "coins", 0))
@@ -91,7 +96,8 @@ func save_settings() -> void:
 	cf.set_value("gfx", "hd", hd)
 	cf.set_value("gfx", "show_fps", show_fps)
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
-	cf.set_value("controls", "lanes", lane_mode)
+	cf.set_value("controls", "scheme", control)
+	cf.set_value("controls", "scheme_set", control_set)
 	cf.set_value("controls", "pace", pace)
 	cf.set_value("controls", "vibration", vibration)
 	cf.set_value("gfx", "premium_track", premium_track)
@@ -105,6 +111,7 @@ func save_settings() -> void:
 	cf.set_value("progress", "best_times", best_times)
 	cf.set_value("progress", "track", track)
 	cf.set_value("progress", "difficulty", difficulty)
+	cf.set_value("progress", "laps", laps)
 	cf.set_value("progress", "tutorial_done", tutorial_done)
 	cf.set_value("controls", "assist", assist)
 	cf.set_value("progress", "coins", total_coins)
@@ -121,6 +128,7 @@ func reset_defaults() -> void:
 	quality = _guess_default_quality()
 	steer_sensitivity = 1.0
 	lane_mode = true
+	control = 0
 	pace = 1
 	sfx_volume = 0.8
 	music_volume = 0.7
@@ -138,6 +146,10 @@ func reset_defaults() -> void:
 func _guess_default_quality() -> int:
 	# لا نعرف قدرة الهاتف قبل القياس؛ المتوسط هو الافتراضي الآمن، والتخفيف التلقائي يتكفل بالباقي.
 	return Quality.MEDIUM
+
+
+static func rec_id(id: String, n: int) -> String:
+	return id if n <= 1 else "%s*%d" % [id, n]
 
 
 func best_of(id: String) -> float:

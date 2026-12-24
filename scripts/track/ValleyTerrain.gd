@@ -30,7 +30,7 @@ static var nx := 0
 static var nz := 0
 
 
-static func load_map() -> void:
+static func load_map(d: TrackData = null) -> void:
 	if _for == TrackData.layout:
 		return
 	_for = TrackData.layout
@@ -40,6 +40,21 @@ static func load_map() -> void:
 	z0 = im.get_meta("z0")
 	nx = im.get_width()
 	nz = im.get_height()
+	if d == null or TrackData.layout != 4:
+		return
+	for k in range(d.branches.size()):      # الأرض لا تعلو حافة طريق بديل يمر بجانب تلة
+		for l in range(0, int(d.branches[k].len), 2):
+			var c := d.center(TrackData.br_s(k, l))
+			var r := int(ceilf(9.6 / CELL))
+			var ix := int(roundf((c.x - x0) / CELL))
+			var iz := int(roundf((c.z - z0) / CELL))
+			for a in range(-r, r + 1):
+				for b in range(-r, r + 1):
+					if ix + a < 0 or iz + b < 0 or ix + a >= nx or iz + b >= nz or Vector2(x0 + (ix + a) * CELL - c.x, z0 + (iz + b) * CELL - c.z).length() > 9.6:
+						continue
+					var q := ((iz + b) * nx + ix + a) * 3
+					if _buf[q] > c.y - 0.4 and _buf[q] < c.y + 30.0:
+						_buf[q] = c.y - 0.4
 
 
 static func at(ix: int, iz: int, ch := 0) -> float:
@@ -200,7 +215,7 @@ static func signature(d: TrackData) -> float:
 
 ## مربعات أرض 48 م، كل واحدة شبكة مستقلة تُخفى حسب بعدها عن اللاعب.
 static func build(tv: TrackView, parent: Node3D) -> void:
-	load_map()
+	load_map(tv.data)
 	const T := 12
 	var gates: Array = []
 	for e: float in _art().CAVE:

@@ -113,10 +113,11 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 	if not playing:
 		return
 	# لفة جديدة: البركان يغضب أكثر
-	var lp := mini(VolcTrack.lap(pl.prog() - 26.0 + 0.001), VolcTrack.LAPS - 1) if pl.prog() > 26.0 else 0
+	var lp := mini(VolcTrack.lap(pl.lap_prog() - 26.0 + 0.001), VolcTrack.LAPS - 1) if pl.lap_prog() > 26.0 else 0
 	if lp != lap:
 		lap = lp
-		race.on_lap(lap)
+		if lap > 0:      # العودة إلى الهدوء يعلنها السباق عند اللفة الجديدة
+			race.on_lap(lap)
 	if lap > 0:
 		_quake -= delta
 		if _quake <= 0.0:

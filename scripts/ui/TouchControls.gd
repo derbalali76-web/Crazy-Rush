@@ -20,6 +20,8 @@ var lanes := false           # المتسابق يتبع الإصبع
 const LANE_PX := 32.0        # أقصر سحبة رأسية محسوبة
 const DRAG_PX := 118.0       # إزاحة الإصبع التي تنقله من وسط الطريق إلى جانبه
 const SLOP := 8.0            # رجفة الإصبع لا تُحسب
+var scheme := FOLLOW         # طريقة القيادة (Settings.control)
+enum { SIDES, THUMB, TILT, FOLLOW }
 var _fing := {}              # لكل إصبع: a المرساة، m نوع الحركة (0 لم تتضح، 1 أفقية، 2 رأسية)، d آخر اتجاه رأسي نُفّذ، p آخر موضع، t وقته، v سرعته، b بدأ فوق زر
 
 const PAD_RADIUS := 92.0   # نصف قطر منطقة التوجيه الافتراضية (بكسل) — غير مرسومة
@@ -54,8 +56,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 
 
+var view := Vector2.ZERO      # للاختبار
+var clock := -1
+
+
+func _now() -> int:
+	return clock if clock >= 0 else Time.get_ticks_msec()
+
+
 func _vp() -> Vector2:
-	return get_viewport().get_visible_rect().size
+	return view if view != Vector2.ZERO else get_viewport().get_visible_rect().size
 
 
 func _btn_defs() -> Dictionary:
@@ -83,10 +93,10 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_LEFT, KEY_A:
-				if lanes:
+				if lanes and scheme == FOLLOW:
 					input.swipe = -1
 			KEY_RIGHT, KEY_D:
-				if lanes:
+				if lanes and scheme == FOLLOW:
 					input.swipe = 1
 			KEY_SPACE, KEY_UP, KEY_W:
 				input.jump = true
@@ -182,6 +192,161 @@ func _feed(f: Dictionary, dx: float) -> void:
 	input.drag += dx / DRAG_PX * clampf(sensitivity, 0.5, 1.7) * fast
 
 
+# ---- الطرق الثلاث: ضغط جانبي الشاشة، أو عصا خفية تحت الإبهام الأيسر، أو إمالة الهاتف
+const H_NEED := 34.0         # سحبة رأسية = قفز أو انزلاق
+const H_FLIP := 46.0         # من يعكس حركة إصبعه دون رفعه يعكس اتجاهه
+const STICK_R := 82.0        # إزاحة الإبهام التي تعطي أقصى توجيه
+const TILT_DEAD := 0.045     # نحو درجتين ونصف
+const TILT_FULL := 0.34      # نحو عشرين درجة
+var _hf := {}                # إصبع -> a المرساة، p آخر موضع، t وقت اللمس، sd الجهة، m: 0 لم تتضح، 1 يوجّه، 2 قفزة أو انزلاق، vd آخر اتجاه رأسي، o ترتيب اللمس
+var _ho := 0
+var _pulse := 0.0
+var _pulse_d := 0
+var tilt := 0.0              # آخر ميل محسوب (للعرض)
+var tilt_ok := false         # وصل شيء من الحسّاس
+var _tilt_wait := 0.0
+var _vis := 0.0              # توهج جهة الضغط
+
+
+func _h_down(idx: int, pos: Vector2) -> void:
+	_ho += 1
+	_hf[idx] = {"a": pos, "p": pos, "t": _now(), "sd": -1 if pos.x < _vp().x * 0.5 else 1, "m": 0, "vd": 0.0, "o": _ho}
+
+
+func _stick(f: Dictionary) -> bool:
+	return scheme == THUMB and f.a.x < _vp().x * 0.55
+
+
+func _h_steering(but := -1) -> bool:
+	for k in _hf:
+		if k != but and int(_hf[k].m) == 1:
+			return true
+	return false
+
+
+func _h_move(idx: int, pos: Vector2) -> void:
+	var f: Dictionary = _hf[idx]
+	var sens := clampf(sensitivity, 0.5, 1.7)
+	var d: Vector2 = pos - f.a
+	f.p = pos
+	var stick := _stick(f)
+	var need := H_NEED * (1.55 if stick else 1.0) / sens
+	if absf(d.y) >= need and absf(d.y) > absf(d.x) * (1.5 if int(f.m) == 1 else 1.0) and signf(d.y) != f.vd:
+		if d.y < 0.0:
+			input.jump = true
+		else:
+			input.slide = true
+		f.vd = signf(d.y)
+		f.a.y = pos.y
+		if not stick:
+			var held: int = _now() - int(f.t)
+			if int(f.m) == 0 or held < 300:      # كانت سحبة من أولها لا توجيهًا
+				if int(f.m) == 1:
+					input.hold_cut = true
+				f.m = 2
+		return
+	if stick:
+		if absf(d.x) > 7.0:
+			f.m = 1
+		f.a.x = clampf(f.a.x, pos.x - STICK_R / sens, pos.x + STICK_R / sens)      # المرساة تلحق الإبهام: العكس يستجيب فورًا
+		return
+	if scheme != SIDES:
+		return
+	if int(f.m) == 2:
+		if absf(d.x) > H_FLIP:      # بعد القفزة أكمل أفقيًا
+			f.m = 1
+			f.sd = int(signf(d.x))
+			f.a = pos
+		return
+	if d.x * float(f.sd) > 0.0:
+		f.a.x = pos.x
+	elif absf(d.x) > H_FLIP:
+		f.sd = -int(f.sd)
+		f.a.x = pos.x
+		f.m = 1
+
+
+func _h_up(idx: int) -> void:
+	if not _hf.has(idx):
+		return
+	var f: Dictionary = _hf[idx]
+	var held: int = _now() - int(f.t)
+	_hf.erase(idx)
+	if int(f.m) != 0 or f.vd != 0.0 or held > 260:
+		return
+	if scheme == SIDES:
+		if not _h_steering():      # نقرة سريعة: خطوة
+			_pulse = 0.05
+			_pulse_d = int(f.sd)
+	elif scheme == TILT or not _stick(f):      # لمسة = قفزة
+		input.jump = true
+
+
+func _h_tick(delta: float) -> void:
+	var now := _now()
+	var h := 0.0
+	input.hold_tap = scheme == SIDES
+	for k in _hf:      # السحبة الرأسية حركة سريعة: الانجراف البطيء للإصبع لا يُحسب
+		var f: Dictionary = _hf[k]
+		f.a.y = lerpf(f.a.y, f.p.y, 1.0 - exp(-delta * 4.5))
+		if f.vd != 0.0 and absf(f.p.y - f.a.y) < 6.0:
+			f.vd = 0.0
+	match scheme:
+		SIDES:
+			var best := -1
+			for k in _hf:
+				var f: Dictionary = _hf[k]
+				if int(f.m) == 0 and now - int(f.t) >= (120 if _h_steering(k) else 45):
+					f.m = 1
+				if int(f.m) == 1 and int(f.o) > best:
+					best = int(f.o)
+					h = float(f.sd)
+			if best < 0 and _pulse > 0.0:
+				h = float(_pulse_d)
+		THUMB:
+			for k in _hf:
+				var f: Dictionary = _hf[k]
+				if _stick(f) and int(f.m) == 1:
+					var q: float = (f.p.x - f.a.x) / (STICK_R / clampf(sensitivity, 0.5, 1.7))
+					h = signf(q) * pow(clampf((absf(q) - 0.08) / 0.92, 0.0, 1.0), 1.15)
+		TILT:
+			h = _read_tilt(delta)
+	_pulse = maxf(_pulse - delta, 0.0)
+	if h == 0.0:
+		h = float(int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)))
+	input.hold = h
+	_vis = lerpf(_vis, h, 1.0 - exp(-delta * 14.0))
+
+
+## ميل الهاتف يمينًا أو يسارًا (-1..1) من حسّاس الجاذبية، وإلا فمن مقياس التسارع.
+func _read_tilt(delta: float) -> float:
+	var g := Input.get_gravity()
+	if g.length() < 1.0:
+		g = Input.get_accelerometer()
+	if g.length() < 1.0:
+		_tilt_wait += delta
+		return 0.0
+	tilt_ok = true
+	_tilt_wait = 0.0
+	var v := g.x / g.length()
+	tilt = lerpf(tilt, v, 1.0 - exp(-delta * 16.0))
+	var a := absf(tilt)
+	return signf(tilt) * pow(clampf((a - TILT_DEAD) / (TILT_FULL / clampf(sensitivity, 0.5, 1.7) - TILT_DEAD), 0.0, 1.0), 1.1)
+
+
+## الهاتف بلا حسّاس ميل؟
+func tilt_missing() -> bool:
+	return scheme == TILT and not tilt_ok and _tilt_wait > 1.2
+
+
+func reset_fingers() -> void:
+	_fing.clear()
+	_hf.clear()
+	_pulse = 0.0
+	if input:
+		input.hold = 0.0
+
+
 func _down(idx: int, pos: Vector2) -> void:
 	if lanes and route_dir != 0 and route_rect.has_point(pos):
 		input.route = route_dir
@@ -195,7 +360,7 @@ func _down(idx: int, pos: Vector2) -> void:
 		var d: Dictionary = defs[name]
 		if pos.distance_to(d.c) <= d.r * 1.25:
 			_btn_touch[idx] = name
-			if lanes:
+			if lanes and scheme == FOLLOW:
 				_new_finger(idx, pos, true)
 			_pressed[name] = int(_pressed.get(name, 0)) + 1
 			match name:
@@ -207,6 +372,9 @@ func _down(idx: int, pos: Vector2) -> void:
 					if special_cd <= 0.0 and special_enabled:
 						input.special = true
 			return
+	if lanes and scheme != FOLLOW:
+		_h_down(idx, pos)
+		return
 	if lanes:      # المسارات: أي إصبع يسحب، فلا تضيع سحبة لأن إصبعًا آخر ما زال على الشاشة
 		_new_finger(idx, pos, false)
 		return
@@ -229,6 +397,10 @@ func _new_finger(idx: int, pos: Vector2, on_btn: bool) -> void:
 
 
 func _move(idx: int, pos: Vector2) -> void:
+	if lanes and scheme != FOLLOW:
+		if _hf.has(idx):
+			_h_move(idx, pos)
+		return
 	if lanes:
 		if _fing.has(idx):
 			_lane_move(_fing[idx], pos)
@@ -262,6 +434,7 @@ func _move(idx: int, pos: Vector2) -> void:
 
 func _up(idx: int, _pos: Vector2) -> void:
 	_fing.erase(idx)
+	_h_up(idx)
 	if idx == _pad_touch:
 		_pad_touch = -1
 		input.steer = 0.0
@@ -296,6 +469,11 @@ func _process(delta: float) -> void:
 		_rd = 0.066
 		_rk = key
 		queue_redraw()
+	if lanes and scheme != FOLLOW:
+		var was := _vis
+		_h_tick(delta)
+		if absf(was - _vis) > 0.01 or not _hf.is_empty():
+			queue_redraw()
 	if lanes:
 		return
 	# لوحة المفاتيح (للاختبار على الحاسوب)
@@ -314,9 +492,37 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if input == null:
 		return
+	if lanes and scheme != FOLLOW:
+		_draw_steer()
 	var defs := _btn_defs()
 	for name in defs:
 		_draw_button(name, defs[name])
+
+
+## أثر خفيف يؤكد لمستك: توهج عند حافة الجهة التي تضغطها، أو حلقة العصا تحت الإبهام. لا أزرار ثابتة.
+func _draw_steer() -> void:
+	var sz := _vp()
+	if scheme == THUMB:
+		for k in _hf:
+			var f: Dictionary = _hf[k]
+			if _stick(f):
+				draw_arc(f.a, STICK_R * 0.86, 0.0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
+				draw_circle(Vector2(f.p.x, f.a.y), 26.0, Color(1, 1, 1, 0.26))
+		return
+	if absf(_vis) < 0.03:
+		return
+	var a := clampf(absf(_vis), 0.0, 1.0)
+	var right := _vis > 0.0
+	var w := sz.x * 0.085
+	var x0 := sz.x if right else 0.0
+	var x1 := sz.x - w if right else w
+	var c0 := Color(1.0, 0.86, 0.32, 0.34 * a)
+	var c1 := Color(1.0, 0.86, 0.32, 0.0)
+	draw_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, sz.y), Vector2(x0, sz.y)]), PackedColorArray([c0, c1, c1, c0]))
+	var sg := 1.0 if right else -1.0
+	for i in range(2):
+		var c := Vector2(x0 - sg * (sz.x * 0.030 + 22.0 * i), sz.y * 0.46)
+		draw_polyline(PackedVector2Array([c + Vector2(-9.0 * sg, -20), c + Vector2(9.0 * sg, 0), c + Vector2(-9.0 * sg, 20)]), Color(1, 1, 1, (0.75 - 0.3 * i) * a), 6.0, true)
 
 
 func _draw_button(name: String, d: Dictionary) -> void:

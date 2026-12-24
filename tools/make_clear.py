@@ -1,7 +1,7 @@
 """يبني scripts/track/Clear.gd من نتائج وضع intrude (DevShot): زينة تدخل مجال الركض فتُحذف، والجروف تُنزل تحت الطريق.
 الاستعمال: python3 tools/make_clear.py /tmp/intr_*.log"""
 import re, sys, os
-P = re.compile(r'^(tree|pine|bush|fern|rock|shroom|f_root|f_tree|f_bush|f_fern|f_shroom|f_rock|f_oak|s_fir|s_rock|s_shard|d_pyramid|d_rock|d_palm|d_pot|d_cactus|d_tent|v_rock|v_dead|v_shard|v_tree|ruin|cliff|v_cliff|s_cliff|d_cliff|v_arch|lamp|v_vein)')
+P = re.compile(r'^(log|grass|tree|pine|bush|fern|rock|shroom|f_root|f_tree|f_bush|f_fern|f_shroom|f_rock|f_oak|s_fir|s_rock|s_shard|d_pyramid|d_rock|d_palm|d_pot|d_cactus|d_tent|v_rock|v_dead|v_shard|v_tree|ruin|cliff|v_cliff|s_cliff|d_cliff|v_arch|lamp|v_vein)')
 out = {}
 for f in sys.argv[1:]:
     for l in open(f, errors='ignore'):

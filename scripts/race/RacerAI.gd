@@ -10,6 +10,7 @@ var _tick := 0.0
 var _rng := RandomNumberGenerator.new()
 var _decided: Dictionary = {}     # معرّف العائق -> هل سيتصرف بشكل صحيح
 var _lane_t := 0.0
+var _lap := 0
 var chasing := false
 var _routes := {}              # معرّف التفرع -> true للمسار العلوي (اختصار بمهارة) / false للنفق
 
@@ -124,11 +125,18 @@ func _forest_air(r: Runner) -> void:
 
 ## واجهة القيادة الآلية: على نظام «يتبع الإصبع» يتحول الهدف الجانبي إلى سحبات.
 func update(dt: float, r: Runner, others: Array) -> void:
+	if r.lap != _lap:      # لفة جديدة: قرارات جديدة
+		_lap = r.lap
+		_routes.clear()
+		_decided.clear()
 	_drive(dt, r, others)
 	if not r.lanes or r.carting:
 		return
 	r.input.steer = 0.0
-	_thumb(dt, r)
+	if press:
+		_press(r)
+	else:
+		_thumb(dt, r)
 
 
 func _drive(dt: float, r: Runner, others: Array) -> void:
@@ -404,6 +412,21 @@ func _decide(key: String, p: float) -> bool:
 	if not _decided.has(key):
 		_decided[key] = _rng.randf() < p
 	return _decided[key]
+
+
+var press := false               # يقود بالضغط على جانبي الشاشة
+var _pr_dir := 0
+
+
+func _press(r: Runner) -> void:
+	var rl := r.track.rails(r.s)
+	var d := clampf(lane_x, rl.x, rl.y) - r.x - r._ln_v * r.rate / Runner.HOLD_K      # أين سيقف لو رفع إصبعه الآن
+	if _pr_dir != 0 and d * _pr_dir <= 0.05:
+		_pr_dir = 0
+	elif _pr_dir == 0 and absf(d) > 0.55:
+		_pr_dir = int(signf(d))
+	r.input.hold = _pr_dir
+	r.input.hold_tap = false
 
 
 var _th_left := 0.0

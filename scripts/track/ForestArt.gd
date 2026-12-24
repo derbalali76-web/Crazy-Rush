@@ -412,7 +412,13 @@ static func _edges(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 					continue
 				var cv := d.curve_at(sm)
 				if k == "bridge" or k == "gorge" or k == "climb" or k == "river" or absf(cv) > 0.012 and signf(cv) != sd:
-					fence.append(SnowArt._edge_xf(d, s, sd, 0.32))
+					var ex := SnowArt._edge_xf(d, s, sd, 0.32)
+					var shut := false
+					for e in [-2.0, 0.0, 2.0]:      # لا سور فوق سطح طريق مجاور
+						var ep: Vector3 = ex * Vector3(e, 0, 0)
+						shut = shut or absf(d.other_deck(ep, sm, 0.15) - ep.y) < 1.6
+					if not shut:
+						fence.append(ex)
 		s += 4.0
 	ValleyKit.many("fence", fence, node, "forest", false, 110.0)
 	var lamp := []
@@ -426,6 +432,9 @@ static func _edges(tv: TrackView, node: Node3D, s0: float, s1: float) -> void:
 			if d.solid_at(s, sd * 4.0) and d.side_room(s, sd) > 2.2:
 				var p := _p(d, s, sd * (d.half_w(s) + 0.75))
 				var b := Basis(Vector3.UP, ValleyArt.yaw_of(d, s) + (0.0 if sd < 0.0 else PI))
+				if absf(d.other_deck(p, s, 0.4) - p.y) < 2.0:
+					s += 17.0
+					continue
 				lamp.append(Transform3D(b, p))
 				var q := p + b * Vector3(1.12, 2.95, 0)
 				gl.append(Transform3D(Basis.from_scale(Vector3.ONE * 4.6), q))

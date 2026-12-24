@@ -168,9 +168,9 @@ func use(i: int) -> void:
 func _launch(i: int, r: Runner, k: String) -> void:
 	match k:
 		"coconut":
-			shots.append({"k": k, "s": r.s + 1.2, "x": r.x, "h": 0.5, "t": 2.8, "owner": i, "target": _ahead(i, 45.0)})
+			shots.append({"k": k, "s": r.s + 1.2, "x": r.x, "h": 0.5, "t": 2.8, "owner": i, "target": _ahead(i, 45.0), "lap": r.lap})
 		"bees":
-			shots.append({"k": k, "s": r.s + 1.0, "x": r.x, "h": 1.6, "t": 7.0, "owner": i, "target": _ahead(i, 9999.0, false)})
+			shots.append({"k": k, "s": r.s + 1.0, "x": r.x, "h": 1.6, "t": 7.0, "owner": i, "target": _ahead(i, 9999.0, false), "lap": r.lap})
 		"balloon":
 			var j := _ahead(i, 36.0)
 			var s1 := r.s + 20.0
@@ -314,6 +314,9 @@ func _advance(p: Dictionary, ds: float) -> void:
 		if l >= float(b.len):
 			p.s = float(b.s1) + l - float(b.len)
 			p.x += float(b.x1)
+	elif p.s >= TrackData.FINISH_S and int(p.get("lap", 0)) < TrackData.LAPS - 1:
+		p.s -= TrackData.lap_len()
+		p.lap = int(p.get("lap", 0)) + 1
 
 
 func _move_coconut(p: Dictionary, dt: float) -> bool:
@@ -350,7 +353,7 @@ func _move_bees(p: Dictionary, dt: float) -> bool:
 		if was < float(tr.branches[k].s0) and p.s >= float(tr.branches[k].s0):
 			p.s = TrackData.br_s(k, p.s - float(tr.branches[k].s0))
 			p.x -= float(tr.branches[k].x0)
-	var gap := v.prog() - tr.prog(p.s)
+	var gap := v.prog() - tr.prog(p.s) - int(p.get("lap", 0)) * TrackData.lap_len()
 	if gap < 14.0:
 		p.x = move_toward(p.x, v.x, 9.0 * dt)
 	if gap < 1.2:

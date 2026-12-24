@@ -1004,7 +1004,7 @@ func set_flash(on: bool) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if body and invuln_flash:
-		body.visible = int(_time * 18.0) % 2 == 0
+		body.visible = fposmod(_time * 7.0, 1.0) > 0.28
 	elif body and not body.visible:
 		body.visible = true
 

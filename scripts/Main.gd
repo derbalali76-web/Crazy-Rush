@@ -7,6 +7,8 @@ var _greeted := false
 
 func _ready() -> void:
 	Net.race_starting.connect(_start_net_race)
+	if DisplayServer.screen_get_refresh_rate() > 100.0:      # شاشة 120: ستون إطارًا ثابتة أنعم من عدد يتذبذب، وأبرد للهاتف
+		Engine.max_fps = 60
 	_show_menu()
 
 
@@ -38,6 +40,12 @@ func _start_race(again := false) -> void:
 	Net.leave()
 	RaceLogic.RACERS = 4
 	_clear()
+	if not Settings.control_set and not again:      # مرة واحدة: طريقة القيادة
+		var cp := ControlPick.new()
+		add_child(cp)
+		current = cp
+		cp.chosen.connect(func(): _start_race())
+		return
 	Snd.duck(false)
 	Snd.stop_music(0.6)
 	await get_tree().process_frame
@@ -59,6 +67,7 @@ func _start_race(again := false) -> void:
 		r.tutorial = true
 		Ranking.in_cup = false
 		RaceLogic.level = 0
+	TrackData.LAPS = 1 if r.tutorial or r.cup >= 0 else Settings.laps
 	r.tutorial_skipped.connect(func(): _start_race())
 	r.short_intro = again
 	r.exit_to_menu.connect(func(): _show_menu())
@@ -95,6 +104,7 @@ func _start_net_race(cfg: Dictionary) -> void:
 	r.net = cfg
 	r.track_id = TrackSelect.TRACKS[TrackSelect._index_of(str(cfg.track))].id
 	TrackData.layout = TrackSelect.layout_of(r.track_id)
+	TrackData.LAPS = clampi(int(cfg.get("laps", 1)), 1, 3)
 	r.short_intro = true
 	r.exit_to_menu.connect(func():
 		Net.leave()

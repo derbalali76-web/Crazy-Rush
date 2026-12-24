@@ -797,6 +797,21 @@ func hide_coin(i: int) -> void:
 	(_coin_at[i][0] as MultiMesh).set_instance_transform(_coin_at[i][1], Transform3D(Basis.from_scale(Vector3.ZERO), _coin_xf[i].origin))
 
 
+## لفة جديدة: تعود العملات والصناديق المكسورة إلى أماكنها.
+func reset_lap() -> void:
+	for i in range(_coin_at.size()):
+		(_coin_at[i][0] as MultiMesh).set_instance_transform(_coin_at[i][1], _coin_xf[i])
+	for k in _broken:
+		for n in _broken[k]:
+			if is_instance_valid(n):
+				n.visible = true
+		crate_nodes[k] = _broken[k]
+	_broken.clear()
+
+
+var _broken := {}
+
+
 func crate_key(o: Dictionary) -> int:
 	return int(float(o.s) * 100.0 + float(o.x) * 7.0)
 
@@ -807,7 +822,9 @@ func break_crate(o: Dictionary) -> Array:
 	for n in arr:
 		if is_instance_valid(n):
 			positions.append(n.global_position + Vector3(0, 0.6, 0))
-			n.queue_free()
+			n.visible = false
+	if not arr.is_empty():
+		_broken[crate_key(o)] = arr
 	crate_nodes.erase(crate_key(o))
 	return positions
 

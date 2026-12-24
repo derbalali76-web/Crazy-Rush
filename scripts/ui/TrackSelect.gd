@@ -72,6 +72,22 @@ func _levels() -> void:
 			_select(_sel))
 
 
+## عدد اللفات: البركان حلقة، فكل اختيار فيه ثلاث لفات حول الجبل.
+func _laps() -> void:
+	var per := VolcTrack.LAPS if int(TRACKS[_sel].layout) == 6 else 1
+	box(Rect2(486, 298, 770, 78), Color(0.03, 0.07, 0.30, 0.86), Color("5aa0ff"), 34, 3)
+	txt(Loc.t("اللفات"), Rect2(1040, 298, 200, 78), 34, Color.WHITE, Color("0a1a5a"), 6)
+	for k in range(3):
+		var r := Rect2(860 - k * 182, 305, 172, 64)
+		var on := Settings.laps == k + 1
+		box(r, Color("2a9ad8") if on else Color(0.10, 0.16, 0.42, 0.95), Color.WHITE if on else Color(0.5, 0.6, 0.9, 0.5), 30, 4 if on else 2)
+		num(str((k + 1) * per), r, 38).modulate = Color.WHITE if on else Color(0.8, 0.86, 1.0)
+		hit(r, func():
+			Settings.laps = k + 1
+			Settings.save_settings()
+			_select(_sel))
+
+
 const VID := Rect2(370, 121, 912, 353)       # الصورة الكبيرة
 var _vp: VideoStreamPlayer
 
@@ -148,10 +164,11 @@ func _select(i: int) -> void:
 	# اللوحة الكبيرة واللوحة اليمنى
 	txt(Loc.t("حلبة") + " " + tname, Rect2(500, 128, 300, 62), 40, Color.WHITE, Color("0a1a5a"), 7)
 	txt(tname, Rect2(1440, 112, 300, 70), 42, Color.WHITE, Color("0a1a5a"), 7)
-	num(_fmt(Settings.best_of(TRACKS[i].id)) if playable else "--:--.--", Rect2(1390, 298, 140, 46), 30)
+	num(_fmt(Settings.best_of(Settings.rec_id(TRACKS[i].id, Settings.laps))) if playable else "--:--.--", Rect2(1390, 298, 140, 46), 30)
 	num(UiKit.fmt_int(Settings.total_coins) if playable else "--", Rect2(1385, 400, 215, 50), 32)
 	_video(TRACKS[i].id)
 	if playable:
+		_laps()
 		_levels()
 	# بطاقات الحلبات
 	for k in range(CARDS.size()):
