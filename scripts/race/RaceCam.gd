@@ -25,6 +25,8 @@ var _f := {}                     # الاسم -> [القيمة، السرعة، 
 var _px := 0.0
 var _ps := 0.0
 var _pa := Vector3.ZERO
+var _cut := false
+var _lock := -1                  # الطريق الذي سيدخله: تنظر إليه قبل أن يصل
 var _t := 0.0
 
 
@@ -37,7 +39,7 @@ func _sp(k: String, to: float, w: float, dt: float, feed := 0.5, step := 1e9) ->
 	var q: Array = _f[k]
 	var v: float = (to - q[2]) / dt
 	var t0: float = q[2]
-	if absf(to - q[2]) > step:      # قفزة في الهدف نفسه: يلحقها النابض دون أن يعدّها سرعة
+	if _cut or absf(to - q[2]) > step:      # قفزة في الهدف نفسه: يلحقها النابض دون أن يعدّها سرعة
 		v = 0.0
 		t0 = to
 	var lag := 2.0 * v * (1.0 - feed) / w
@@ -67,7 +69,18 @@ func _pt(s: float, k: float) -> Vector3:
 		var l := clampf(o - b0, 0.0, ln)
 		var p := d.center(b0 + l)
 		p.y += d.base_h(b0 + l, 0.0)
+		var br: Dictionary = d.branches[TrackData.br_of(s)]
+		if o - b0 > ln and not br.warp:      # بعد نهايته: الطريق الرئيسي الذي يلتحم به
+			var m := float(br.s1) + o - b0 - ln
+			var q := d.center(m) + d.right_flat(m) * float(br.x1)
+			q.y += d.base_h(m, 0.0)
+			return q
 		return p + d.forward(b0 + l) * (o - b0 - l)
+	if _lock >= 0 and o > float(d.branches[_lock].s0) and k > 0.0:
+		var bl := TrackData.br_s(_lock, o - float(d.branches[_lock].s0))
+		var bp := d.center(bl) - d.right_flat(bl) * float(d.branches[_lock].x0)
+		bp.y += d.base_h(bl, 0.0)
+		return bp
 	var e := d.center(o)
 	if (e - a).length() > absf(k) * 1.25 + 0.5:
 		e = a + d.forward(s) * k
@@ -95,17 +108,21 @@ func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Tra
 	_t += dt
 	var s := r.s
 	var here := d.world(s, r.x, 0.0)
-	if (here - _pa).length() > 60.0 * dt + 2.5:      # انتقل عبر بوابة: لقطة جديدة لا طيران
+	here += r.join_off
+	var spot := here + Vector3.UP * d.deck_h(s, r.x)      # مع ارتفاع السطح: كانت الكاميرا تقفز عند كل مفترق يختلف فيه ارتفاع الطريقين
+	if (spot - _pa).length() > 60.0 * dt + 2.5:      # انتقل عبر بوابة: لقطة جديدة لا طيران
 		snap()
-	_pa = here
+	_pa = spot
 	var down := r.state == Runner.State.FALLING and not r.rescue
 	# الجانب
 	if absf(r.x - _px) > 1.2 or (s >= TrackData.BR) != (_ps >= TrackData.BR):      # تغيّر الطريق فتغيّر معنى x لا مكان المتسابق
 		if _f.has("x"):
 			_f.x[0] += r.x - _px
 			_f.x[2] = r.x
+	_cut = (s >= TrackData.BR) != (_ps >= TrackData.BR)      # الهدف قفز لأن اسم الطريق تغيّر: لا تُحسب القفزة سرعة
 	_px = r.x
 	_ps = s
+	_lock = r.lock_k if s < TrackData.BR else -1
 	var off := _sp("off", r.x * (1.0 - FOLLOW_X), 5.0, dt, 0.5, 0.3)
 	var cx := _sp("x", r.x, 10.0, dt, 0.62) - off
 	var vx := clampf((r.side_v() - r.shove_v) * r.rate, -9.0, 9.0)
@@ -130,7 +147,7 @@ func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Tra
 		rel = minf(rel, 0.0)
 	var hop := _sp("hop", rel, 8.0, dt, 0.4)
 	var gy := _sp("gy", here.y + deck, 9.0, dt, 0.95, 0.6)
-	var an := d.world(s, cx, 0.0)
+	var an := d.world(s, cx, 0.0) + r.join_off
 	an.y = gy + hop
 	var up := Vector3.UP
 	if ck > 0.01:      # الأنبوب: فوق المتسابق على جداره

@@ -56,6 +56,7 @@ func _init() -> void:
 	test_hold_control()
 	test_no_clipping()
 	test_camera()
+	test_smooth_forks()
 	test_haptics()
 	test_swing_blocks()
 	test_net_logic()
@@ -2527,3 +2528,70 @@ func test_haptics() -> void:
 		ok = ok and "\"%s\"" % k in race
 	check(ok and "createForUsage(19)" in src, "haptics: %d patterns, all long enough to feel and all used" % P.size())
 	check("permissions/vibrate=true" in FileAccess.get_file_as_string("res://export_presets.cfg"), "haptics: vibrate permission in the build")
+
+
+## المفترقات: من اختار طريقًا يدخله ولو انزاح أو دُفع قليلًا، والانتقال متصل بلا قفزة للمتسابق ولا للكاميرا.
+func test_smooth_forks() -> void:
+	for lay in [4, 5, 6, 7, 9]:
+		TrackData.layout = lay
+		TrackData.gold = -1
+		var ref := TrackData.new()
+		var missed := []
+		var jump := 0.0
+		var swing := 0.0
+		var side := 0.0
+		var n := 0
+		for k in range(ref.branches.size()):
+			var b: Dictionary = ref.branches[k]
+			if b.warp or ref.is_ride(float(b.s0) - 2.0):
+				continue
+			for mode in range(2):      # 0: يختار ثم يُدفع، 1: يختار ثم يعبر إلى الجهة الأخرى
+				var sg := signf(float(b.x0))
+				var r := Runner.new(TrackData.copy_of(ref))
+				r.lanes = true
+				r.rate = 0.8
+				r.track.obstacles.clear()
+				r.start_race()
+				r.s = float(b.s0) - 40.0
+				r.x = 0.0
+				r._aim(0.0)
+				r.y = r.track.deck_h(r.s, 0.0)
+				r.speed = 14.0
+				var c := RaceCam.new()
+				c.d = r.track
+				c.calm = true
+				var pw := Vector3.ZERO
+				var cw := Vector3.ZERO
+				var yw := 0.0
+				var yv := 0.0
+				var hit := false
+				var took := false
+				for f in range(330):
+					r.input.hold = sg if r.x * sg < 2.4 and not hit else 0.0
+					if r.x * sg >= 2.4 and not hit and r.s < TrackData.BR:
+						hit = true
+						if mode == 0:
+							r.shove_v = -sg * 4.0
+					if hit and mode == 1 and r.s < TrackData.BR and r.x * sg > -2.5:
+						r.input.hold = -sg
+					var was := r.s
+					r.step(r.rate / 60.0)
+					r.y = maxf(r.y, r.track.deck_h(r.s, r.x)) if r.track.solid_at(r.s, r.x) else r.y
+					took = took or r.s >= TrackData.BR
+					var xf := c.update(r, 1.0 / 60.0)
+					var p := r.track.center(r.s) + r.track.lateral(r.s, r.x) + Vector3(0, r.y, 0) + r.join_off
+					var y := xf.basis.get_euler().y
+					if f > 20 and (was >= TrackData.BR) != (r.s >= TrackData.BR):
+						jump = maxf(jump, p.distance_to(pw) - r.speed / 60.0)
+						side = maxf(side, xf.origin.distance_to(cw) - r.speed / 60.0)
+						swing = maxf(swing, absf(wrapf(y - yw, -PI, PI) - yv) * 60.0)
+					yv = wrapf(y - yw, -PI, PI)
+					yw = y
+					pw = p
+					cw = xf.origin
+				n += 1
+				if took != (mode == 0):
+					missed.append([b.id, mode])
+		check(n > 0 and missed.is_empty(), "forks %d: the chosen road is kept, and can be given up (%d tries) %s" % [lay, n, missed])
+		check(jump < 0.25 and side < 0.30 and rad_to_deg(swing) < 14.0, "forks %d: no jump at the join (racer %.2f m, camera %.2f m, turn %.0f deg/s)" % [lay, jump, side, rad_to_deg(swing)])
+	TrackData.layout = 0

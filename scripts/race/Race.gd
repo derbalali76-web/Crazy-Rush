@@ -1871,7 +1871,7 @@ func _sync_foxy(delta: float) -> void:
 
 func _pose_foxy(f: Foxy, r: Runner) -> void:
 	var fr := data.frame_at(r.s, r.x)
-	var origin := data.world(r.s, r.x, r.y)
+	var origin := data.world(r.s, r.x, r.y) + r.join_off
 	# يلتفت نحو الجهة التي يركض إليها بدل أن ينزلق جانبًا ووجهه للأمام
 	var turn := 0.0
 	if not (r.carting or r.winging or r.boating or r.riding or r.swing >= 0 or r.grind >= 0 or r.state in [Runner.State.FINISHED, Runner.State.WAIT, Runner.State.FALLING]):

@@ -17,7 +17,7 @@ signal race_state(slot: int, st: PackedFloat32Array)
 
 const PORT := 42424
 const FIND_PORT := 42425
-const PROTO := 3                 # يزيد كلما تغيّر شكل الرسائل
+const PROTO := 4                 # يزيد كلما تغيّر شكل الرسائل
 const MAX := 4
 const ROOM_TTL := 6.0
 const JOIN_WAIT := 6.0

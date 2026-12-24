@@ -950,7 +950,7 @@ func _visible_by_distance(s: float, view_dist: float) -> void:
 			_ch_pts.append(pts)
 	var c := data.center(s)
 	var f := data.forward(s)
-	var vd := minf(view_dist, 125.0 if TrackData.is_volcano() else 175.0)
+	var vd := minf(view_dist, 125.0 if TrackData.is_volcano() else 175.0 if Settings.quality == Settings.Quality.HIGH else 152.0)
 	var pr := data.prog(s)
 	for i in range(chunks.size()):
 		var on := false

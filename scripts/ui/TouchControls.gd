@@ -205,7 +205,7 @@ func _feed(f: Dictionary, dx: float) -> void:
 # ---- الطرق الثلاث: ضغط جانبي الشاشة، أو عصا خفية تحت الإبهام الأيسر، أو إمالة الهاتف
 const H_NEED := 34.0         # سحبة رأسية = قفز أو انزلاق
 const H_FLIP := 46.0         # من يعكس حركة إصبعه دون رفعه يعكس اتجاهه
-const STICK_R := 82.0        # إزاحة الإبهام التي تعطي أقصى توجيه
+const STICK_R := 44.0        # إزاحة الإبهام التي تعطي أقصى توجيه
 const TILT_DEAD := 0.045     # نحو درجتين ونصف
 const TILT_FULL := 0.34      # نحو عشرين درجة
 var _hf := {}                # إصبع -> a المرساة، p آخر موضع، t وقت اللمس، sd الجهة، m: 0 لم تتضح، 1 يوجّه، 2 قفزة أو انزلاق، vd آخر اتجاه رأسي، o ترتيب اللمس
@@ -256,7 +256,7 @@ func _h_move(idx: int, pos: Vector2) -> void:
 				f.m = 2
 		return
 	if stick:
-		if absf(d.x) > 7.0:
+		if absf(d.x) > 4.0:
 			f.m = 1
 		f.a.x = clampf(f.a.x, pos.x - STICK_R / sens, pos.x + STICK_R / sens)      # المرساة تلحق الإبهام: العكس يستجيب فورًا
 		return
@@ -295,7 +295,7 @@ func _h_up(idx: int) -> void:
 func _h_tick(delta: float) -> void:
 	var now := _now()
 	var h := 0.0
-	input.hold_tap = scheme == SIDES
+	input.hold_tap = scheme != TILT      # حركة خاطفة بالإبهام = خطوة، كالنقرة
 	for k in _hf:      # السحبة الرأسية حركة سريعة: الانجراف البطيء للإصبع لا يُحسب
 		var f: Dictionary = _hf[k]
 		f.a.y = lerpf(f.a.y, f.p.y, 1.0 - exp(-delta * 4.5))
@@ -318,7 +318,8 @@ func _h_tick(delta: float) -> void:
 				var f: Dictionary = _hf[k]
 				if _stick(f) and int(f.m) == 1:
 					var q: float = (f.p.x - f.a.x) / (STICK_R / clampf(sensitivity, 0.5, 1.7))
-					h = signf(q) * pow(clampf((absf(q) - 0.08) / 0.92, 0.0, 1.0), 1.15)
+					q = clampf((absf(q) - 0.10) / 0.62, 0.0, 1.0) * signf(q)      # حركة صغيرة تكفي للميل الكامل، كالضغط تمامًا
+					h = signf(q) * (0.40 + 0.60 * absf(q)) if q != 0.0 else 0.0
 		TILT:
 			h = _read_tilt(delta)
 	_pulse = maxf(_pulse - delta, 0.0)
@@ -514,7 +515,7 @@ func _draw_steer(g: Control) -> void:
 		for k in _hf:
 			var f: Dictionary = _hf[k]
 			if _stick(f):
-				g.draw_arc(f.a, STICK_R * 0.86, 0.0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
+				g.draw_arc(f.a, STICK_R * 1.5, 0.0, TAU, 48, Color(1, 1, 1, 0.22), 3.0, true)
 				g.draw_circle(Vector2(f.p.x, f.a.y), 26.0, Color(1, 1, 1, 0.26))
 		return
 	if absf(_vis) < 0.03:

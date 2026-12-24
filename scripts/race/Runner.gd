@@ -361,6 +361,7 @@ func step(dt: float) -> void:
 		lat_v = 0.0
 		shove_v = 0.0
 	elif lanes:
+		_route_guide(dt)
 		_lane_steer(dt)
 	else:
 		_steer(dt)
@@ -660,7 +661,52 @@ func _lane_moved(was: int) -> void:
 
 ## هل يقود المسار الحالي إلى هذا الطريق؟
 func lane_takes(c: Dictionary) -> bool:
+	if _lock_s == float(c.s0) and _lock_sg == float(c.sg):
+		return true
 	return lane == (2 if float(c.sg) > 0.0 else 0)
+
+
+# ---- الطريق المختار يبقى مختارًا: من وصل إلى جهته لا يخسره بانزياح صغير أو لكمة، بل بعبوره إلى الجهة الأخرى
+var _lock_s := -1.0
+var _lock_sg := 0.0
+var lock_k := -1                 # رقم الطريق البديل المختار (للكاميرا)، -1 لا شيء
+var _settle := 0.0
+const GUIDE_LEAD := 24.0         # متر قبل المفترق: يقوده بنعومة إلى مدخله
+
+
+func _route_guide(dt: float) -> void:
+	join_off *= exp(-7.0 / rate * dt)
+	if not lanes or carting or hopping or winging or swing >= 0 or grind >= 0 or state == State.FALLING:
+		_lock_s = -1.0
+		lock_k = -1
+		return
+	var against := 0.0
+	if _settle > 0.0:      # بعد الدخول: ينساب نحو وسط طريقه الجديد ما لم توجّهه
+		_settle -= dt / rate
+		if absf(input.hold) < 0.05 and _hv_dir == 0 and input.drag == 0.0 and absf(side_goal()) > 1.5:
+			_aim(move_toward(side_goal(), signf(side_goal()) * 1.5, 3.4 / rate * dt))
+	var i := track.choice_at(s) if s < TrackData.BR and not TrackData.has_warps() else -1
+	if i < 0 or s >= float(track.choices[i].s0):
+		_lock_s = -1.0
+		lock_k = -1
+		return
+	var c: Dictionary = track.choices[i]
+	var sg := float(c.sg)
+	if _lock_s != float(c.s0):
+		if x * sg > 2.0 and input.hold * sg > -0.05:
+			_lock_s = float(c.s0)
+			_lock_sg = sg
+			lock_k = int(c.k)
+		return
+	against = -input.hold * sg
+	if x * sg < 0.2 or against > 0.3 and x * sg < 1.4:
+		_lock_s = -1.0
+		lock_k = -1
+		return
+	var left := float(c.s0) - s
+	if left < GUIDE_LEAD and against < 0.05 and _hv_dir == 0 and x * sg < 3.4:
+		_idle_t = 0.0
+		_aim(move_toward(side_goal(), sg * 3.4, 5.5 / rate * dt))
 
 
 ## الهدف الجانبي بالمتر على الطريق الحالي.
@@ -1127,11 +1173,14 @@ func _check_route(s_was: float) -> void:
 			if s_was < float(b.s0) and s >= float(b.s0) and _wants(k):
 				h0 = track.deck_h(s, x)
 				var g0 := side_goal()
+				_was_x = x
+				var w0 := track.world(s, x, y)
 				s = TrackData.br_s(k, s - float(b.s0))
 				x -= float(b.x0)
 				_aim(g0 - float(b.x0))
 				_glide(clampf(x, -1.5, 1.5))
 				_reroute(k, h0)
+				join_off = (w0 - track.world(s, x, y)).limit_length(1.5)
 				return
 		if pick_i >= 0 and s >= float(track.choices[pick_i].s0):
 			if pick > 0 and int(track.choices[pick_i].k) < 0:
@@ -1151,10 +1200,13 @@ func _check_route(s_was: float) -> void:
 		if l >= float(b2.len):
 			h0 = track.deck_h(s, x)
 			var g1 := side_goal()
+			_was_x = x
+			var w1 := track.world(s, x, y) + track.forward(s) * (l - float(b2.len))
 			s = float(b2.s1) + l - float(b2.len)
 			x = clampf(x + float(b2.x1), -RAIL, RAIL)
 			_aim(clampf(g1 + float(b2.x1), -RAIL, RAIL))
 			_reroute(-1, h0)
+			join_off = (w1 - track.world(s, x, y)).limit_length(1.5)
 
 
 ## خرج من بوابة في مكان آخر: في منتصف الطريق وبالسرعة نفسها.
@@ -1173,13 +1225,18 @@ func _arrive(rel: float) -> void:
 ## هل يدخل الطريق البديل k؟ قرار السحبة أولًا، ثم موضعه أو اتجاه إصبعه.
 func _wants(k: int) -> bool:
 	if lanes:
-		return lane == (2 if float(track.branches[k].x0) > 0.0 else 0)
+		var b0: Dictionary = track.branches[k]
+		return lane_takes({"s0": float(b0.s0), "sg": signf(float(b0.x0))})
 	if TrackData.has_warps() and pick != 0 and pick_i >= 0 and is_equal_approx(float(track.choices[pick_i].s0), float(track.branches[k].s0)) and int(track.choices[pick_i].k) != k:
 		return false
 	if pick != 0 and pick_i >= 0 and int(track.choices[pick_i].k) == k:
 		return pick > 0
 	var sg := signf(track.branches[k].x0)
 	return x * sg > ROUTE_X or (x * sg > 0.0 and input.steer * sg > 0.35)
+
+
+var _was_x := 0.0
+var join_off := Vector3.ZERO      # فرق صغير بين طرفي الطريقين عند الالتقاء: يذوب في لحظة (للعرض فقط)
 
 
 func _reroute(k: int, h0: float) -> void:
@@ -1192,6 +1249,10 @@ func _reroute(k: int, h0: float) -> void:
 	var dy := track.deck_h(s, x) - h0
 	y += dy
 	_respawn_s = s
+	_lock_s = -1.0
+	lock_k = -1
+	_settle = 1.2
+	_hv_x0 += x - _was_x
 	rerouted.emit(k, dy)
 
 
