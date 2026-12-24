@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ttc2jyom7h25"
-path="res://.godot/imported/fox_portrait.png-b8222da7990369e0daf5e5bffa219cea.ctex"
+uid="uid://b378timhhyrfd"
+path="res://.godot/imported/join.webp-815110769317e30ee3c9a82e18e45bed.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/fox_portrait.png"
-dest_files=["res://.godot/imported/fox_portrait.png-b8222da7990369e0daf5e5bffa219cea.ctex"]
+source_file="res://assets/ui/room/join.webp"
+dest_files=["res://.godot/imported/join.webp-815110769317e30ee3c9a82e18e45bed.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.88
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

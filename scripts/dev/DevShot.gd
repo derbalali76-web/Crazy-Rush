@@ -121,6 +121,33 @@ func _ready() -> void:
 					cz._pick_x(int(args.get("x", "5")))
 				if args.has("sel"):
 					cz._pick(int(args["sel"]))
+		"room":      # شاشة غرفة الواي فاي: --view=home|find|none|room|guest|pick
+			var vw: String = args.get("view", "home")
+			var rm := RoomScreen.new()
+			if vw in ["room", "guest", "pick"]:
+				Net.host()
+				Net.players[7] = {"name": "عمر", "char": "kung", "costume": 2, "trail": 0, "emote": 0, "at": "room"}
+				Net.players[9] = {"name": "SARA", "char": "lulu", "costume": 0, "trail": 0, "emote": 0, "at": "pick" if vw == "guest" else "room"}
+				Net.set_opt("track", args.get("track", "forest"))
+				Net.hosting = vw != "guest"
+			add_child(rm)
+			await get_tree().process_frame
+			if vw in ["find", "none"]:
+				rm._go("find")
+				if vw == "find":
+					for q in [["ALI", "fox", 2, false, 1, "forest"], ["عمر", "kung", 4, false, 1, "snow"], ["YAS", "robo", 1, true, 1, "city"]]:
+						Net.rooms["192.168.43.%d" % Net.rooms.size()] = {"ip": "192.168.43.%d" % Net.rooms.size(), "v": q[4], "name": q[0], "n": q[2], "busy": q[3], "char": q[1], "track": q[5], "t": Time.get_ticks_msec() + 99999}
+				else:
+					rm._find_t = 8.0
+				rm._draw_view()
+			elif vw == "pick":
+				rm._open_pick()
+		"netapp":      # اللعبة نفسها كما يستعملها اللاعب: القائمة، الغرفة، سباقان متتاليان، ثم الخروج
+			await _scene_net_app()
+			return
+		"net":      # عدة هواتف على جهاز واحد: --role=host --n=3  أو  --role=join --ip=127.0.0.1
+			await _scene_net()
+			return
 		"uitest":      # يبني الشاشات الجديدة ويضغط أزرارها. godot --headless res://scenes/DevShot.tscn -- --mode=uitest
 			var check := func(ok: bool, s: String): print("PASS  " if ok else "FAIL  ", s)
 			# الشاشات تُبنى وتعمل بلا أخطاء
@@ -187,7 +214,7 @@ func _ready() -> void:
 			Rewards._d.chests = int(args.get("chests", "0"))
 			var pr := Rewards.race(int(args.get("rank", "1")), 46, 1, true)
 			var rz := ResultsScreen.new()
-			rz.data = {"coins": 46, "prize": pr, "new_best": true, "standings": [
+			rz.data = {"online": args.get("online", "0") == "1", "coins": 46, "prize": pr, "new_best": true, "standings": [
 				{"name": "أنت (فوكسي)", "player": true, "time_text": "01:32.40", "character": "fox", "costume": 1},
 				{"name": "كونغ", "time_text": "01:33.10", "character": "kung", "costume": 3},
 				{"name": "لولو", "time_text": "01:34.02", "character": "lulu", "costume": 0},
@@ -437,7 +464,7 @@ func _ready() -> void:
 			add_child(pr)
 			while pr.phase == Race.Phase.LOADING:
 				await get_tree().process_frame
-			pr.hud.show_pause()
+			pr.hud.show_pause(args.get("online", "0") == "1")
 	for i in range(frames):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -575,6 +602,15 @@ func _scene_race() -> void:
 		"jump": r.runner.input.jump = true
 		"free": r.autopilot = null      # بلا قيادة: يسقط في أول حفرة (اختبار فقاعة الإنقاذ)
 		"slide": r.runner.input.slide = true
+		"thumb":      # قيادة عادية مع إظهار الإصبع
+			_show_thumb(r)
+		"weave":      # إصبع مكتوب مسبقًا يُرى على الشاشة: كيف يستجيب المتسابق لسحبات طويلة وقصيرة
+			r.autopilot = null
+			for q in [r.data.obstacles, r.data.pits]:
+				for o in q:
+					if q == r.data.obstacles:
+						o.alive = false
+			_weave(r)
 		"punch": r.runner.input.punch = true
 		"fallin":     # سقوط اللاعب في ثغرة الجسر (اختبار الكاميرا)
 			for w in range(40):
@@ -949,3 +985,259 @@ func _ui_tour2() -> void:
 		if bt is Button and (bt as Button).position.distance_to(Vector2(366, 376)) < 2.0:
 			(bt as Button).pressed.emit()
 	await w.call(4.0)
+
+
+## سباق حقيقي بين عدة نسخ من اللعبة. يطبع حالته كي يقارنها سكربت الاختبار.
+func _scene_net() -> void:
+	var tag := "[%s]" % args.get("name", "P")
+	Settings.player_name = args.get("name", "P")
+	Settings.lane_mode = args.get("lanes", "1") == "1"
+	var said := func(s: String): print("%s %.2f %s" % [tag, Net.clock(), s])
+	Net.closed.connect(func(w: String): said.call("CLOSED " + w))
+	Net.host_lost.connect(func(): said.call("HOST_LOST"))
+	Net.racer_left.connect(func(i: int, w: String): said.call("LEFT %d %s" % [i, w]))
+	if args.get("role", "host") == "host":
+		said.call("HOST %s" % Net.host())
+		Net.set_opt("track", args.get("track", "waterfalls"))
+		Net.set_opt("bots", args.get("bots", "1") == "1")
+		Net.set_opt("pace", int(args.get("pace", "1")))
+		while Net.players.size() < int(args.get("n", "2")):
+			await get_tree().process_frame
+		await get_tree().create_timer(1.0).timeout
+	else:
+		var ip: String = args.get("ip", "")
+		if ip == "":
+			var t0 := Time.get_ticks_msec()
+			Net.search(true)
+			while Net.rooms.is_empty():
+				await get_tree().process_frame
+			ip = Net.rooms.keys()[0]
+			said.call("FOUND %s in %d ms %s" % [ip, Time.get_ticks_msec() - t0, Net.rooms[ip]])
+		Net.join(ip)
+	var got := [{}]
+	Net.race_starting.connect(func(c: Dictionary): got[0] = c)
+	if Net.hosting:
+		said.call("PLAYERS %s" % [Net.players.values().map(func(p): return p.name + ":" + p.char)])
+		Net.start()
+	while got[0].is_empty():
+		await get_tree().process_frame
+	var c: Dictionary = got[0]
+	RaceLogic.RACERS = c.slots.size()
+	RaceLogic.level = int(c.level)
+	var r := Race.new()
+	r.net = c
+	r.track_id = c.track
+	TrackData.layout = TrackSelect.layout_of(c.track)
+	r.short_intro = true
+	add_child(r)
+	while r.phase == Race.Phase.LOADING:
+		await get_tree().process_frame
+	var me := r.logic.player
+	said.call("LOADED slot=%d gold=%d rtt=%.1fms" % [me, TrackData.gold, Net.rtt * 1000.0])
+	if args.get("auto", "1") == "1":
+		r.autopilot = RacerAI.new(float(args.get("skill", "0.8")), 0.7, 5 + me)
+		r.autopilot.lane_x = r.runner.x
+		if r.logic.items:
+			r.logic.items.auto_player = true
+	r.logic.racer_hit.connect(func(v: int, a: int): said.call("PUNCH %d<-%d" % [v, a]))
+	r.logic.items.hit.connect(func(v: int, a: int, k: String): said.call("ITEM %d<-%d %s" % [v, a, k]))
+	r.logic.ability_used.connect(func(i: int): said.call("ABILITY %d" % i))
+	var t_next := 0.0
+	var t_quit := float(args.get("quit", "-1"))
+	while hud_open(r) == false:
+		await get_tree().process_frame
+		if r.phase == Race.Phase.RACING and r.logic.t_sim >= t_next:
+			t_next = floorf(r.logic.t_sim / 0.5 + 1.0) * 0.5
+			var row := []
+			for i in range(RaceLogic.RACERS):
+				var q := r.logic.runners[i]
+				row.append("%.2f/%.2f/%.2f/%d" % [q.prog(), q.x, q.y, q.state])
+			print("%s POS t=%.3f real=%.3f %s" % [tag, r.logic.t_sim, r.curve.sim(Net.clock() - r._go_at), " ".join(row)])
+		if t_quit > 0.0 and r.logic.t_sim > t_quit:
+			said.call("QUIT")
+			Net.leave()
+			get_tree().quit()
+			return
+	var st := []
+	for i in r.logic.standings():
+		st.append("%d:%s=%.3f" % [i, r._name_of(i), r.logic.runners[i].finish_time])
+	said.call("RESULT %s rank=%d" % [" ".join(st), r._final_rank])
+	if args.has("out"):
+		for q in range(40):
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(args["out"])
+	await get_tree().create_timer(1.5).timeout
+	get_tree().quit()
+
+
+func hud_open(r: Race) -> bool:
+	return r.phase == Race.Phase.FINISHED and r.hud.overlay != null
+
+
+const WEAVE := [[0.5, 0.16, 1.0], [1.5, 0.16, -1.0], [2.4, 0.12, -0.5], [3.1, 0.12, -0.5], [4.0, 0.9, 2.0], [5.4, 0.5, -1.6], [6.3, 0.14, 0.9]]
+
+
+func _weave(r: Race) -> void:
+	var dot := _dot(r)
+	var vp := get_viewport().get_visible_rect().size
+	var t := 0.0
+	while is_instance_valid(r):
+		dot.visible = false
+		for w in WEAVE:
+			var u: float = (t - w[0]) / w[1]
+			if u >= 0.0 and u < 1.0 + 0.25 / w[1]:
+				var k0 := smoothstep(0.0, 1.0, clampf(u, 0.0, 1.0))
+				var k1 := smoothstep(0.0, 1.0, clampf(u + (1.0 / 30.0) / w[1], 0.0, 1.0))
+				r.runner.input.drag += (k1 - k0) * w[2]
+				dot.visible = true
+				dot.position = Vector2(vp.x * 0.24 + (k0 - 0.5) * w[2] * 125.0 - 40, vp.y * 0.68 - 40)
+		print("W %.3f goal=%.2f x=%.2f v=%.2f head=%.1f" % [t, r.runner.side_goal(), r.runner.x, r.runner._ln_v, rad_to_deg(r.foxy.heading)])
+		await get_tree().process_frame
+		t += 1.0 / 30.0
+
+
+## --lock=1..N --locks=N: عدة نسخ تتقدم إطارًا بإطار معًا أثناء تسجيل الفيديو (الرسم أبطأ من الزمن الحقيقي).
+func _process(_d: float) -> void:
+	if not args.has("lock"):
+		return
+	var f := Engine.get_process_frames()
+	var w := FileAccess.open("/tmp/lk_%s" % args.lock, FileAccess.WRITE)
+	w.store_string(str(f))
+	w.close()
+	for i in range(1, int(args.get("locks", "2")) + 1):
+		var t0 := Time.get_ticks_msec()
+		while str(i) != str(args.lock) and Time.get_ticks_msec() - t0 < 60000:
+			var q := FileAccess.get_file_as_string("/tmp/lk_%d" % i)
+			if q == "end" or q != "" and int(q) >= f - 1:
+				break
+			OS.delay_msec(2)
+
+
+func _scene_net_app() -> void:
+	var tag := "[%s]" % args.get("name", "P")
+	var said := func(t: String): print("%s %.2f %s" % [tag, Time.get_ticks_msec() / 1000.0, t])
+	var until := func(ok: Callable, what: String, sec := 200.0) -> bool:
+		var t0 := Time.get_ticks_msec()
+		while not ok.call():
+			await get_tree().process_frame
+			if Time.get_ticks_msec() - t0 > sec * 1000.0:
+				said.call("FAIL timeout: " + what)
+				return false
+		said.call("PASS " + what)
+		return true
+	Settings.player_name = args.get("name", "P")
+	Settings.tutorial_done = true
+	if args.has("lock"):
+		Net.fake_now = func() -> float: return Engine.get_process_frames() / 30.0
+	var beat := float(args.get("beat", "0"))      # وقفة تُرى فيها كل شاشة
+	var n := int(args.get("n", "2"))
+	var host: bool = args.get("role", "host") == "host"
+	var main: Node = load("res://scenes/Main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	if main.current._settings:      # الهدية اليومية تفتح وحدها
+		main.current._settings._close()
+		await get_tree().process_frame
+	await get_tree().create_timer(beat + 0.01).timeout
+	main.current.open_room()
+	await get_tree().create_timer(beat + 0.01).timeout
+	var rs: RoomScreen = main.current._settings
+	if host:
+		rs._create()
+		Net.set_opt("track", args.get("track", "waterfalls"))
+		Net.set_opt("bots", args.get("bots", "1") == "1")
+		Net.set_opt("pace", 2)
+		if not await until.call(func(): return Net.players.size() == n, "%d players in the room" % n, 60.0):
+			get_tree().quit()
+			return
+	else:
+		await get_tree().create_timer(beat * 0.5 + 0.01).timeout
+		rs._go("find")
+		await until.call(func(): return not Net.rooms.is_empty(), "room found", 30.0)
+		await get_tree().create_timer(beat + 0.01).timeout
+		rs._join(Net.rooms.keys()[0])
+		await until.call(func(): return Net.phase == Net.ROOM and rs.view == "room", "joined", 20.0)
+		await get_tree().create_timer(beat + 0.01).timeout
+		rs._open_pick()
+		await get_tree().create_timer(0.6 + beat).timeout
+		rs._choose(args.get("pc", "robo"))
+	await get_tree().create_timer(1.0).timeout
+	said.call("CHARS %s" % [Net.players.values().map(func(p): return "%s:%s:%s" % [p.name, p.char, p.at])])
+	for k in range(int(args.get("races", "2"))):
+		if host:
+			await until.call(func(): return Net.can_start(), "everyone back, race %d can start" % (k + 1), 60.0)
+			await get_tree().create_timer(beat * 1.5 + 0.01).timeout
+			Net.start()
+		if not await until.call(func(): return main.current is Race and main.current.phase == Race.Phase.RACING, "race %d started" % (k + 1), 60.0):
+			break
+		var r: Race = main.current
+		r.autopilot = RacerAI.new(0.85, 0.5, 3 + k)
+		if r.logic.items:
+			r.logic.items.auto_player = true
+		if int(args.get("jump_s", "0")) > 0:      # اختبار سريع: كل لاعب ينقل متسابقه إلى آخر الحلبة
+			await get_tree().create_timer(float(args.get("show", "2"))).timeout
+			r.runner.s = TrackData.FINISH_S - float(args.jump_s)
+			r.runner._respawn_s = r.runner.s
+		await until.call(func(): return not is_instance_valid(r) or r.hud.overlay != null, "race %d results" % (k + 1))
+		var st := []
+		for i in r.logic.standings():
+			st.append("%s=%.2f" % [r._name_of(i), r.logic.runners[i].finish_time])
+		said.call("RESULT %s rank=%d prize=%s" % [" ".join(st), r._final_rank, r.get_meta("prize", {})])
+		if args.has("out"):
+			await get_tree().create_timer(2.5).timeout
+			get_viewport().get_texture().get_image().save_png(args["out"])
+		await get_tree().create_timer(1.0).timeout
+		r.hud.next_pressed.emit()
+		await until.call(func(): return main.current is Menu and main.current._settings is RoomScreen and main.current._settings.view == "room", "back in the room", 10.0)
+	await get_tree().create_timer(2.0 if host else 0.5).timeout
+	if not host:
+		main.current._settings._home()
+		said.call("PASS left the room, phase %d" % Net.phase)
+	else:
+		said.call("PASS room after they left: %d player(s), can start %s" % [Net.players.size(), Net.can_start()])
+		main.current._settings._home()
+	await get_tree().process_frame
+	if args.has("lock"):
+		var w := FileAccess.open("/tmp/lk_%s" % args.lock, FileAccess.WRITE)
+		w.store_string("end")
+		w.close()
+	get_tree().quit()
+
+
+func _dot(r: Race) -> Panel:
+	var dot := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.35)
+	sb.border_color = Color.WHITE
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(40)
+	dot.add_theme_stylebox_override("panel", sb)
+	dot.size = Vector2(80, 80)
+	dot.visible = false
+	r.hud.root.add_child(dot)
+	return dot
+
+
+func _show_thumb(r: Race) -> void:
+	var dot := _dot(r)
+	var vp := get_viewport().get_visible_rect().size
+	var from := 0.0
+	var hold := 0.0
+	var was := 0.0
+	while is_instance_valid(r) and r.autopilot:
+		var t: float = r.autopilot._th_t
+		if t > 0.0 and was <= 0.0:
+			from = -r.autopilot._th_left * 0.5
+			hold = 0.0
+		var y := 0.0
+		if r.runner.state == Runner.State.AIR and r.runner.vy > 6.0:
+			y = -70.0
+		if t > 0.0:
+			dot.position = Vector2(vp.x * 0.24 + (from + (1.0 - t / 0.2) * -2.0 * from) * 125.0 - 40, vp.y * 0.66 - 40)
+			dot.visible = true
+			dot.modulate.a = 1.0
+		else:
+			hold += 1.0 / 30.0
+			dot.modulate.a = clampf(1.0 - hold * 5.0, 0.0, 1.0)
+		was = t
+		await get_tree().process_frame

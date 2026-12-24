@@ -9,7 +9,7 @@ signal avalanche_started
 signal avalanche_hit(who: int)
 signal trap_sprung(victim: int)
 
-const RACERS := 4  # مبدئيًا 4 (للأداء)؛ نرفعها لاحقًا
+static var RACERS := 4       # مع الأصدقاء قد يكونون اثنين أو ثلاثة بلا منافسي حاسوب
 const PUNCH_SHOVE := 8.0         # ≈1.8 م: دفعة واضحة للعين
 const STOMP_R := 9.0            # دوسة دينو
 const STORM_R := 10.0           # عاصفة آرثر
@@ -91,13 +91,17 @@ func start() -> void:
 
 
 func step(dt: float) -> void:
-	var player_r := runners[player]
+	var ref := _ref_prog()
+	t_sim += dt
 	for i in range(RACERS):
+		if is_remote(i):
+			runners[i].net_step(dt)
+			continue
 		var ai = ais[i]
 		if ai != null:
 			var r := runners[i]
 			# تعويض خفيف: المتأخر يلحق والمتقدم جدًا يهدأ
-			var gap := r.prog() - player_r.prog()
+			var gap := r.prog() - ref
 			var rubber := 1.0
 			if gap > 14.0:
 				rubber = LEVELS[level][6]
@@ -108,6 +112,8 @@ func step(dt: float) -> void:
 		if items:
 			items.pre_step(i, dt)
 		runners[i].step(dt)
+		if online():
+			runners[i].net_track(dt)
 	if items:
 		items.step(dt)
 	if TrackData.is_snow():
@@ -135,7 +141,7 @@ func _avalanche(dt: float) -> void:
 	for i in range(RACERS):
 		var r := runners[i]
 		var p := r.prog()
-		if not r.surfed and p < ava_s + 0.5 and p > float(SnowTrack.AVA[0]) and r.state != Runner.State.FALLING:
+		if not is_remote(i) and not r.surfed and p < ava_s + 0.5 and p > float(SnowTrack.AVA[0]) and r.state != Runner.State.FALLING:
 			r.surfed = true
 			r.t_surf = 1.5 + 0.35 * (rank_of(i) - 1)
 			r.t_boost = maxf(r.t_boost, r.t_surf)
@@ -147,7 +153,7 @@ func _avalanche(dt: float) -> void:
 func _update_draft(dt: float) -> void:
 	for i in range(RACERS):
 		var a := runners[i]
-		if a.state == Runner.State.FINISHED or a.state == Runner.State.WAIT:
+		if a.state == Runner.State.FINISHED or a.state == Runner.State.WAIT or is_remote(i):
 			continue
 		var behind := false
 		for j in range(RACERS):
@@ -159,6 +165,12 @@ func _update_draft(dt: float) -> void:
 
 
 func _on_ability(i: int) -> void:
+	if online():
+		outbox.call(i, ["ab", runners[i].s, runners[i].x], -1)
+	_do_ability(i)
+
+
+func _do_ability(i: int) -> void:
 	var a := runners[i]
 	match a.ability:
 		"dino":
@@ -175,7 +187,7 @@ func _on_ability(i: int) -> void:
 func _slow_near(i: int, radius: float, dur: float) -> void:
 	for j in range(RACERS):
 		var v := runners[j]
-		if j == i or v.state == Runner.State.FINISHED or v.state == Runner.State.FALLING or v.shove_proof():
+		if j == i or is_remote(j) or v.state == Runner.State.FINISHED or v.state == Runner.State.FALLING or v.shove_proof():
 			continue
 		if absf(v.s - runners[i].s) < radius:
 			v.t_slow = maxf(v.t_slow, dur * (0.4 if v.ability == "arthur" else 1.0))
@@ -188,7 +200,7 @@ func _update_traps(dt: float) -> void:
 		tr.t -= dt
 		for j in range(RACERS):
 			var v := runners[j]
-			if v.t_bubble > 0.0:
+			if v.t_bubble > 0.0 or is_remote(j):
 				continue
 			if j != int(tr.owner) and v.is_grounded() and v.t_slip <= 0.0 and absf(v.s - float(tr.s)) < 1.0 and absf(v.x - float(tr.x)) < TRAP_X:
 				v.t_slip = 1.3
@@ -218,13 +230,16 @@ func _separate(dt: float) -> void:
 					dir = 1.0 if (i + j) % 2 == 0 else -1.0
 				var push := (SEP_DX - absf(a.x - b.x)) * minf(1.0, SEP_SPEED * dt) * 0.5
 				# اللاعب على نظام المسارات لا يُزاح (كان يرتجف حين يلامسه منافس): يبتعد الآخر وحده
-				if not a.lanes:
+				if not a.lanes and not is_remote(i):
 					a.x = clampf(a.x + dir * push * (2.0 if b.lanes else 1.0), a.lims().x, a.lims().y)
-				if not b.lanes:
+				if not b.lanes and not is_remote(j):
 					b.x = clampf(b.x - dir * push * (2.0 if a.lanes else 1.0), b.lims().x, b.lims().y)
 
 
 func _on_strike(attacker: int) -> void:
+	if online():
+		_net_strike(attacker)
+		return
 	var a := runners[attacker]
 	var got := false
 	for j in range(RACERS):
@@ -300,3 +315,169 @@ func standings() -> Array:
 
 func rank_of(i: int) -> int:
 	return standings().find(i) + 1
+
+
+# ------------------------------------------------------------------ السباق مع الأصدقاء
+## كل هاتف يحاكي متسابقه، والمضيف يحاكي منافسي الحاسوب، والبقية نسخ تتبع ما يصل من أصحابها.
+## المهاجم يرى أنه أصاب فيسأل صاحب المصاب، وهذا وحده يقرر (حماية، فقاعة، درع) ثم يخبر الجميع.
+var remote: Array = []           # خانة -> true إن كان يحاكيها هاتف آخر
+var human: Array = []            # خانة -> يقودها لاعب حقيقي
+var outbox := Callable()         # (خانة المرسِل، الرسالة، خانة المستلم أو -1 للجميع)
+var t_sim := 0.0                 # زمن السباق المشترك
+
+
+func online() -> bool:
+	return outbox.is_valid()
+
+
+func is_remote(i: int) -> bool:
+	return i < remote.size() and remote[i]
+
+
+## bots[i]: يقوده الحاسوب. host: هذا الهاتف هو من يحاكي منافسي الحاسوب.
+func go_online(bots: Array, host: bool, out: Callable) -> void:
+	outbox = out
+	for i in range(RACERS):
+		human.append(not bots[i])
+		remote.append(i != player and not (bots[i] and host))
+		if remote[i]:
+			ais[i] = null
+			runners[i].puppet = true
+		var r := runners[i]
+		r.punch_started.connect(func(): _tell(i, ["a", 0, r.super_punch]))
+		r.jumped.connect(func(): _tell(i, ["a", 1, false]))
+		r.landed.connect(func(hard: bool): _tell(i, ["a", 2, hard]))
+		r.stumbled.connect(func(kind: String): _tell(i, ["a", 3, kind]))
+	if items:
+		items.hit.connect(func(v: int, by: int, k: String): _tell(v, ["ih", by, k]))
+		items.blocked.connect(func(v: int, k: String): _tell(v, ["ib", k]))
+
+
+func _tell(i: int, ev: Array) -> void:
+	if not is_remote(i):
+		outbox.call(i, ev, -1)
+
+
+## مرجع تعويض منافسي الحاسوب: اللاعب، أو متوسط الأصدقاء كي لا يُحابى أحدهم.
+func _ref_prog() -> float:
+	if human.is_empty():
+		return runners[player].prog()
+	var sum := 0.0
+	var n := 0
+	for i in range(RACERS):
+		if human[i]:
+			sum += runners[i].prog()
+			n += 1
+	return sum / maxf(n, 1.0) if n > 0 else runners[player].prog()
+
+
+## حالة كل متسابق يحاكيه هذا الهاتف: [[خانة، بيانات]...]
+func pack_states() -> Array:
+	var out := []
+	for i in range(RACERS):
+		if not is_remote(i):
+			out.append([i, runners[i].net_pack(t_sim)])
+	return out
+
+
+func net_state(i: int, st: PackedFloat32Array) -> void:
+	if is_remote(i):
+		runners[i].net_apply(st, t_sim)
+
+
+## يتولى هذا الهاتف المتسابق i بالحاسوب (غادر صاحبه).
+func take_over(i: int) -> void:
+	if i >= RACERS or not is_remote(i):
+		return
+	remote[i] = false
+	human[i] = false
+	var ai := RacerAI.new(0.8, 0.5, 977 + i * 31)
+	ai.lane_x = runners[i].x
+	ais[i] = ai
+	runners[i].net_release()
+
+
+## انتقل متسابق غادر صاحبه إلى المضيف (يبقى نسخة هنا).
+func now_bot(i: int) -> void:
+	if i < human.size():
+		human[i] = false
+
+
+func humans_done() -> bool:
+	for i in range(human.size()):
+		if human[i] and runners[i].state != Runner.State.FINISHED:
+			return false
+	return true
+
+
+func _net_strike(attacker: int) -> void:
+	var a := runners[attacker]
+	for j in range(RACERS):
+		if j == attacker:
+			continue
+		var v := runners[j]
+		var ds := v.s - a.s
+		var dx := v.x - a.x
+		if ds > -0.9 and ds < a.punch_range() + 0.3 and absf(dx) < a.punch_reach_x():
+			var dir := signf(dx) if absf(dx) > 0.15 else (1.0 if (attacker + j) % 2 == 0 else -1.0)
+			_hit_or_ask(j, attacker, dir, (Runner.SUPER_SHOVE if a.super_punch else PUNCH_SHOVE) * a.k_power, true)
+
+
+func _hit_or_ask(v: int, by: int, dir: float, power: float, first: bool) -> void:
+	if is_remote(v):
+		outbox.call(by, ["hq", v, dir, power, first], v)
+	else:
+		_take_hit(v, by, dir, power, first)
+
+
+## يُنفَّذ عند من يحاكي المصاب. first = ضربة أصلية لا مرتدة.
+func _take_hit(v: int, by: int, dir: float, power: float, first: bool) -> void:
+	var r := runners[v]
+	if first and r.guarding() and r.t_invuln <= 0.0:      # دفاع كونغ: ترتد إلى صاحبها
+		_hit_or_ask(by, v, -dir, PUNCH_SHOVE, false)
+		return
+	if not r.take_hit():
+		return
+	r.shove(dir, clampf(power, 0.0, 24.0))
+	outbox.call(v, ["hit", by, r.shove_v, first], -1)
+	_hit_done(v, by, first)
+
+
+func _hit_done(v: int, by: int, first: bool) -> void:
+	racer_hit.emit(v, by)
+	if first and not is_remote(by):
+		runners[by].mark_rival_hit()
+
+
+## رسالة من صاحب الخانة i.
+func net_event(i: int, ev: Array) -> void:
+	if i < 0 or i >= RACERS or not is_remote(i) or ev.is_empty():
+		return
+	var r := runners[i]
+	match ev[0]:
+		"a":
+			match int(ev[1]):
+				0:
+					r.super_punch = bool(ev[2])
+					r.punch_started.emit()
+				1:
+					r.jumped.emit()
+				2:
+					r.landed.emit(bool(ev[2]))
+				3:
+					r.stumbled.emit(str(ev[2]))
+		"ab":
+			r.net_place(float(ev[1]), float(ev[2]))
+			_do_ability(i)
+		"hq":
+			var v := int(ev[1])
+			if v >= 0 and v < RACERS and v != i and not is_remote(v):
+				_take_hit(v, i, signf(float(ev[2])), float(ev[3]), bool(ev[4]))
+		"hit":
+			var by := int(ev[1])
+			if by >= 0 and by < RACERS and by != i:
+				r.shove_v = float(ev[2])
+				_hit_done(i, by, bool(ev[3]))
+		_:
+			if items:
+				items.net_event(i, ev)

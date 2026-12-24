@@ -10,7 +10,7 @@ const PATH := "user://settings.cfg"
 var quality: int = Quality.MEDIUM
 var steer_sensitivity: float = 1.0      # 0.5 .. 1.5
 var pace: int = 1                    # سرعة السباق: 0 هادئة، 1 متوسطة، 2 سريعة
-const PACE := [0.76, 0.86, 1.0]
+const PACE := [0.76, 0.86, 1.0]      # السرعات الثابتة في النسخ السابقة (لتحويل الأزمنة القديمة)؛ الحالية في Pace.gd
 var lane_mode: bool = true          # سحبة = مسار (الافتراضي)، أو توجيه حر
 var sfx_volume: float = 0.8
 var music_volume: float = 0.7
@@ -135,10 +135,6 @@ func reset_defaults() -> void:
 func _guess_default_quality() -> int:
 	# لا نعرف قدرة الهاتف قبل القياس؛ المتوسط هو الافتراضي الآمن، والتخفيف التلقائي يتكفل بالباقي.
 	return Quality.MEDIUM
-
-
-func pace_k() -> float:
-	return PACE[pace]
 
 
 func best_of(id: String) -> float:

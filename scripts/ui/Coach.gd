@@ -23,7 +23,7 @@ var cur := ""
 var slow := 1.0                   # يقرؤه Race ويضرب به الزمن
 var _t := 0.0
 var _side := 1.0
-var _lane0 := 1
+var _x0 := 0.0
 var _ok_t := 0.0
 var _label: Label
 var _skip: Button
@@ -79,8 +79,8 @@ func _say(t: String) -> void:
 func _start(k: String) -> void:
 	cur = k
 	_t = 0.0
-	_lane0 = runner.lane
-	_say(Loc.t("اسحب يمينًا أو يسارًا لتبدّل المسار" if k == "steer" and runner.lanes else "مفترق: المسار الخارجي يدخلك الطريق الجديد" if k == "route" and runner.lanes else LESSONS[k][0]))
+	_x0 = runner.x
+	_say(Loc.t("المتسابق يتبع إصبعك: اسحب يمينًا أو يسارًا" if k == "steer" and runner.lanes else "مفترق: اذهب إلى حافة الطريق لتدخل الطريق الجديد" if k == "route" and runner.lanes else LESSONS[k][0]))
 
 
 ## العائق القادم الذي يتطلب قفزًا أو انزلاقًا على خط اللاعب.
@@ -124,7 +124,7 @@ func step(delta: float) -> void:
 	match cur:
 		"steer":
 			want = 0.75
-			if runner.lanes and runner.lane != _lane0:
+			if runner.lanes and absf(runner.x - _x0) > 1.6:
 				_finish("steer")
 			elif absf(runner.input.steer) > 0.35:
 				_wait += delta * 2.0

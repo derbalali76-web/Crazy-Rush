@@ -138,14 +138,24 @@ var boating := false             # في قارب الورقة
 var in_flow := false
 var _whirl_cd := 0.0
 var glow := 0.0                  # أثر درب اليراعات 0..1
-# ---- التحكم بالمسارات: سحبة = مسار واحد، والمنعطفات تلقائية
+# ---- يتبع الإصبع: الهدف الجانبي يتحرك بقدر السحبة ويبقى حيث تُرك، والمتسابق يركض إليه بتسارع طبيعي. المنعطفات تلقائية.
+# lane (0..2) يُستنتج من الهدف: للمفترق والسكك والقبعات فقط
 const LANE_W := [-4.0, 0.0, 4.0]
 const LANE_BR := [-2.6, 0.0, 2.6]
-const LANE_GLIDE := 12.0         # 90% من الانتقال في 0.44 ث من زمن المحاكاة: انزلاق هادئ لا قفزة
+const SIDE_K := 7.5              # كلما اقترب من الهدف هدأ
+const SIDE_A := 17.0             # سرعة تغيّر السرعة الجانبية (تسارع الخطوة)
+const SIDE_RATIO := 0.49         # أقصى سرعة جانبية نسبةً لسرعة الركض: يركض مائلًا ولا يُسحب
 var lanes := false
-var lane := 1
+var _lane := 1
+var lane: int:
+	get:
+		return _lane
+	set(v):
+		_lane = v
+		_side = float(v - 1)
+var _side := 0.0                 # الهدف الجانبي بوحدة «مسار»
+var _cart_drag := 0.0
 var _ln_v := 0.0
-var _ln_g := NAN                 # هدف منعَّم: السرعة الجانبية تبدأ من الصفر وتعود إليه (منحنى S)
 var glide_k := 1.0               # من إعداد الحساسية: أبطأ أو أسرع
 var winging := false             # يطير بالأجنحة
 var wing_lv := 1                 # 0 منخفض، 1 وسط، 2 عالٍ
@@ -282,6 +292,11 @@ func step(dt: float) -> void:
 
 	if carting and lanes and input.route != 0:
 		cart_shift(input.route)
+	elif carting and lanes and input.drag != 0.0:
+		_cart_drag = clampf(_cart_drag + input.drag, -0.8, 0.8)
+		if absf(_cart_drag) > 0.42 and t_hop <= 0.06 and state != State.STUMBLE:
+			cart_shift(int(signf(_cart_drag)))
+			_cart_drag = 0.0
 	elif carting and input.swipe != 0 and (lanes or track.choice_at(s) < 0):
 		cart_shift(input.swipe)
 	elif lanes:
@@ -289,6 +304,8 @@ func step(dt: float) -> void:
 			lane_to(2 if input.route > 0 else 0)
 		elif input.swipe != 0:
 			lane_to(lane + clampi(input.swipe, -2, 2))
+		if input.drag != 0.0:
+			_drag(input.drag)
 	elif input.swipe != 0:
 		choose_route(track.choice_at(s), input.swipe)
 	_handle_actions()
@@ -306,6 +323,7 @@ func step(dt: float) -> void:
 		_cart_steer(dt)
 	elif swing >= 0:
 		x = move_toward(x, swing_x, 9.0 * dt)
+		_aim(x)
 		lat_v = 0.0
 		shove_v = 0.0
 	elif lanes:
@@ -577,11 +595,16 @@ func near_lane(px: float) -> int:
 
 func lane_to(i: int) -> void:
 	i = clampi(i, 0, 2)
-	if i == lane or state == State.FALLING or swing >= 0:
+	if i == lane and absf(_side - float(i - 1)) < 0.05 or state == State.FALLING or swing >= 0:
 		return
+	var was := lane
 	lane = i
+	_lane_moved(was)
+
+
+func _lane_moved(was: int) -> void:
 	var c := track.choice_at(s)
-	if c >= 0 and s < float(track.choices[c].s0):
+	if lane != was and c >= 0 and s < float(track.choices[c].s0):
 		route_picked.emit(c, lane_takes(track.choices[c]))
 
 
@@ -590,45 +613,72 @@ func lane_takes(c: Dictionary) -> bool:
 	return lane == (2 if float(c.sg) > 0.0 else 0)
 
 
+## الهدف الجانبي بالمتر على الطريق الحالي.
+func side_goal() -> float:
+	return _side * lane_x(2)
+
+
+## اجعل الهدف عند m (متر) دون شدّ إلى منتصف مسار.
+func _aim(m: float) -> void:
+	_side = m / lane_x(2)
+	_lane = near_lane(m)
+
+
+## الإصبع تحرك: الهدف يتحرك معه، ولا يتجاوز حافة الطريق كي يستجيب فورًا عند الرجوع.
+func _drag(d: float) -> void:
+	if state == State.FALLING or swing >= 0 or grind >= 0:
+		return
+	var was := lane
+	var rl := track.rails(s)
+	_aim(clampf(side_goal() + d * lane_x(2), rl.x, rl.y))
+	_lane_moved(was)
+
+
 func _lane_goal() -> float:
-	var base := lane_x(lane)
+	var base := side_goal()
 	if hopping:      # الهبوط في وسط القبعة
 		var rows: Array = track.hops[hop_i].rows
 		if hop_row + 1 < rows.size():
 			var cx := ForestTrack.nearest_cap(rows[hop_row + 1], base, time + maxf(_hop_b - s, 0.0) / maxf(speed, 1.0))
 			return cx if absf(cx - base) < 2.3 else base
-		return base
 	return base
 
 
-## الانتقال بين المسارات: سريع وناعم، يعمل على الأرض وفي الجو وأثناء الانزلاق، ولا ينجرف في المنعطف.
+## سرعته الجانبية الحقيقية (م/ث): لالتفات الجسم.
+func side_v() -> float:
+	return _nv.y if puppet else _ln_v + shove_v if lanes else lat_v
+
+
+## الركض نحو الهدف: يتسارع، ثم يعبر بسرعة محدودة، ثم يهدأ قبل أن يصل. على الأرض وفي الجو وأثناء الانزلاق، بلا انجراف في المنعطف.
 func _lane_steer(dt: float) -> void:
 	var rl := track.rails(s)
-	var goal := clampf(_lane_goal(), rl.x, rl.y)
-	var w := LANE_GLIDE * glide_k * (0.55 if t_slip > 0.0 else 1.0) * (0.75 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
-	if is_nan(_ln_g) or absf(_ln_g - x) > 9.0:
-		_ln_g = x
-	_ln_g = goal + (_ln_g - goal) * exp(-w * dt)
-	goal = _ln_g
-	# نابض حرج التخميد بحلّه الدقيق: يبدأ وينتهي بنعومة ولا يتجاوز، والنتيجة نفسها مهما كان عدد الإطارات
-	var e := x - goal
-	var c := _ln_v + w * e
-	var k := exp(-w * dt)
-	var nx := goal + (e + c * dt) * k
-	_ln_v = (_ln_v - w * c * dt) * k
-	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
-	nx += shove_v * dt
+	var raw := _lane_goal()
+	var goal := clampf(raw, rl.x, rl.y)
+	if goal != raw and not hopping:
+		_aim(goal)
+	var grip := glide_k * (0.55 if t_slip > 0.0 else 1.0) * (0.75 if state == State.STUMBLE else 1.0) * lerpf(1.0, k_control, 0.5)
+	var top := clampf(speed * SIDE_RATIO, 5.5, 10.0) * grip * (1.35 if hopping or winging else 1.0)
+	var nx := x
+	var n := maxi(ceili(dt * 120.0), 1)      # خطوات صغيرة: الحركة نفسها مهما كان عدد الإطارات
+	var h := dt / n
+	for q in range(n):
+		var want := clampf((goal - nx) * SIDE_K * grip, -top, top)
+		_ln_v = want + (_ln_v - want) * exp(-SIDE_A * grip * h)
+		nx += _ln_v * h
+	if shove_v != 0.0:      # الدفع ينقل الهدف أيضًا: يبقى حيث دُفع ولا يرتد
+		nx += shove_v * dt
+		_aim(clampf(side_goal() + shove_v * dt, rl.x, rl.y))
+		shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
 	if x >= rl.x and x <= rl.y:
 		nx = clampf(nx, rl.x, rl.y)
 	var up := track.deck_h(s, nx) - y if track.has_heights and track.solid_at(s, nx) else 0.0
-	if up > 0.7:      # جدار بجانبك: ارتد إلى مسارك
+	if up > 0.7:      # جدار بجانبك: توقف عنده
 		nx = x
 		_ln_v = 0.0
-		_ln_g = x
 		shove_v = 0.0
-		lane = near_lane(x)
+		_aim(x)
 	x = nx
-	lat_v = clampf(_ln_v * 0.55, -8.0, 8.0)
+	lat_v = clampf(_ln_v * 0.8, -8.0, 8.0)
 
 
 ## إلى أين يقود التحول التلقائي (NAN = القيادة للاعب).
@@ -709,9 +759,10 @@ func _check_route(s_was: float) -> void:
 			var b: Dictionary = track.branches[k]
 			if s_was < float(b.s0) and s >= float(b.s0) and _wants(k):
 				h0 = track.deck_h(s, x)
+				var g0 := side_goal()
 				s = TrackData.br_s(k, s - float(b.s0))
 				x -= float(b.x0)
-				lane = 1
+				_aim(g0 - float(b.x0))
 				_glide(clampf(x, -1.5, 1.5))
 				_reroute(k, h0)
 				return
@@ -732,9 +783,10 @@ func _check_route(s_was: float) -> void:
 			return
 		if l >= float(b2.len):
 			h0 = track.deck_h(s, x)
+			var g1 := side_goal()
 			s = float(b2.s1) + l - float(b2.len)
 			x = clampf(x + float(b2.x1), -RAIL, RAIL)
-			lane = near_lane(x)
+			_aim(clampf(g1 + float(b2.x1), -RAIL, RAIL))
 			_reroute(-1, h0)
 
 
@@ -1123,6 +1175,7 @@ func _grind_step(dt: float) -> void:
 		return
 	lat_v = 0.0
 	x = lerpf(x, float(q.x), 1.0 - exp(-dt * 14.0))
+	_aim(x)
 	y = track.base_h(s, x) + TrackData.rail_y(q, s)
 	_respawn_s = s
 	if s >= float(q.s1):
@@ -1405,9 +1458,8 @@ func _respawn() -> void:
 	state = State.RUN
 	t_invuln = INVULN_TIME
 	_rise()
-	lane = near_lane(x)
+	_aim(x)
 	_ln_v = 0.0
-	_ln_g = x
 	winging = false
 	swing = -1
 	if int(_rs.get("hop", -1)) >= 0:      # يواصل القفز من القبعة التي وُضع عليها
@@ -1677,3 +1729,151 @@ func hammer_clear(o: Dictionary, t: float, xx: float, yy: float, hh: float) -> b
 	var cy := clampf(head.z, yy, yy + hh)
 	var d := Vector2(head.y - cx, head.z - cy).length()
 	return d >= o.radius * 0.92 + 0.02
+
+
+# ------------------------------------------------------------------ نسخة متسابق يحاكيه هاتف آخر
+## تصل حالته ~30 مرة في الثانية؛ بينها نتوقع موضعه من سرعته، والفرق عند وصول الحالة التالية يذوب بنعومة.
+var puppet := false
+var _np := Vector3.ZERO          # الموضع المتوقع: (s، x، y)
+var _nv := Vector3.ZERO          # سرعته الفعلية على المحاور الثلاثة
+var _ne := Vector3.ZERO          # خطأ العرض الذي يذوب
+var _n_age := 0.0                # عمر آخر حالة
+var _n_was := Vector3(-99, 0, 0)
+const NET_KEEP := 0.35           # أقصى زمن نتوقع فيه قبل أن نبطئه
+const NET_SNAP := 7.0            # فرق أكبر من هذا يُصحَّح فورًا
+const NET_F := ["s", "x", "y", "vy", "speed", "lat_v", "shove_v", "t_dash", "t_boost", "t_invuln", "t_slow", "t_slip", "t_bubble", "t_chili", "t_stumble", "t_surf", "t_shield", "focus", "glow", "t_trick", "t_hop", "t_roll", "swing_x", "finish_time"]
+const NET_I := ["state", "lane", "cart_lane", "wing_lv", "swing", "grind", "hop_i", "hop_row", "trick_k", "trick_n", "coins_got"]
+const NET_B := ["riding", "flying", "carting", "mounted", "hopping", "boating", "winging", "rescue", "super_punch", "_grounded", "hop_big", "surfed"]
+
+
+## سرعته الفعلية في هذه الخطوة (تشمل المسارات والدفع والجسور).
+func net_track(dt: float) -> void:
+	var now := Vector3(s, x, y)
+	var d := now - _n_was
+	if dt > 0.0001 and absf(d.x) < 4.0:      # الانتقال بين طريقين ليس حركة
+		_nv = _nv.lerp(d / dt, 0.6)
+	_n_was = now
+
+
+func net_pack(t: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array([t, _nv.x, _nv.y, _nv.z])
+	for k in NET_F:
+		out.append(float(get(k)))
+	for k in NET_I:
+		out.append(float(get(k)))
+	var bits := 0
+	for q in range(NET_B.size()):
+		if get(NET_B[q]):
+			bits |= 1 << q
+	out.append(float(bits))
+	return out
+
+
+func net_apply(p: PackedFloat32Array, t_now: float) -> void:
+	if p.size() != 5 + NET_F.size() + NET_I.size() or not is_finite(p[4]) or not is_finite(p[5]) or not is_finite(p[6]):
+		return
+	var seen := Vector3(s, x, y)
+	var q := 4
+	for k in NET_F:
+		set(k, p[q])
+		q += 1
+	for k in NET_I:
+		set(k, int(p[q]))
+		q += 1
+	var bits := int(p[q])
+	for b in range(NET_B.size()):
+		set(NET_B[b], (bits & (1 << b)) != 0)
+	state = clampi(state, 0, State.size() - 1)
+	s = clampf(s, 0.0, TrackData.BR * (track.branches.size() + 2.0))
+	_np = Vector3(s, x, y)
+	_nv = Vector3(clampf(p[1], -5.0, 60.0), clampf(p[2], -20.0, 20.0), clampf(p[3], -40.0, 40.0))
+	_n_age = 0.0
+	_net_ahead(clampf(t_now - p[0], 0.0, NET_KEEP))
+	_ne = seen - _np
+	if absf(_ne.x) > NET_SNAP or absf(_ne.y) > NET_SNAP or absf(_ne.z) > NET_SNAP:
+		_ne = Vector3.ZERO
+	_net_show()
+
+
+func _net_free() -> bool:
+	return not _grounded and not (hopping or winging or rescue or boating or swing >= 0 or grind >= 0)
+
+
+func _net_ahead(dt: float) -> void:
+	_n_age += dt
+	if _n_age > NET_KEEP:      # انقطع الإرسال: يتباطأ بدل أن ينطلق بلا نهاية
+		_nv *= exp(-2.5 * dt)
+	_np.x += _nv.x * dt
+	_np.y += _nv.y * dt
+	_nv.y *= exp(-5.0 * dt)
+	if _net_free():
+		_nv.z -= GRAVITY * dt
+	_np.z += _nv.z * dt
+	if _np.x >= TrackData.BR:      # بلغ نهاية الطريق البديل
+		var k := TrackData.br_of(_np.x)
+		if k < track.branches.size():
+			var b: Dictionary = track.branches[k]
+			var l := fposmod(_np.x, TrackData.BR)
+			if l >= float(b.len):
+				_np.x = float(b.s1) + l - float(b.len)
+				_np.y += float(b.x1)
+
+
+func _net_show() -> void:
+	s = _np.x + _ne.x
+	x = _np.y + _ne.y
+	if _np.x >= TrackData.BR:
+		s = maxf(s, TrackData.BR * floorf(_np.x / TrackData.BR))
+	elif s >= TrackData.BR:
+		s = _np.x
+	if _grounded and state != State.FALLING:
+		y = track.deck_h(s, x)
+		_np.z = y
+		_ne.z = 0.0
+	else:
+		y = _np.z + _ne.z
+		if state != State.FALLING and track.solid_at(s, x):
+			y = maxf(y, track.deck_h(s, x))
+
+
+func net_step(dt: float) -> void:
+	time += dt
+	track.now = time
+	for k in ["t_dash", "t_boost", "t_invuln", "t_slow", "t_slip", "t_bubble", "t_chili", "t_stumble", "t_surf", "t_hop"]:
+		set(k, maxf(float(get(k)) - dt, 0.0))
+	if t_trick >= 0.0:
+		t_trick = minf(t_trick + dt, TRICK_TIME)
+	shove_v = move_toward(shove_v, 0.0, SHOVE_DECAY * dt)
+	_net_ahead(dt)
+	_ne *= exp(-9.0 * dt)
+	_net_show()
+
+
+func net_place(ps: float, px: float) -> void:
+	if is_finite(ps) and is_finite(px) and absf(ps - s) < NET_SNAP:
+		_ne.x += ps - s
+		_ne.y += px - x
+		_net_show()
+
+
+## يعود متسابقًا كاملًا يحاكيه هذا الهاتف: إن كان في وضع خاص (جو، كرمة، سكة) تحمله فقاعة الإنقاذ إلى أرض صلبة.
+func net_release() -> void:
+	puppet = false
+	lanes = false
+	input.clear_events()
+	if state == State.FINISHED or state == State.WAIT:
+		return
+	var easy := _grounded and state in [State.RUN, State.SLIDE, State.STUMBLE] and not (hopping or winging or boating or swing >= 0 or grind >= 0) and track.solid_at(s, x)
+	t_punch = -1.0
+	_punch_resolved = true
+	_respawn_s = s
+	if easy:
+		state = State.RUN
+		return
+	hopping = false
+	swing = -1
+	grind = -1
+	flying = false
+	_hop_back = false
+	state = State.FALLING
+	_begin_rescue()

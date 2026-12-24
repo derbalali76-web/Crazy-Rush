@@ -49,6 +49,8 @@ func _init() -> void:
 		test_rescue_and_boxes(lay)
 	test_gorge_rescue()
 	test_lane_gestures()
+	test_pace()
+	test_net_logic()
 	test_cups_and_challenges()
 	test_difficulty()
 	_test_items()
@@ -591,10 +593,24 @@ func test_lanes(lay: int) -> void:
 	var seen := []
 	for sw in [1, 1, -1, -1, -1]:
 		r.input.swipe = sw
-		for f in range(84):
+		for f in range(96):
 			r.step(1.0 / 120.0)
 		seen.append(snappedf(r.x, 0.1))
-	check(absf(seen[0] - 4.0) < 0.15 and absf(seen[1] - 4.0) < 0.15 and absf(seen[2]) < 0.15 and absf(seen[3] + 4.0) < 0.15 and absf(seen[4] + 4.0) < 0.15, "lanes %d: one swipe = one lane in 0.7 s: %s" % [lay, seen])
+	check(absf(seen[0] - 4.0) < 0.25 and absf(seen[1] - 4.0) < 0.25 and absf(seen[2]) < 0.25 and absf(seen[3] + 4.0) < 0.25 and absf(seen[4] + 4.0) < 0.25, "lanes %d: a step moves one lane in 0.8 s: %s" % [lay, seen])
+	# يتبع الإصبع: ينتقل بقدر السحبة ويبقى حيث تُرك، بلا قفز في السرعة ولا جذب إلى منتصف مسار
+	r.lane = 1
+	r.x = 0.0
+	r._ln_v = 0.0
+	var acc := 0.0
+	var top := 0.0
+	for f in range(200):
+		var v0: float = r._ln_v
+		if f < 12:
+			r.input.drag = 0.4 / 12.0
+		r.step(1.0 / 60.0)
+		acc = maxf(acc, absf(r._ln_v - v0) * 60.0)
+		top = maxf(top, absf(r._ln_v))
+	check(absf(r.x - 1.6) < 0.05 and acc < 170.0 and top < 10.0, "lanes %d: follows the finger and stays there (x=%.2f, accel %.0f, top %.1f m/s)" % [lay, r.x, acc, top])
 	# الوسط من البداية إلى النهاية بلا لمس: لا انجراف ولا دخول طريق بديل
 	r = clean.call()
 	var off := 0.0
@@ -616,8 +632,10 @@ func test_lanes(lay: int) -> void:
 		rng.seed = sd + lay * 10
 		t = 0.0
 		while r.state != Runner.State.FINISHED and t < 200.0:
-			if rng.randf() < 0.05:
+			if rng.randf() < 0.05 and sd % 2 == 0:
 				r.input.swipe = 1 if rng.randf() < 0.5 else -1
+			elif sd % 2 == 1 and rng.randf() < 0.25:
+				r.input.drag = rng.randf_range(-0.5, 0.5)
 			var s0 := r.s
 			var w0 := r.track.world(r.s, r.x, r.y)
 			r.step(1.0 / 60.0)
@@ -751,13 +769,14 @@ func test_lane_gestures() -> void:
 	var tc := TouchControls.new()
 	tc.lanes = true
 	tc.input = RunnerInput.new()
+	var sum := [0.0]
 	var drag := func(pts: Array) -> Array:
 		var out := []
+		sum[0] = 0.0
 		tc._new_finger(0, pts[0], false)
 		for p in pts:
 			tc._move(0, p)
-			if tc.input.swipe != 0:
-				out.append("L" if tc.input.swipe < 0 else "R")
+			sum[0] += tc.input.drag
 			if tc.input.jump:
 				out.append("J")
 			if tc.input.slide:
@@ -769,23 +788,25 @@ func test_lane_gestures() -> void:
 		for k in range(21):
 			o.append(a.lerp(b, k / 20.0))
 		return o
-	check(drag.call(line.call(Vector2(400, 400), Vector2(760, 430))) == ["R"], "gesture: one long drag = one lane")
-	check(drag.call(line.call(Vector2(400, 400), Vector2(345, 395))) == ["L"], "gesture: a short flick is enough")
-	check(drag.call(line.call(Vector2(400, 400), Vector2(410, 280))) == ["J"], "gesture: up = jump")
-	check(drag.call(line.call(Vector2(400, 400), Vector2(560, 400)) + line.call(Vector2(560, 400), Vector2(480, 400))) == ["R", "L"], "gesture: reversing without lifting works")
-	check(drag.call(line.call(Vector2(400, 400), Vector2(500, 400)) + line.call(Vector2(500, 400), Vector2(500, 480))) == ["R", "S"], "gesture: right then down")
-	check(drag.call(line.call(Vector2(400, 400), Vector2(420, 412))) == [], "gesture: a small tremble does nothing")
-	# إصبع باقٍ على الشاشة لا يمنع سحبة الإصبع الآخر، وسحبة تبدأ فوق زر تُحسب
+	check(drag.call(line.call(Vector2(400, 400), Vector2(525, 410))) == [] and sum[0] > 0.95 and sum[0] < 1.8, "gesture: a thumb-wide drag = one lane (%.2f)" % sum[0])
+	check(drag.call(line.call(Vector2(400, 400), Vector2(345, 395))) == [] and sum[0] < -0.4 and sum[0] > -0.8, "gesture: a short drag = a small move (%.2f)" % sum[0])
+	check(drag.call(line.call(Vector2(400, 400), Vector2(410, 280))) == ["J"] and absf(sum[0]) < 0.05, "gesture: up = jump, no side move")
+	check(drag.call(line.call(Vector2(400, 400), Vector2(560, 400)) + line.call(Vector2(560, 400), Vector2(400, 400))) == [] and absf(sum[0]) < 0.12, "gesture: going back returns the racer (%.2f)" % sum[0])
+	check(drag.call(line.call(Vector2(400, 400), Vector2(500, 400)) + line.call(Vector2(500, 400), Vector2(500, 480))) == ["S"] and sum[0] > 0.7, "gesture: right then down without lifting")
+	check(drag.call(line.call(Vector2(400, 400), Vector2(400, 320)) + line.call(Vector2(400, 320), Vector2(480, 320))) == ["J"] and sum[0] > 0.5, "gesture: up then right without lifting")
+	check(drag.call(line.call(Vector2(400, 400), Vector2(405, 403))) == [] and sum[0] == 0.0, "gesture: a small tremble does nothing")
+	# إصبع باقٍ على الشاشة لا يمنع الآخر، وسحبة تبدأ فوق زر تُحسب
 	tc._new_finger(1, Vector2(200, 500), false)
-	check(drag.call(line.call(Vector2(700, 400), Vector2(640, 400))) == ["L"], "gesture: a second finger swipes while the first rests")
+	drag.call(line.call(Vector2(700, 400), Vector2(640, 400)))
+	check(sum[0] < -0.4, "gesture: a second finger drags while the first rests")
 	tc._new_finger(2, Vector2(1400, 600), true)
 	for k in range(12):
 		tc._move(2, Vector2(1400 - k * 6, 600))
-	check(tc.input.swipe == -1, "gesture: a drag that starts on a button is a swipe")
+	check(tc.input.drag < -0.4, "gesture: a drag that starts on a button counts")
 	tc.input.clear_events()
 	tc._up(2, Vector2.ZERO)
 	tc._move(2, Vector2(1000, 600))
-	check(tc.input.swipe == 0, "gesture: a lifted finger is forgotten")
+	check(tc.input.drag == 0.0, "gesture: a lifted finger is forgotten")
 	# المهام: لا كتابة على القرص مع كل عملة، والحفظ عند الخروج
 	Missions.reset_for_tests()
 	Missions.save()
@@ -1905,3 +1926,107 @@ func test_rewards_and_costumes() -> void:
 	Rewards.reset_for_tests()
 	if own:
 		st.queue_free()
+
+
+## إيقاع السباق يتصاعد، والتحويل بين الزمنين متعاكس تمامًا.
+func test_pace() -> void:
+	for k in range(3):
+		var p := Pace.new(k)
+		var ok := true
+		var last := 0.0
+		for i in range(1, 400):
+			var tau := i * 0.5
+			ok = ok and absf(p.real(p.sim(tau)) - tau) < 0.0005 and p.sim(tau) > last and p.at(tau) >= p.at(tau - 0.5)
+			last = p.sim(tau)
+		check(ok and p.at(0.0) < p.at(100.0), "pace %d: rises from %.2f to %.2f and converts both ways" % [k, p.at(0.0), p.at(100.0)])
+
+
+## هاتفان على رسائل متأخرة: كل واحد يحاكي لاعبه، والضربات والأدوات والترتيب واحدة عند الاثنين.
+func test_net_logic() -> void:
+	for lay in [4, 7, 9]:
+		TrackData.layout = lay
+		TrackData.gold = 0
+		var bots := [false, true, false, true]
+		var chars := ["fox", "kung", "bombo", "lulu"]
+		var ph := []                 # [منطق، بريد وارد، سائق]
+		var hits := [[], []]
+		for me in range(2):
+			var r := Runner.new(TrackData.new())
+			var slot := me * 2
+			var lg := RaceLogic.new(r, slot, 77)
+			for i in range(4):
+				lg.runners[i].set_character(chars[i])
+			ph.append([lg, [], RacerAI.new(0.9, 0.9, 5 + me)])
+		var clock := [0.0]
+		for me in range(2):
+			var lg: RaceLogic = ph[me][0]
+			lg.go_online(bots, me == 0, func(i: int, ev: Array, _to: int):
+				ph[1 - me][1].append([clock[0] + 0.045, 0, i, ev.duplicate(true)]))
+			lg.racer_hit.connect(func(v: int, by: int): hits[me].append("%d<%d" % [v, by]))
+			lg.items.hit.connect(func(v: int, by: int, k: String): hits[me].append("%d<%d %s" % [v, by, k]))
+			lg.start()
+			lg.runners[me * 2].lanes = true
+		var dt := 1.0 / 60.0
+		var worst := 0.0
+		var sum := 0.0
+		var n := 0
+		var rng := RandomNumberGenerator.new()
+		rng.seed = lay
+		var f := 0
+		while clock[0] < 150.0 and not (ph[0][0].humans_done() and ph[1][0].humans_done()):
+			clock[0] += dt
+			f += 1
+			for me in range(2):
+				var lg: RaceLogic = ph[me][0]
+				var inbox: Array = ph[me][1]
+				while not inbox.is_empty() and inbox[0][0] <= clock[0]:
+					var m: Array = inbox.pop_front()
+					if m[1] == 0:
+						lg.net_event(m[2], m[3])
+					else:
+						lg.net_state(m[2], m[3])
+				if lg.runners[me * 2].item != "":
+					lg.items.auto_player = true
+				ph[me][2].update(dt, lg.runners[me * 2], lg.runners)
+				lg.step(dt)
+				if f % 2 == 0:
+					for e in lg.pack_states():
+						if rng.randf() > 0.05:      # رسائل تضيع
+							ph[1 - me][1].append([clock[0] + 0.045, 1, e[0], e[1]])
+			if f % 20 == 0 and clock[0] > 1.0:
+				for i in range(4):
+					var d: float = absf(ph[0][0].runners[i].prog() - ph[1][0].runners[i].prog())
+					worst = maxf(worst, d)
+					sum += d
+					n += 1
+		for g in range(30):      # آخر الرسائل
+			clock[0] += dt
+			for me in range(2):
+				for m in ph[me][1]:
+					if m[1] == 0:
+						ph[me][0].net_event(m[2], m[3])
+					else:
+						ph[me][0].net_state(m[2], m[3])
+				ph[me][1].clear()
+		hits[0].sort()
+		hits[1].sort()
+		var same: bool = hits[0] == hits[1]
+		var sa: Array = ph[0][0].standings().filter(func(i): return not bots[i])
+		var sb: Array = ph[1][0].standings().filter(func(i): return not bots[i])
+		check(ph[0][0].humans_done() and ph[1][0].humans_done(), "net %d: both players finish on both phones" % lay)
+		check(sum / maxf(n, 1.0) < 0.5 and worst < 9.0, "net %d: racers match (average %.2f m, worst %.2f m at 45 ms)" % [lay, sum / maxf(n, 1.0), worst])
+		check(same and hits[0].size() > 0, "net %d: every hit is the same on both phones (%d vs %d)" % [lay, hits[0].size(), hits[1].size()])
+		check(sa == sb, "net %d: same order %s %s" % [lay, sa, sb])
+		# خروج لاعب: يتولاه الحاسوب ويصل إلى النهاية
+		var lg2: RaceLogic = ph[0][0]
+		lg2.runners[2].state = Runner.State.AIR
+		lg2.runners[2].s = 200.0
+		lg2.runners[2].y = 1.0
+		lg2.runners[2]._grounded = false
+		lg2.take_over(2)
+		var t2 := 0.0
+		while lg2.runners[2].state != Runner.State.FINISHED and t2 < 200.0:
+			lg2.step(dt)
+			t2 += dt
+		check(lg2.runners[2].state == Runner.State.FINISHED and not lg2.is_remote(2), "net %d: a player who left is taken over and finishes" % lay)
+	TrackData.layout = 0

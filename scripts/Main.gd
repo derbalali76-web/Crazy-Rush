@@ -6,6 +6,7 @@ var _greeted := false
 
 
 func _ready() -> void:
+	Net.race_starting.connect(_start_net_race)
 	_show_menu()
 
 
@@ -21,9 +22,11 @@ func _show_menu(open := "") -> void:
 	var m := Menu.new()
 	m.play_pressed.connect(func(): _start_race())
 	add_child(m)
-	if open != "":
+	if open == "room":
+		m.open_room()
+	elif open != "":
 		m._open_screen(open)
-	elif not _greeted and Settings.tutorial_done and Rewards.daily_ready():      # الهدية اليومية تُعرض مرة عند فتح اللعبة
+	elif open == "" and not _greeted and Settings.tutorial_done and Rewards.daily_ready():      # الهدية اليومية تُعرض مرة عند فتح اللعبة
 		m.open_rewards()
 	_greeted = true
 	Snd.duck(false)
@@ -32,6 +35,8 @@ func _show_menu(open := "") -> void:
 
 
 func _start_race(again := false) -> void:
+	Net.leave()
+	RaceLogic.RACERS = 4
 	_clear()
 	Snd.duck(false)
 	Snd.stop_music(0.6)
@@ -74,3 +79,28 @@ func _next_race() -> void:
 	Settings.track = TrackSelect.next_of(Settings.track)
 	Settings.save_settings()
 	_start_race()
+
+
+## سباق مع الأصدقاء: المضيف وزّع الإعداد نفسه على كل الهواتف (Net).
+func _start_net_race(cfg: Dictionary) -> void:
+	_clear()
+	Snd.duck(false)
+	Snd.stop_music(0.6)
+	Ranking.in_cup = false
+	Toon.premium_enabled = false
+	Toon.use_normal_maps = Settings.quality == Settings.Quality.HIGH
+	RaceLogic.RACERS = clampi(cfg.slots.size(), 2, 4)
+	RaceLogic.level = clampi(int(cfg.level), 0, 2)
+	var r := Race.new()
+	r.net = cfg
+	r.track_id = TrackSelect.TRACKS[TrackSelect._index_of(str(cfg.track))].id
+	TrackData.layout = TrackSelect.layout_of(r.track_id)
+	r.short_intro = true
+	r.exit_to_menu.connect(func():
+		Net.leave()
+		_show_menu())
+	r.room_requested.connect(func():
+		Net.back_to_room()
+		_show_menu("room"))
+	add_child(r)
+	current = r

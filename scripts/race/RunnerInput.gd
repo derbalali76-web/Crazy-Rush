@@ -12,6 +12,9 @@ var route := 0                 # لمسة على لافتة المفترق: إل
 var swipe := 0                 # سحبة أفقية سريعة: -1 يسار، +1 يمين (اختيار الطريق عند المفترق)
 
 
+var drag := 0.0                # إزاحة الإصبع أفقيًا منذ الخطوة السابقة، بوحدة «مسار» (1 = من الوسط إلى الجانب)
+
+
 func clear_events() -> void:
 	jump = false
 	slide = false
@@ -19,3 +22,4 @@ func clear_events() -> void:
 	special = false
 	swipe = 0
 	route = 0
+	drag = 0.0

@@ -6,6 +6,7 @@ signal exit_to_menu
 signal restart_requested
 signal next_requested
 signal tutorial_skipped
+signal room_requested             # مع الأصدقاء: العودة إلى الغرفة
 
 enum Phase { LOADING, COUNTDOWN, RACING, FINISHED, INTRO }
 
@@ -62,8 +63,7 @@ var player_id := "fox"           # شخصية اللاعب في هذا السب�
 static var forced_costumes := {}      # للتصوير فقط
 static var forced_trail := -1         # للتصوير فقط
 var trail_fx: TrailFx                 # أثر اللاعب المختار من المتجر
-var rival_trail: TrailFx              # منافس واحد على الأكثر يترك أثرًا
-var _rt_i := -1
+var rival_trails: Array = []          # [أثر، رقم المنافس]: واحد على الأكثر في السباق العادي، ومع الأصدقاء أثر كل صديق
 static var forced_rivals: Array = []   # للتطوير فقط: منافسون محددون
 var fx: RaceFx
 var _last_leg := false
@@ -96,6 +96,13 @@ var skip_intro := false          # لأدوات التطوير
 var _slow_t := 0.0               # لقطة بطيئة قصيرة عند اللكمة (بالزمن الحقيقي)
 var rival_ids: Array = []         # شخصيات المنافسين بترتيب خاناتهم
 var costumes := {}                # زي كل متسابق في هذا السباق (id -> رقم الزي)
+# ---- مع الأصدقاء (Net): السباق نفسه على كل الهواتف
+var net := {}                     # Net.cfg، فارغ في السباق العادي
+var _go_at := -1.0                # لحظة «انطلق!» بالساعة المشتركة
+var _send_t := 0.0
+var _settled := false
+const NET_RATE := 1.0 / 30.0
+const NET_WAIT := 14.0            # أقصى انتظار لبقية الأصدقاء بعد وصولي
 
 
 func _ready() -> void:
@@ -105,9 +112,9 @@ func _ready() -> void:
 	add_child(hud)
 	hud.pause_pressed.connect(_on_pause)
 	hud.resume_pressed.connect(_on_resume)
-	hud.restart_pressed.connect(func(): restart_requested.emit())
+	hud.restart_pressed.connect(func(): _again(restart_requested))
 	hud.home_pressed.connect(func(): exit_to_menu.emit())
-	hud.next_pressed.connect(func(): next_requested.emit())
+	hud.next_pressed.connect(func(): _again(next_requested))
 	hud.visible = false
 	_load()
 
@@ -116,7 +123,11 @@ const WARM := ["أرض زلقة!", "أنت في الصدارة!", "أوه! اص�
 
 
 func _load() -> void:
-	if TrackData.is_kit() and not forced_gold:
+	if not net.is_empty():
+		_net_connect()
+		if TrackData.is_kit():
+			TrackData.gold = int(net.gold) % TrackData.br_names().size()
+	elif TrackData.is_kit() and not forced_gold:
 		TrackData.gold = randi() % TrackData.br_names().size()
 	TrackData.short_end = TUTORIAL_END if tutorial else -1.0
 	if tutorial:
@@ -124,8 +135,10 @@ func _load() -> void:
 	data = TrackData.new()
 	_total_coins = data.coins.size()
 	runner = Runner.new(data)
-	logic = RaceLogic.new(runner, randi() % RaceLogic.RACERS, randi())
+	logic = RaceLogic.new(runner, randi() % RaceLogic.RACERS, randi()) if net.is_empty() else RaceLogic.new(runner, int(net.me), int(net.seed))
 	player_id = Settings.selected_character if Characters.is_playable(Settings.selected_character) else Characters.DEFAULT
+	if not net.is_empty():
+		player_id = net.slots[logic.player].char
 	runner.set_character(player_id)
 	costumes.merge(forced_costumes)
 	if not costumes.has(player_id):
@@ -135,6 +148,13 @@ func _load() -> void:
 	rival_ids = Characters.rivals_for(player_id, RaceLogic.RACERS - 1, randi() & 0x7fffffff) if forced_rivals.is_empty() else forced_rivals
 	if cup >= 0:
 		rival_ids = Ranking.cup_rivals(cup, player_id)
+	if not net.is_empty():
+		rival_ids = []
+		for i in range(RaceLogic.RACERS):
+			costumes[net.slots[i].char] = int(net.slots[i].costume)
+			if i != logic.player:
+				rival_ids.append(net.slots[i].char)
+		logic.go_online(net.slots.map(func(q): return bool(q.bot)), Net.hosting, Net.send_ev)
 	var ri := 0
 	for i in range(RaceLogic.RACERS):
 		if i != logic.player:
@@ -145,13 +165,18 @@ func _load() -> void:
 	for rid in rival_ids:      # بعض المنافسين يأتون بأزياء من المتجر
 		if not costumes.has(rid):
 			costumes[rid] = randi_range(1, Rewards.COSTUMES_N) if randf() < 0.35 and not tutorial else 0
-	loading.setup([player_id] + rival_ids, player_id, costumes)
+	var card_names := {}
+	for q in net.get("slots", []):
+		if not q.bot:
+			card_names[q.char] = q.name
+	loading.setup([player_id] + rival_ids, player_id, costumes, card_names)
 	Snd.preload_sfx()
 	var nm := []
 	for k in range(TrackData.br_names().size()):
 		nm.append(Loc.t(TrackData.br_name(k)))
 	loading.warm(WARM.map(func(x): return Loc.t(x)) + ([player_id] + rival_ids).map(func(x): return Characters.short_name(x)), nm)
-	pace = Settings.pace_k()
+	curve = Pace.new(Settings.pace if net.is_empty() else int(net.pace))
+	pace = curve.a
 	runner.peace = 10.0 if tutorial else 2.5
 	_connect_runner()
 	logic.racer_hit.connect(_on_racer_hit)
@@ -175,8 +200,8 @@ func _load() -> void:
 	hud.controls.sensitivity = Settings.steer_sensitivity
 	hud.controls.lanes = Settings.lane_mode
 	runner.lanes = Settings.lane_mode
-	runner.glide_k = lerpf(0.75, 1.35, clampf((Settings.steer_sensitivity - 0.5) / 1.1, 0.0, 1.0))
-	runner.lane = runner.near_lane(runner.x)
+	runner.glide_k = lerpf(0.85, 1.2, clampf((Settings.steer_sensitivity - 0.5) / 1.1, 0.0, 1.0))
+	runner._aim(runner.x)
 	hud.set_coins(0)
 	var ics := []
 	var cls := []
@@ -210,6 +235,18 @@ func _load() -> void:
 	_sync_foxy(0.0)
 	for i in range(8):
 		await get_tree().process_frame
+	if not net.is_empty():
+		loading.set_progress(1.0)
+		loading.say(Loc.t("بانتظار بقية الأصدقاء..."))
+		if Net.on():
+			Net.loaded()
+		else:      # غادر المضيف أثناء التحميل
+			_go_at = -1.0
+			_on_host_lost()
+		while _go_at < 0.0:
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
 	loading.finish()
 	intro.visible = true
 	intro.play_music()
@@ -528,7 +565,7 @@ func _build_rivals() -> void:
 		var f := Foxy.create(bool(prof.outline), cid, int(costumes.get(cid, 0)))
 		add_child(f)
 		var lb := Label3D.new()
-		lb.text = Characters.short_name(cid)
+		lb.text = _name_of(i)
 		lb.font = font
 		lb.font_size = 56
 		lb.pixel_size = 0.0042
@@ -546,13 +583,26 @@ func _build_rivals() -> void:
 		rr.landed.connect(func(hard: bool): f.notify_land(hard))
 		rr.stumbled.connect(func(kind: String): f.notify_hit(_hit_power(kind)))
 		rivals.append({"foxy": f, "idx": i, "label": lb, "color": lb.modulate})
-		if randf() < 0.3:
+		if not net.is_empty():
+			f.emote_id = int(net.slots[i].emote)
+			if not net.slots[i].bot:      # الصديق: اسمه أوضح، وأثره المختار
+				lb.font_size = 72
+				lb.modulate = Color("8dffb0")
+				rivals[-1].color = lb.modulate
+				if int(net.slots[i].trail) > 0:
+					_add_rival_trail(rivals.size() - 1, int(net.slots[i].trail))
+		elif randf() < 0.3:
 			f.emote_id = randi_range(1, Extras.EMOTES.size() - 1)
 		k += 1
-	if int(Settings.quality) > 0 and not tutorial and randf() < 0.5 and not rivals.is_empty():
-		_rt_i = randi_range(0, rivals.size() - 1)
-		rival_trail = TrailFx.make(randi_range(1, Extras.TRAILS.size() - 1), true)
-		add_child(rival_trail)
+	if net.is_empty() and int(Settings.quality) > 0 and not tutorial and randf() < 0.5 and not rivals.is_empty():
+		_add_rival_trail(randi_range(0, rivals.size() - 1), randi_range(1, Extras.TRAILS.size() - 1))
+
+
+func _add_rival_trail(i: int, kind: int) -> void:
+	var t := TrailFx.make(kind, true)
+	if t:
+		add_child(t)
+		rival_trails.append([t, i])
 
 
 func _build_fx() -> void:
@@ -865,6 +915,18 @@ func _on_finished(t: float) -> void:
 			Snd.music("menu", 1.5))
 	hud.controls.enabled = false
 	runner.input.steer = 0.0
+	if net.is_empty():
+		_settle()
+
+
+## الجوائز والأرقام والمهام: عند الوصول، ومع الأصدقاء حين يُعرف ترتيب الجميع.
+func _settle() -> void:
+	if _settled:
+		return
+	_settled = true
+	var t := real_t(runner.finish_time)
+	_final_standings = logic.standings()
+	_final_rank = _final_standings.find(logic.player) + 1
 	Settings.races_played += 1
 	if _final_rank == 1:
 		Settings.wins += 1
@@ -898,6 +960,8 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if phase == Phase.LOADING or runner == null or foxy == null:
 		return
+	if not net.is_empty():
+		_slow_t = 0.0      # الساعة مشتركة: لا إبطاء للزمن عند أحدهم
 	if _slow_t > 0.0:
 		_slow_t -= delta / Engine.time_scale
 		Engine.time_scale = 1.0 if _slow_t <= 0.0 else (0.12 if _slow_t > 0.16 else 0.45)
@@ -906,6 +970,8 @@ func _process(delta: float) -> void:
 	if phase == Phase.INTRO:
 		_sync_foxy(delta)
 		intro.step(delta)
+		if not net.is_empty() and Net.clock() > _go_at - 2.7:      # العد يبدأ عند الجميع معًا
+			intro.done = true
 		_update_fx(delta)
 		view.update_visibility(runner.s, float(Settings.profile().view))
 		sun.global_position = foxy.global_position + Vector3(0, 30, 0)
@@ -924,7 +990,11 @@ func _process(delta: float) -> void:
 			_run_sim(delta)
 			_finish_t += delta
 			if _finish_t > 3.6 and hud.overlay == null:
-				_show_result()
+				if net.is_empty() or logic.humans_done() or _finish_t > NET_WAIT:
+					_settle()
+					_show_result()
+				elif _finish_t - delta <= 3.6:
+					hud.show_banner(Loc.t("بانتظار بقية الأصدقاء..."), Color("9df0ff"))
 	_sync_foxy(delta)
 	_update_camera(delta)
 	_update_fx(delta)
@@ -938,15 +1008,19 @@ func _process(delta: float) -> void:
 
 
 ## سرعة السباق كله (إعداد اللاعب): المحاكاة تتباطأ بالتساوي للجميع، فتبقى القفزات والمسافات والتوازن كما هي ويزيد وقت رد الفعل.
-var pace := 1.0
+var pace := 1.0                       # سرعة مرور الزمن الآن
+var curve := Pace.new()               # يتصاعد خلال السباق
 
 
 ## زمن المحاكاة -> زمن حقيقي يراه اللاعب
 func real_t(t: float) -> float:
-	return t / pace
+	return curve.real(t)
 
 
 func _run_sim(delta: float) -> void:
+	if not net.is_empty():
+		delta = _net_delta(delta)
+	pace = curve.at(curve.real(logic.t_sim))
 	delta *= pace
 	if coach != null and phase == Phase.RACING:
 		coach.step(delta)
@@ -958,6 +1032,8 @@ func _run_sim(delta: float) -> void:
 		if autopilot:
 			autopilot.update(dt, runner, logic.runners)
 		logic.step(dt)
+	if not net.is_empty():
+		_net_send(delta)
 	var cd_total := Runner.RIVAL_COOLDOWN if runner.t_punch_cd > Runner.PUNCH_COOLDOWN + 0.01 else Runner.PUNCH_COOLDOWN
 	hud.controls.punch_cd = clampf(runner.t_punch_cd / cd_total, 0.0, 1.0)
 	hud.controls.punch_total = cd_total
@@ -972,6 +1048,10 @@ func _run_sim(delta: float) -> void:
 
 func _update_countdown(delta: float) -> void:
 	_countdown_t += delta
+	if not net.is_empty():
+		_countdown_t = 2.7 - (_go_at - Net.clock())
+		if _countdown_t < 0.0:
+			return
 	var stage := 3 - int(_countdown_t / 0.9)
 	if stage != _count_stage:
 		_count_stage = stage
@@ -1021,8 +1101,15 @@ func _racer_name(i: int) -> String:
 		return Loc.t("أنت")
 	for q in range(rivals.size()):
 		if rivals[q].idx == i:
-			return Characters.short_name(logic.runners[i].ability)
+			return _name_of(i)
 	return ""
+
+
+## اسم المتسابق: اسم الصديق، أو اسم الشخصية لمنافسي الحاسوب.
+func _name_of(i: int) -> String:
+	if not net.is_empty() and str(net.slots[i].name) != "":
+		return str(net.slots[i].name)
+	return Characters.short_name(char_of(i))
 
 
 func _near_db(i: int, base: float) -> float:
@@ -1541,6 +1628,7 @@ func _show_result() -> void:
 		"cup": cup,
 		"emote": foxy.emote_id,
 		"prize": get_meta("prize", {}),
+		"online": not net.is_empty(),
 	}
 	r.merge(_perf_summary())
 	hud.show_result(r)
@@ -1554,10 +1642,10 @@ func _standings_rows() -> Array:
 	var ids := {}
 	for i in range(RaceLogic.RACERS):
 		if i == logic.player:
-			names[i] = Loc.t("أنت (%s)") % Characters.short_name(player_id)
+			names[i] = Loc.t("أنت (%s)") % _name_of(i)
 			ids[i] = player_id
 		else:
-			names[i] = Characters.short_name(rival_ids[k])
+			names[i] = _name_of(i)
 			ids[i] = rival_ids[k]
 			k += 1
 	# من لم يصل بعد يُحسب زمنه من المسافة الباقية بسرعته المتوسطة، والترتيب يتبع الأزمنة
@@ -1639,16 +1727,8 @@ func _update_hud() -> void:
 	else:
 		hud.set_rank(_final_rank, RaceLogic.RACERS)
 	var order := []
-	var nk := 0
-	var nm := {}
-	for i in range(RaceLogic.RACERS):
-		if i == logic.player:
-			nm[i] = Characters.short_name(player_id)
-		else:
-			nm[i] = Characters.short_name(rival_ids[nk])
-			nk += 1
 	for i in logic.standings():
-		order.append({"name": nm[i], "player": i == logic.player})
+		order.append({"name": _name_of(i), "id": char_of(i), "player": i == logic.player})
 	hud.set_standings(order)
 	var vals := []
 	var cols := []
@@ -1689,7 +1769,12 @@ func _sync_foxy(delta: float) -> void:
 func _pose_foxy(f: Foxy, r: Runner) -> void:
 	var fr := data.frame_at(r.s, r.x)
 	var origin := data.world(r.s, r.x, r.y)
-	f.global_transform = Transform3D(fr.basis, origin)
+	# يلتفت نحو الجهة التي يركض إليها بدل أن ينزلق جانبًا ووجهه للأمام
+	var turn := 0.0
+	if not (r.carting or r.winging or r.boating or r.riding or r.swing >= 0 or r.grind >= 0 or r.state in [Runner.State.FINISHED, Runner.State.WAIT, Runner.State.FALLING]):
+		turn = clampf(-atan2(r.side_v(), maxf(r.speed, 7.0)) * 1.05, -0.52, 0.52)
+	f.heading = lerp_angle(f.heading, turn, 1.0 - exp(-get_process_delta_time() * 16.0))
+	f.global_transform = Transform3D(fr.basis * Basis(Vector3.UP, f.heading), origin)
 	f.run_speed = r.speed * pace
 	f.lean = clampf(r.lat_v / Runner.MAX_LAT, -1.0, 1.0)
 	f.vy = r.vy
@@ -1828,7 +1913,7 @@ func _update_camera(delta: float) -> void:
 		y_follow = _cam_ref + maxf(y_rel, -1.0) * 0.2
 	# الكاميرا تتبع الجانب بنسبة أقل (يبقى المسار أمامك واضحًا) وتتقدم قليلًا باتجاه الحركة الجانبية
 	# على نظام المسارات: إزاحة جانبية واحدة ناعمة تُضاف للموضع والهدف معًا، فتنزلق الكاميرا موازية للطريق ولا تلتف
-	_cam_x = lerpf(_cam_x, runner.x * 0.74, 1.0 - exp(-delta * 6.5)) if ln else runner.x * 0.70
+	_cam_x = lerpf(_cam_x, runner.x * 0.74, 1.0 - exp(-delta * 5.5)) if ln else runner.x * 0.70
 	var base := data.world(s_use, 0.0 if ln else clampf(runner.x * 0.70 + runner.lat_v * 0.06, -4.6, 4.6), y_follow)
 	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
 	var extra_h := 0.0
@@ -1938,9 +2023,9 @@ func _update_fx(delta: float) -> void:
 		_place_blob(_rival_blobs[i], logic.runners[rv.idx], no_real_shadows and rv.foxy.visible)
 	if trail_fx:
 		_tick_trail(trail_fx, foxy, runner, delta)
-	if rival_trail:
-		var rtv: Dictionary = rivals[_rt_i]
-		_tick_trail(rival_trail, rtv.foxy, logic.runners[rtv.idx], delta)
+	for rt in rival_trails:
+		var rtv: Dictionary = rivals[rt[1]]
+		_tick_trail(rt[0], rtv.foxy, logic.runners[rtv.idx], delta)
 	_dust.global_position = foxy.global_position + Vector3(0, 0.1, 0)
 	_dust.emitting = phase != Phase.INTRO and (runner.state == Runner.State.RUN and not runner.riding) or runner.state == Runner.State.SLIDE
 	_dust.speed_scale = 1.6 if runner.state == Runner.State.SLIDE else 1.0
@@ -1962,9 +2047,10 @@ func _on_pause() -> void:
 	if phase == Phase.LOADING or phase == Phase.FINISHED or paused:
 		return
 	paused = true
-	get_tree().paused = true
+	if net.is_empty():      # مع الأصدقاء لا يتوقف السباق
+		get_tree().paused = true
 	Snd.duck(true)
-	hud.show_pause()
+	hud.show_pause(not net.is_empty())
 
 
 func _on_resume() -> void:
@@ -1985,3 +2071,72 @@ func _exit_tree() -> void:
 	Missions.flush()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
+
+
+# ------------------------------------------------------------------ مع الأصدقاء
+## أزرار النتائج: مع الأصدقاء كلها تعود إلى الغرفة.
+func _again(normal: Signal) -> void:
+	if net.is_empty():
+		normal.emit()
+	else:
+		room_requested.emit()
+
+
+func _net_connect() -> void:
+	Net.go.connect(func(at: float): _go_at = at)
+	Net.race_ev.connect(func(i: int, ev: Array):
+		if logic and phase != Phase.LOADING:
+			logic.net_event(i, ev))
+	Net.race_state.connect(func(i: int, st: PackedFloat32Array):
+		if logic and phase != Phase.LOADING:
+			logic.net_state(i, st))
+	Net.racer_left.connect(_on_racer_left)
+	Net.host_lost.connect(_on_host_lost)
+	Net.bots_free.connect(func():
+		for i in range(net.slots.size()):
+			if int(net.slots[i].peer) == 1 and net.slots[i].bot:
+				logic.take_over(i))
+
+
+## زمن هذه الخطوة: يتبع ساعة المضيف بتصحيح لا يُلاحظ، وبعد توقف طويل (مكالمة مثلًا) يقفز الزمن ولا يقفز المتسابق.
+func _net_delta(delta: float) -> float:
+	var lag := (Net.clock() - _go_at) - curve.real(logic.t_sim) - delta
+	if lag > 0.7:
+		var skip := (lag - 0.05) * pace
+		logic.t_sim += skip
+		for i in range(RaceLogic.RACERS):
+			if logic.runners[i].state != Runner.State.FINISHED:
+				logic.runners[i].time += skip
+		lag = 0.05
+	return clampf(delta + clampf(lag * 0.15, -0.3 * delta, 0.6 * delta), 0.0, 0.12)
+
+
+func _net_send(delta: float) -> void:
+	_send_t -= delta / pace
+	if _send_t > 0.0 or not Net.on():
+		return
+	_send_t = maxf(_send_t + NET_RATE, 0.0)
+	for e in logic.pack_states():
+		Net.send_state(e[0], e[1])
+
+
+func _on_racer_left(slot: int, who: String) -> void:
+	if logic == null or not is_inside_tree():
+		return
+	if logic.online():
+		logic.now_bot(slot)
+		if Net.hosting:
+			logic.take_over(slot)
+	if phase != Phase.LOADING and phase != Phase.INTRO:
+		hud.show_toast(Loc.t("%s غادر، والحاسوب يكمل مكانه") % who)
+
+
+## غادر المضيف: يكمل كل هاتف سباقه وحده ضد الحاسوب.
+func _on_host_lost() -> void:
+	if logic == null:
+		return
+	if _go_at < 0.0:
+		_go_at = Net.clock() + Net.LEAD
+	for i in range(RaceLogic.RACERS):
+		logic.take_over(i)
+	hud.show_toast(Loc.t("انقطع الاتصال بالغرفة، تكمل السباق ضد الحاسوب"))

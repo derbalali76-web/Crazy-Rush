@@ -57,7 +57,7 @@ func _select(i: int) -> void:
 			var p: Vector2 = tb.pill[ri]
 			var b: Vector2 = tb.btn[ci]
 			var by: Vector2 = tb.bty[ri]
-			num(UiKit.fmt_int(tb.amounts[n]), Rect2(c.x, p.x - 7, c.y - c.x, p.y - p.x), 36)
+			num(UiKit.fmt_int(tb.amounts[n]), Rect2(c.x, p.x + 1, c.y - c.x, p.y - p.x), 36)
 			unavailable(Rect2(b.x, by.x, b.y - b.x, by.y - by.x), 20, true, 0.5, 24)
 			n += 1
 	# مكافأة الإعلان (غير متاحة)

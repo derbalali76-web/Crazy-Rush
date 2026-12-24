@@ -43,6 +43,7 @@ const C_BROW := Color("7a2f08")
 
 var anim: int = Anim.IDLE
 var run_speed := 0.0          # م/ث — يتحكم بإيقاع الجري
+var heading := 0.0            # التفات الجسم نحو جهة الركض (Race يحسبه)
 var lean := 0.0               # -1..1 ميل التوجيه
 var vy := 0.0                 # السرعة الرأسية (للقفز)
 var punch_t := -1.0           # >= 0 أثناء الضرب

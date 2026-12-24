@@ -152,6 +152,16 @@ static func bold_font(k: float) -> FontVariation:
 	return _bolds[k]
 
 
+## يضع نصًا من سطر واحد في منتصف المستطيل تمامًا: سطر الخط أعلى من المستطيل غالبًا، فكان يتمدد للأسفل وتبدو الأرقام هابطة.
+static func mid(l: Label, r: Rect2) -> Label:
+	var h := maxf(l.get_minimum_size().y, r.size.y)
+	l.position = Vector2(r.position.x, r.position.y + (r.size.y - h) * 0.5 - 0.025 * l.get_theme_font_size("font_size"))
+	l.size = Vector2(r.size.x, h)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
 static func bold_label(text: String, size: int, color: Color, outline_color: Color, outline := 7) -> Label:
 	var fv := bold_font(1.0)
 	var l := label(text, size, color, outline)
@@ -241,7 +251,6 @@ static func counter(parent: Control, bg_img: Image, r: Rect2, sample_x: int, tex
 	pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(pt)
 	var l := num_label(text, size)
-	l.position = r.position + Vector2(0, label_dy)
-	l.size = r.size
 	l.clip_text = true
 	parent.add_child(l)
+	mid(l, Rect2(r.position + Vector2(0, label_dy), r.size))

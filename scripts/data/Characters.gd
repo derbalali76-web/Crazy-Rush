@@ -87,6 +87,8 @@ static func get_def(id: String) -> Dictionary:
 
 
 static func portrait(id: String) -> Texture2D:
+	if id == "fox" or not LIST.has(id):      # صورة فوكسي الكاملة وهو يركض كبقية الأبطال
+		return load("res://assets/characters/fox_menu.png") as Texture2D
 	return load("res://assets/characters/%s_portrait.png" % (id if LIST.has(id) else DEFAULT)) as Texture2D
 
 

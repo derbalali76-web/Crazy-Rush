@@ -60,9 +60,10 @@ func _build() -> void:
 	for k in range(mini(st.size(), ROWS.size())):
 		_row(k, st[k])
 	# الأزرار
-	txt(Loc.t("التالي"), Rect2(1080, 715, 160, 80), 40, Color.WHITE, Color("0b4a12"), 7)
+	var online: bool = data.get("online", false)
+	txt(Loc.t("الغرفة" if online else "التالي"), Rect2(1080, 715, 160, 80), 40, Color.WHITE, Color("0b4a12"), 7)
 	hit(Rect2(375, 705, 240, 105), func(): home_pressed.emit())
-	if cup >= 0:      # نتيجة البطولة لا تُعاد
+	if cup >= 0 or online:      # نتيجة البطولة لا تُعاد، وسباق الأصدقاء يعيده صاحب الغرفة
 		unavailable(Rect2(680, 705, 300, 105), 20, false, 0.6, 50)
 	else:
 		hit(Rect2(680, 705, 300, 105), func(): restart_pressed.emit())

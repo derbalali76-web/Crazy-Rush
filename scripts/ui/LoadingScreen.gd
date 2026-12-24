@@ -10,7 +10,7 @@ var _goal := 0.0
 var _cards: Array = []
 
 
-func setup(ids: Array, player_id: String, costumes := {}) -> void:
+func setup(ids: Array, player_id: String, costumes := {}, names := {}) -> void:
 	layer = 40
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -37,8 +37,8 @@ func setup(ids: Array, player_id: String, costumes := {}) -> void:
 	logo.texture = load("res://assets/ui/hud/logo.png")
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.size = Vector2(300, 130) * u
-	logo.position = Vector2((vp.x - logo.size.x) * 0.5, 14 * u)
+	logo.size = Vector2(330, 148) * u
+	logo.position = Vector2((vp.x - logo.size.x) * 0.5, 6 * u)
 	_root.add_child(logo)
 	# بطاقات المتسابقين
 	var n := ids.size()
@@ -69,7 +69,7 @@ func setup(ids: Array, player_id: String, costumes := {}) -> void:
 		tr.position = Vector2(10, 14) * u
 		tr.size = Vector2(cw - 20 * u, ch - 92 * u)
 		p.add_child(tr)
-		var nm := UiKit.bold_label(Characters.short_name(id), int(36 * u), Color.WHITE, col.darkened(0.7), int(8 * u))
+		var nm := UiKit.bold_label(names.get(id, Characters.short_name(id)), int(36 * u), Color.WHITE, col.darkened(0.7), int(8 * u))
 		nm.position = Vector2(0, ch - 74 * u)
 		nm.size = Vector2(cw, 56 * u)
 		p.add_child(nm)
@@ -78,6 +78,7 @@ func setup(ids: Array, player_id: String, costumes := {}) -> void:
 	tx.position = Vector2(0, 556 * u)
 	tx.size = Vector2(vp.x, 44 * u)
 	_root.add_child(tx)
+	_tx = tx
 	_bar_w = 620.0 * u
 	var fr := _panel(Rect2((vp.x - _bar_w) * 0.5 - 5 * u, 612 * u, _bar_w + 10 * u, 34 * u), Color("0a1550"), Color("7cc4ff"), 17 * u, 3 * u)
 	_root.add_child(fr)
@@ -109,7 +110,7 @@ func _panel(r: Rect2, fill: Color, edge: Color, radius: float, bw: float) -> Pan
 func warm(texts: Array, names: Array) -> void:
 	var vy := get_viewport().get_visible_rect().size.y
 	var t := "\n".join(PackedStringArray(texts))
-	for d in [[t + " 0123456789+×", 0.050, 0.013, true], ["\n".join(PackedStringArray(names)), 0.044, 0.010, true], [Loc.t("خذ المسار الخارجي أو المس هنا") + Loc.t("اسحب مرة أو المس هنا"), 0.028, 0.007, true], [t, 54.0, 10.0, false]]:
+	for d in [[t + " 0123456789+×", 0.050, 0.013, true], ["\n".join(PackedStringArray(names)), 0.044, 0.010, true], [Loc.t("اذهب إلى حافة الطريق أو المس هنا") + Loc.t("اسحب مرة أو المس هنا"), 0.028, 0.007, true], [t, 54.0, 10.0, false]]:
 		var l: Label
 		if d[3]:
 			l = UiKit.bold_label(d[0], int(vy * d[1]), Color.WHITE, Color.BLACK, int(vy * d[2]))
@@ -118,6 +119,15 @@ func warm(texts: Array, names: Array) -> void:
 		l.add_theme_constant_override("line_spacing", int(-vy * 0.06))      # تبقى كلها داخل الشاشة
 		_root.add_child(l)
 		_root.move_child(l, 0)
+
+
+var _tx: Label
+
+
+## يبدّل السطر أسفل البطاقات.
+func say(t: String) -> void:
+	if _tx:
+		_tx.text = t
 
 
 func set_progress(v: float) -> void:

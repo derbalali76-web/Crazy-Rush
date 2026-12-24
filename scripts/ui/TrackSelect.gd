@@ -144,7 +144,7 @@ func _select(i: int) -> void:
 	var playable: bool = TRACKS[i].playable
 	var tname := Loc.t(TRACKS[i].name)
 	txt(Loc.t("اختر الحلبة"), Rect2(700, 12, 420, 80), 56, Color.WHITE, Color("3a0a14"), 9)
-	topbar(PLUS[i][0], PLUS[i][1], Rect2(1740, 0, 123, 100))
+	topbar(PLUS[i][0], PLUS[i][1], Rect2(1740, 0, 123, 100), Callable(), 108.0)
 	# اللوحة الكبيرة واللوحة اليمنى
 	txt(Loc.t("حلبة") + " " + tname, Rect2(500, 128, 300, 62), 40, Color.WHITE, Color("0a1a5a"), 7)
 	txt(tname, Rect2(1440, 112, 300, 70), 42, Color.WHITE, Color("0a1a5a"), 7)

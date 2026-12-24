@@ -16,9 +16,11 @@ var sensitivity := 1.0
 var enabled := true
 var _rd := 0.0
 var _rk := ""
-var lanes := false           # سحبة = مسار واحد
-const LANE_PX := 32.0        # أقصر سحبة محسوبة
-var _fing := {}              # لكل إصبع سحبته: a المرساة، d آخر اتجاه نُفّذ، t آخر حركة، b بدأت فوق زر
+var lanes := false           # المتسابق يتبع الإصبع
+const LANE_PX := 32.0        # أقصر سحبة رأسية محسوبة
+const DRAG_PX := 125.0       # إزاحة الإصبع التي تنقله من وسط الطريق إلى جانبه
+const SLOP := 8.0            # رجفة الإصبع لا تُحسب
+var _fing := {}              # لكل إصبع: a المرساة، m نوع الحركة (0 لم تتضح، 1 أفقية، 2 رأسية)، d آخر اتجاه رأسي نُفّذ، p آخر موضع، t وقته، v سرعته، b بدأ فوق زر
 
 const PAD_RADIUS := 92.0   # نصف قطر منطقة التوجيه الافتراضية (بكسل) — غير مرسومة
 const SWIPE_PX := 55.0
@@ -117,38 +119,67 @@ func _track_swipe(pos: Vector2) -> void:
 		_sw_last = _sw_dir
 
 
-## سحبة المسارات: تُنفَّذ فور تجاوز العتبة دون انتظار رفع الإصبع. مواصلة السحب في الاتجاه نفسه لا تكررها؛
-## يكررها توقف قصير أو رفع الإصبع، أما تغيير الاتجاه فيُنفَّذ مباشرة.
-func _lane_move(_ls: Dictionary, pos: Vector2) -> void:
+## الحركة الأفقية تنقل المتسابق بقدرها أولًا بأول، والرأسية قفز أو انزلاق فور تجاوز العتبة دون انتظار رفع الإصبع.
+## يمكن الانتقال من إحداهما إلى الأخرى دون رفع الإصبع.
+func _lane_move(f: Dictionary, pos: Vector2) -> void:
 	var now := Time.get_ticks_msec()
-	var a: Vector2 = _ls.a
-	var dir: Vector2 = _ls.d
-	if dir != Vector2.ZERO:
-		if now - int(_ls.t) > 130:      # توقف الإصبع: سحبة جديدة
-			_ls.d = Vector2.ZERO
-			_ls.a = _ls.p
-			a = _ls.p
-			dir = Vector2.ZERO
-		elif (pos - a).dot(dir) > 0.0:
-			a += dir * (pos - a).dot(dir)      # المرساة تلحق الإصبع في اتجاهه
-			_ls.a = a
-	if pos.distance_to(_ls.p) > 2.5:
-		_ls.t = now
-	_ls.p = pos
-	var v := pos - a
-	var need := LANE_PX / clampf(sensitivity, 0.5, 1.7) * (1.7 if _ls.b else 1.0)      # من فوق زر: سحبة أوضح كي لا تُحسب ضغطة مهتزة
-	if maxf(absf(v.x), absf(v.y)) < need:
-		return
-	if absf(v.x) >= absf(v.y):
-		input.swipe += 1 if v.x > 0.0 else -1
-		_ls.d = Vector2(signf(v.x), 0)
-	elif v.y < 0.0:
-		input.jump = true
-		_ls.d = Vector2.UP
-	else:
-		input.slide = true
-		_ls.d = Vector2.DOWN
-	_ls.a = pos
+	var d: Vector2 = pos - f.p
+	var gap := now - int(f.t)
+	if gap > 130 and f.m == 2:      # توقف الإصبع بعد قفزة: سحبة جديدة
+		f.m = 0
+		f.d = 0.0
+		f.a = f.p
+	f.v = lerpf(f.v, absf(d.x) / clampf(gap, 8.0, 60.0) * 1000.0, 0.5)
+	if d.length() > 1.5:
+		f.t = now
+	f.p = pos
+	var v: Vector2 = pos - f.a
+	var need := LANE_PX / clampf(sensitivity, 0.5, 1.7) * (1.7 if f.b else 1.0)      # من فوق زر: حركة أوضح كي لا تُحسب ضغطة مهتزة
+	match int(f.m):
+		0:
+			if v.length() < SLOP * (2.4 if f.b else 1.0):
+				return
+			if absf(v.x) >= absf(v.y) * 0.9:
+				f.m = 1
+				f.a = pos
+				_feed(f, v.x)
+			else:
+				f.m = 2
+				_vertical(f, pos, need)
+		1:
+			_feed(f, d.x)
+			if absf(v.x) >= absf(v.y):
+				if v.length() > 18.0:
+					f.a = pos
+			elif absf(v.y) >= need and absf(v.y) > absf(v.x) * 1.3:
+				f.m = 2
+				f.d = 0.0
+				_vertical(f, pos, need)
+		2:
+			_vertical(f, pos, need)
+
+
+func _vertical(f: Dictionary, pos: Vector2, need: float) -> void:
+	if f.d != 0.0 and (pos.y - f.a.y) * f.d > 0.0:      # يواصل في الاتجاه نفسه: لا تتكرر القفزة
+		f.a.y = pos.y
+	var v: Vector2 = pos - f.a
+	if absf(v.y) >= need and absf(v.y) >= absf(v.x):
+		if v.y < 0.0:
+			input.jump = true
+		else:
+			input.slide = true
+		f.d = signf(v.y)
+		f.a = pos
+	elif absf(v.x) >= 14.0 and absf(v.x) > absf(v.y) * 1.2:
+		f.m = 1
+		f.a = pos
+		_feed(f, v.x)
+
+
+## السحب الخاطف يُحسب أطول قليلًا من السحب البطيء: دقة عند التصحيح، وسرعة عند التفادي.
+func _feed(f: Dictionary, dx: float) -> void:
+	var fast := 1.0 + 0.75 * smoothstep(500.0, 2200.0, f.v)
+	input.drag += dx / DRAG_PX * clampf(sensitivity, 0.5, 1.7) * fast
 
 
 func _down(idx: int, pos: Vector2) -> void:
@@ -194,7 +225,7 @@ func _down(idx: int, pos: Vector2) -> void:
 
 
 func _new_finger(idx: int, pos: Vector2, on_btn: bool) -> void:
-	_fing[idx] = {"a": pos, "d": Vector2.ZERO, "t": Time.get_ticks_msec(), "p": pos, "b": on_btn}
+	_fing[idx] = {"a": pos, "m": 0, "d": 0.0, "t": Time.get_ticks_msec(), "p": pos, "v": 0.0, "b": on_btn}
 
 
 func _move(idx: int, pos: Vector2) -> void:

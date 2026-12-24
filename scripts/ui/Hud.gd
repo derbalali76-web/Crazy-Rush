@@ -76,7 +76,7 @@ func _ready() -> void:
 
 const REF_W := 1672.0
 const REF_H := 941.0
-const T_LOGO := preload("res://assets/ui/hud/logo.png")
+const T_LOGO := preload("res://assets/ui/hud/logo_small.png")
 const T_TIMER := preload("res://assets/ui/hud/timer.png")
 const T_LAP := preload("res://assets/ui/hud/lap_blank.png")
 const T_PAUSE := preload("res://assets/ui/hud/pause.png")
@@ -312,7 +312,7 @@ func _make_row(p: int) -> void:
 func set_standings(order: Array) -> void:
 	var key := ""
 	for o in order:
-		key += "%s|%s;" % [o.name, o.player]
+		key += "%s|%s|%s;" % [o.name, o.get("id", ""), o.player]
 	if key == _order_key:
 		return
 	_order_key = key
@@ -330,7 +330,7 @@ func set_standings(order: Array) -> void:
 		var o: Dictionary = order[p]
 		var me: bool = o.player
 		row.name.text = o.name
-		var fid: String = Characters.id_from_short(o.name)
+		var fid: String = o.id if o.has("id") else Characters.id_from_short(o.name)
 		row.face.texture = load("res://assets/ui/hud/face_fox.png") if fid == "fox" and int(costumes.get(fid, 0)) == 0 else Characters.face(fid, int(costumes.get(fid, 0)))
 		row.face.size = Vector2(66, 66) if me else Vector2(58, 58)
 		row.face.position = Vector2(62 if me else 66, ROW0 + ROW_DY * float(p) - (36 if me else 29))
@@ -614,7 +614,7 @@ func _sign(name_: String, right: bool, golden: bool) -> PanelContainer:
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(hb)
 	if Settings.races_played < 10:
-		var l2 := UiKit.bold_label(Loc.t("خذ المسار الخارجي أو المس هنا" if Settings.lane_mode else "اسحب مرة أو المس هنا"), int(vp.y * 0.028), Color("fff2b0"), Color("1a1040"), int(vp.y * 0.007))
+		var l2 := UiKit.bold_label(Loc.t("اذهب إلى حافة الطريق أو المس هنا" if Settings.lane_mode else "اسحب مرة أو المس هنا"), int(vp.y * 0.028), Color("fff2b0"), Color("1a1040"), int(vp.y * 0.007))
 		vb.add_child(l2)
 	p.add_child(vb)
 	root.add_child(p)
@@ -781,7 +781,7 @@ func set_player(id: String) -> void:
 	progress_view.queue_redraw()
 
 
-func show_pause() -> void:
+func show_pause(online := false) -> void:
 	# نافذة الإيقاف المؤقت بتصميم المرجع (صورة اللوحة + أزرار حقيقية شفافة فوقها)
 	_clear_overlay()
 	for m in [_fx, _trick, _imsg]:      # رقم العدّ أو رسالة متأخرة كانت تبقى فوق نافذة الإيقاف
@@ -791,6 +791,7 @@ func show_pause() -> void:
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	overlay.z_index = 60      # مع الأصدقاء يستمر العد والرسائل خلف النافذة لا فوقها
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.02, 0.15, 0.5)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -834,9 +835,23 @@ func show_pause() -> void:
 		[Rect2(370, 216, 532, 102), func(): resume_pressed.emit(), "متابعة"],
 		[Rect2(370, 331, 532, 102), func(): restart_pressed.emit(), "إعادة السباق"],
 		[Rect2(370, 447, 532, 102), func(): _open_settings(), "الإعدادات"],
-		[Rect2(370, 561, 532, 102), func(): home_pressed.emit(), "الرئيسية"],
+		[Rect2(370, 561, 532, 102), func(): home_pressed.emit(), "الرئيسية" if not online else "مغادرة الغرفة"],
 	]
-	var title := UiKit.label(Loc.t("متوقف مؤقتًا"), 52, Color.WHITE, 8)
+	if online:      # السباق مع الأصدقاء لا يتوقف ولا يُعاد من هاتف واحد
+		items.remove_at(1)
+		var lock := Panel.new()
+		lock.position = Vector2(370, 331)
+		lock.size = Vector2(532, 102)
+		var lb0 := StyleBoxFlat.new()
+		lb0.bg_color = Color(0.03, 0.08, 0.36, 0.86)
+		lb0.set_corner_radius_all(52)
+		lock.add_theme_stylebox_override("panel", lb0)
+		panel.add_child(lock)
+		var lt := UiKit.label(Loc.t("السباق مستمر عند أصدقائك"), 32, Color("ffe45a"), 7)
+		lt.position = lock.position
+		lt.size = lock.size
+		panel.add_child(lt)
+	var title := UiKit.label(Loc.t("متوقف مؤقتًا" if not online else "سباق الأصدقاء"), 52, Color.WHITE, 8)
 	title.position = Vector2(300, 84)
 	title.size = Vector2(380, 90)
 	panel.add_child(title)

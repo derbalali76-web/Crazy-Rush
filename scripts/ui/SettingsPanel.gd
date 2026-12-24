@@ -153,7 +153,7 @@ func _build_controls() -> void:
 	# طريقة التحكم: مسارات (سحبة = مسار) أو توجيه حر
 	_patch(Rect2(890, 670, 660, 106))
 	for k in range(2):
-		var cb2 := _btn(_root, Loc.t(["مسارات", "توجيه حر"][k]), Rect2(925 + k * 310, 691, 292, 64), Color("0a3a9a"), Color("062a7a"), 32, Color("2f8cff"))
+		var cb2 := _btn(_root, Loc.t(["يتبع الإصبع", "توجيه مستمر"][k]), Rect2(925 + k * 310, 691, 292, 64), Color("0a3a9a"), Color("062a7a"), 32, Color("2f8cff"))
 		cb2.pressed.connect(func():
 			Settings.lane_mode = k == 0
 			Settings.save_settings()

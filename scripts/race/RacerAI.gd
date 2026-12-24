@@ -122,20 +122,13 @@ func _forest_air(r: Runner) -> void:
 		r.input.jump = true
 
 
-## واجهة القيادة الآلية: على نظام المسارات يتحول الهدف الجانبي إلى سحبات.
+## واجهة القيادة الآلية: على نظام «يتبع الإصبع» يتحول الهدف الجانبي إلى سحبات.
 func update(dt: float, r: Runner, others: Array) -> void:
 	_drive(dt, r, others)
 	if not r.lanes or r.carting:
 		return
 	r.input.steer = 0.0
-	_ln_t -= dt
-	var want := r.near_lane(lane_x)
-	if want != r.lane and _ln_t <= 0.0:
-		_ln_t = 0.22
-		r.input.swipe = signi(want - r.lane)
-
-
-var _ln_t := 0.0
+	_thumb(dt, r)
 
 
 func _drive(dt: float, r: Runner, others: Array) -> void:
@@ -411,3 +404,26 @@ func _decide(key: String, p: float) -> bool:
 	if not _decided.has(key):
 		_decided[key] = _rng.randf() < p
 	return _decided[key]
+
+
+var _th_left := 0.0
+var _th_t := 0.0
+
+
+## إصبع وهمي نحو المكان الذي يختاره الحاسوب، بسحبات قصيرة كالبشر (للتصوير والاختبار).
+func _thumb(dt: float, r: Runner) -> void:
+	if _th_t <= 0.0:
+		var rl := r.track.rails(r.s)
+		var w := r.lane_x(2)
+		var d := clampf(lane_x, rl.x, rl.y) / w - r._side
+		if absf(d) > 0.22:
+			_th_left = clampf(d, -1.3, 1.3)
+			_th_t = 0.20
+		return
+	var k := minf(dt / _th_t, 1.0)
+	r.input.drag = _th_left * k
+	_th_left -= r.input.drag
+	_th_t -= dt
+	if _th_t <= 0.0:
+		_th_t = 0.0
+		_th_left = 0.0

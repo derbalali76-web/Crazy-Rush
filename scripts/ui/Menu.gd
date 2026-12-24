@@ -94,10 +94,10 @@ func _build() -> void:
 	_hit(Rect2(1562, 18, 104, 108), _open_settings)                   # الإعدادات
 
 	# --- عدّاد العملات والجواهر (الخلفية بلا أرقام)
-	_coins_l = _txt(str(Settings.total_coins), Rect2(1145, 28, 112, 50), 38, Color.WHITE, Color("0b1450"), 8)
+	_coins_l = _num(str(Settings.total_coins), Rect2(1145, 28, 112, 50), 38, Color("0b1450"), 8)
 	_hit(Rect2(1240, 22, 56, 56), func(): _open_store(0))             # زر + (متجر العملات)
 	# الجواهر
-	_gems_l = _txt(str(Settings.gems), Rect2(1398, 28, 108, 50), 38, Color.WHITE, Color("0b1450"), 8)
+	_gems_l = _num(str(Settings.gems), Rect2(1398, 28, 108, 50), 38, Color("0b1450"), 8)
 	_hit(Rect2(1312, 22, 240, 56), func(): _open_store(1))             # متجر الجواهر
 	# الملف الشخصي
 	_hit(Rect2(30, 15, 440, 140), _open_account)                       # الملف الشخصي
@@ -120,7 +120,7 @@ func _build() -> void:
 	# --- الأزرار اليمنى
 	_unavailable(Rect2(1148, 340, 510, 115), 20, 0.0, true, true)
 	_unavailable(Rect2(1138, 468, 520, 120), 20, 0.0, true, true)
-	_unavailable(Rect2(1130, 600, 525, 120), 20, 0.0, true, true)
+	_hit(Rect2(1130, 590, 535, 130), open_room)                        # مع الأصدقاء على الواي فاي
 	# --- الشريط السفلي
 	_hit(Rect2(25, 808, 200, 112), func(): _open_screen("tour"))      # البطولات
 	_hit(Rect2(235, 808, 200, 112), func(): _open_screen("r_week"))   # التصنيفات
@@ -183,7 +183,7 @@ func _refresh_char() -> void:
 				Snd.sfx("boost", -8.0)
 				hv.emote(hf))
 	# الشخصية واقفة على المنصة (بلا بطاقة): ظل + حركة تنفّس خفيفة
-	var tex := load("res://assets/characters/fox_menu.png") as Texture2D if id == "fox" else Characters.portrait(id)
+	var tex := Characters.portrait(id)
 	var ts := tex.get_size()
 	var sc := minf(420.0 / ts.x, 440.0 / ts.y)
 	var sz := ts * sc
@@ -266,6 +266,11 @@ func _txt(text: String, r: Rect2, size: int, color: Color, outline_color: Color,
 	return l
 
 
+## رقم في منتصف خانته تمامًا.
+func _num(text: String, r: Rect2, size: int, outline_color: Color, outline := 6) -> Label:
+	return UiKit.mid(_txt(text, r, size, Color.WHITE, outline_color, outline), r)
+
+
 func _player_level() -> Array:
 	return Rewards.level_progress()
 
@@ -273,23 +278,23 @@ func _player_level() -> Array:
 func _build_texts() -> void:
 	var navy := Color("0a1a5a")
 	# بطاقة اللاعب: الاسم + المستوى + شريط الخبرة
-	_txt(Settings.player_name, Rect2(180, 30, 280, 46), 40, Color.WHITE, navy, 6)
+	_num(Settings.player_name, Rect2(180, 30, 280, 50), 40, navy, 6)
 	var lv := _player_level()
-	_txt(str(lv[0]), Rect2(172, 78, 66, 52), 34, Color.WHITE, Color("5a3a00"), 6)
+	_num(str(lv[0]), Rect2(172, 80, 66, 52), 34, Color("5a3a00"), 6)
 	_box(Rect2(232, 90, 206, 36), Color("0b1c52"), Color("5a7ae0"), 16, 2)
 	var fw := maxf(14.0, 198.0 * float(lv[1]) / float(lv[2]))
 	_box(Rect2(236, 94, fw, 28), Color("ffc21a"), Color("ffe38a"), 13, 1)
-	_txt("%d / %d" % [lv[1], lv[2]], Rect2(232, 90, 206, 36), 24, Color.WHITE, navy, 5)
+	_num("%d / %d" % [lv[1], lv[2]], Rect2(232, 90, 206, 36), 24, navy, 5)
 	# العمود الأيسر
 	for e in [[290.0, "المهام"], [405.0, "البطولات"], [522.0, "الأزياء"], [640.0, "المتجر"]]:
 		_txt(Loc.t(e[1]), Rect2(118 if e[1] == "المهام" else 126, e[0] - 40 + (6 if e[1] == "المهام" else 0), 126 if e[1] == "المهام" else 142, 80), 42, Color.WHITE, navy, 7)
 	# البطاقات اليمنى (النص بين الأيقونتين)
 	_txt(Loc.t("ضد الكمبيوتر"), Rect2(1290, 226, 190, 48), 42, Color("4a2400"), Color.WHITE, 5)
 	_txt(Loc.t("تحدي الذكاء الاصطناعي"), Rect2(1285, 272, 200, 40), 24, Color("4a2400"), Color.WHITE, 0, false)
-	var cards := [[399.0, "أونلاين", "منافسة عالمية", Color("0a2a7a"), Rect2(1300, 0, 215, 0)], [526.0, "غرفة الأصدقاء", "العب مع أصدقائك", Color("3a0a70"), Rect2(1165, 0, 255, 0)], [655.0, "بلوتوث", "لعب محلي قريب", Color("0a4a14"), Rect2(1165, 0, 235, 0)]]
+	var cards := [[399.0, "أونلاين", "منافسة عالمية", Color("0a2a7a"), Rect2(1300, 0, 215, 0)], [526.0, "غرفة الأصدقاء", "العب مع أصدقائك", Color("3a0a70"), Rect2(1165, 0, 255, 0)], [655.0, "واي فاي", "العب مع من حولك", Color("0a4a14"), Rect2(1165, 0, 235, 0)]]
 	for c in cards:
 		var zr: Rect2 = c[4]
-		_txt(Loc.t(c[1]), Rect2(zr.position.x, c[0] - 46, zr.size.x, 50), 42, Color.WHITE, c[3], 7)
+		_txt(Loc.t(c[1]), Rect2(zr.position.x, c[0] - (52 if c[1] == "واي فاي" else 46), zr.size.x, 50), 42, Color.WHITE, c[3], 7)
 		_txt(Loc.t(c[2]), Rect2(zr.position.x, c[0] + 6, zr.size.x, 40), 24, Color("e8eeff"), c[3], 4)
 	# زر العب الآن
 	_txt(Loc.t("العب الآن"), Rect2(1270, 785, 270, 90), 66, Color("5a2300"), Color.WHITE, 9)
@@ -349,11 +354,11 @@ func _gift_button() -> void:
 	ic.pivot_offset = ic.size * 0.5
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gift.add_child(ic)
-	_txt(Loc.t("المكافآت"), Rect2(490, 104, 120, 40), 26, Color.WHITE, Color("2a0a60"), 6)
+	_txt(Loc.t("المكافآت"), Rect2(490, 97, 120, 40), 26, Color.WHITE, Color("2a0a60"), 6)
 	var n := Rewards.waiting()
 	if n > 0:
 		_box(Rect2(584, 8, 44, 44), Color("ff2a3a"), Color.WHITE, 22, 4)
-		_txt(str(mini(n, 9)), Rect2(584, 4, 44, 44), 28, Color.WHITE, Color("7a0010"), 4)
+		_num(str(mini(n, 9)), Rect2(584, 8, 44, 44), 28, Color("7a0010"), 4)
 		var tw := ic.create_tween().set_loops()
 		tw.tween_property(ic, "rotation", 0.14, 0.10)
 		tw.tween_property(ic, "rotation", -0.14, 0.18)
@@ -361,6 +366,17 @@ func _gift_button() -> void:
 		tw.tween_interval(1.1)
 	_hit(Rect2(484, 14, 134, 138), open_rewards)
 	_root = keep
+
+
+func open_room() -> void:
+	if _settings:
+		return
+	var rs := RoomScreen.new()
+	rs.closed.connect(func():
+		_focus = maxi(0, ORDER.find(Settings.selected_character))
+		_back())
+	_settings = rs
+	add_child(rs)
 
 
 func open_rewards() -> void:

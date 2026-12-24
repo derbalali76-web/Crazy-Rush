@@ -20,6 +20,7 @@ const ODDS := [
 	{"chili": 28, "bees": 25, "cloud": 20, "coconut": 16, "balloon": 11},
 ]
 const BOX_R := 1.45
+const BOX_R_FREE := 1.7        # للاعب الذي يتبع إصبعه: لا يمر بجانب الصندوق ملامسًا له دون أن يأخذه
 const BOX_BACK := 3.5          # عودة الصندوق
 const ROLL := 0.9              # دوران الأيقونات قبل ظهور الأداة
 const COCO_V := 31.0
@@ -92,8 +93,10 @@ func pre_step(i: int, dt: float) -> void:
 			picked.emit(i, r.item)
 	if (r.item == "" and r.t_roll <= 0.0) or i == logic.player:
 		for b in _near_boxes(r.s):
-			if b.off <= 0.0 and absf(r.s - float(b.s)) < 1.2 and absf(r.x - float(b.x)) < BOX_R and (r.y - r.track.deck_h(r.s, r.x) < 2.6 if float(b.y) < 0.0 else absf(r.y - r.track.deck_h(r.s, r.x) + 0.6 - float(b.y)) < 1.7) and r.state != Runner.State.FALLING:
+			if b.off <= 0.0 and absf(r.s - float(b.s)) < 1.2 and absf(r.x - float(b.x)) < (BOX_R_FREE if r.lanes else BOX_R) and (r.y - r.track.deck_h(r.s, r.x) < 2.6 if float(b.y) < 0.0 else absf(r.y - r.track.deck_h(r.s, r.x) + 0.6 - float(b.y)) < 1.7) and r.state != Runner.State.FALLING:
 				b.off = BOX_BACK
+				if logic.online():
+					logic.outbox.call(i, ["bx", boxes.find(b)], -1)
 				if r.item != "" or r.t_roll > 0.0:      # يده ممتلئة: الصندوق يُؤكل أيضًا ويعطي عملات
 					r.coins_got += 3
 					picked.emit(i, "full")
@@ -155,6 +158,14 @@ func use(i: int) -> void:
 	var r := logic.runners[i]
 	var k := r.item
 	r.item = ""
+	var made := [shots.size(), logic.traps.size(), storms.size()]
+	_launch(i, r, k)
+	if logic.online():      # ما أُطلق يظهر عند الجميع، وصاحب كل متسابق يقرر إصابته
+		logic.outbox.call(i, ["use", k, shots.slice(made[0]), logic.traps.slice(made[1]), storms.slice(made[2])], -1)
+	used.emit(i, k)
+
+
+func _launch(i: int, r: Runner, k: String) -> void:
 	match k:
 		"coconut":
 			shots.append({"k": k, "s": r.s + 1.2, "x": r.x, "h": 0.5, "t": 2.8, "owner": i, "target": _ahead(i, 45.0)})
@@ -182,10 +193,63 @@ func use(i: int) -> void:
 			for j in range(RaceLogic.RACERS):
 				if j != i and logic.runners[j].prog() > r.prog() and logic.runners[j].state != Runner.State.FINISHED:
 					storms.append({"target": j, "by": i, "t": 0.9})
-	used.emit(i, k)
+
+
+## رسائل الأدوات من صاحب الخانة i (RaceLogic يستدعيها).
+func net_event(i: int, ev: Array) -> void:
+	match ev[0]:
+		"bx":
+			var b := int(ev[1])
+			if b >= 0 and b < boxes.size():
+				boxes[b].off = BOX_BACK
+				picked.emit(i, "")
+		"use":
+			var k := str(ev[1])
+			if not NAMES.has(k):
+				return
+			for q in _tidy(ev[2], ["s", "x", "h", "t", "target"], i):
+				q["k"] = k
+				if k == "balloon" and not q.has_all(["s0", "x0", "s1", "x1"]):
+					continue
+				shots.append(q)
+			for q in _tidy(ev[3], ["s", "x", "t"], i):
+				q["k"] = "slime"
+				logic.traps.append(q)
+			for q in _tidy(ev[4], ["target", "t"], i):
+				q["by"] = i
+				storms.append(q)
+			used.emit(i, k)
+		"ih":
+			if ITEM_KINDS.has(str(ev[2])) and int(ev[1]) >= 0 and int(ev[1]) < RaceLogic.RACERS:
+				hit.emit(i, int(ev[1]), str(ev[2]))
+		"ib":
+			if ITEM_KINDS.has(str(ev[1])):
+				blocked.emit(i, str(ev[1]))
+
+
+const ITEM_KINDS := ["coconut", "bees", "balloon", "cloud"]
+
+
+## قوائم وصلت من الشبكة: لا نقبل إلا قواميس كاملة الحقول، والمالك هو المرسِل.
+static func _tidy(list: Variant, need: Array, i: int) -> Array:
+	var out := []
+	if not list is Array:
+		return out
+	for q in (list as Array).slice(0, 6):
+		if not q is Dictionary or not q.has_all(need):
+			continue
+		if q.has("target"):
+			q["target"] = clampi(int(q.target), -1, RaceLogic.RACERS - 1)
+			if q.size() < 5 and int(q.target) < 0:
+				continue
+		q["owner"] = i
+		out.append(q)
+	return out
 
 
 func _strike(j: int, by: int, k: String) -> void:
+	if logic.is_remote(j):      # صاحبه يقرر ويخبرنا
+		return
 	var v := logic.runners[j]
 	if v.t_bubble > 0.0:
 		v.t_bubble = 0.0
