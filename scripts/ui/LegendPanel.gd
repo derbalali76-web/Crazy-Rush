@@ -149,13 +149,13 @@ func _fill() -> void:
 	if own:
 		line = Loc.t("هذه الشخصية لك للأبد!")
 	elif left > 0.0:
-		line = "%s\n%s" % [Loc.t("مفتوحة الآن!") + "  " + Legends.left_text(id), Loc.t("بعدها: %s ليوم جديد") % Legends.ads_text(need) if step < Legends.STEPS - 1 else Loc.t("بعدها: 64 إعلانًا وتبقى لك للأبد")]
+		line = "%s\n%s" % [Loc.t("مفتوحة الآن!") + "  " + Legends.left_text(id), Loc.t("بعدها: %s ليوم جديد") % Legends.ads_text(need) if step < Legends.STEPS - 1 else Loc.t("بعدها: 10 إعلانات وتبقى لك للأبد")]
 	elif need == 1:
 		line = Loc.t("شاهد إعلانًا واحدًا والعب بها 24 ساعة")
 	elif step < Legends.STEPS - 1:
 		line = Loc.t("شاهد %s والعب بها 24 ساعة") % Legends.ads_text(need)
 	else:
-		line = Loc.t("آخر خطوة: 64 إعلانًا وتبقى لك للأبد")
+		line = Loc.t("آخر خطوة: 10 إعلانات وتبقى لك للأبد")
 	_text(line, Rect2(x0, 262, w, 92), 30, Color.WHITE, _dyn, true)
 	if _msg != "":
 		_text(_msg, Rect2(x0, 566, w, 46), 24, Color("ffb0a0"), _dyn)
