@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/batboot_portrait.png-953b09aa814d2ffb1b8575df
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.88
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

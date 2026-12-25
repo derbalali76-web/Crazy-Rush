@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/dino_1.webp-d8d7127e7662c6978be739467d07367a.
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.92
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

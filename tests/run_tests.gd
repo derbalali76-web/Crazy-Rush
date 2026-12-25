@@ -57,6 +57,7 @@ func _init() -> void:
 	test_no_clipping()
 	test_camera()
 	test_smooth_forks()
+	await test_legends()
 	test_late_switch()
 	test_haptics()
 	test_swing_blocks()
@@ -2538,6 +2539,69 @@ func test_haptics() -> void:
 
 
 ## المفترقات: من اختار طريقًا يدخله ولو انزاح أو دُفع قليلًا، والانتقال متصل بلا قفزة للمتسابق ولا للكاميرا.
+func test_legends() -> void:
+	Legends.reset_for_tests()
+	Legends.now_override = 1000000.0
+	Settings_reset_coins(0)
+	await process_frame
+	await process_frame
+	check(Legends.open("fox") and Legends.open("bibo") and not Legends.open("kung") and Legends.PRICES.size() == 4, "legends: basic characters are free, the four legends are locked")
+	var ads := 0
+	var days := []
+	var id := "zain"
+	for day in range(1, 8):
+		var res := ""
+		var n := 0
+		while res in ["", "more"] and n < 20:
+			res = Legends.watched(id)
+			n += 1
+		ads += n
+		days.append(n)
+		if day < 7:
+			check(res == "day" and Legends.open(id) and absf(Legends.left(id) - 86400.0) < 1.0 and Legends.watched(id) == "", "legends: day %d opens after %d ads for 24 h" % [day, n])
+			Legends.now_override += 86300.0
+			var still := Legends.open(id)
+			Legends.now_override += 200.0
+			check(still and not Legends.open(id), "legends: day %d ends after 24 h" % day)
+			if day == 3:      # غياب طويل لا يضيع التقدم
+				Legends.now_override += 86400.0 * 30.0
+		else:
+			check(res == "forever" and Legends.owned(id), "legends: day 7 opens it forever")
+	check(days == [1, 2, 3, 4, 5, 6, 7] and ads == 28, "legends: ads per day %s" % [days])
+	Legends.now_override += 86400.0 * 400.0
+	check(Legends.open(id), "legends: forever is forever")
+	Legends.watched("sosu")
+	var a := Legends.left("sosu")
+	Legends.now_override -= 40000.0
+	check(Legends.left("sosu") <= a, "legends: turning the clock back does not add time")
+	Legends.now_override += 40000.0
+	Settings_reset_coins(39999)
+	check(Legends.buy("arthur") == 1 and not Legends.owned("arthur"), "legends: not enough coins")
+	Settings_reset_coins(40010)
+	check(Legends.buy("arthur") == 0 and Legends.owned("arthur") and root.get_node("Settings").total_coins == 10, "legends: coins open it forever")
+	var st = root.get_node("Settings")
+	var keep: String = st.selected_character
+	st.selected_character = "kung"
+	check(Legends.check_selected() == "kung" and st.selected_character == "fox", "legends: when the day ends the player returns to Foxy")
+	st.selected_character = keep
+	check(Legends.bonus_left() == 5, "store ad: five a day")
+	for q in range(7):
+		Legends.bonus_take(false)
+	check(Legends.bonus_left() == 0 and st.total_coins == 10 + 5 * Legends.BONUS_COINS, "store ad: stops after five")
+	Legends.now_override = -1.0
+	Legends.reset_for_tests()
+	var gpu = load("res://scripts/autoload/Settings.gd")
+	check(gpu.weak_gpu("Mali-G31") and gpu.weak_gpu("Adreno (TM) 505") and not gpu.weak_gpu("Adreno (TM) 730") and not gpu.weak_gpu("Mali-G78"), "weak phones are recognised")
+
+
+func Settings_reset_coins(n: int) -> void:
+	if root.get_node_or_null("Settings") == null:
+		var s = load("res://scripts/autoload/Settings.gd").new()
+		s.name = "Settings"
+		root.add_child(s)
+	root.get_node("Settings").total_coins = n
+
+
 ## بعد خط المفترق: من يوجّه نحو الطريق الآخر ينتقل إليه بلا قفزة، في الاتجاهين، ما دام السطحان ملتصقين.
 func test_late_switch() -> void:
 	for lay in [4, 5, 6, 7, 9]:

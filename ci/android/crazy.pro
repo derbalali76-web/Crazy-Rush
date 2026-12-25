@@ -1,0 +1,5 @@
+-dontobfuscate
+-keep class org.godotengine.** { *; }
+-keep class com.godot.** { *; }
+-keep class com.crazyrush.** { *; }
+-dontwarn **

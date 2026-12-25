@@ -31,6 +31,9 @@ jobs:
           unzip -q templates.tpz -d tpl
           mv tpl/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
           godot --version
+          # المحرك المخفف (يبنيه engine.yml): نفس المصدر الرسمي بلا ما لا تستعمله اللعبة
+          cd "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          curl -fsSL -o android_source.zip "https://github.com/${{ github.repository }}/releases/download/engine-lean/android_source.zip"
 
       - uses: actions/setup-java@v4
         with:
@@ -79,16 +82,29 @@ jobs:
           godot --headless -s tests/run_tests.gd 2>&1 | tee logs/tests.log
           test "${PIPESTATUS[0]}" -eq 0
 
-      - name: Export debug APK
+      - name: Export release APKs
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/ci/crazyrush.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
         run: |
-          godot --headless --export-debug "Android" build/CrazyRush.apk 2>&1 | tee logs/export.log
-          test -s build/CrazyRush.apk
+          mkdir -p android/build
+          unzip -q "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip" -d android/build
+          echo "${GODOT_VERSION}.stable" > android/.build_version
+          touch android/build/.gdignore
+          chmod +x android/build/gradlew
+          python3 ci/android/patch.py android/build
+          for p in "Android:CrazyRush" "Android32:CrazyRush-32bit"; do
+            godot --headless --export-release "${p%%:*}" "build/${p##*:}.apk" 2>&1 | tee -a logs/export.log
+            test -s "build/${p##*:}.apk"
+          done
+          ls -la build
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CrazyRush-debug-apk
-          path: build/CrazyRush.apk
+          name: CrazyRush-apk
+          path: build/*.apk
 
       - name: Publish rolling release
         if: github.event_name != 'pull_request'
@@ -102,8 +118,8 @@ jobs:
             TITLE="Crazy Rush — branching graybox (experimental)"
           fi
           gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" build/CrazyRush.apk --title "$TITLE" \
-            --notes "Debug APK built automatically from commit ${GITHUB_SHA}." --prerelease
+          gh release create "$TAG" build/*.apk --title "$TITLE" \
+            --notes "APK built automatically from commit ${GITHUB_SHA}." --prerelease
 
       - name: Push logs to ci-logs branch
         if: always()

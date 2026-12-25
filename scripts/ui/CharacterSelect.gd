@@ -47,7 +47,7 @@ func _build() -> void:
 		txt(Loc.t(names[r]), Rect2(292, cy - 22, 112, 44), 24, Color.WHITE, Color("0a1a5a"), 4)
 	# ابدأ السباق
 	txt(Loc.t("ابدأ السباق"), Rect2(770, 790, 310, 92), 52, Color("4a2400"), Color.WHITE, 5)
-	hit(Rect2(580, 775, 625, 115), func(): start_pressed.emit())
+	hit(Rect2(580, 775, 625, 115), func(): start_pressed.emit() if Legends.open(ORDER[_focus]) else _unlock(ORDER[_focus]))
 	_dyn = Control.new()
 	_dyn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_dyn)
@@ -65,7 +65,7 @@ func _set_focus(i: int, step := 0) -> void:
 		while _card_rect(_focus).size.x <= 0.0 and n < ORDER.size():
 			_focus = posmod(_focus + step, ORDER.size())
 			n += 1
-	if Characters.is_playable(ORDER[_focus]):   # التصفح بالأسهم يختار أيضًا
+	if Characters.is_playable(ORDER[_focus]) and Legends.open(ORDER[_focus]):   # التصفح بالأسهم يختار أيضًا
 		Settings.selected_character = ORDER[_focus]
 		Settings.save_settings()
 	_refresh()
@@ -145,7 +145,7 @@ func _refresh() -> void:
 		txt(Characters.short_name("fox"), Rect2(foxr.position.x + 10, foxr.end.y - 44, foxr.size.x - 20, 40), 28, Color.WHITE, Color("0a1a5a"), 5)
 	if fr.size.x > 0.0:
 		box(fr, Color(0, 0, 0, 0), Color("ffd54a"), 26, 5)
-		if playable and id != "fox":
+		if playable and id != "fox" and Legends.open(id):
 			var ck := box(Rect2(fr.end.x - 36, fr.position.y - 12, 46, 46), Color("35c22e"), Color.WHITE, 23, 4)
 			ck.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var tick := Line2D.new()
@@ -155,7 +155,25 @@ func _refresh() -> void:
 			ck.add_child(tick)
 	if not playable:
 		unavailable(Rect2(580, 775, 625, 115), 26, true, 0.6, 50)
+	elif not Legends.open(id):      # الزر نفسه يفتحها
+		box(Rect2(590, 783, 605, 99), Color("7a3ae0"), Color("ffd54a"), 48, 6)
+		txt(Loc.t("افتح الشخصية"), Rect2(640, 790, 505, 88), 50, Color.WHITE, Color("2a0a5a"), 8)
+	elif not Legends.owned(id):
+		box(Rect2(94, 500, 252, 42), Color("0b1758"), Color("7dffb0"), 18, 3)
+		txt(Legends.left_text(id), Rect2(100, 500, 240, 42), 24, Color("9dffc0"), Color("0a1a4a"), 4)
+	for i in range(ORDER.size()):      # أقفال البطاقات
+		var lr := _card_rect(i)
+		if lr.size.x > 0.0 and not Legends.open(ORDER[i]):
+			UiKit.lock(_dyn, Rect2(lr.position.x + 10, lr.position.y + 8, 44, 48))
+	if not Legends.open(id):
+		UiKit.lock(_dyn, Rect2(50, 142, 60, 66))
 	_host = keep
+
+
+func _unlock(id: String) -> void:
+	var p := LegendPanel.open_for(self, id)
+	p.changed.connect(_refresh)
+	p.closed.connect(_refresh)
 
 
 # ------------------------------------------------------------------ التبويبات والشبكة
@@ -203,9 +221,9 @@ func _build_grid() -> void:
 		if not Characters.is_playable(id):
 			unavailable(r, 20, true, 0.35)
 		hit(r, func():
-			if Characters.is_playable(id):
-				Settings.selected_character = id
-				Settings.save_settings()
+			if i == _focus and not Legends.owned(id):      # لمسة ثانية على الأسطورية: نافذة الفتح
+				_unlock(id)
+				return
 			_set_focus(i))
 	var tabs := [
 		[Rect2(1195, 108, 335, 80), Loc.t("الكل (12)"), 0],

@@ -254,3 +254,29 @@ static func counter(parent: Control, bg_img: Image, r: Rect2, sample_x: int, tex
 	l.clip_text = true
 	parent.add_child(l)
 	mid(l, Rect2(r.position + Vector2(0, label_dy), r.size))
+
+
+## قفل ذهبي صغير يُرسم بالكود.
+static func lock(parent: Control, r: Rect2) -> Control:
+	var c := Control.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var w := r.size.x
+		var h := r.size.y
+		var m := Vector2(w * 0.5, h * 0.40)
+		for q in [[Color("2a1400"), w * 0.24], [Color("dfe6f5"), w * 0.13]]:
+			c.draw_arc(m, w * 0.25, PI, TAU, 20, q[0], q[1], true)
+			for s in [-1.0, 1.0]:
+				c.draw_line(m + Vector2(s * w * 0.25, -1), m + Vector2(s * w * 0.25, h * 0.14), q[0], q[1], true)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("ffc21a")
+		sb.border_color = Color("2a1400")
+		sb.set_border_width_all(maxi(int(w * 0.06), 2))
+		sb.set_corner_radius_all(int(w * 0.16))
+		c.draw_style_box(sb, Rect2(w * 0.08, h * 0.44, w * 0.84, h * 0.54))
+		c.draw_circle(Vector2(w * 0.5, h * 0.66), w * 0.09, Color("2a1400"))
+		c.draw_line(Vector2(w * 0.5, h * 0.66), Vector2(w * 0.5, h * 0.84), Color("2a1400"), w * 0.08))
+	parent.add_child(c)
+	return c

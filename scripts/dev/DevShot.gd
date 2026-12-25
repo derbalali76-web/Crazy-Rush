@@ -50,6 +50,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 				mn._set_focus(int(args.get("sel", "0")))
 		"store":
+			Ads.fake = args.has("ads")
 			var sts := StoreScreen.new()
 			add_child(sts)
 			await get_tree().process_frame
@@ -257,6 +258,7 @@ func _ready() -> void:
 			Rewards._d.stars = int(args.get("stars", "4"))
 			Rewards._d.chests = int(args.get("chests", "0"))
 			var pr := Rewards.race(int(args.get("rank", "1")), 46, 1, true)
+			Ads.fake = args.has("ads")
 			var rz := ResultsScreen.new()
 			rz.data = {"online": args.get("online", "0") == "1", "coins": 46, "prize": pr, "new_best": true, "best": 92.4, "rival_hits": 5, "times_hit": 2, "stumbles": 3, "falls": 1, "standings": [
 				{"name": "أنت (فوكسي)", "player": true, "time_text": "01:32.40", "character": "fox", "costume": 1},
@@ -299,6 +301,15 @@ func _ready() -> void:
 				await get_tree().process_frame
 			if args.get("auto", "0") == "1":
 				tr.autopilot = RacerAI.new(1.0, 0.6, 5)
+		"legend":      # --pc=zain --step=2 --got=1 --until=5
+			Legends.reset_for_tests()
+			Legends.now_override = Time.get_unix_time_from_system()
+			var lp: String = args.get("pc", "zain")
+			Legends._d.step[lp] = int(args.get("step", "0"))
+			Legends._d.got[lp] = int(args.get("got", "0"))
+			Legends._d.until[lp] = Legends.now() + float(args.get("until", "0")) * 3600.0
+			Ads.fake = true
+			LegendPanel.open_for(self, lp)
 		"select":
 			var cs := CharacterSelect.new()
 			add_child(cs)
@@ -680,6 +691,9 @@ func _scene_drawlog() -> void:
 		for k in range(3):
 			r._process(0.0001)
 			await RenderingServer.frame_post_draw
+		if args.has("dump") and n == int(args.dump):
+			_dump_draws(r)
+			await _hud_cost(r)
 		print("DRAW s=%.0f calls=%d prim=%dk obj=%d ms=%.1f" % [r.runner.s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), (Time.get_ticks_usec() - t0) / 3000.0])
 		n += 1
 	get_tree().quit()
@@ -1828,3 +1842,65 @@ func _scene_intrude() -> void:
 		print("INTRUDE L%d %s x%d: %s" % [TrackData.layout, k, found[k].size(), ", ".join(found[k].slice(0, 7))])
 	print("INTRUDE done L%d" % TrackData.layout)
 	get_tree().quit()
+
+
+## --dump=N: ما المرسوم الآن، مجمعًا حسب المجسم والمسافة.
+func _dump_draws(r: Race) -> void:
+	var c := r.cam.global_position
+	var fr := r.cam.get_frustum()
+	var by := {}
+	for q in r.find_children("*", "GeometryInstance3D", true, false):
+		var g: GeometryInstance3D = q
+		if not g.is_visible_in_tree():
+			continue
+		var ab: AABB = g.global_transform * g.get_aabb()
+		var out := false
+		for p in fr:
+			var v := ab.get_support(-(p as Plane).normal)
+			if (p as Plane).distance_to(v) > 0.0:
+				out = true
+				break
+		if out:
+			continue
+		var nm := g.get_class()
+		var sz := ab.size.length()
+		var surf := 1
+		if g is MultiMeshInstance3D:
+			var m: Mesh = g.multimesh.mesh
+			nm = "MM " + (m.resource_path.get_file() if m.resource_path != "" else m.resource_name) + " n%d" % 0
+			surf = m.get_surface_count()
+			sz = m.get_aabb().size.length()
+		elif g is MeshInstance3D and g.mesh:
+			nm = "MI " + (g.mesh.resource_path.get_file() if g.mesh.resource_path != "" else String(g.get_parent().name).rstrip("0123456789") + "/" + String(g.name).rstrip("0123456789"))
+			surf = g.mesh.get_surface_count()
+		var d := ab.get_center().distance_to(c)
+		var k := nm
+		if not by.has(k):
+			by[k] = [0, 0, 0, sz]
+		by[k][0 if d < 40.0 else 1 if d < 80.0 else 2] += surf
+	var ks := by.keys()
+	ks.sort_custom(func(a, b): return by[a][0] + by[a][1] + by[a][2] > by[b][0] + by[b][1] + by[b][2])
+	for k in ks.slice(0, 45):
+		print("DUMP %3d  (<40:%d <80:%d >80:%d) size %.1f  %s" % [by[k][0] + by[k][1] + by[k][2], by[k][0], by[k][1], by[k][2], by[k][3], k])
+
+
+func _calls() -> int:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+
+
+## كم أمر رسم تكلّف كل قطعة من الواجهة.
+func _hud_cost(r: Race) -> void:
+	var base: int = await _calls()
+	print("HUDCOST all %d" % base)
+	r.hud.root.visible = false
+	print("HUDCOST without hud %d" % (await _calls()))
+	r.hud.root.visible = true
+	for c in r.hud.root.get_children():
+		if c is CanvasItem and c.visible:
+			c.visible = false
+			var n: int = await _calls()
+			c.visible = true
+			if base - n > 1:
+				print("HUDCOST %3d %s %s" % [base - n, c.name, c.get_class()])

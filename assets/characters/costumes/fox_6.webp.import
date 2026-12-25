@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/fox_6.webp-8661464a023761186107a68307b93092.c
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.92
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -88,6 +88,12 @@ const ROW_DY := 53.0
 var left_root: Control
 var right_root: Control
 var center_root: Control
+var live_root: Control         # ما يتغير كل إطار أو يُلمس: المؤقت وزر الإيقاف
+var _cache_vp: SubViewport
+var _cache_view: Control
+var _cache_hot := 0            # إطارات متتالية تُرسم فيها كاملة (نبضة المركز)
+var _cache_n := 0
+const CACHE_H := 0.47          # أعلى الشاشة فقط
 var rank_num: Label
 var rank_tot: Label
 var lap_label: Label
@@ -152,15 +158,32 @@ func _build() -> void:
 	root.add_child(controls)
 
 	# ثلاث مجموعات مرجعية (يسار / وسط / يمين) تُقاس بارتفاع الشاشة وتلتصق بحوافها
+	_cache_vp = SubViewport.new()      # كلها تُرسم في صورة واحدة تتجدد كل بضعة إطارات: كانت أكثر من 100 أمر رسم في كل إطار
+	_cache_vp.transparent_bg = true
+	_cache_vp.disable_3d = true
+	_cache_vp.gui_disable_input = true
+	_cache_vp.size_2d_override_stretch = true
+	_cache_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	root.add_child(_cache_vp)
+	_cache_view = Control.new()
+	_cache_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pm := CanvasItemMaterial.new()
+	pm.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	_cache_view.material = pm
+	_cache_view.draw.connect(_draw_cache)
+	root.add_child(_cache_view)
+	live_root = Control.new()
+	live_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(live_root)
 	left_root = Control.new()
 	left_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(left_root)
+	_cache_vp.add_child(left_root)
 	center_root = Control.new()
 	center_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(center_root)
+	_cache_vp.add_child(center_root)
 	right_root = Control.new()
 	right_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(right_root)
+	_cache_vp.add_child(right_root)
 
 	# --- يسار: الشعار + المركز + لوحة الترتيب
 	_spr(left_root, T_LOGO, Vector2(236, 0))
@@ -188,7 +211,7 @@ func _build() -> void:
 	time_label = _num(UiKit.label("00:00.00", 44, Color.WHITE, 9))
 	time_label.position = Vector2(1308, 20)
 	time_label.size = Vector2(206, 56)
-	right_root.add_child(time_label)
+	live_root.add_child(time_label)
 	_spr(right_root, T_LAP, Vector2(1280, 80))
 	var lap_word := UiKit.label(Loc.t("لفة"), 36, Color.WHITE, 7)
 	lap_word.position = Vector2(1296, 91)
@@ -206,7 +229,7 @@ func _build() -> void:
 	pause_btn.position = Vector2(1556, 12)
 	pause_btn.size = Vector2(102, 96)
 	pause_btn.pressed.connect(func(): pause_pressed.emit())
-	right_root.add_child(pause_btn)
+	live_root.add_child(pause_btn)
 
 	# عدّاد العملات (غير موجود في المرجع لكنه ضروري للّعب): كبسولة بنفس الطراز تحت اللفة
 	_panel(right_root, Rect2(1290, 156, 176, 46), Color(0.07, 0.1, 0.3, 0.92), Color("5aa0ff"), 23, 2)
@@ -355,9 +378,44 @@ func _layout() -> void:
 	right_root.position = Vector2(vp.x - REF_W * s, 0)
 	center_root.scale = Vector2(s, s)
 	center_root.position = Vector2((vp.x - REF_W * s) * 0.5 + 524.0 * s, 40.0 * s)
+	live_root.scale = right_root.scale
+	live_root.position = right_root.position
+	var win := get_viewport() as Window
+	var px := Vector2(win.size) if win else vp
+	_cache_vp.size = Vector2i(int(px.x), int(px.y * CACHE_H))
+	_cache_vp.size_2d_override = Vector2i(int(vp.x), int(vp.y * CACHE_H))
+	_cache_view.queue_redraw()
+	refresh_cache()
 	countdown.position = Vector2((vp.x - 900.0) * 0.5, vp.y * 0.5 - 200)
 	banner.position = Vector2((vp.x - 800.0) * 0.5, vp.y * 0.105)      # فوق لافتة المفترق لا خلفها
 	toast.position = Vector2((vp.x - 900.0) * 0.5, vp.y * 0.18)
+
+
+## يُستدعى كل إطار أثناء السباق.
+func tick_cache() -> void:
+	_cache_n += 1
+	if _cache_hot > 0:
+		_cache_hot -= 1
+		if _cache_n % 2 == 0:
+			refresh_cache()
+	elif _cache_n >= 5:
+		refresh_cache()
+
+
+func refresh_cache() -> void:
+	_cache_n = 0
+	_cache_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## ثلاث قطع فقط (يسار، وسط، يمين): لا يُخلط الفراغ بينها على الشاشة.
+func _draw_cache() -> void:
+	var tex := _cache_vp.get_texture()
+	var vp := get_viewport().get_visible_rect().size
+	var k := Vector2(_cache_vp.size) / Vector2(_cache_vp.size_2d_override)
+	var s := vp.y / REF_H
+	var h := vp.y * CACHE_H
+	for r in [Rect2(0, 0, 510.0 * s, h), Rect2(center_root.position.x - 30.0 * s, 0, 700.0 * s, 160.0 * s), Rect2(vp.x - 450.0 * s, 0, 450.0 * s, 330.0 * s)]:
+		_cache_view.draw_texture_rect_region(tex, r, Rect2(r.position * k, r.size * k))
 
 
 func set_rank(rank: int, total: int) -> void:
@@ -718,6 +776,7 @@ func hide_route() -> void:
 
 ## نبضة رقم المركز عند التقدم أو التراجع.
 func pulse_rank(up: bool) -> void:
+	_cache_hot = 40
 	rank_num.pivot_offset = rank_num.size * 0.5
 	rank_num.scale = Vector2.ONE * (1.55 if up else 0.7)
 	rank_num.modulate = Color("8dff7a") if up else Color("ff8a7a")

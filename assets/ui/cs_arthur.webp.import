@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/cs_arthur.webp-1a5f5d7fc62b2411dc4ea77462399c
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.92
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

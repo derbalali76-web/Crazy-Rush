@@ -1,0 +1,33 @@
+"""يضيف إضافة الإعلانات إلى قالب أندرويد قبل التصدير. usage: python3 ci/android/patch.py android/build"""
+import pathlib, shutil, sys
+
+APP_ID = "ca-app-pub-3940256099942544~3347511713"      # معرّف التجربة الرسمي من Google؛ يُبدَّل قبل النشر مع Ads.UNIT
+b = pathlib.Path(sys.argv[1])
+here = pathlib.Path(__file__).parent
+
+d = b / "src/com/crazyrush/ads"
+d.mkdir(parents=True, exist_ok=True)
+shutil.copy(here / "CrazyAds.java", d)
+shutil.copy(here / "crazy.pro", b)
+
+
+def sub(name, a, c):
+    f = b / name
+    t = f.read_text()
+    assert t.count(a) == 1, (name, a, t.count(a))
+    f.write_text(t.replace(a, c))
+
+
+sub("build.gradle", 'implementation "androidx.fragment:fragment:$versions.fragmentVersion"',
+    'implementation "androidx.fragment:fragment:$versions.fragmentVersion"\n    implementation "com.google.android.gms:play-services-ads:24.4.0"')
+sub("build.gradle", "        release {\n            // Signing",
+    "        release {\n            minifyEnabled true\n            shrinkResources false\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'crazy.pro'\n            // Signing")
+sub("AndroidManifest.xml", "        <profileable", f"""        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="{APP_ID}" />
+        <meta-data android:name="org.godotengine.plugin.v2.CrazyAds" android:value="com.crazyrush.ads.CrazyAds" />
+
+        <profileable""")
+# اللعبة مناسبة للأطفال: بلا معرّف إعلاني
+sub("AndroidManifest.xml", "    <application", """    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+
+    <application""")
+print("patched", b)

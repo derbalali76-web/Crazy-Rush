@@ -483,10 +483,15 @@ func _fill_pick() -> void:
 			txt(str(Net.players[by].name), Rect2(r.position.x + 16, r.position.y + 88, 184, 52), 28, Color("ffe45a"), NAVY, 5)
 		else:
 			hit(r, func(): _choose(id))
+			if not Legends.open(id):
+				UiKit.lock(_host, Rect2(r.position.x + 10, r.position.y + 10, 52, 56))
 	_host = keep
 
 
 func _choose(id: String) -> void:
+	if not Legends.open(id):
+		LegendPanel.open_for(self, id).changed.connect(func(): _choose(id))
+		return
 	Snd.sfx("card", -4.0)
 	Settings.selected_character = id
 	Settings.save_settings()

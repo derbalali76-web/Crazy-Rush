@@ -797,6 +797,31 @@ func hide_coin(i: int) -> void:
 	(_coin_at[i][0] as MultiMesh).set_instance_transform(_coin_at[i][1], Transform3D(Basis.from_scale(Vector3.ZERO), _coin_xf[i].origin))
 
 
+## الأشياء الصغيرة لا تُرسم بعيدًا: لا تُرى أصلًا وكل نوع منها أمر رسم. تتغير مع الجودة أثناء السباق.
+func apply_quality() -> void:
+	var q := Settings.quality
+	var near: float = [42.0, 78.0, 125.0][q]
+	var mid: float = [66.0, 118.0, 0.0][q]
+	for ch in chunks:
+		for n in ch.find_children("*", "GeometryInstance3D", true, false):
+			var g: GeometryInstance3D = n
+			if g is CPUParticles3D or g is GPUParticles3D or g is Label3D:
+				continue
+			var m: Mesh = g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else g.mesh if g is MeshInstance3D else null
+			if m == null:
+				continue
+			if not g.has_meta("vr"):
+				g.set_meta("vr", g.visibility_range_end)
+			var own: float = g.get_meta("vr")
+			var sz := m.get_aabb().size.length()
+			var lim := near if sz < 3.4 else mid if sz < 7.5 else 0.0
+			if g is MultiMeshInstance3D and lim > 0.0:      # المسافة تقاس إلى مركز المجموعة
+				lim += minf(g.get_aabb().size.length() * 0.5, 22.0)
+			if own > 0.0 and lim > 0.0:
+				lim = minf(own, lim)
+			g.visibility_range_end = lim if lim > 0.0 else own
+
+
 ## لفة جديدة: تعود العملات والصناديق المكسورة إلى أماكنها.
 func reset_lap() -> void:
 	for i in range(_coin_at.size()):
@@ -950,7 +975,7 @@ func _visible_by_distance(s: float, view_dist: float) -> void:
 			_ch_pts.append(pts)
 	var c := data.center(s)
 	var f := data.forward(s)
-	var vd := minf(view_dist, 125.0 if TrackData.is_volcano() else 175.0 if Settings.quality == Settings.Quality.HIGH else 152.0)
+	var vd := minf(view_dist, 125.0 if TrackData.is_volcano() else 175.0 if Settings.quality == Settings.Quality.HIGH else 152.0 if Settings.quality != Settings.Quality.LOW else 92.0)
 	var pr := data.prog(s)
 	for i in range(chunks.size()):
 		var on := false
@@ -970,7 +995,7 @@ func _visible_by_distance(s: float, view_dist: float) -> void:
 	for t in tiles:
 		var r2: Vector2 = t.c - Vector2(c.x, c.z)
 		var l2 := r2.length()
-		(t.n as Node3D).visible = l2 < 60.0 or (l2 < vd + 30.0 and r2.dot(Vector2(f.x, f.z)) > -50.0)
+		(t.n as Node3D).visible = l2 < 60.0 or (l2 < vd + (30.0 if vd > 100.0 else 12.0) and r2.dot(Vector2(f.x, f.z)) > -50.0)
 
 
 func _update_volcano(t: float) -> void:

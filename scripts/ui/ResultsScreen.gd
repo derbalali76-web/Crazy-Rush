@@ -54,6 +54,7 @@ func _build() -> void:
 		box(xb, Color("27a83a") if up else Color("16308c"), Color("c8ffa0") if up else Color("5a9aff"), 27, 3)
 		txt(Loc.t("مستوى جديد!") if up else "+%d XP" % int(pz.xp), xb, 26, Color.WHITE, Color("0a1a5a"), 5)
 	_star_row(int(pz.get("stars", 0)))
+	_double_button(got + bonus, cn)
 	if data.get("new_best", false):
 		txt(Loc.t("رقم قياسي جديد!"), Rect2(1330, 150, 300, 50), 30, Color("fff3a0"), Color("5a3a00"), 7)
 	# جدول الترتيب
@@ -126,6 +127,39 @@ func _my_race() -> void:
 		box(Rect2(b.position.x + 12, y, b.size.x - 24, 38), Color(0.02, 0.07, 0.33, 0.75), Color(0, 0, 0, 0), 14, 0)
 		txt(rows[k][0], Rect2(b.position.x + 160, y, 238, 38), 24, Color.WHITE, Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT)
 		num(rows[k][1], Rect2(b.position.x + 22, y, 140, 38), 24)
+
+
+## إعلان اختياري يضاعف عملات هذا السباق مرة واحدة.
+func _double_button(n: int, cn: Label) -> void:
+	if n <= 0 or not Ads.supported():
+		return
+	Ads.warm()
+	var r := Rect2(1520, 540, 190, 112)
+	var b := box(r, Color("7a3ae0"), Color("ffd54a"), 28, 5)
+	var a := txt("▶ ×2", Rect2(r.position.x, r.position.y + 6, r.size.x, 56), 44, Color("ffe45a"), Color("2a0a5a"), 7)
+	var l := txt(Loc.t("ضاعف العملات"), Rect2(r.position.x + 8, r.position.y + 62, r.size.x - 16, 40), 24, Color.WHITE, Color("2a0a5a"), 5)
+	var done := [false]
+	hit(r, func():
+		if done[0]:
+			return
+		done[0] = true
+		l.text = "..."
+		Ads.watch()
+		var ok: bool = await Ads.closed
+		if not is_instance_valid(l):
+			if ok:
+				Rewards.give(n)
+			return
+		if ok:
+			Rewards.give(n)
+			cn.text = UiKit.fmt_int(n * 2)
+			Snd.sfx("rankup", -2.0)
+			a.text = "✓ ×2"
+			b.modulate.a = 0.7
+			l.text = Loc.t("تم")
+		else:
+			done[0] = false
+			l.text = Loc.t("لا إعلان الآن"))
 
 
 func _icon(n: String, r: Rect2) -> TextureRect:

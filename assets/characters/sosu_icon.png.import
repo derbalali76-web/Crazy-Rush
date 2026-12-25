@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/sosu_icon.png-02148ae68d2dc843bc28bf2e00cb76a
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.88
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

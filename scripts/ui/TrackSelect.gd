@@ -96,7 +96,7 @@ var _vp: VideoStreamPlayer
 func _video(id: String) -> void:
 	var path := "res://assets/video/%s.ogv" % id
 	_vp = null
-	if not ResourceLoader.exists(path):
+	if not ResourceLoader.exists(path) or Settings.quality == Settings.Quality.LOW:      # الهاتف الضعيف يكتفي بالصورة
 		return
 	var frame := box(VID, Color.BLACK, Color(0, 0, 0, 0), 30, 0)
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_ONLY

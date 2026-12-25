@@ -186,6 +186,8 @@ func _load() -> void:
 	await view.build(data, float(prof.density), func(p: float):
 		loading.set_progress(p * 0.9)
 		await get_tree().process_frame)
+	view.apply_quality()
+	Settings.quality_changed.connect(view.apply_quality)
 	_build_player()
 	_build_rivals()
 	_build_fx()
@@ -398,6 +400,9 @@ func _apply_waterfall_look(pm: ProceduralSkyMaterial, prof: Dictionary) -> void:
 
 
 ## التوهج يفتّح الصورة؛ في الجودة المنخفضة يُطفأ فنعوضه بالسطوع كي لا تعتم الحلبة (يعمل أيضًا عند التخفيض أثناء السباق).
+var _fog := []
+
+
 func _quality_look() -> void:
 	if env == null or not TrackData.is_kit():
 		return
@@ -405,6 +410,12 @@ func _quality_look() -> void:
 	env.glow_enabled = not low
 	env.adjustment_brightness = 1.30 if low else 1.0
 	env.adjustment_contrast = 1.0 if low else 1.05
+	if env.fog_mode == Environment.FOG_MODE_DEPTH:      # الجودة المنخفضة ترسم مسافة أقصر: الضباب يخفي آخرها
+		if _fog.is_empty():
+			_fog = [env.fog_depth_begin, env.fog_depth_end, env.fog_density]
+		env.fog_depth_begin = minf(_fog[0], 22.0) if low else _fog[0]
+		env.fog_depth_end = minf(_fog[1], 118.0) if low else _fog[1]
+		env.fog_density = maxf(_fog[2], 0.94) if low else _fog[2]
 
 
 ## وادي الشلالات: شمس دافئة، ظلال زرقاء ناعمة، وضباب سماوي يفصل العمق.
@@ -1798,6 +1809,8 @@ func _track_perf(delta: float) -> void:
 			Settings.apply_to_viewport(get_viewport(), sun)
 			hud.show_toast(Loc.t("تم تخفيف الرسومات تلقائيًا إلى: %s (%.0f إطار/ث)") % [Settings.quality_name(), fps])
 			_auto_cooldown = 6.0
+		elif Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 40.0 and Settings.quality == Settings.Quality.LOW and Engine.max_fps != 30:
+			Engine.max_fps = 30      # أضعف هاتف: 30 ثابتة أنعم من سرعة تتأرجح
 		_perf_window = 0.0
 		_perf_sum = 0.0
 		_perf_n = 0
@@ -1818,6 +1831,7 @@ var _hud_n := 0
 
 func _update_hud() -> void:
 	hud.set_time(real_t(runner.time if phase != Phase.FINISHED else runner.finish_time))
+	hud.tick_cache()
 	_hud_n -= 1
 	if _hud_n > 0:      # الترتيب والأشرطة عشر مرات في الثانية تكفي
 		return
@@ -2099,6 +2113,7 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	Engine.max_fps = 0
 	Missions.flush()
 	Engine.time_scale = 1.0
 	get_tree().paused = false

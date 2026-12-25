@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/bombo_4.webp-3a841e3bc4da6afabfe71631e6ca3144
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.92
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

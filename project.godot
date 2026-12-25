@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Crazy Rush"
-config/version="0.99.4"
+config/version="1.0-beta1"
 config/name_localized={
 "ar": "كريزي راش"
 }
@@ -22,6 +22,7 @@ Settings="*res://scripts/autoload/Settings.gd"
 Snd="*res://scripts/autoload/Snd.gd"
 Net="*res://scripts/autoload/Net.gd"
 Haptics="*res://scripts/autoload/Haptics.gd"
+Ads="*res://scripts/autoload/Ads.gd"
 
 [display]
 

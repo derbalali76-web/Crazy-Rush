@@ -150,8 +150,30 @@ func reset_defaults() -> void:
 
 
 func _guess_default_quality() -> int:
-	# لا نعرف قدرة الهاتف قبل القياس؛ المتوسط هو الافتراضي الآمن، والتخفيف التلقائي يتكفل بالباقي.
-	return Quality.MEDIUM
+	return Quality.LOW if weak_phone() else Quality.MEDIUM      # والتخفيف التلقائي يتكفل بالباقي
+
+
+## هاتف ضعيف؟ ذاكرة قليلة أو معالج رسوم قديم. لأول تشغيل فقط، واللاعب يغيّرها متى شاء.
+static func weak_phone() -> bool:
+	if OS.get_name() != "Android":
+		return false
+	var ram := float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
+	return ram > 0.0 and ram < 3.3 or OS.get_processor_count() <= 4 or weak_gpu(RenderingServer.get_video_adapter_name())
+
+
+static func weak_gpu(n: String) -> bool:
+	n = n.to_lower()
+	if "mali" in n:
+		for k in ["mali-t", "mali-4", "g31", "g51", "g52 mc1", "mali-g52 1"]:
+			if k in n:
+				return true
+	if "adreno" in n:
+		var d := ""
+		for ch in n:
+			if ch >= "0" and ch <= "9":
+				d += ch
+		return d != "" and int(d) < 612
+	return "powervr" in n or "videocore" in n
 
 
 static func rec_id(id: String, n: int) -> String:
@@ -188,7 +210,7 @@ func profile() -> Dictionary:
 func _profile() -> Dictionary:
 	match quality:
 		Quality.LOW:
-			return {"scale": 0.67, "msaa": 0, "shadows": false, "density": 0.35, "view": 150.0, "outline": false, "fog": true}
+			return {"scale": 0.62, "msaa": 0, "shadows": false, "density": 0.3, "view": 150.0, "outline": false, "fog": true}
 		Quality.HIGH:
 			return {"scale": 1.0, "msaa": 2, "shadows": true, "density": 1.0, "view": 260.0, "outline": true, "fog": true}
 		_:

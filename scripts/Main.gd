@@ -19,6 +19,7 @@ func _clear() -> void:
 func _show_menu(open := "") -> void:
 	_clear()
 	Ranking.in_cup = false
+	var shut := Legends.check_selected()
 	var m := Menu.new()
 	m.play_pressed.connect(func(): _start_race())
 	add_child(m)
@@ -29,6 +30,8 @@ func _show_menu(open := "") -> void:
 	elif open == "" and not _greeted and Settings.tutorial_done and Rewards.daily_ready():      # الهدية اليومية تُعرض مرة عند فتح اللعبة
 		m.open_rewards()
 	_greeted = true
+	if shut != "":      # انتهى يومها: نعرضها ليرى خطوته التالية
+		m._set_focus(Menu.ORDER.find(shut))
 	Snd.duck(false)
 	Snd.music("menu", 0.8)
 	current = m
@@ -36,6 +39,7 @@ func _show_menu(open := "") -> void:
 
 func _start_race(again := false) -> void:
 	Net.leave()
+	Legends.check_selected()
 	RaceLogic.RACERS = 4
 	_clear()
 	if not Settings.control_set and not again:      # مرة واحدة: طريقة القيادة

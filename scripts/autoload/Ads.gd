@@ -1,0 +1,98 @@
+extends Node
+## الإعلانات بمكافأة (AdMob) عبر إضافة أندرويد الصغيرة CrazyAds (ci/android). كل إعلان مناسب للجميع (G) وبلا تتبع شخصي.
+## على غير أندرويد لا توجد إعلانات؛ fake للاختبارات فقط.
+
+signal closed(ok: bool)      # أُغلق الإعلان: ok = شوهد كاملًا
+
+## معرّفات التجربة الرسمية من Google. تُبدَّل بمعرّفات حساب AdMob قبل النشر (ومعها معرّف التطبيق في ci/android/patch.py).
+const UNIT := "ca-app-pub-3940256099942544/5224354917"
+
+var fake := false
+var busy := false
+var _p: Object = null
+var _want := false
+var _wait := 0.0
+var _earned := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+	if Engine.has_singleton("CrazyAds"):
+		_p = Engine.get_singleton("CrazyAds")
+		_p.connect("loaded", _on_loaded)
+		_p.connect("failed", _on_failed)
+		_p.connect("earned", func(): _earned = true)
+		_p.connect("dismissed", _on_dismissed)
+
+
+func supported() -> bool:
+	return _p != null or fake
+
+
+func ready_now() -> bool:
+	return fake or _p != null and _p.isReady()
+
+
+## يُستدعى عند فتح شاشة فيها زر إعلان: لا اتصال قبل ذلك، فيبقى تشغيل اللعبة خفيفًا.
+func warm() -> void:
+	if _p and not ready_now():
+		_p.load(UNIT)
+
+
+## يعرض إعلانًا (ينتظر تحميله حتى 12 ثانية) ثم يطلق closed.
+func watch() -> void:
+	if busy:
+		return
+	busy = true
+	_earned = false
+	if fake:
+		_finish.call_deferred(true)
+	elif _p == null:
+		_finish.call_deferred(false)
+	elif _p.isReady():
+		_show()
+	else:
+		_want = true
+		_wait = 12.0
+		set_process(true)
+		_p.load(UNIT)
+
+
+func _show() -> void:
+	_want = false
+	set_process(false)
+	AudioServer.set_bus_mute(0, true)
+	_p.show()
+
+
+func _process(d: float) -> void:
+	_wait -= d
+	if _want and _wait <= 0.0:
+		_finish(false)
+
+
+func _on_loaded() -> void:
+	if _want:
+		_show()
+
+
+func _on_failed(_code: int) -> void:
+	if busy:
+		_finish(false)
+
+
+func _on_dismissed() -> void:
+	if not busy:
+		return
+	await get_tree().create_timer(0.25).timeout      # قد تصل المكافأة بعد الإغلاق بلحظة
+	_finish(_earned)
+	warm()
+
+
+func _finish(ok: bool) -> void:
+	_want = false
+	set_process(false)
+	AudioServer.set_bus_mute(0, false)
+	busy = false
+	closed.emit(ok)

@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/batboot_0.webp-fe5df0d2d1749d6c28ef4e6624c52e
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.86
+compress/lossy_quality=0.84
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

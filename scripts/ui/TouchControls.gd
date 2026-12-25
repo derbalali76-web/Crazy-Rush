@@ -534,6 +534,43 @@ func _draw_steer(g: Control) -> void:
 		g.draw_polyline(PackedVector2Array([c + Vector2(-9.0 * sg, -20), c + Vector2(9.0 * sg, 0), c + Vector2(-9.0 * sg, 20)]), Color(1, 1, 1, (0.75 - 0.3 * i) * a), 6.0, true)
 
 
+## جسم الزر الزجاجي (داكن شفاف، لون خفيف، انعكاس، حلقة) في صورة واحدة تُصنع مرة: كان 12 أمر رسم لكل زر.
+static var _glass_tex := {}
+
+
+static func _glass(accent: Color) -> Texture2D:
+	var key := accent.to_html()
+	if _glass_tex.has(key):
+		return _glass_tex[key]
+	var n := 128
+	var im := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in range(n):
+		for x in range(n):
+			var p := Vector2(x + 0.5 - 64.0, y + 0.5 - 64.0) / 62.0      # نصف القطر 1
+			var l := p.length()
+			var body := clampf((1.0 - l) * 62.0 + 0.5, 0.0, 1.0)
+			if body <= 0.0:
+				im.set_pixel(x, y, Color(1, 1, 1, 0))
+				continue
+			var col := Color(0.03, 0.05, 0.10, 0.42)
+			var tint := 0.0
+			for i in range(8):
+				var k := float(i) / 7.0
+				if p.distance_to(Vector2(0, 0.10 * (1.0 - k))) < 0.96 - 0.55 * k:
+					tint += 0.040
+			col = col.blend(Color(accent.r, accent.g, accent.b, tint))
+			var q := Vector2(p.x, (p.y + 0.30) / 0.46)
+			if q.length() < 0.92 and p.y < -0.30:
+				col = col.blend(Color(1, 1, 1, 0.07))
+			var ring := clampf(1.3 - absf(l - 0.975) * 62.0, 0.0, 1.0)
+			col = col.blend(Color(1, 1, 1, 0.38 * ring))
+			col.a *= body
+			im.set_pixel(x, y, col)
+	im.generate_mipmaps()
+	_glass_tex[key] = ImageTexture.create_from_image(im)
+	return _glass_tex[key]
+
+
 func _draw_button(name: String, d: Dictionary) -> void:
 	## نمط «زجاج شفاف»: خلفية داكنة نصف شفافة، حلقة رفيعة بلون التمييز، أيقونة بيضاء نظيفة، والانتظار حلقة تقدّم لا طبقة معتمة.
 	var c: Vector2 = d.c
@@ -564,18 +601,8 @@ func _draw_button(name: String, d: Dictionary) -> void:
 	var ready := usable and cd <= 0.0
 	var tm := float(Time.get_ticks_msec()) / 1000.0
 	# جسم زجاجي: داكن شفاف مع تدرج لوني خفيف نحو الأسفل
-	draw_circle(c, r, Color(0.03, 0.05, 0.10, 0.42 * alpha + (0.10 if down else 0.0)))
-	for i in range(8):
-		var k := float(i) / 7.0
-		draw_circle(c + Vector2(0, r * 0.10 * (1.0 - k)), r * (0.96 - 0.55 * k), Color(accent.r, accent.g, accent.b, 0.040 * alpha))
-	# انعكاس علوي خافت
-	var hl := PackedVector2Array()
-	for i in range(0, 25):
-		var ang := PI + PI * float(i) / 24.0
-		hl.append(c + Vector2(cos(ang) * (r - 6.0), sin(ang) * (r - 6.0) * 0.46 - r * 0.30))
-	draw_colored_polygon(hl, Color(1, 1, 1, 0.07 * alpha))
-	# الحلقة الخارجية: رفيعة وواضحة
-	draw_arc(c, r - 1.5, 0.0, TAU, 64, Color(1, 1, 1, 0.38 * alpha), 2.0, true)
+	var gs := r * 2.0 * 64.0 / 62.0
+	draw_texture_rect(_glass(accent), Rect2(c - Vector2(gs, gs) * 0.5, Vector2(gs, gs)), false, Color(1, 1, 1, alpha + (0.2 if down else 0.0)))
 	if ready:
 		var pulse := 0.5 + 0.5 * sin(tm * 3.0)
 		draw_arc(c, r - 1.5, 0.0, TAU, 64, Color(accent.r, accent.g, accent.b, (0.75 + 0.2 * pulse) * alpha), 3.0, true)

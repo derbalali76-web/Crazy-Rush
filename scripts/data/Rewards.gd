@@ -238,6 +238,8 @@ static func random_costume(rng: RandomNumberGenerator) -> Dictionary:
 	for ids in [[mine] if rng.randf() < 0.6 else [], Characters.LIST.keys()]:
 		var pool := []
 		for id in ids:
+			if not Legends.open(id):      # لا زي لشخصية لا يستطيع اللعب بها
+				continue
 			for k in range(1, COSTUMES_N + 1):
 				if not owns(id, k):
 					pool.append({"id": id, "k": k})

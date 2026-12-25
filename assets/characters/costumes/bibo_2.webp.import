@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/bibo_2.webp-4490f621ae9da9493a4be4f235f900cd.
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.92
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

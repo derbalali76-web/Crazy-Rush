@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/c_t_waterfalls.webp-f71c5b9c3f6a441a1e099765c
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.92
+compress/lossy_quality=0.82
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

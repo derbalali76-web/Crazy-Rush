@@ -89,7 +89,7 @@ func _unavailable(r: Rect2, fsize := 22, tag_dy := 0.0, show_tag := true, tag_ri
 
 func _build() -> void:
 	# --- الأزرار الفعّالة
-	_hit(Rect2(1100, 775, 555, 145), func(): play_pressed.emit())      # العب الآن
+	_hit(Rect2(1100, 775, 555, 145), _play)      # العب الآن
 	_hit(Rect2(1158, 208, 500, 120), _open_tracks)                    # ضد الكمبيوتر: اختيار الحلبة
 	_hit(Rect2(1562, 18, 104, 108), _open_settings)                   # الإعدادات
 
@@ -135,10 +135,23 @@ func _build() -> void:
 		_root.add_child(best)
 
 
+func _play() -> void:
+	var id: String = ORDER[_focus]
+	if Legends.open(id):
+		if Settings.selected_character != id:
+			Settings.selected_character = id
+			Settings.save_settings()
+		play_pressed.emit()
+		return
+	var p := LegendPanel.open_for(self, id)
+	p.changed.connect(_back)
+	p.closed.connect(_back)
+
+
 func _set_focus(i: int) -> void:
 	_focus = posmod(i, ORDER.size())
 	var id: String = ORDER[_focus]
-	if Characters.is_playable(id):
+	if Characters.is_playable(id) and Legends.open(id):
 		Settings.selected_character = id
 		Settings.save_settings()
 	_refresh_char()
@@ -248,6 +261,13 @@ func _refresh_char() -> void:
 	_dyn.add_child(ad)
 	if not Characters.is_playable(id):
 		_unavailable(Rect2(1100, 775, 555, 145), 28)
+	elif not Legends.open(id):
+		_box(Rect2(1108, 783, 539, 127), Color("7a3ae0"), Color("ffd54a"), 60, 7)
+		_txt(Loc.t("افتح الشخصية"), Rect2(1150, 800, 455, 92), 56, Color.WHITE, Color("2a0a5a"), 9)
+		UiKit.lock(_dyn, Rect2(905, 330, 84, 92))
+	elif not Legends.owned(id):
+		_box(Rect2(655, 676, 280, 46), Color("0b1758"), Color("7dffb0"), 20, 3)
+		_txt(Legends.left_text(id), Rect2(665, 676, 260, 46), 27, Color("9dffc0"), Color("0a1a4a"), 4)
 	_root = keep
 
 

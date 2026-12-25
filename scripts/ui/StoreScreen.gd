@@ -1,6 +1,6 @@
 class_name StoreScreen
 extends ScreenBase
-## المتجر: تبويبان (عملات / جواهر). الشراء الحقيقي والإعلانات غير مفعّلة: أزرار الشراء والمكافأة والشريط بوسم «غير متاح حاليًا».
+## المتجر: تبويبان (عملات / جواهر). العملات تُشترى بالجواهر، ومكافأة الإعلان محدودة كل يوم. شراء الجواهر بالمال غير مفعّل قبل النشر.
 
 const TABS := [
 	{"img": "res://assets/ui/c_store_coins.webp",
@@ -20,7 +20,10 @@ const TABS := [
 ]
 const PRICES := ["0.99$", "2.99$", "4.99$", "9.99$", "19.99$", "49.99$"]
 
+const GEM_COST := [10, 28, 60, 130, 300, 700]      # ثمن حزم العملات بالجواهر
+
 var _tab := 0
+var _watching := false
 var _layer: Control
 
 
@@ -58,16 +61,98 @@ func _select(i: int) -> void:
 			var b: Vector2 = tb.btn[ci]
 			var by: Vector2 = tb.bty[ri]
 			num(UiKit.fmt_int(tb.amounts[n]), Rect2(c.x, p.x + 1, c.y - c.x, p.y - p.x), 36)
-			unavailable(Rect2(b.x, by.x, b.y - b.x, by.y - by.x), 20, true, 0.5, 24)
+			var br := Rect2(b.x, by.x, b.y - b.x, by.y - by.x)
+			if i == 0:
+				var pack := n
+				num(UiKit.fmt_int(GEM_COST[n]), Rect2(br.position.x + 30, br.position.y, br.size.x - 90, br.size.y), 32)
+				var gi := TextureRect.new()
+				gi.texture = load("res://assets/ui/rewards/gem.webp")
+				gi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				gi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				gi.position = Vector2(br.end.x - 78, br.position.y + 5)
+				gi.size = Vector2(46, br.size.y - 10)
+				gi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				_layer.add_child(gi)
+				hit(Rect2(c.x, p.x - 100, c.y - c.x, by.y - p.x + 100), func(): _swap(pack))
+			else:
+				unavailable(br, 20, true, 0.5, 24)
 			n += 1
-	# مكافأة الإعلان (غير متاحة)
+	# مكافأة الإعلان
 	txt(Loc.t("مكافأة مجانية"), tb.ribbon, 34, Color.WHITE, Color("5a0a10"), 6)
-	num("+" + str(25 if i == 0 else 5), tb.side_pill, 34)
-	unavailable(tb.side_btn, 18, true, 0.5, 24)
-	unavailable(Rect2(100, 715, 1660, 105), 28, true, 0.55, 30)
+	num("+" + str(Legends.BONUS_COINS if i == 0 else Legends.BONUS_GEMS), tb.side_pill, 34)
+	var left := Legends.bonus_left()
+	if Ads.supported() and left > 0:
+		Ads.warm()
+		var sb: Rect2 = tb.side_btn
+		txt("%s %s" % [Loc.t("شاهد"), "%d/%d" % [Legends.BONUS_MAX - left, Legends.BONUS_MAX]], Rect2(sb.position.x + 14, sb.position.y, sb.size.x - 76, sb.size.y), 30, Color.WHITE, Color("0b4a12"), 6)
+		hit(sb.grow(8), _bonus)
+	elif left <= 0:
+		box(tb.side_btn, Color(0.03, 0.05, 0.2, 0.75), Color(0, 0, 0, 0), 24, 0)
+		txt(Loc.t("عد غدًا"), tb.side_btn, 26, Color("dfe5ff"), Color("0a1a4a"), 4)
+	else:
+		unavailable(tb.side_btn, 18, true, 0.5, 24)
+	# الشريط السفلي: الشخصيات الأسطورية
+	box(Rect2(100, 715, 1660, 105), Color("5a22b8"), Color("ffc21a"), 34, 6)
+	var lx := 128.0
+	for lid in Legends.PRICES:
+		var f := TextureRect.new()
+		f.texture = Characters.icon(lid)
+		f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		f.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		f.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		f.position = Vector2(lx, 724)
+		f.size = Vector2(88, 88)
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(f)
+		if not Legends.open(lid):
+			UiKit.lock(_layer, Rect2(lx + 56, 778, 30, 33))
+		var who: String = lid
+		hit(Rect2(lx - 8, 718, 104, 100), func(): _legend(who))
+		lx += 112.0
+	txt(Loc.t("الشخصيات الأسطورية: جرّبها بإعلان واحد"), Rect2(610, 726, 1110, 84), 42, Color("ffe45a"), Color("2a0a5a"), 8)
+	hit(Rect2(600, 715, 1150, 105), func():
+		for q in Legends.PRICES:
+			if not Legends.open(q):
+				_legend(q)
+				return
+		_legend("kung"))
 	topbar(tb.plus_c, tb.plus_g, Rect2(1700, 0, 160, 100), func():
 		closed.emit()
 		queue_free())
+
+
+func _legend(id: String) -> void:
+	var p := LegendPanel.open_for(self, id)
+	p.closed.connect(func(): _select(_tab))
+
+
+## يبادل الجواهر بالعملات.
+func _swap(n: int) -> void:
+	var cost: int = GEM_COST[n]
+	if Settings.gems < cost:
+		_toast(Loc.t("تنقصك %d جوهرة") % (cost - Settings.gems))
+		return
+	Settings.gems -= cost
+	Rewards.give(TABS[0].amounts[n])
+	Snd.sfx("rankup", -2.0)
+	_select(_tab)
+	_toast("+%s %s" % [UiKit.fmt_int(TABS[0].amounts[n]), Loc.t("العملات")])
+
+
+func _bonus() -> void:
+	if _watching:
+		return
+	_watching = true
+	var gems := _tab == 1
+	Ads.watch()
+	var ok: bool = await Ads.closed
+	_watching = false
+	if ok:
+		Legends.bonus_take(gems)
+		Snd.sfx("rankup", -2.0)
+		_select(_tab)
+	else:
+		_toast(Loc.t("لا يوجد إعلان الآن. تأكد من الإنترنت ثم أعد المحاولة"))
 
 
 func _plus(tab: int) -> void:
