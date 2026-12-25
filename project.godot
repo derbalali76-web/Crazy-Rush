@@ -39,6 +39,7 @@ pointing/emulate_touch_from_mouse=true
 
 [rendering]
 
+textures/default_filters/anisotropic_filtering_level=1
 limits/opengl/max_renderable_lights=2
 limits/opengl/max_lights_per_object=2
 limits/opengl/max_renderable_elements=65536

@@ -693,6 +693,7 @@ func _scene_drawlog() -> void:
 			await RenderingServer.frame_post_draw
 		if args.has("dump") and n == int(args.dump):
 			_dump_draws(r)
+			_mem("race")
 			await _hud_cost(r)
 		print("DRAW s=%.0f calls=%d prim=%dk obj=%d ms=%.1f" % [r.runner.s, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), (Time.get_ticks_usec() - t0) / 3000.0])
 		n += 1
@@ -1882,6 +1883,10 @@ func _dump_draws(r: Race) -> void:
 	ks.sort_custom(func(a, b): return by[a][0] + by[a][1] + by[a][2] > by[b][0] + by[b][1] + by[b][2])
 	for k in ks.slice(0, 45):
 		print("DUMP %3d  (<40:%d <80:%d >80:%d) size %.1f  %s" % [by[k][0] + by[k][1] + by[k][2], by[k][0], by[k][1], by[k][2], by[k][3], k])
+
+
+func _mem(tag: String) -> void:
+	print("MEMORY %s tex %.0f MB buf %.0f MB static %.0f MB" % [tag, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
 
 
 func _calls() -> int:
