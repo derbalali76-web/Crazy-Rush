@@ -4,6 +4,8 @@ name: Build lean engine templates
 # الكود المصدري هو نفسه الرسمي بلا تعديل. النتيجة تُنشر في إصدار engine-lean ويستعملها build-apk.yml.
 on:
   workflow_dispatch:
+    inputs:
+      reuse_run: {description: 'Package the compiled libraries of this earlier run', default: ''}
   push:
     branches: [main]
     paths: [.github/workflows/engine.yml]
@@ -30,6 +32,7 @@ env:
 
 jobs:
   android:
+    if: ${{ !inputs.reuse_run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     strategy:
@@ -52,6 +55,7 @@ jobs:
           path: platform/android/java/lib/libs
 
   linux:      # المحرك نفسه لحاسوب لينكس: لاختبار أن اللعبة تعمل كاملة على المحرك المخفف
+    if: ${{ !inputs.reuse_run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     steps:
@@ -67,6 +71,8 @@ jobs:
 
   package:
     needs: [android, linux]
+    if: ${{ always() && (inputs.reuse_run || (needs.android.result == 'success' && needs.linux.result == 'success')) }}
+    permissions: {contents: write, actions: read}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -74,9 +80,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
       - uses: actions/download-artifact@v4
-        with: {pattern: "libs-*", path: platform/android/java/lib/libs, merge-multiple: true}
+        with: {pattern: "libs-*", path: platform/android/java/lib/libs, merge-multiple: true, run-id: "${{ inputs.reuse_run || github.run_id }}", github-token: "${{ github.token }}"}
       - uses: actions/download-artifact@v4
-        with: {name: linux, path: out}
+        with: {name: linux, path: out, run-id: "${{ inputs.reuse_run || github.run_id }}", github-token: "${{ github.token }}"}
+      - run: pip install scons
       - name: Templates
         run: |
           set -e
