@@ -71,7 +71,7 @@ const ABILITIES := {
 ## موازنة دقيقة للسرعة، مضبوطة بالمحاكاة (tools/balance.gd) حتى تتساوى متوسطات أزمنة الجميع.
 static var trim := {}
 const TRIM_L := {8: {"arthur": 0.990, "ziko": 1.006, "lulu": 1.008, "kung": 1.008}}      # تصحيح خاص بحلبة
-const TRIM := {"fox": 1.0018, "bombo": 1.0053, "ziko": 0.9967, "robo": 1.0111, "lulu": 1.0045, "dino": 1.0007, "bibo": 1.0057, "batboot": 0.9994, "kung": 0.9949, "sosu": 0.9935, "zain": 1.0053, "arthur": 1.0002}
+const TRIM := {"fox": 1.0018, "bombo": 1.0053, "ziko": 0.9967, "robo": 1.0111, "lulu": 1.0045, "dino": 1.0007, "bibo": 1.0057, "batboot": 0.9994, "kung": 1.0050, "sosu": 0.9935, "zain": 1.0053, "arthur": 1.0002}
 const SHIELD_CD := 13.0        # تجدد درع آرثر
 const FOCUS_T := 9.0           # ثوانٍ حتى يكتمل تركيز كونغ
 const ROCKET_V := 15.5

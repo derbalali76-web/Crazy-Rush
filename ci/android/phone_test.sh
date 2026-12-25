@@ -31,6 +31,8 @@ tap 830 875; sleep 15; shot 7_play
 tap 820 500; sleep 60; tap 500 500; sleep 20; shot 8_race; sleep 15; shot 9_race
 adb logcat -b crash -d > shots/crash.txt
 adb logcat -d > shots/log_all.txt
+adb logcat -d | grep -E "ActivityManager: |ANR" | grep -v "Start proc\|Killing" | tail -120 > shots/anr.txt
+adb root; sleep 3; for f in $(adb shell ls /data/anr 2>/dev/null | tail -2); do adb shell cat /data/anr/$f | head -3000 > shots/trace_$f.txt; done
 grep -iE "godot|CrazyAds|Ads|AndroidRuntime|FATAL|dlopen" shots/log_all.txt | tail -400 > shots/log.txt
 rm shots/log_all.txt
 adb shell dumpsys meminfo $P | head -40 > shots/mem.txt
