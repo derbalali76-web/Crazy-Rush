@@ -144,14 +144,11 @@ func _double_button(n: int, cn: Label) -> void:
 			return
 		done[0] = true
 		l.text = "..."
-		Ads.watch()
+		Ads.watch(Rewards.give.bind(n, 0))
 		var ok: bool = await Ads.closed
 		if not is_instance_valid(l):
-			if ok:
-				Rewards.give(n)
 			return
 		if ok:
-			Rewards.give(n)
 			cn.text = UiKit.fmt_int(n * 2)
 			Snd.sfx("rankup", -2.0)
 			a.text = "✓ ×2"

@@ -47,7 +47,8 @@ func _ready() -> void:
 	_root.add_child(hv)
 	hv.setup(Rect2(40, 114, 328, 400), 2.25)
 	hv.run(hv.add_hero(id, Rewards.worn(id), 0.0, 0.03, 1.0, 0.55))
-	_text(Characters.character_name(id), Rect2(40, 520, 328, 80), 38, Color("ffe45a"))
+	_text(Characters.character_name(id), Rect2(40, 512, 328, 56), 38, Color("ffe45a"))
+	_text(Loc.t("أقوى قليلًا من البقية"), Rect2(44, 566, 320, 36), 22, Color("9dffc0"))
 	_text(Loc.t("شخصية أسطورية"), Rect2(240, 14, 720, 80), 50, Color("ffe45a"))
 	_button("✕", Rect2(W - 92, 18, 70, 70), UiKit.C_RED_TOP, UiKit.C_RED_BOT, 34, _close)
 	_dyn = Control.new()
@@ -141,20 +142,20 @@ func _fill() -> void:
 		var last := i == Legends.STEPS - 1
 		_panel(_dyn, r, Color("1f8f3a") if done else Color("e08a00") if cur else Color("4a2a9a") if last else Color("1c3a9c"), Color("b8ff9a") if done else Color("fff0a0") if cur else Color("ffd54a") if last else Color("4a78e0"), 20, 4)
 		_text(Loc.t("اليوم %d") % (i + 1), Rect2(r.position.x + 2, r.position.y + 6, r.size.x - 4, 38), 22, Color.WHITE, _dyn)
-		_text("✓" if done else str(i + 1), Rect2(r.position.x, r.position.y + 42, r.size.x, 54), 44, Color.WHITE, _dyn)
-		_text(Loc.t("للأبد") if last else Loc.t("إعلان") if i == 0 else Loc.t("إعلانات"), Rect2(r.position.x + 2, r.position.y + 96, r.size.x - 4, 34), 20, Color("ffe45a") if last else Color("dfe8ff"), _dyn)
+		_text("✓" if done else str(Legends.ADS[i]), Rect2(r.position.x, r.position.y + 42, r.size.x, 54), 44, Color.WHITE, _dyn)
+		_text(Loc.t("للأبد") if last else Loc.t("إعلان") if i == 0 or Loc.lang == "ar" and Legends.ADS[i] > 10 else Loc.t("إعلانات"), Rect2(r.position.x + 2, r.position.y + 96, r.size.x - 4, 34), 20, Color("ffe45a") if last else Color("dfe8ff"), _dyn)
 	# الحالة
 	var line := ""
 	if own:
 		line = Loc.t("هذه الشخصية لك للأبد!")
 	elif left > 0.0:
-		line = "%s\n%s" % [Loc.t("مفتوحة الآن!") + "  " + Legends.left_text(id), Loc.t("بعدها: %d إعلانات ليوم جديد") % need if need < Legends.STEPS else Loc.t("بعدها: 7 إعلانات وتبقى لك للأبد")]
+		line = "%s\n%s" % [Loc.t("مفتوحة الآن!") + "  " + Legends.left_text(id), Loc.t("بعدها: %s ليوم جديد") % Legends.ads_text(need) if step < Legends.STEPS - 1 else Loc.t("بعدها: 64 إعلانًا وتبقى لك للأبد")]
 	elif need == 1:
 		line = Loc.t("شاهد إعلانًا واحدًا والعب بها 24 ساعة")
-	elif need < Legends.STEPS:
-		line = Loc.t("شاهد %d إعلانات والعب بها 24 ساعة") % need
+	elif step < Legends.STEPS - 1:
+		line = Loc.t("شاهد %s والعب بها 24 ساعة") % Legends.ads_text(need)
 	else:
-		line = Loc.t("آخر خطوة: 7 إعلانات وتبقى لك للأبد")
+		line = Loc.t("آخر خطوة: 64 إعلانًا وتبقى لك للأبد")
 	_text(line, Rect2(x0, 262, w, 92), 30, Color.WHITE, _dyn, true)
 	if _msg != "":
 		_text(_msg, Rect2(x0, 566, w, 46), 24, Color("ffb0a0"), _dyn)
@@ -183,18 +184,15 @@ func _watch() -> void:
 	_busy = true
 	_msg = ""
 	_fill()
-	Ads.watch()
+	Ads.watch(Legends.grant.bind(id))
 	var ok: bool = await Ads.closed
 	_busy = false
 	if not ok:
 		_msg = Loc.t("لا يوجد إعلان الآن. تأكد من الإنترنت ثم أعد المحاولة")
 		_fill()
 		return
-	var res := Legends.watched(id)
-	if res in ["day", "forever"]:
+	if Legends.last in ["day", "forever"]:
 		Snd.sfx("rankup", 0.0)
-		Settings.selected_character = id
-		Settings.save_settings()
 		changed.emit()
 	else:
 		Snd.sfx("card", 0.0)

@@ -242,13 +242,16 @@ func _init(p_track: TrackData) -> void:
 	coin_alive.fill(1)
 
 
+const LEGEND_POWER := 1.10
+
+
 func set_character(id: String) -> void:
 	ability = id if ABILITIES.has(id) else "fox"
 	var st := Characters.stats(ability)      # [السرعة، التسارع، التحكم، الطاقة] من 6
 	k_speed = (1.0 + (float(st[0]) - 5.0) * 0.010) * float(trim.get(ability, TRIM.get(ability, 1.0))) * float(TRIM_L.get(TrackData.layout, {}).get(ability, 1.0))
 	k_accel = 1.0 + (float(st[1]) - 5.0) * 0.18
 	k_control = 1.0 + (float(st[2]) - 5.0) * 0.10
-	k_power = 1.0 + (float(st[3]) - 5.0) * 0.10
+	k_power = (1.0 + (float(st[3]) - 5.0) * 0.10) * (LEGEND_POWER if Legends.is_legend(ability) else 1.0)
 
 
 func start_race() -> void:

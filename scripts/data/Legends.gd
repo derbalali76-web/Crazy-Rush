@@ -1,12 +1,13 @@
 class_name Legends
 extends RefCounted
 ## الشخصيات الأسطورية: تُفتح للأبد بالعملات (غالية)، أو بالإعلانات على سبعة أيام:
-## اليوم الأول إعلان واحد = 24 ساعة، ثم تُقفل، وفي المرة التالية إعلانان... وفي السابع سبعة إعلانات = للأبد.
+## الإعلانات تتضاعف: اليوم الأول 1، ثم 2 ثم 4 ثم 8... وكل يوم يفتحها 24 ساعة ثم تُقفل، وفي السابع 64 إعلانًا = للأبد.
 ## التقدم لا يضيع: من غاب أيامًا يكمل من حيث توقف، ومن شاهد بعض إعلانات اليوم لا يعيدها.
 
 const PATH := "user://legends.cfg"
 const PRICES := {"kung": 20000, "sosu": 25000, "zain": 30000, "arthur": 40000}
 const STEPS := 7
+const ADS := [1, 2, 4, 8, 16, 32, 64]      # إعلانات كل يوم
 const DAY := 86400.0
 
 static var _d := {}
@@ -88,7 +89,7 @@ static func step(id: String) -> int:
 
 ## إعلانات المرة القادمة، وما شوهد منها.
 static func need(id: String) -> int:
-	return mini(step(id) + 1, STEPS)
+	return ADS[mini(step(id), STEPS - 1)]
 
 
 static func got(id: String) -> int:
@@ -115,6 +116,23 @@ static func watched(id: String) -> String:
 	_d.until[id] = now() + DAY
 	save()
 	return "day"
+
+
+## جائزة إعلان انتهى. ثابتة لا تتبع أي شاشة: إن أُغلقت النافذة أثناء الإعلان لا تضيع.
+static var last := ""
+
+
+static func grant(id: String) -> void:
+	last = watched(id)
+	if last in ["day", "forever"]:
+		_select(id)
+
+
+static func _select(id: String) -> void:
+	var st = _st()
+	if st:
+		st.selected_character = id
+		st.save_settings()
 
 
 static func _st():
@@ -148,6 +166,13 @@ static func check_selected() -> String:
 	st.selected_character = Characters.DEFAULT
 	st.save_settings()
 	return was
+
+
+## «إعلانين»، «4 إعلانات»، «16 إعلانًا».
+static func ads_text(n: int) -> String:
+	if Loc.lang == "ar":
+		return "إعلانًا واحدًا" if n == 1 else "إعلانين" if n == 2 else "%d إعلانات" % n if n <= 10 else "%d إعلانًا" % n
+	return "%d %s" % [n, Loc.t("إعلان") if n == 1 else Loc.t("إعلانات")]
 
 
 static func left_text(id: String) -> String:

@@ -24,11 +24,11 @@ tap 830 875; sleep 10; shot 3_panel
 tap 625 630; sleep 12; shot 4_ad
 sleep 20; shot 4b_ad
 sleep 25; shot 5_ad_end
-adb shell input keyevent 4; sleep 5; shot 6_after
+adb shell input keyevent 4; sleep 8; shot 6_after; tap 910 80; sleep 4; shot 6a_menu
 adb shell am force-stop $P; sleep 2
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 40; shot 6b_menu
 tap 830 875; sleep 15; shot 7_play
-tap 500 500; sleep 5; tap 500 850; sleep 60; shot 8_race
+tap 820 500; sleep 60; tap 500 500; sleep 20; shot 8_race; sleep 15; shot 9_race
 adb logcat -b crash -d > shots/crash.txt
 adb logcat -d > shots/log_all.txt
 grep -iE "godot|CrazyAds|Ads|AndroidRuntime|FATAL|dlopen" shots/log_all.txt | tail -400 > shots/log.txt

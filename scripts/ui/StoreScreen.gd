@@ -144,11 +144,10 @@ func _bonus() -> void:
 		return
 	_watching = true
 	var gems := _tab == 1
-	Ads.watch()
+	Ads.watch(Legends.bonus_take.bind(gems))
 	var ok: bool = await Ads.closed
 	_watching = false
 	if ok:
-		Legends.bonus_take(gems)
 		Snd.sfx("rankup", -2.0)
 		_select(_tab)
 	else:

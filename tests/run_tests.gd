@@ -2565,7 +2565,7 @@ func test_legends() -> void:
 	for day in range(1, 8):
 		var res := ""
 		var n := 0
-		while res in ["", "more"] and n < 20:
+		while res in ["", "more"] and n < 200:
 			res = Legends.watched(id)
 			n += 1
 		ads += n
@@ -2580,7 +2580,7 @@ func test_legends() -> void:
 				Legends.now_override += 86400.0 * 30.0
 		else:
 			check(res == "forever" and Legends.owned(id), "legends: day 7 opens it forever")
-	check(days == [1, 2, 3, 4, 5, 6, 7] and ads == 28, "legends: ads per day %s" % [days])
+	check(days == [1, 2, 4, 8, 16, 32, 64] and ads == 127, "legends: ads per day %s" % [days])
 	Legends.now_override += 86400.0 * 400.0
 	check(Legends.open(id), "legends: forever is forever")
 	Legends.watched("sosu")

@@ -13,6 +13,7 @@ var _p: Object = null
 var _want := false
 var _wait := 0.0
 var _earned := false
+var _reward := Callable()      # تُمنح هنا لا في الشاشة: قد تُغلق الشاشة أو يُعاد بناؤها والإعلان مفتوح
 
 
 func _ready() -> void:
@@ -40,11 +41,12 @@ func warm() -> void:
 		_p.load(UNIT)
 
 
-## يعرض إعلانًا (ينتظر تحميله حتى 12 ثانية) ثم يطلق closed.
-func watch() -> void:
+## يعرض إعلانًا (ينتظر تحميله حتى 12 ثانية) ثم يمنح reward (دالة ثابتة) ويطلق closed.
+func watch(reward := Callable()) -> void:
 	if busy:
 		return
 	busy = true
+	_reward = reward
 	_earned = false
 	if fake:
 		_finish.call_deferred(true)
@@ -95,4 +97,7 @@ func _finish(ok: bool) -> void:
 	set_process(false)
 	AudioServer.set_bus_mute(0, false)
 	busy = false
+	if ok and _reward.is_valid():
+		_reward.call()
+	_reward = Callable()
 	closed.emit(ok)
