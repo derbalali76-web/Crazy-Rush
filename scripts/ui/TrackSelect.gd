@@ -105,7 +105,7 @@ func _video(id: String) -> void:
 	v.stream = load(path)
 	v.expand = true
 	v.loop = true
-	v.size = Vector2(VID.size.x, VID.size.x * 272.0 / 576.0)      # يملأ العرض ويُقص من الأعلى والأسفل
+	v.size = Vector2(VID.size.x, VID.size.x * 224.0 / 480.0)      # يملأ العرض ويُقص من الأعلى والأسفل
 	v.position.y = (VID.size.y - v.size.y) * 0.62
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(v)

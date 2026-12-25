@@ -100,12 +100,22 @@ jobs:
             test -s "build/${p##*:}.apk"
           done
           ls -la build
+          mkdir -p emu
+          if ls android/build/libs/release/x86_64/*.so android/build/libs/release/*.aar >/dev/null 2>&1; then
+            godot --headless --export-release AndroidTest emu/CrazyRush-emulator.apk 2>&1 | tail -5 || true
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: CrazyRush-apk
           path: build/*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: emu/*.apk
+          if-no-files-found: ignore
 
       - name: Publish rolling release
         if: github.event_name != 'pull_request'

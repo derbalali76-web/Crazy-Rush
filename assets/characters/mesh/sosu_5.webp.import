@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/sosu_5.webp-3042bd65db8e65d3f64cc7c7d0a25db2.
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.84
+compress/lossy_quality=0.78
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

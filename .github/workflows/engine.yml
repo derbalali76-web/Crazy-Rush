@@ -6,9 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       reuse_run: {description: 'Package the compiled libraries of this earlier run', default: ''}
-  push:
-    branches: [main]
-    paths: [.github/workflows/engine.yml]
+      archs: {description: 'JSON list to compile, e.g. ["x86_64"]', default: ''}
 
 permissions:
   contents: write
@@ -32,12 +30,12 @@ env:
 
 jobs:
   android:
-    if: ${{ !inputs.reuse_run }}
+    if: ${{ !inputs.reuse_run || inputs.archs }}
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     strategy:
       matrix:
-        arch: [arm64, arm32]
+        arch: ${{ fromJSON(inputs.archs || '["arm64","arm32","x86_64"]') }}
     steps:
       - uses: actions/checkout@v4
         with: {repository: godotengine/godot, ref: 4.5.1-stable}
@@ -79,6 +77,9 @@ jobs:
         with: {repository: godotengine/godot, ref: 4.5.1-stable}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
+      - uses: actions/download-artifact@v4
+        if: ${{ !inputs.reuse_run || inputs.archs }}
+        with: {pattern: "libs-*", path: platform/android/java/lib/libs, merge-multiple: true}
       - uses: actions/download-artifact@v4
         with: {pattern: "libs-*", path: platform/android/java/lib/libs, merge-multiple: true, run-id: "${{ inputs.reuse_run || github.run_id }}", github-token: "${{ github.token }}"}
       - uses: actions/download-artifact@v4
