@@ -5,12 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       apk: {default: CrazyRush.apk}
-  push:
-    branches: [main]
-    paths: [.github/workflows/phone-test.yml]
+      old_run: {default: ''}
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   test:
@@ -23,6 +22,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: curl -fsSL -o app.apk "https://github.com/${{ github.repository }}/releases/download/phase1-latest/${{ inputs.apk || 'CrazyRush.apk' }}"
+      - name: Previous version (official engine), for comparison
+        if: ${{ inputs.old_run }}
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh run download ${{ inputs.old_run }} -R ${{ github.repository }} -n CrazyRush-debug-apk -D old && mv old/CrazyRush.apk old.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30

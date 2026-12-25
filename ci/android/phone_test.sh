@@ -3,6 +3,11 @@
 mkdir -p shots
 P=com.crazyrush.game
 adb shell getprop ro.product.cpu.abilist | tee shots/abi.txt
+if [ -f old.apk ]; then      # للمقارنة: النسخة السابقة بالمحرك الرسمي
+  adb install -r old.apk; adb logcat -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 40
+  adb exec-out screencap -p > shots/0_old.png; adb logcat -b crash -d > shots/crash_old.txt; adb logcat -d | grep -i godot | tail -60 > shots/log_old.txt
+  adb uninstall $P; adb logcat -c; adb logcat -b crash -c
+fi
 adb install -r app.apk 2>&1 | tee shots/install.txt
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
@@ -19,6 +24,7 @@ shot 2_legend
 tap 830 905; sleep 10; shot 3_panel
 tap 660 580; sleep 25; shot 4_ad
 sleep 40; shot 5_ad_end
+adb logcat -b crash -d > shots/crash.txt
 adb logcat -d > shots/log_all.txt
 grep -iE "godot|CrazyAds|Ads|AndroidRuntime|FATAL|dlopen" shots/log_all.txt | tail -400 > shots/log.txt
 rm shots/log_all.txt
