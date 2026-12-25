@@ -18,12 +18,16 @@ W=$(( A > B ? A : B )); H=$(( A > B ? B : A ))
 tap(){ adb shell input tap $(( W * $1 / 1000 )) $(( H * $2 / 1000 )); }
 echo "$W x $H" >> shots/abi.txt
 adb shell "run-as $P ls files" >> shots/abi.txt 2>&1
-tap 135 965; sleep 6
-for i in 1 2 3 4; do tap 285 660; sleep 5; done      # السهم: إلى أسطورية
+tap 320 645; sleep 6      # السهم: إلى آخر أسطورية
 shot 2_legend
-tap 830 905; sleep 10; shot 3_panel
-tap 660 580; sleep 25; shot 4_ad
-sleep 40; shot 5_ad_end
+tap 830 875; sleep 10; shot 3_panel
+tap 625 630; sleep 25; shot 4_ad
+sleep 45; shot 5_ad_end
+adb shell input keyevent 4; sleep 5; shot 6_after
+adb shell am force-stop $P; sleep 2
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 40
+tap 830 875; sleep 15; shot 7_play
+tap 500 500; sleep 5; tap 500 850; sleep 60; shot 8_race
 adb logcat -b crash -d > shots/crash.txt
 adb logcat -d > shots/log_all.txt
 grep -iE "godot|CrazyAds|Ads|AndroidRuntime|FATAL|dlopen" shots/log_all.txt | tail -400 > shots/log.txt
