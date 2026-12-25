@@ -44,7 +44,7 @@ jobs:
       - name: Free disk
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
       - name: Compile
-        run: scons platform=android arch=${{ matrix.arch }} $FLAGS -j4
+        run: scons platform=android arch=${{ matrix.arch }} swappy=no $FLAGS -j4
       - run: find platform/android/java/lib/libs bin -type f | xargs ls -la
       - uses: actions/upload-artifact@v4
         with:
