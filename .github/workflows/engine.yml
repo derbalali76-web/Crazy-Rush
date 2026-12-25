@@ -1,0 +1,91 @@
+name: Build lean engine templates
+
+# يبني قوالب Godot 4.5.1 بلا ما لا تستعمله اللعبة (Vulkan، الواقع الافتراضي، الفيزياء، الملاحة...): حجم أصغر وتشغيل أخف.
+# الكود المصدري هو نفسه الرسمي بلا تعديل. النتيجة تُنشر في إصدار engine-lean ويستعملها build-apk.yml.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/engine.yml]
+
+permissions:
+  contents: write
+
+env:
+  GODOT_REF: 4.5.1-stable
+  FLAGS: >-
+    target=template_release production=yes debug_symbols=no vulkan=no opengl3=yes accesskit=no sdl=no
+    disable_xr=yes disable_navigation_2d=yes disable_navigation_3d=yes minizip=no brotli=no
+    module_astcenc_enabled=no module_basis_universal_enabled=no module_bcdec_enabled=no module_betsy_enabled=no
+    module_bmp_enabled=no module_camera_enabled=no module_csg_enabled=no module_cvtt_enabled=no module_dds_enabled=no
+    module_etcpak_enabled=no module_fbx_enabled=no module_gltf_enabled=no module_godot_physics_2d_enabled=no
+    module_godot_physics_3d_enabled=no module_gridmap_enabled=no module_hdr_enabled=no module_interactive_music_enabled=no
+    module_jolt_physics_enabled=no module_jsonrpc_enabled=no module_ktx_enabled=no module_lightmapper_rd_enabled=no
+    module_mbedtls_enabled=no module_minimp3_enabled=no module_mp3_enabled=no module_mobile_vr_enabled=no
+    module_msdfgen_enabled=no module_navigation_2d_enabled=no module_navigation_3d_enabled=no module_noise_enabled=no
+    module_objectdb_profiler_enabled=no module_openxr_enabled=no module_raycast_enabled=no module_regex_enabled=no
+    module_tga_enabled=no module_tinyexr_enabled=no module_upnp_enabled=no module_vhacd_enabled=no
+    module_webrtc_enabled=no module_websocket_enabled=no module_webxr_enabled=no module_xatlas_unwrap_enabled=no
+    module_zip_enabled=no
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      matrix:
+        arch: [arm64, arm32]
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: godotengine/godot, ref: 4.5.1-stable}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - run: pip install scons
+      - name: Free disk
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+      - name: Compile
+        run: scons platform=android arch=${{ matrix.arch }} $FLAGS -j4
+      - run: find platform/android/java/lib/libs bin -type f | xargs ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libs-${{ matrix.arch }}
+          path: platform/android/java/lib/libs
+
+  linux:      # المحرك نفسه لحاسوب لينكس: لاختبار أن اللعبة تعمل كاملة على المحرك المخفف
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: godotengine/godot, ref: 4.5.1-stable}
+      - run: sudo apt-get update && sudo apt-get install -y build-essential scons pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev
+      - run: scons platform=linuxbsd arch=x86_64 $FLAGS -j4
+      - run: ls -la bin && strip bin/godot.linuxbsd.template_release.x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: bin/godot.linuxbsd.template_release.x86_64
+
+  package:
+    needs: [android, linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: godotengine/godot, ref: 4.5.1-stable}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "libs-*", path: platform/android/java/lib/libs, merge-multiple: true}
+      - uses: actions/download-artifact@v4
+        with: {name: linux, path: out}
+      - name: Templates
+        run: |
+          set -e
+          find platform/android/java/lib/libs -type f | xargs ls -la
+          mkdir -p bin && cd platform/android/java && chmod +x gradlew && ./gradlew generateGodotTemplates
+          cd ../../.. && ls -la bin && cp bin/android_*.apk bin/android_source.zip out/
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete engine-lean --yes --cleanup-tag -R ${{ github.repository }} || true
+          gh release create engine-lean out/* -R ${{ github.repository }} --prerelease --title "Lean Godot 4.5.1 templates" --notes "Official Godot 4.5.1 source, unused modules disabled. Used by the game build."
