@@ -57,6 +57,7 @@ func _init() -> void:
 	test_no_clipping()
 	test_camera()
 	test_smooth_forks()
+	test_endless_tweens()
 	await test_legends()
 	test_late_switch()
 	test_haptics()
@@ -2539,6 +2540,18 @@ func test_haptics() -> void:
 
 
 ## المفترقات: من اختار طريقًا يدخله ولو انزاح أو دُفع قليلًا، والانتقال متصل بلا قفزة للمتسابق ولا للكاميرا.
+## في نسخة الإصدار، حركة بلا نهاية تبقى بعد حذف هدفها تجمّد اللعبة: يجب أن تُنشأ من الهدف نفسه.
+func test_endless_tweens() -> void:
+	var bad := []
+	for f in DirAccess.get_files_at("res://scripts/ui"):
+		if not f.ends_with(".gd"):
+			continue
+		for ln in FileAccess.get_file_as_string("res://scripts/ui/" + f).split("\n"):
+			if "set_loops()" in ln and not ".create_tween()" in ln:
+				bad.append(f + ": " + ln.strip_edges())
+	check(bad.is_empty(), "endless animations belong to their own node %s" % [bad])
+
+
 func test_legends() -> void:
 	Legends.reset_for_tests()
 	Legends.now_override = 1000000.0

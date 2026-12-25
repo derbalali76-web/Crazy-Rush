@@ -228,7 +228,7 @@ func _refresh_char() -> void:
 	pop.tween_callback(func():
 		if not is_instance_valid(tr) or tr.is_queued_for_deletion():
 			return
-		var br := create_tween().set_loops()
+		var br := tr.create_tween().set_loops()      # مربوط بالصورة: لو بقي بعدها لدار بلا نهاية وجمّد اللعبة في نسخة الإصدار
 		br.tween_property(tr, "scale", Vector2(1.0, 1.018), 1.2).set_trans(Tween.TRANS_SINE)
 		br.tween_property(tr, "scale", Vector2(1.0, 1.0), 1.2).set_trans(Tween.TRANS_SINE))
 	var nme := Characters.character_name(id)

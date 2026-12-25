@@ -301,6 +301,25 @@ func _ready() -> void:
 				await get_tree().process_frame
 			if args.get("auto", "0") == "1":
 				tr.autopilot = RacerAI.new(1.0, 0.6, 5)
+		"tap":      # --tap=0.32,0.645,0.83,0.875: لمسات على اللعبة الحقيقية من شاشتها الأولى
+			Ads.fake = args.has("ads")
+			add_child((load("res://scenes/Main.tscn") as PackedScene).instantiate())
+			await get_tree().create_timer(2.0).timeout
+			var tp := str(args.get("tap", "0.32,0.645")).split(",")
+			var tz := get_viewport().get_visible_rect().size
+			for ti in range(0, tp.size(), 2):
+				var at := Vector2(float(tp[ti]), float(tp[ti + 1])) * tz
+				for dn in [true, false]:
+					var ev := InputEventMouseButton.new()
+					ev.button_index = MOUSE_BUTTON_LEFT
+					ev.pressed = dn
+					ev.position = at * get_viewport().get_screen_transform().get_scale()
+					ev.global_position = ev.position
+					Input.parse_input_event(ev)
+					await get_tree().process_frame
+				print("TAP ", at, " t ", Time.get_ticks_msec())
+				await get_tree().create_timer(2.5).timeout
+				print("ALIVE ", Time.get_ticks_msec())
 		"legend":      # --pc=zain --step=2 --got=1 --until=5
 			Legends.reset_for_tests()
 			Legends.now_override = Time.get_unix_time_from_system()

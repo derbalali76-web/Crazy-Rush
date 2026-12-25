@@ -7,7 +7,22 @@ var _greeted := false
 
 func _ready() -> void:
 	Net.race_starting.connect(_start_net_race)
+	get_tree().root.size_changed.connect(_on_resize)
 	_show_menu()
+
+
+## القائمة تُبنى على مقاس الشاشة: إن تغيّر بعد بنائها (هاتف بطيء يدور عند الفتح، أو هاتف قابل للطي) تُبنى من جديد.
+var _resizing := false
+
+
+func _on_resize() -> void:
+	if _resizing or not (current is Menu):
+		return
+	_resizing = true
+	await get_tree().create_timer(0.15).timeout
+	_resizing = false
+	if current is Menu and not Net.on() and (current as Menu).get_viewport_rect().size.distance_to((current as Menu).custom_minimum_size) > 4.0:
+		_show_menu("menu")
 
 
 func _clear() -> void:
@@ -25,7 +40,7 @@ func _show_menu(open := "") -> void:
 	add_child(m)
 	if open == "room":
 		m.open_room()
-	elif open != "":
+	elif open != "" and open != "menu":
 		m._open_screen(open)
 	elif open == "" and not _greeted and Settings.tutorial_done and Rewards.daily_ready():      # الهدية اليومية تُعرض مرة عند فتح اللعبة
 		m.open_rewards()
