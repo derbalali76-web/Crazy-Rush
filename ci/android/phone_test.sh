@@ -12,8 +12,7 @@ adb install -r app.apk 2>&1 | tee shots/install.txt
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
 shot(){ adb exec-out screencap -p > shots/$1.png; }
-for i in 1 2 3 4 5; do sleep 15; shot 1_open$i; adb shell top -b -n 1 | grep crazyrush >> shots/top.txt; adb shell dumpsys gfxinfo $P 2>/dev/null | grep -i "total frames" >> shots/top.txt; done
-adb shell dumpsys SurfaceFlinger | grep -i "crazyrush" | head -8 >> shots/top.txt
+sleep 45; shot 1_open
 S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); A=${S%x*}; B=${S#*x}
 W=$(( A > B ? A : B )); H=$(( A > B ? B : A ))
 tap(){ adb shell input tap $(( W * $1 / 1000 )) $(( H * $2 / 1000 )); }
@@ -22,8 +21,9 @@ adb shell "run-as $P ls files" >> shots/abi.txt 2>&1
 tap 320 645; sleep 6      # السهم: إلى آخر أسطورية
 shot 2_legend
 tap 830 875; sleep 10; shot 3_panel
-tap 625 630; sleep 25; shot 4_ad
-sleep 45; shot 5_ad_end
+tap 625 630; sleep 12; shot 4_ad
+sleep 20; shot 4b_ad
+sleep 25; shot 5_ad_end
 adb shell input keyevent 4; sleep 5; shot 6_after
 adb shell am force-stop $P; sleep 2
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 40; shot 6b_menu
