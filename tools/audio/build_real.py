@@ -34,6 +34,10 @@ def mix(ls, dur=None, lvl=.20, loop=False):
     y = flt(y, 70, "high"); y = y - .45 * flt(y, 5500, "high")          # أدفأ: بلا حدة مزعجة على سماعة الهاتف
     # الجهارة كما تسمعها سماعة الهاتف (ما فوق 250 هرتز) على أعلى 0.2 ثانية
     z = flt(y, 250, "high"); h = min(len(z), 6400); e = max(np.sqrt(np.mean(z[i:i + h] ** 2)) for i in range(0, max(1, len(z) - h + 1), 800)); y *= lvl / (e + 1e-9)
+    # لا يطغى الجهير على السماعات الكبيرة: يُخفض ما دون 250 هرتز حتى لا يزيد الكل عن 1.35 من المطلوب
+    lo = y - flt(y, 250, "high"); hi = y - lo; full = lambda q: max(np.sqrt(np.mean(q[i:i + h] ** 2)) for i in range(0, max(1, len(q) - h + 1), 800)); g = 1.
+    while full(hi + g * lo) > 1.35 * lvl and g > .12: g *= .88
+    y = hi + g * lo
     p = np.abs(y).max()
     if p > .8: y = np.where(np.abs(y) > .5, np.sign(y) * (.5 + .42 * np.tanh((np.abs(y) - .5) / .42)), y)
     return y

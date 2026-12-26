@@ -156,6 +156,6 @@ func sfx(n: String, db := 0.0, pitch := 1.0, vary := 0.05) -> void:
 	var p := _pool[_pi]
 	_pi = (_pi + 1) % POOL
 	p.stream = s
-	p.volume_db = db
+	p.volume_db = minf(db + 3.0, maxf(db, -1.0))      # التسجيلات الحقيقية أهدأ من المولّدة، والقوي يبقى كما هو
 	p.pitch_scale = pitch * randf_range(1.0 - vary, 1.0 + vary)
 	p.play()
