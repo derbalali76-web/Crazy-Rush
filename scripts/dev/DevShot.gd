@@ -33,6 +33,9 @@ func _ready() -> void:
 	Race.forced_gold = true
 	Race.forced_time = int(args.get("time", "-1"))
 	TrackData.gold = int(args.get("gold", "-1"))
+	if args.has("lang"):
+		Settings.language = args.lang
+		Loc.set_lang(args.lang)
 	if args.has("fakeghost"):      # طيف مصطنع يركض وسط الطريق، زمنه عند s هو s / القيمة
 		var gd := TrackData.new()
 		var gh := GhostRun.new()

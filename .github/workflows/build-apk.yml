@@ -137,7 +137,7 @@ jobs:
             TITLE="Crazy Rush — branching graybox (experimental)"
           fi
           gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" build/*.apk --title "$TITLE" \
+          gh release create "$TAG" build/*.apk store/CrazyRush.aab --title "$TITLE" \
             --notes "APK built automatically from commit ${GITHUB_SHA}." --prerelease
 
       - name: Push logs to ci-logs branch
