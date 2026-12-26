@@ -21,7 +21,7 @@ adb shell "run-as $P ls files" >> shots/abi.txt 2>&1
 tap 320 645; sleep 6      # السهم: إلى آخر أسطورية
 shot 2_legend
 tap 830 875; sleep 10; shot 3_panel
-tap 625 630; sleep 12; shot 4_ad
+tap 625 630; sleep 14; shot 4_ad
 sleep 20; shot 4b_ad
 sleep 25; shot 5_ad_end
 adb shell input keyevent 4; sleep 8; shot 6_after; tap 910 80; sleep 4; shot 6a_menu

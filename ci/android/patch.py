@@ -30,4 +30,10 @@ sub("AndroidManifest.xml", "        <profileable", f"""        <meta-data androi
 sub("AndroidManifest.xml", "    <application", """    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
 
     <application""")
+# Google Play يشترط استهداف أندرويد 16 منذ 31 أغسطس 2026
+sub("config.gradle", "compileSdk         : 35", "compileSdk         : 36")
+sub("config.gradle", "targetSdk          : 35", "targetSdk          : 36")
+(b / "gradle.properties").open("a").write("\nandroid.suppressUnsupportedCompileSdk=36\n")
+# مع أندرويد 16 يتغير زر الرجوع ولا يصل إلى المحرك، فنبقي السلوك المعروف
+sub("AndroidManifest.xml", '        android:allowBackup="false"', '        android:enableOnBackInvokedCallback="false"\n        android:allowBackup="false"')
 print("patched", b)

@@ -65,7 +65,33 @@ func _show() -> void:
 	_want = false
 	set_process(false)
 	AudioServer.set_bus_mute(0, true)
-	_p.show()
+	_calm(true)
+	# إطاران بلا رسم قبل فتح الإعلان: رسم اللعبة كان يزاحم فتحه على معالج الرسوم، فتقول الهواتف الضعيفة «التطبيق لا يستجيب»
+	await get_tree().create_timer(0.12, true, false, true).timeout
+	if busy:
+		_p.show()
+
+
+## أثناء الإعلان لا ترسم اللعبة ولا تحسب شيئًا يُذكر.
+func _calm(on: bool) -> void:
+	RenderingServer.render_loop_enabled = not on
+	if on:
+		_fps = Engine.max_fps
+		Engine.max_fps = 15
+	else:
+		Engine.max_fps = _fps
+
+
+var _fps := 0
+
+
+## شبكة أمان: عاد اللاعب إلى اللعبة ولم تصل إشارة الإغلاق.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and busy and not RenderingServer.render_loop_enabled:
+		_calm(false)
+		await get_tree().create_timer(2.5, true, false, true).timeout
+		if busy and not _want:
+			_finish(_earned)
 
 
 func _process(d: float) -> void:
@@ -96,6 +122,8 @@ func _finish(ok: bool) -> void:
 	_want = false
 	set_process(false)
 	AudioServer.set_bus_mute(0, false)
+	if not RenderingServer.render_loop_enabled:
+		_calm(false)
 	busy = false
 	if ok and _reward.is_valid():
 		_reward.call()

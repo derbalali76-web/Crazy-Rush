@@ -50,7 +50,7 @@ jobs:
           unzip -q cmdtools.zip
           mv cmdline-tools latest
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;35.0.1" "platforms;android-35" "cmdline-tools;latest" > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;35.0.1" "platforms;android-35" "platforms;android-36" "cmdline-tools;latest" > /dev/null
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
 
       - name: Debug keystore and Godot editor settings
@@ -99,7 +99,11 @@ jobs:
             godot --headless --export-release "${p%%:*}" "build/${p##*:}.apk" 2>&1 | tee -a logs/export.log
             test -s "build/${p##*:}.apk"
           done
-          ls -la build
+          # حزمة Google Play (المعماريتان معًا)، تُوقَّع بمفتاح الرفع الخاص خارج المستودع
+          mkdir -p store
+          godot --headless --export-release Store store/CrazyRush.aab 2>&1 | tee -a logs/export.log
+          test -s store/CrazyRush.aab
+          ls -la build store
           mkdir -p emu
           godot --headless --export-release AndroidTest emu/CrazyRush-emulator.apk 2>&1 | tail -5 || true
           ls -la emu
@@ -115,6 +119,11 @@ jobs:
           name: emulator-apk
           path: emu/*.apk
           if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-aab
+          path: store/*.aab
 
       - name: Publish rolling release
         if: github.event_name != 'pull_request'
