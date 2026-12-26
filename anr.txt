@@ -1,0 +1,91 @@
+12-26 11:36:18.411   497   553 I ActivityManager:   Force stopping service ServiceRecord{55f0ee6 u0 com.google.android.apps.messaging/com.google.android.ims.binding.SystemBindingService}
+12-26 11:36:19.315   497   537 W ActivityManager: Slow operation: 52ms so far, now at startProcess: returned from zygote!
+12-26 11:36:19.317   497   537 W ActivityManager: Slow operation: 55ms so far, now at startProcess: done updating battery stats
+12-26 11:36:19.317   497   537 W ActivityManager: Slow operation: 55ms so far, now at startProcess: building log message
+12-26 11:36:19.317   497   537 W ActivityManager: Slow operation: 55ms so far, now at startProcess: starting to update pids map
+12-26 11:36:19.321   497   537 W ActivityManager: Slow operation: 59ms so far, now at startProcess: done updating pids map
+12-26 11:36:19.799   497  1137 W ActivityManager: Unable to start service Intent { cmp=com.google.android.gm/com.android.email.service.AttachmentService } U=0: not found
+12-26 11:36:20.008   497   537 W ActivityManager: Slow operation: 264ms so far, now at startProcess: returned from zygote!
+12-26 11:36:20.008   497   537 W ActivityManager: Slow operation: 264ms so far, now at startProcess: done updating battery stats
+12-26 11:36:20.008   497   537 W ActivityManager: Slow operation: 264ms so far, now at startProcess: building log message
+12-26 11:36:20.008   497   537 W ActivityManager: Slow operation: 264ms so far, now at startProcess: starting to update pids map
+12-26 11:36:20.008   497   537 W ActivityManager: Slow operation: 264ms so far, now at startProcess: done updating pids map
+12-26 11:36:20.194   497   537 W ActivityManager: Slow operation: 61ms so far, now at startProcess: returned from zygote!
+12-26 11:36:20.194   497   537 W ActivityManager: Slow operation: 61ms so far, now at startProcess: done updating battery stats
+12-26 11:36:20.194   497   537 W ActivityManager: Slow operation: 61ms so far, now at startProcess: building log message
+12-26 11:36:20.194   497   537 W ActivityManager: Slow operation: 61ms so far, now at startProcess: starting to update pids map
+12-26 11:36:20.194   497   537 W ActivityManager: Slow operation: 61ms so far, now at startProcess: done updating pids map
+12-26 11:36:21.400   497  1934 W ActivityManager: Slow operation: 922ms so far, now at attachApplicationLocked: after mServices.attachApplicationLocked
+12-26 11:36:22.528   497  1819 W ActivityManager: Slow operation: 83ms so far, now at getContentProviderImpl: after updateLruProcess
+12-26 11:36:22.528   497  1819 W ActivityManager: Slow operation: 83ms so far, now at getContentProviderImpl: before updateOomAdj
+12-26 11:36:22.529   497  1819 W ActivityManager: Slow operation: 84ms so far, now at getContentProviderImpl: after updateOomAdj
+12-26 11:36:22.529   497  1819 W ActivityManager: Slow operation: 84ms so far, now at getContentProviderImpl: done!
+12-26 11:36:28.220   497  1928 W ActivityManager: Unable to start service Intent { act=com.android.vending.contentfilters.IContentFiltersService.BIND pkg=com.android.vending } U=0: not found
+12-26 11:36:29.370   497  2267 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.google.android.videos/com.google.android.apps.play.movies.common.service.pinning.TransferService
+12-26 11:36:30.590   497  1126 I ActivityManager: Finished processing BOOT_COMPLETED for u0
+12-26 11:36:35.264   497  1779 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:36:35.267   497  1779 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@c779fa7
+12-26 11:36:37.324   497  2373 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:36:37.325   497   632 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@c6da7c4
+12-26 11:36:38.285   497   537 W ActivityManager: Slow operation: 58ms so far, now at startProcess: returned from zygote!
+12-26 11:36:38.285   497   537 W ActivityManager: Slow operation: 58ms so far, now at startProcess: done updating battery stats
+12-26 11:36:38.285   497   537 W ActivityManager: Slow operation: 58ms so far, now at startProcess: building log message
+12-26 11:36:38.285   497   537 W ActivityManager: Slow operation: 58ms so far, now at startProcess: starting to update pids map
+12-26 11:36:38.286   497   537 W ActivityManager: Slow operation: 59ms so far, now at startProcess: done updating pids map
+12-26 11:36:40.111   497  2373 W ActivityManager: Slow operation: 87ms so far, now at getContentProviderImpl: after updateOomAdj
+12-26 11:36:40.111   497  2373 W ActivityManager: Slow operation: 87ms so far, now at getContentProviderImpl: done!
+12-26 11:36:40.796   497   525 W ActivityManager: Unable to start service Intent { cmp=com.google.android.gm/com.android.email.service.AttachmentService } U=0: not found
+12-26 11:36:44.051   497   632 W ActivityManager: Unable to start service Intent { act=com.google.android.c2dm.intent.REGISTRATION pkg=com.google.android.apps.maps } U=0: not found
+12-26 11:36:55.362   497  1783 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:36:55.363   497  1783 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@a28135
+12-26 11:36:58.627   497  1126 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:36:58.627   497  1126 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@370374e
+12-26 11:36:59.773   497  2364 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:36:59.775   497  2364 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@c95b009
+12-26 11:37:02.102   497  1126 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:37:02.108   497  1785 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@3a61355
+12-26 11:37:08.439   497  1819 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:37:08.460   497  1819 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@accb604
+12-26 11:37:10.526   497  1819 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:37:10.533   497  1137 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@8303251
+12-26 11:37:10.963   497  1921 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:37:10.968   497  1921 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@e2048fd
+12-26 11:37:18.713   497   537 W ActivityManager: Slow operation: 67ms so far, now at startProcess: returned from zygote!
+12-26 11:37:18.713   497   537 W ActivityManager: Slow operation: 67ms so far, now at startProcess: done updating battery stats
+12-26 11:37:18.713   497   537 W ActivityManager: Slow operation: 67ms so far, now at startProcess: building log message
+12-26 11:37:18.713   497   537 W ActivityManager: Slow operation: 67ms so far, now at startProcess: starting to update pids map
+12-26 11:37:18.713   497   537 W ActivityManager: Slow operation: 67ms so far, now at startProcess: done updating pids map
+12-26 11:37:19.263   497   589 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.drive.ApiService.RESET_AFTER_BOOT flg=0x4 cmp=com.google.android.gms/.drive.api.ApiService (has extras) } U=0: not found
+12-26 11:37:19.436   497   537 W ActivityManager: Slow operation: 62ms so far, now at startProcess: returned from zygote!
+12-26 11:37:19.436   497   537 W ActivityManager: Slow operation: 62ms so far, now at startProcess: done updating battery stats
+12-26 11:37:19.436   497   537 W ActivityManager: Slow operation: 62ms so far, now at startProcess: building log message
+12-26 11:37:19.436   497   537 W ActivityManager: Slow operation: 62ms so far, now at startProcess: starting to update pids map
+12-26 11:37:19.437   497   537 W ActivityManager: Slow operation: 63ms so far, now at startProcess: done updating pids map
+12-26 11:37:20.788   497  1926 W ActivityManager: Slow operation: 93ms so far, now at getContentProviderImpl: after updateOomAdj
+12-26 11:37:20.788   497  1926 W ActivityManager: Slow operation: 93ms so far, now at getContentProviderImpl: done!
+12-26 11:37:47.371   497  1784 I ActivityManager: PendingStartActivityUids startActivity to updateOomAdj delay:3821ms, uid:10167
+12-26 11:37:47.469   497  1921 W ActivityManager: Scheduling restart of crashed service com.google.android.projection.gearhead/com.google.android.apps.auto.carservice.service.impl.GearheadCarStartupService in 1000ms for connection
+12-26 11:37:47.500   497   524 W ActivityManager: Failure disconnecting service com.google.android.projection.gearhead/com.google.android.gearhead.service.SharedService to connection android.os.BinderProxy@8987710 (in com.google.android.projection.gearhead:shared)
+12-26 11:37:47.500   497   524 W ActivityManager: android.os.DeadObjectException
+12-26 11:37:47.500   497   524 W ActivityManager: 	at android.os.BinderProxy.transactNative(Native Method)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at android.os.BinderProxy.transact(BinderProxy.java:540)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at android.app.IServiceConnection$Stub$Proxy.connected(IServiceConnection.java:129)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at com.android.server.am.ActiveServices.bringDownServiceLocked(ActiveServices.java:3289)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at com.android.server.am.ActiveServices.bringDownServiceIfNeededLocked(ActiveServices.java:3270)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at com.android.server.am.ActiveServices.removeConnectionLocked(ActiveServices.java:3566)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at com.android.server.am.ActiveServices.killServicesLocked(ActiveServices.java:3947)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at com.android.server.am.ActivityManagerService.cleanUpApplicationRecordLocked(ActivityManagerService.java:14771)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at com.android.server.am.ActivityManagerService.handleAppDiedLocked(ActivityManagerService.java:3772)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at com.android.server.am.ActivityManagerService.appDiedLocked(ActivityManagerService.java:3926)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1601)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:305)
+12-26 11:37:47.500   497   524 W ActivityManager: 	at android.os.BinderProxy.sendDeathNotice(BinderProxy.java:654)
+12-26 11:38:09.575   497   783 W ActivityManager: Background start not allowed: service Intent { cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService (has extras) } to com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService from pid=3156 uid=10146 pkg=com.google.android.apps.messaging startFg?=false
+12-26 11:38:09.576   497   783 W ActivityManager: Background start not allowed: service Intent { cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService (has extras) } to com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService from pid=3156 uid=10146 pkg=com.google.android.apps.messaging startFg?=false
+12-26 11:38:24.835   497   782 W ActivityManager: Background start not allowed: service Intent { cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService (has extras) } to com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService from pid=3156 uid=10146 pkg=com.google.android.apps.messaging startFg?=false
+12-26 11:38:25.179   497   782 W ActivityManager: Background start not allowed: service Intent { cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService (has extras) } to com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService from pid=3156 uid=10146 pkg=com.google.android.apps.messaging startFg?=false
+12-26 11:38:48.644   497   530 I ActivityManager: PendingStartActivityUids startActivity to updateOomAdj delay:1203ms, uid:10167
+12-26 11:39:04.278   497  1928 I ActivityManager: Force stopping com.crazyrush.game appid=10167 user=0: from pid 6576
+12-26 11:39:04.556   497   530 W ActivityManager: setHasOverlayUi called on unknown pid: 4440
+12-26 11:41:38.516   497  1781 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+12-26 11:41:38.516   497  1781 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@c2b0007
