@@ -233,7 +233,7 @@ func _refresh_char() -> void:
 		br.tween_property(tr, "scale", Vector2(1.0, 1.018), 1.2).set_trans(Tween.TRANS_SINE)
 		br.tween_property(tr, "scale", Vector2(1.0, 1.0), 1.2).set_trans(Tween.TRANS_SINE))
 	var nme := Characters.character_name(id)
-	UiKit.name_tag(_dyn, _bg_img, Rect2(342, 302, 236, 48), 338, nme, 40 if nme.length() < 12 else 32, Color("5a1a00"))
+	UiKit.name_tag(_dyn, _bg_img, Rect2(342, 302, 236, 48), 338, nme, 40 if nme.length() < 12 else 32 if nme.length() < 16 else 26, Color("5a1a00"))
 	# بطاقة القدرة الخاصة بالشخصية (بنفس تنسيق بطاقة فوكسي)
 	var ab := Characters.ability(id)
 	_box(Rect2(295, 395, 310, 172), Color(0.02, 0.16, 0.52, 1), Color("3aa8ff"), 24, 5)
@@ -246,7 +246,7 @@ func _refresh_char() -> void:
 	ic.size = Vector2(108, 108)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dyn.add_child(ic)
-	var at := UiKit.bold_label(ab[0], 27 if ab[0].length() < 14 else 22, Color("ffe400"), Color("3a2a00"), 7)
+	var at := UiKit.bold_label(ab[0], 27 if ab[0].length() < 11 else 22 if ab[0].length() < 16 else 19, Color("ffe400"), Color("3a2a00"), 7)
 	at.position = Vector2(428, 405)
 	at.size = Vector2(168, 44)
 	at.clip_text = true
