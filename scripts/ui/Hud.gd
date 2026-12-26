@@ -126,6 +126,20 @@ func _num(l: Label) -> Label:
 
 
 
+## يضع النص بحيث يقع وسط الحروف المرئية نفسها عند cy. خط Cairo سطره أطول من أي إطار هنا (1.87 من الحجم)،
+## فالتوسيط العادي كان يزيح كل رقم إلى أسفل خانته. up = ارتفاع وسط الحرف فوق السطر: 0.35 للأرقام، 0.27 للكلمات العربية.
+func _seat(l: Label, x: float, w: float, cy: float, up := 0.35) -> void:
+	var fs := l.get_theme_font_size("font_size")
+	var f := l.get_theme_font("font")
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	l.size = Vector2(w, 0)
+	l.position = Vector2(x, cy + up * fs - f.get_ascent(fs))
+
+
+func _word_up() -> float:
+	return 0.27 if Loc.lang == "ar" else 0.35
+
+
 func _spr(parent: Control, tex: Texture2D, pos: Vector2) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = tex
@@ -189,14 +203,12 @@ func _build() -> void:
 	_spr(left_root, T_LOGO, Vector2(236, 0))
 	rank_num = _num(UiKit.label("1", 112, Color("ffc928"), 16, HORIZONTAL_ALIGNMENT_RIGHT))
 	rank_num.add_theme_color_override("font_outline_color", Color("5a2400"))
-	rank_num.position = Vector2(14, 0)
-	rank_num.size = Vector2(100, 120)
 	left_root.add_child(rank_num)
+	_seat(rank_num, 14, 100, 66)
 	rank_tot = _num(UiKit.label("/4", 62, Color.WHITE, 10, HORIZONTAL_ALIGNMENT_LEFT))
 	rank_tot.add_theme_color_override("font_outline_color", Color("3a2a10"))
-	rank_tot.position = Vector2(112, 22)
-	rank_tot.size = Vector2(100, 80)
 	left_root.add_child(rank_tot)
+	_seat(rank_tot, 120, 100, 80)
 	for p in range(RaceLogic.RACERS):
 		_make_row(p)
 
@@ -209,18 +221,15 @@ func _build() -> void:
 	# --- يمين: المؤقت + اللفة + الإيقاف (+ عدّاد العملات)
 	_spr(right_root, T_TIMER, Vector2(1236, 6))
 	time_label = _num(UiKit.label("00:00.00", 44, Color.WHITE, 9))
-	time_label.position = Vector2(1308, 20)
-	time_label.size = Vector2(206, 56)
 	live_root.add_child(time_label)
-	_spr(right_root, T_LAP, Vector2(1280, 80))
+	_seat(time_label, 1308, 206, 46)
+	_spr(right_root, T_LAP, Vector2(1192, 80))      # ينتهي قبل الخريطة: كان علمه ورقمه تحتها
 	var lap_word := UiKit.label(Loc.t("لفة"), 36, Color.WHITE, 7)
-	lap_word.position = Vector2(1296, 91)
-	lap_word.size = Vector2(98, 50)
 	right_root.add_child(lap_word)
+	_seat(lap_word, 1206, 92, 118, _word_up())
 	lap_label = _num(UiKit.label("1/1", 40, Color.WHITE, 8))
-	lap_label.position = Vector2(1392, 93)
-	lap_label.size = Vector2(90, 50)
 	right_root.add_child(lap_label)
+	_seat(lap_label, 1298, 88, 118)
 	_spr(right_root, T_PAUSE, Vector2(1546, 2))
 
 	pause_btn = Button.new()
@@ -251,9 +260,8 @@ func _build() -> void:
 		coin_icon.draw_colored_polygon(star, Color("fff3a0")))
 	right_root.add_child(coin_icon)
 	coin_label = _num(UiKit.label("0", 32, Color("ffd23a"), 7))
-	coin_label.position = Vector2(1336, 154)
-	coin_label.size = Vector2(124, 50)
 	right_root.add_child(coin_label)
+	_seat(coin_label, 1336, 124, 179)
 
 	countdown = UiKit.label("", 180, Color("ffd23a"), 18)
 	countdown.size = Vector2(900, 260)
@@ -311,10 +319,9 @@ func _make_row(p: int) -> void:
 	left_root.add_child(circ)
 	row.circ = circ
 	row.num = _b(UiKit.label(str(p + 1), 34, Color.WHITE, 7))
-	row.num.position = Vector2(10, yc - 27)
-	row.num.size = Vector2(54, 54)
 	row.num.visible = p >= 3
 	left_root.add_child(row.num)
+	_seat(row.num, 10, 54, yc)
 	var face := TextureRect.new()
 	face.texture = load("res://assets/ui/hud/face_fox.png")
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -326,9 +333,8 @@ func _make_row(p: int) -> void:
 	left_root.add_child(face)
 	row.face = face
 	row.name = _b(UiKit.label("", 30, Color.WHITE, 6))
-	row.name.position = Vector2(128, yc - 24)
-	row.name.size = Vector2(106, 48)
 	left_root.add_child(row.name)
+	_seat(row.name, 128, 106, yc, _word_up())
 	_rows.append(row)
 
 
@@ -367,6 +373,7 @@ func set_standings(order: Array) -> void:
 		row.circ.visible = p >= 3 and not me
 		row.num.visible = (p >= 3) or me
 		row.num.add_theme_font_size_override("font_size", 38 if me else 34)
+		_seat(row.num, 14 if me else 10, 54, ROW0 + ROW_DY * float(p))
 
 
 func _layout() -> void:
@@ -414,7 +421,7 @@ func _draw_cache() -> void:
 	var k := Vector2(_cache_vp.size) / Vector2(_cache_vp.size_2d_override)
 	var s := vp.y / REF_H
 	var h := vp.y * CACHE_H
-	for r in [Rect2(0, 0, 510.0 * s, h), Rect2(center_root.position.x - 30.0 * s, 0, 700.0 * s, 160.0 * s), Rect2(vp.x - 450.0 * s, 0, 450.0 * s, 330.0 * s)]:
+	for r in [Rect2(0, 0, 510.0 * s, h), Rect2(center_root.position.x - 30.0 * s, 0, 670.0 * s, 160.0 * s), Rect2(vp.x - 490.0 * s, 0, 490.0 * s, 330.0 * s)]:
 		_cache_view.draw_texture_rect_region(tex, r, Rect2(r.position * k, r.size * k))
 
 

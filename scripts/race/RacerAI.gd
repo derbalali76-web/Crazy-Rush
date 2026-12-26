@@ -337,7 +337,7 @@ func _drive(dt: float, r: Runner, others: Array) -> void:
 	# قتال: اضرب منافسًا أمامك مباشرة
 	if r.punch_ready() and r.state != Runner.State.STUMBLE:
 		for other in others:
-			if other == r or other.t_invuln > 0.0:
+			if other == r or other.t_invuln > 0.0 or other.t_won > 0.0:
 				continue
 			var ds: float = other.s - r.s
 			if ds > -0.2 and ds < Runner.PUNCH_RANGE - 0.2 and absf(other.x - r.x) < 1.5:

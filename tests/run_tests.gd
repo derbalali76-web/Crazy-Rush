@@ -52,6 +52,7 @@ func _init() -> void:
 	test_pace()
 	test_laps()
 	test_punch_clash()
+	test_no_instant_counter()
 	test_assist()
 	test_hold_control()
 	test_no_clipping()
@@ -2092,6 +2093,47 @@ func test_punch_clash() -> void:
 		var lt: Runner = ph[loser / 2][0].runners[loser]
 		var wt: Runner = ph[first / 2][0].runners[first]
 		check(lt.times_hit == 1 and wt.times_hit == 0, "net punch clash %d: first punch wins (loser hit %d, winner hit %d)" % [gap, lt.times_hit, wt.times_hit])
+	TrackData.layout = 0
+
+
+## من لُكم لا يرد في اللحظة نفسها، ولو ضغط زره كل إطار، ولو كان عنده درع أو فقاعة.
+func test_no_instant_counter() -> void:
+	TrackData.layout = 7
+	TrackData.gold = 0
+	for kind in ["plain", "bubble", "arthur", "bombo"]:
+		var lg := RaceLogic.new(Runner.new(TrackData.new()), 0, 5)
+		for i in range(4):
+			lg.runners[i].set_character(kind if i == 1 and kind in ["arthur", "bombo"] else "fox")
+		lg.start()
+		for i in range(4):
+			var r := lg.runners[i]
+			r.lanes = true
+			r.time = 20.0
+			r.s = 24.0 if i < 2 else 200.0 + 20.0 * i
+			r.x = -0.6 if i == 0 else 0.6 if i == 1 else 0.0
+			r._aim(r.x)
+		if kind == "bubble":
+			lg.runners[1].t_bubble = 5.0
+		var back := [-1.0]
+		var hit_t := [-1.0]
+		var clock := [0.0]
+		lg.runners[0].punch_strike.connect(func(): hit_t[0] = clock[0])
+		lg.runners[1].punch_started.connect(func():
+			if hit_t[0] >= 0.0 and back[0] < 0.0:
+				back[0] = clock[0])
+		for f in range(480):
+			clock[0] = f / 120.0
+			if f == 0:
+				lg.runners[0].input.punch = true
+			elif f > 4:
+				lg.runners[1].input.punch = true      # يضغط بلا توقف، وقبضته مرفوعة لحظة الإصابة
+			for i in range(2):
+				lg.runners[i].step(1.0 / 120.0)
+			lg.runners[1].s = lg.runners[0].s
+			if back[0] >= 0.0:
+				break
+		var wait: float = back[0] - hit_t[0]
+		check(lg.runners[0].times_hit == 0 and wait >= (0.95 if kind in ["bubble", "arthur"] else 1.75), "no instant counter punch (%s): %.2f s later" % [kind, wait])
 	TrackData.layout = 0
 
 

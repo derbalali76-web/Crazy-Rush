@@ -48,6 +48,9 @@ const PUNCH_REACH_X := 2.0      # أقصى بُعد جانبي للإصابة (�
 const KNOCK_V := 9.5             # ≈ مترين جانبًا
 const SHOVE_DECAY := 18.0
 const RIVAL_COOLDOWN := 2.5      # انتظار بعد إصابة منافس فعليًا
+const HIT_COOLDOWN := 1.8        # من أصابته لكمة لا يستطيع الرد قبلها (التعثر وحده 0.6)
+const BLOCK_COOLDOWN := 1.0      # ومن صدّها بدرع أو فقاعة لا يرد في اللحظة نفسها
+const WON_TIME := 1.6            # من أصاب منافسًا لا يستهدفه الآليون مباشرة بعدها
 const PUNCH_COOLDOWN := 0.55     # دورة التأرجح (الانتظار 2.5ث يخص ضرب المنافسين لاحقًا)
 const DASH_TIME := 1.0
 const DASH_COOLDOWN := 7.0
@@ -221,6 +224,7 @@ var rail_k := 1.0               # عربة خلف عربة على السكة ن�
 var t_fall := 0.0
 var t_punch := -1.0
 var t_punch_cd := 0.0
+var t_won := 0.0
 var t_dash := 0.0
 var t_dash_cd := 0.0
 var t_boost := 0.0
@@ -406,6 +410,7 @@ func _tick_timers(dt: float) -> void:
 	else:
 		_held = maxf(_held - dt * 0.5, 0.0)
 	t_punch_cd = maxf(t_punch_cd - dt, 0.0)
+	t_won = maxf(t_won - dt, 0.0)
 	t_dash_cd = maxf(t_dash_cd - dt, 0.0)
 	t_dash = maxf(t_dash - dt, 0.0)
 	t_boost = maxf(t_boost - dt, 0.0)
@@ -2245,12 +2250,17 @@ func take_hit() -> bool:
 	if t_bubble > 0.0:
 		t_bubble = 0.0
 		t_invuln = 0.6
+		cancel_punch()
+		t_punch_cd = maxf(t_punch_cd, BLOCK_COOLDOWN)
 		trick.emit("bubble")
 		return false
 	if ability == "arthur" and t_shield <= 0.0:
 		_stumble("hit")
+		cancel_punch()
+		t_punch_cd = maxf(t_punch_cd, BLOCK_COOLDOWN)
 		return false
 	times_hit += 1
+	t_punch_cd = maxf(t_punch_cd, HIT_COOLDOWN)
 	_stumble("hit")
 	stumbles -= 1   # لا تُحسب ضمن عثرات المسار
 	return true
@@ -2265,6 +2275,7 @@ func shove(dir_sign: float, strength := 6.0) -> void:
 func mark_rival_hit() -> void:
 	rival_hit_now = true
 	rival_hits += 1
+	t_won = WON_TIME
 	t_punch_cd = RIVAL_COOLDOWN
 
 
