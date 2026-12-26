@@ -1,5 +1,5 @@
 extends Node
-## الصوت: موسيقى بتلاشٍ متقاطع + مؤثرات. الملفات مولّدة من tools/audio/make_audio.py (أصلية بلا حقوق).
+## الصوت: موسيقى بتلاشٍ متقاطع + مؤثرات. الموسيقى من tools/audio/make_audio.py، والمؤثرات والأصوات تسجيلات حقيقية حرة (assets/audio/LICENSES.md).
 
 const DIR := "res://assets/audio/"
 const LOOPS := ["menu", "race", "snow", "volcano", "city", "desert", "forest"]
@@ -114,7 +114,7 @@ var _v_last := {}
 const VOICE_KINDS := ["laugh", "punch", "hurt", "fall", "win", "hi", "jump"]
 
 
-## صوت الشخصية (tools/audio/make_voices.py): هتاف قصير بلا كلمات. لا تتكلم الشخصية فوق نفسها إلا إن سقطت.
+## صوت الشخصية (tools/audio/build_real.py): هتاف قصير بلا كلمات. لا تتكلم الشخصية فوق نفسها إلا إن سقطت.
 func voice(id: String, kind: String, db := 0.0, gap := 450) -> bool:
 	var now := Time.get_ticks_msec()
 	if now - int(_v_last.get(id, -9999)) < gap and kind != "fall":

@@ -842,7 +842,8 @@ func _connect_runner() -> void:
 			hud.show_banner(Loc.t("أوه! اصطدام"), Color("ff9a8a")))
 	runner.punch_started.connect(func():
 		Snd.sfx("swing", -7.0)
-		_voice(logic.player, "punch", -4.0)
+		if randf() < 0.6:
+			_voice(logic.player, "punch", -4.0)
 		if foxy:
 			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
 	runner.punch_cancelled.connect(func():
