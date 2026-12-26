@@ -41,6 +41,7 @@ static func make(sk: Skeleton3D, id: String) -> CharFace:
 	f._sk = sk
 	f._d = FaceData.D[id]
 	f._rest = REST.get(id, 0.0)
+	f.id = id
 	f.open = f._rest
 	f._amp = 1.3 if f._rest == 0.0 else 1.0
 	f._hinv = sk.get_bone_global_rest(sk.find_bone("head")).affine_inverse()
@@ -55,7 +56,9 @@ static func make(sk: Skeleton3D, id: String) -> CharFace:
 
 
 var chatty := false          # في القوائم: يحيّي ثم يقول شيئًا بين حين وآخر
-var _chat := 5.0
+var _chat := 8.0
+var voiced := false         # يُسمع صوته في القوائم (شخصية واحدة على الشاشة)
+var id := "fox"
 var can_glance := false      # منافس أمامك يلتفت إليك ضاحكًا
 var _gl_t := -1.0
 var _gl_wait := 3.0
@@ -66,6 +69,22 @@ var _gl_side := 1.0
 func talk(sec := 1.4) -> void:
 	_talk = maxf(_talk, sec)
 	_talk_t = 0.0
+
+
+const VOICE_LEN := {"laugh": 0.8, "hi": 0.4, "win": 0.95, "punch": 0.4, "hurt": 0.4, "fall": 1.2, "jump": 0.2}
+
+
+## (عبر الشجرة لا بالاسم: اختبارات الوجه تعمل بلا أصوات)
+func _shout(kind: String, db: float, gap: int) -> bool:
+	var snd := (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"Snd")
+	return snd != null and snd.voice(id, kind, db, gap)
+
+
+## يهتف بصوته وفمه يتحرك معه.
+func say(kind: String, db := -5.0) -> void:
+	if voiced and not _shout(kind, db, 1200):
+		return
+	talk(float(VOICE_LEN.get(kind, 0.6)) + 0.1)
 
 
 func update(delta: float, r: Foxy) -> void:
@@ -137,8 +156,8 @@ func update(delta: float, r: Foxy) -> void:
 	elif chatty:
 		_chat -= delta
 		if _chat <= 0.0:
-			_chat = randf_range(5.0, 9.0)
-			talk(randf_range(0.9, 1.7))
+			_chat = randf_range(9.0, 16.0)
+			say("laugh" if randf() < 0.6 else "hi", -9.0)
 	if _gl_t >= 0.0:
 		o = 0.5 + 0.8 * absf(sin(_t * 8.0))
 		w = 0.6
@@ -201,6 +220,7 @@ func _glance(delta: float, r: Foxy) -> void:
 		if c.z < 6.0 or c.z > 15.0 or absf(c.x) > 5.0:
 			return
 		_gl_t = 0.0
+		_shout("laugh", -10.0, 450)
 		_gl_side = -1.0 if c.x > 0.0 else 1.0
 	_gl_t += delta
 	var w := smoothstep(0.0, 0.22, _gl_t) * (1.0 - smoothstep(0.85, 1.1, _gl_t))

@@ -32,6 +32,11 @@ func _ready() -> void:
 		q.bus = "SFX"
 		add_child(q)
 		_pool.append(q)
+	for i in range(4):
+		var v := AudioStreamPlayer.new()
+		v.bus = "SFX"
+		add_child(v)
+		_voices.append(v)
 	apply_volumes()
 	# نقرة لكل زر في أي شاشة
 	get_tree().node_added.connect(func(n: Node):
@@ -101,6 +106,43 @@ func stop_music(fade := 0.5) -> void:
 ## تسريع خفيف في آخر السباق.
 func music_pitch(v: float) -> void:
 	_music[_cur].pitch_scale = v
+
+
+var _voices: Array[AudioStreamPlayer] = []
+var _vi := 0
+var _v_last := {}
+const VOICE_KINDS := ["laugh", "punch", "hurt", "fall", "win", "hi", "jump"]
+
+
+## صوت الشخصية (tools/audio/make_voices.py): هتاف قصير بلا كلمات. لا تتكلم الشخصية فوق نفسها إلا إن سقطت.
+func voice(id: String, kind: String, db := 0.0, gap := 450) -> bool:
+	var now := Time.get_ticks_msec()
+	if now - int(_v_last.get(id, -9999)) < gap and kind != "fall":
+		return false
+	var s := _voice_stream(id, kind)
+	if s == null:
+		return false
+	_v_last[id] = now
+	var p := _voices[_vi]
+	_vi = (_vi + 1) % _voices.size()
+	p.stream = s
+	p.volume_db = db
+	p.pitch_scale = randf_range(0.96, 1.05)
+	p.play()
+	return true
+
+
+func _voice_stream(id: String, kind: String) -> AudioStream:
+	var k := "voice/%s_%s" % [id, kind]
+	if not _cache.has(k):
+		_cache[k] = load(DIR + k + ".ogg") if ResourceLoader.exists(DIR + k + ".ogg") else null
+	return _cache[k]
+
+
+func preload_voices(ids: Array) -> void:
+	for id in ids:
+		for k in VOICE_KINDS:
+			_voice_stream(id, k)
 
 
 func sfx(n: String, db := 0.0, pitch := 1.0, vary := 0.05) -> void:

@@ -15,6 +15,9 @@ static func has_model(id: String) -> bool:
 	return use_rig and CharMeshes.has(id)
 
 
+var anim_every := 1                   # 2 أو 3 للبعيدين (Race): تحديث أقل للعظام
+
+
 static func create(outline := true, char_id := "fox", costume_ := 0) -> Foxy:
 	var f: Foxy
 	if use_rig and FoxyGLB.available():

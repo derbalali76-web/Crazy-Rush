@@ -58,9 +58,18 @@ func add_hero(id: String, costume := 0, x := 0.0, floor_ := 0.0, scale_ := 1.0, 
 	f.anim = Foxy.Anim.IDLE
 	heroes.append(hold)
 	if f is FoxyGLB and (f as FoxyGLB).face != null:
-		(f as FoxyGLB).face.chatty = true
-		(f as FoxyGLB).face.talk(1.5)
+		var fc := (f as FoxyGLB).face
+		fc.chatty = true
+		fc.voiced = heroes.size() == 1
+		if heroes.size() > 1 and is_instance_valid(_first):
+			_first.voiced = false
+		if fc.voiced:
+			_first = fc
+			fc.say.call_deferred("hi", -6.0)
 	return f
+
+
+var _first: CharFace
 
 
 ## يركض في مكانه كما في الصور المرسومة.
@@ -75,6 +84,8 @@ func emote(f: Foxy, sec := 2.6, back := true) -> void:
 	if f.emote_id > 0 and sec == 2.6:
 		sec = Extras.emote_len(f.emote_id)
 	f.start_emote()
+	if f is FoxyGLB and (f as FoxyGLB).face != null:
+		(f as FoxyGLB).face.say("win" if randf() < 0.5 else "laugh", -4.0)
 	var tw := f.create_tween()      # يموت مع المجسم إن بُدّل
 	tw.tween_interval(sec)
 	tw.tween_callback(func():

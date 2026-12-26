@@ -100,6 +100,7 @@ func _begin() -> void:
 		_sub.text = ("%s: %s" % [Loc.t("أنت"), Characters.ability(id)[0]]) if focus == race.logic.player else str(Characters.ability(id)[0])
 		_stripe.color = RaceFx.COLORS.get(id, Color.WHITE)
 		race._foxy_of(focus).start_emote()
+		Snd.voice(id, ["win", "laugh", "hi", "punch"][(focus + id.length()) % 4], -3.0)
 		if id == "arthur":
 			race.ab_fx.burst(focus, "arthur")
 

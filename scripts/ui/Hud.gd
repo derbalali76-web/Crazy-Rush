@@ -449,6 +449,21 @@ func set_time(t: float) -> void:
 	time_label.text = "%02d:%05.2f" % [m, s]
 
 
+var _gap: Label
+
+
+## الفرق عن طيف أفضل زمن: أخضر = أسبق منه.
+func set_gap(g: float) -> void:
+	if _gap == null:
+		_gap = _num(UiKit.label("", 46, Color.WHITE, 9))
+		live_root.add_child(_gap)
+		_seat(_gap, 1066, 160, 46)
+	_gap.visible = is_finite(g)
+	if _gap.visible:
+		_gap.text = "%s%.1f" % ["+" if g > 0.0 else "−", absf(g)]
+		_gap.modulate = Color("ff9a8a") if g > 0.05 else Color("8dffb0")
+
+
 func set_coins(n: int) -> void:
 	coin_label.text = "%d" % n
 

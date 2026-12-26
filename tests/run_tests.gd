@@ -58,6 +58,9 @@ func _init() -> void:
 	test_no_clipping()
 	test_six()
 	test_lean_engine()
+	test_voices()
+	test_ghost_run()
+	test_day_time()
 	test_faces()
 	test_camera()
 	test_smooth_forks()
@@ -2492,6 +2495,61 @@ func test_faces() -> void:
 
 
 ## محرك APK مخفف: كل صنف حُذفت وحدته يوقف السباق على الهاتف مع أنه يعمل هنا.
+## لكل شخصية أصواتها السبعة، قصيرة وخفيفة.
+func test_voices() -> void:
+	var bad := []
+	for id in Characters.ROSTER:
+		for k in ["laugh", "punch", "hurt", "fall", "win", "hi", "jump"]:
+			var p := "res://assets/audio/voice/%s_%s.ogg" % [id, k]
+			var s: AudioStream = load(p) if ResourceLoader.exists(p) else null
+			if s == null or s.get_length() < 0.08 or s.get_length() > 2.0:
+				bad.append("%s_%s" % [id, k])
+	check(bad.is_empty(), "voices: every racer has seven short sounds %s" % [bad])
+
+
+## الطيف: يُحفظ ويُقرأ، ويعود إلى المكان نفسه في الزمن نفسه، والفرق صحيح.
+func test_ghost_run() -> void:
+	var g := GhostRun.new()
+	g.id = "lulu"
+	g.time = 30.0
+	for i in range(1800):
+		var t := i / 60.0
+		g.record(t, 14.0 * t, Transform3D(Basis(Vector3.UP, sin(t)), Vector3(sin(t) * 3.0, 0, -14.0 * t)), 1, 0.0)
+	check(absi(g.count() - 300) <= 60, "ghost: about ten samples a second (%d)" % g.count())
+	var ok := g.save("_test*2")
+	var h := GhostRun.open("_test*2")
+	check(ok and h != null and h.id == "lulu" and h.count() == g.count(), "ghost: saved and read back")
+	var worst := 0.0
+	for i in range(290):
+		var t := i * 0.1 + 0.03
+		worst = maxf(worst, h.at(t).origin.distance_to(Vector3(sin(t) * 3.0, 0, -14.0 * t)))
+	check(worst < 0.12, "ghost: follows the recorded run (%.3f m)" % worst)
+	check(absf(h.gap(11.0, 140.0) - 1.0) < 0.05 and absf(h.gap(19.5, 280.0) + 0.5) < 0.05, "ghost: gap in seconds")
+	check(FileAccess.get_file_as_bytes(GhostRun.path("_test*2")).size() < 60000, "ghost: small file")
+	var fa := FileAccess.open(GhostRun.path("_test*2"), FileAccess.WRITE)
+	fa.store_string("broken")
+	fa.close()
+	check(GhostRun.open("_test*2") == null, "ghost: a damaged file is ignored")
+	DirAccess.remove_absolute(GhostRun.path("_test*2"))
+
+
+func test_day_time() -> void:
+	var bad := []
+	for q in TrackSelect.TRACKS:
+		if not DayTime.OPTS.has(q.id) or DayTime.OPTS[q.id].size() < 2:
+			bad.append(q.id)
+	for id in DayTime.OPTS:
+		for i in range(1, DayTime.OPTS[id].size()):
+			var env := Environment.new()
+			env.sky = Sky.new()
+			var sun := DirectionalLight3D.new()
+			DayTime.apply(id, i, env, sun)
+			if env.adjustment_color_correction == null or env.sky.sky_material == null or not DayTime.NAMES.has(DayTime.kind(id, i)):
+				bad.append("%s %d" % [id, i])
+			sun.free()
+	check(bad.is_empty() and DayTime.kind("city", 9) == "sunset", "times: every track has another time of day %s" % [bad])
+
+
 func test_lean_engine() -> void:
 	var gone := RegEx.create_from_string("\\b(FastNoiseLite|NoiseTexture[23]D|RegEx|CSG\\w+|GridMap|GLTF\\w+|FBX\\w+|WebSocket\\w+|WebRTC\\w+|Navigation\\w+|ZIPReader|ZIPPacker|AudioStreamMP3|AudioStreamInteractive|AudioStreamPlaylist|AudioStreamSynchronized|UPNP|JSONRPC|Camera(Server|Feed|Texture)|CryptoKey|X509Certificate|StreamPeerTLS|LightmapGI|RayCast3D|RigidBody3D|CharacterBody3D|StaticBody3D|Area3D)\\b")
 	var bad := []

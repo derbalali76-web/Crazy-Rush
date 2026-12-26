@@ -184,7 +184,8 @@ func _refresh_char() -> void:
 		var dot := _box(Rect2(705.0 + i * 47.3 - 17.0, 756.0 - 17.0, 34, 34), Color("ffd54a") if on else Color("0a2a8a"), Color.WHITE if on else Color("5aa0ff"), 19, 4)
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var k_worn := Rewards.worn(id)
-	if k_worn > 0:      # يلبس زيًا: المجسم الحي بدل الصورة المرسومة
+	var live := CharMeshes.has(id)
+	if live:      # المجسم الحي: يحيّي ويرمش ويركض ويتفاعل مع اللمس، بزيّه المختار
 		var hv := HeroView.new()
 		_dyn.add_child(hv)
 		hv.setup(Rect2(560, 240, 470, 490), 2.09)
@@ -209,7 +210,7 @@ func _refresh_char() -> void:
 	shadow.polygon = pts
 	shadow.color = Color(0.05, 0.0, 0.2, 0.38)
 	_dyn.add_child(shadow)
-	if k_worn > 0:
+	if live:
 		_dyn.move_child(shadow, 0)
 	var tr := TextureRect.new()
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -221,7 +222,7 @@ func _refresh_char() -> void:
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dyn.add_child(tr)
-	tr.visible = k_worn == 0
+	tr.visible = not live
 	tr.scale = Vector2(0.9, 0.9)
 	var pop := create_tween()
 	pop.tween_property(tr, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

@@ -536,9 +536,24 @@ func notify_hit(power := 1.0, dir := 0.0) -> void:
 var _star_t := 0.0
 
 
+var _skip_dt := 0.0
+var _skip_n := 0
+
+
 func _process(delta: float) -> void:
 	if body == null or not animated:
 		return
+	var real := delta
+	if anim_every > 1 and punch_t < 0.0 and emote_t < 0.0:      # البعيد تتحرك عظامه إطارًا من كل إطارين أو ثلاثة: لا حساب ولا جلد في الباقي
+		_skip_dt += delta
+		_skip_n += 1
+		if _skip_n < anim_every:
+			_update_body_fx(delta)
+			return
+	if _skip_n > 0:
+		delta = maxf(_skip_dt, delta)
+		_skip_dt = 0.0
+		_skip_n = 0
 	_time += delta
 	_lean_s = lerpf(_lean_s, lean, 1.0 - exp(-delta * 7.0))
 	if punch_t >= 0.0:
@@ -561,7 +576,7 @@ func _process(delta: float) -> void:
 			gtree.set("parameters/sm/dash/ts/scale", clampf(run_speed / DASH_REF, 0.6, 1.4) * RUN_SLOW)
 			gtree.set("parameters/sm/run/turn/blend_position", clampf(_lean_s * 1.25, -1.0, 1.0))
 			gtree.advance(delta)
-	_update_body_fx(delta)
+	_update_body_fx(real)
 	_apply_ride(delta)
 	_apply_cart(delta)
 	_apply_wing(delta)

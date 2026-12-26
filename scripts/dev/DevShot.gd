@@ -31,7 +31,21 @@ func _ready() -> void:
 	TrackData.layout = int(args.get("layout", "0"))
 	TrackData.LAPS = int(args.get("laps", "1"))
 	Race.forced_gold = true
+	Race.forced_time = int(args.get("time", "-1"))
 	TrackData.gold = int(args.get("gold", "-1"))
+	if args.has("fakeghost"):      # طيف مصطنع يركض وسط الطريق، زمنه عند s هو s / القيمة
+		var gd := TrackData.new()
+		var gh := GhostRun.new()
+		gh.id = str(args.get("gc", "lulu"))
+		gh.time = 100.0
+		var gs := TrackData.START_S
+		while gs < TrackData.FINISH_S:
+			var gf := gd.frame(gs)
+			var gp := gd.world(gs, 1.5, gd.deck_h(gs, 1.5))
+			var gq := gf.basis.orthonormalized().get_rotation_quaternion()
+			gh.d.append_array([(gs - TrackData.START_S) / float(args.fakeghost), gs, gp.x, gp.y, gp.z, gq.x, gq.y, gq.z, gq.w, float(Foxy.Anim.RUN), 0.0])
+			gs += 1.4
+		gh.save("waterfalls")
 	var mode: String = args.get("mode", "fox")
 	var out: String = args.get("out", "/tmp/shot.png")
 	var frames := int(args.get("frames", "20"))

@@ -298,7 +298,13 @@ static func _planks(d: TrackData, node: Node3D, s0: float, s1: float) -> void:
 					continue
 				var j := hash1(s, float(c))
 				var w := (b - a) + (0.5 if c == 0 else 0.0) * j + (0.5 if c1 == 2 else 0.0) * hash1(s, 5.0)
-				var bs := d.frame(s).basis * Basis(Vector3.UP, (j - 0.5) * 0.035) * Basis(Vector3.BACK, (hash1(s, 9.0) - 0.5) * 0.012) * Basis.from_scale(Vector3(w, 1.0, 1.0 + absf(d.curve_at(s)) * 6.8))
+				# ميل سطح المنحدرات (deck_h) فوق ميل الطريق: يميل اللوح معه ويطول فلا تنفتح فراغات بين الألواح
+				var mx := 0.5 * (a + b)
+				var rise := _p(d, s + 0.5, mx) - _p(d, s - 0.5, mx)
+				var fr := d.frame(s).basis
+				var pit := atan2(rise.dot(fr.y), maxf(rise.dot(-fr.z), 0.3)) if d.solid_at(s + 0.5, mx) and d.solid_at(s - 0.5, mx) else 0.0
+				pit = clampf(pit, -0.8, 0.8)
+				var bs := fr * Basis(Vector3.RIGHT, pit) * Basis(Vector3.UP, (j - 0.5) * 0.035) * Basis(Vector3.BACK, (hash1(s, 9.0) - 0.5) * 0.012) * Basis.from_scale(Vector3(w, 1.0, (1.0 + absf(d.curve_at(s)) * 6.8) / cos(pit)))
 				xfs.append(Transform3D(bs, _p(d, s, 0.5 * (a + b), (0.02 if s < TrackData.BR or not (d.on_main(s, a) or d.on_main(s, b)) else -0.03) + 0.03 * (j - 0.5) + (0.02 if int(floorf(s)) % 2 == 0 else 0.0))))
 				var k := 0.78 + 0.34 * hash1(s, 3.0)
 				cols.append(Color(0.50 * k, 0.325 * k, 0.180 * k, 1.0))

@@ -32,6 +32,8 @@ var best_times: Dictionary = {}   # لبقية الحلبات: معرّف -> ز�
 var track: String = "waterfalls"  # آخر حلبة مختارة
 var difficulty: int = 1           # 0 سهل، 1 متوسط، 2 صعب
 var laps: int = 1                 # كم لفة في السباق (للبركان: كم مرة تُقطع لفاته الثلاث)
+var ghost: bool = true            # سابق طيفك: أفضل زمن لك يركض معك
+var times: Dictionary = {}        # وقت كل حلبة (DayTime): معرّف -> رقم الاختيار
 var tutorial_done: bool = false
 var assist: bool = true           # مساعد القيادة: يتفادى العوائق حين يرتاح الإصبع، ويقفز وحده في المستوى السهل
 var total_coins: int = 0
@@ -82,6 +84,8 @@ func load_settings() -> void:
 	difficulty = clampi(int(cf.get_value("progress", "difficulty", 1)), 0, 2)
 	laps = clampi(int(cf.get_value("progress", "laps", 1)), 1, 3)
 	assist = bool(cf.get_value("controls", "assist", true))
+	ghost = bool(cf.get_value("progress", "ghost", true))
+	times = cf.get_value("progress", "times", {})
 	tutorial_done = bool(cf.get_value("progress", "tutorial_done", int(cf.get_value("progress", "races", 0)) > 0))
 	total_coins = int(cf.get_value("progress", "coins", 0))
 	gems = int(cf.get_value("progress", "gems", 0))
@@ -118,6 +122,8 @@ func save_settings() -> void:
 	cf.set_value("progress", "track", track)
 	cf.set_value("progress", "difficulty", difficulty)
 	cf.set_value("progress", "laps", laps)
+	cf.set_value("progress", "ghost", ghost)
+	cf.set_value("progress", "times", times)
 	cf.set_value("progress", "tutorial_done", tutorial_done)
 	cf.set_value("controls", "assist", assist)
 	cf.set_value("progress", "coins", total_coins)

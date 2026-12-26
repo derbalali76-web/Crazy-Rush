@@ -42,6 +42,11 @@ var _debris: Array = []
 var _sparks: Array[CPUParticles3D] = []
 var _spark_i := 0
 var _ghost_timer := 0.0
+static var forced_time := -1                 # للاختبار: وقت الحلبة
+var my_run: GhostRun                  # تسجيل هذا السباق
+var best_run: GhostRun                # طيف أفضل زمن
+var _best_f: Foxy
+var _best_m: StandardMaterial3D
 var _head_rig: Node3D
 var _total_coins := 0
 var _sky_node: WorldEnvironment
@@ -164,6 +169,7 @@ func _load() -> void:
 			card_names[q.char] = q.name
 	loading.setup([player_id] + rival_ids, player_id, costumes, card_names)
 	Snd.preload_sfx()
+	Snd.preload_voices([player_id] + rival_ids)
 	var nm := []
 	for k in range(TrackData.br_names().size()):
 		nm.append(Loc.t(TrackData.br_name(k)))
@@ -370,6 +376,8 @@ func _setup_environment() -> void:
 		sun.rotation_degrees = Vector3(-38, 28, 0)
 		sun.light_color = Color("ffe6c4")
 		sun.light_energy = 0.70
+	if not tutorial and net.is_empty() and TrackData.is_kit():      # مع الأصدقاء يرى الجميع الحلبة نفسها
+		DayTime.apply(track_id, forced_time if forced_time >= 0 else int(Settings.times.get(track_id, 0)), env, sun)
 	add_child(sun)
 	cam = Camera3D.new()
 	cam.fov = 56.0
@@ -564,7 +572,51 @@ func _build_player() -> void:
 	trail_fx = TrailFx.make(forced_trail if forced_trail >= 0 else Rewards.equipped("trail"), low)
 	if trail_fx:
 		add_child(trail_fx)
+	_build_best()
 	_sync_foxy(0.0)
+
+
+## «سابق طيفك»: نموذج واحد شفاف يعيد أفضل سباق سابق على هذه الحلبة بعدد اللفات نفسه.
+func _build_best() -> void:
+	if tutorial or not net.is_empty() or not TrackData.is_kit():
+		return
+	my_run = GhostRun.new()
+	my_run.id = player_id
+	my_run.costume = int(costumes.get(player_id, 0))
+	if not Settings.ghost:
+		return
+	best_run = GhostRun.open(Settings.rec_id(track_id, TrackData.LAPS))
+	if best_run == null:
+		return
+	_best_f = Foxy.create(false, best_run.id, best_run.costume)
+	add_child(_best_f)
+	_best_m = Toon.ghost(Color(0.55, 0.92, 1.0))
+	for c in _best_f.find_children("*", "MeshInstance3D", true, false):
+		(c as MeshInstance3D).material_override = _best_m
+		(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_best_f.visible = false
+
+
+func _tick_best(delta: float) -> void:
+	if my_run == null or phase != Phase.RACING:
+		if _best_f and phase != Phase.RACING:
+			_best_f.visible = false
+		return
+	var t := real_t(runner.time)
+	my_run.record(t, runner.prog(), foxy.global_transform, foxy.anim, foxy.vy)
+	if _best_f == null:
+		return
+	_best_f.global_transform = best_run.at(t)
+	_best_f.run_speed = lerpf(_best_f.run_speed, best_run.speed, 1.0 - exp(-delta * 8.0))
+	if best_run.anim == Foxy.Anim.JUMP and _best_f.anim != Foxy.Anim.JUMP:
+		_best_f.notify_jump()
+	_best_f.anim = best_run.anim as Foxy.Anim
+	_best_f.vy = best_run.vy
+	var c := _best_f.global_position.distance_to(cam.global_position)
+	var near := _best_f.global_position.distance_to(foxy.global_position)
+	_best_f.visible = not best_run.over(t) and c > 3.2 and c < 90.0
+	_best_f.set_process(_best_f.visible)
+	_best_m.albedo_color.a = 0.42 * smoothstep(0.5, 2.2, near)      # يتلاشى فوق اللاعب كي لا يغطيه
 
 
 func _build_rivals() -> void:
@@ -593,8 +645,12 @@ func _build_rivals() -> void:
 		lb.position = Vector3(0, 2.45, 0)
 		f.add_child(lb)
 		var rr := logic.runners[i]
-		rr.punch_started.connect(func(): f.start_punch(logic.punch_side(i), logic.punch_target(i), rr.super_punch))
+		rr.punch_started.connect(func():
+			f.start_punch(logic.punch_side(i), logic.punch_target(i), rr.super_punch)
+			if randf() < 0.6:
+				_voice(i, "punch", -5.0))
 		rr.jumped.connect(func(): f.notify_jump())
+		rr.fell.connect(func(): _voice(i, "fall", -2.0))
 		rr.landed.connect(func(hard: bool): f.notify_land(hard))
 		rr.stumbled.connect(func(kind: String): f.notify_hit(_hit_power(kind)))
 		rr.punch_cancelled.connect(func(): f.punch_t = -1.0)
@@ -759,6 +815,8 @@ func _build_fx() -> void:
 func _connect_runner() -> void:
 	runner.jumped.connect(func():
 		Snd.sfx("jump", -8.0)
+		if randf() < 0.35:
+			_voice(logic.player, "jump", -8.0)
 		_buzz(18)
 		if foxy:
 			foxy.notify_jump())
@@ -772,7 +830,8 @@ func _connect_runner() -> void:
 		_puff())
 	runner.stumbled.connect(func(kind: String):
 		if kind != "hit":
-			Snd.sfx("hurt", -3.0)
+			Snd.sfx("hurt", -8.0)
+			_voice(logic.player, "hurt", -3.0)
 		if kind != "hit":
 			Missions.add("hits")
 		_shake = 0.35
@@ -783,6 +842,7 @@ func _connect_runner() -> void:
 			hud.show_banner(Loc.t("أوه! اصطدام"), Color("ff9a8a")))
 	runner.punch_started.connect(func():
 		Snd.sfx("swing", -7.0)
+		_voice(logic.player, "punch", -4.0)
 		if foxy:
 			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
 	runner.punch_cancelled.connect(func():
@@ -810,7 +870,8 @@ func _connect_runner() -> void:
 		Snd.sfx("boost", -5.0)
 		Haptics.play("boost"))
 	runner.fell.connect(func():
-		Snd.sfx("fall", -6.0)
+		Snd.sfx("fall", -12.0)
+		_voice(logic.player, "fall", -1.0)
 		Haptics.play("heavy")
 		hud.show_banner(Loc.t("سقطت!"), Color("ff9a8a")))
 	runner.finished.connect(_on_finished)
@@ -879,7 +940,17 @@ func _spawn_debris(pos: Vector3) -> void:
 			break
 
 
+## صوت متسابق: يخفت مع البعد، ولا يُسمع البعيد.
+func _voice(i: int, kind: String, db := 0.0) -> void:
+	var far := absf(logic.runners[i].s - runner.s)
+	if i == logic.player:
+		Snd.voice(char_of(i), kind, db)
+	elif far < 24.0:
+		Snd.voice(char_of(i), kind, db - 4.0 - far * 0.55)
+
+
 func _on_racer_hit(victim: int, attacker: int) -> void:
+	_voice(victim, "hurt", -3.0)
 	var vr := logic.runners[victim]
 	var pos := data.world(vr.s, vr.x, vr.y + 1.0)
 	_spark(pos)
@@ -942,6 +1013,8 @@ func _on_finished(t: float) -> void:
 		c.restart()
 		c.emitting = true
 	Snd.sfx("cheer", -5.0, 1.0, 0.0)
+	if _final_rank <= 3:
+		_voice(logic.player, "win", -2.0)
 	Snd.music("finish", 0.2)
 	get_tree().create_timer(7.5).timeout.connect(func():
 		if is_instance_valid(self) and is_inside_tree() and phase == Phase.FINISHED:
@@ -973,6 +1046,9 @@ func _settle() -> void:
 	var new_best := not tutorial and (old <= 0.0 or t < old)
 	if new_best:
 		Settings.set_best(rec, t)
+	if my_run != null and not tutorial and (new_best or not GhostRun.has(rec)):
+		my_run.time = t
+		my_run.save(rec)
 	Settings.save_settings()
 	set_meta("prize", Rewards.race(_final_rank, runner.coins_got, RaceLogic.level, new_best and old > 0.0, TrackData.LAPS))
 	Missions.report_race(_final_rank, t / TrackData.LAPS)
@@ -1838,6 +1914,8 @@ func _update_hud() -> void:
 	if _hud_n > 0:      # الترتيب والأشرطة عشر مرات في الثانية تكفي
 		return
 	_hud_n = 6
+	if _best_f != null:
+		hud.set_gap(best_run.gap(real_t(runner.time), runner.prog()) if phase == Phase.RACING and runner.time > 1.5 else INF)
 	if phase != Phase.FINISHED:
 		hud.set_rank(logic.rank_of(logic.player), RaceLogic.RACERS)
 	else:
@@ -1868,6 +1946,7 @@ func _guide(delta: float) -> void:
 func _sync_foxy(delta: float) -> void:
 	_pose_foxy(foxy, runner)
 	_tick_ghosts(delta)
+	_tick_best(delta)
 	if runner.t_dash > 0.0 and player_id in ["fox", "zain"]:   # أثر خلف قدرات الاندفاع
 		_ghost_timer -= delta
 		if _ghost_timer <= 0.0:
@@ -1885,6 +1964,7 @@ func _sync_foxy(delta: float) -> void:
 			var d := f.global_position.distance_to(cam.global_position)
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
 			# ومن هو خلف اللاعب وقريب من الكاميرا (يملأ الشاشة) يُخفى أيضًا
+			f.anim_every = 1 if phase == Phase.INTRO or d < 18.0 else (2 if d < 36.0 else 3) if Settings.quality == Settings.Quality.LOW else (1 if d < 30.0 else 2)
 			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or d > 3.7 and not (rr.s < runner.s - 0.8 and d < 5.4)
 			rv.label.visible = phase != Phase.INTRO and d > 7.0 and d < 38.0
 

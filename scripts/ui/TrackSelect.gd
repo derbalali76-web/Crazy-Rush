@@ -88,6 +88,38 @@ func _laps() -> void:
 			_select(_sel))
 
 
+## وقت الحلبة: أول اختيار هو وقتها الأصلي.
+func _times() -> void:
+	var id: String = TRACKS[_sel].id
+	var o: Array = DayTime.OPTS[id]
+	var cur := clampi(int(Settings.times.get(id, 0)), 0, o.size() - 1)
+	box(Rect2(486, 212, 770, 78), Color(0.03, 0.07, 0.30, 0.86), Color("5aa0ff"), 34, 3)
+	txt(Loc.t("الوقت"), Rect2(1040, 212, 200, 78), 34, Color.WHITE, Color("0a1a5a"), 6)
+	for k in range(o.size()):
+		var r := Rect2(860 - k * 182, 219, 172, 64)
+		var on := cur == k
+		box(r, Color("7a4ae0") if on else Color(0.10, 0.16, 0.42, 0.95), Color.WHITE if on else Color(0.5, 0.6, 0.9, 0.5), 30, 4 if on else 2)
+		txt(Loc.t(DayTime.NAMES[o[k]]), r, 32, Color.WHITE if on else Color(0.8, 0.86, 1.0), Color("0a1a5a"), 6)
+		hit(r, func():
+			Settings.times[id] = k
+			Settings.save_settings()
+			_select(_sel))
+
+
+## «سابق طيفك» بجانب أفضل زمن: يظهر حين يوجد سباق مسجّل.
+func _ghost() -> void:
+	var rec := Settings.rec_id(TRACKS[_sel].id, Settings.laps)
+	if not GhostRun.has(rec):
+		return
+	var r := Rect2(1550, 292, 200, 58)
+	box(r, Color("16a0c8") if Settings.ghost else Color(0.10, 0.16, 0.42, 0.95), Color.WHITE if Settings.ghost else Color(0.5, 0.6, 0.9, 0.5), 28, 4 if Settings.ghost else 2)
+	txt(Loc.t("سابق طيفك"), r, 26, Color.WHITE if Settings.ghost else Color(0.8, 0.86, 1.0), Color("0a1a5a"), 6)
+	hit(r, func():
+		Settings.ghost = not Settings.ghost
+		Settings.save_settings()
+		_select(_sel))
+
+
 const VID := Rect2(370, 121, 912, 353)       # الصورة الكبيرة
 var _vp: VideoStreamPlayer
 
@@ -168,8 +200,10 @@ func _select(i: int) -> void:
 	num(UiKit.fmt_int(Settings.total_coins) if playable else "--", Rect2(1385, 400, 215, 50), 32)
 	_video(TRACKS[i].id)
 	if playable:
+		_times()
 		_laps()
 		_levels()
+		_ghost()
 	# بطاقات الحلبات
 	for k in range(CARDS.size()):
 		var c: Rect2 = CARDS[k]
