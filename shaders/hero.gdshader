@@ -12,6 +12,7 @@ void fragment() {
 	float em = 1.0 - smoothstep(0.30, 0.46, t.a);
 	v_g = clamp((1.0 - t.a) * 2.0, 0.0, 1.0) * (1.0 - em);
 	vec3 b = t.rgb * tint.rgb;
+	b = max(mix(vec3(dot(b, vec3(0.3, 0.59, 0.11))), b, 1.16), 0.0);      // ألوان مشبعة كالصور
 	float up = normalize(v_n).y;
 	ALBEDO = b * mix(0.86, 1.06, smoothstep(-0.7, 0.8, up));
 	ROUGHNESS = 1.0;
@@ -24,8 +25,8 @@ void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float w = clamp(nl * 0.55 + 0.45, 0.0, 1.0);
 	float core = smoothstep(0.16, 0.66, w) * mix(0.45, 1.0, ATTENUATION);
-	vec3 sh = vec3(0.60, 0.54, 0.74);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(sh, vec3(1.0, 0.985, 0.95), core) + vec3(0.18, 0.15, 0.10) * smoothstep(0.7, 1.0, w) * ATTENUATION);
+	vec3 sh = vec3(0.72, 0.56, 0.62);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(sh, vec3(1.05, 1.015, 0.95), core) + vec3(0.18, 0.15, 0.10) * smoothstep(0.7, 1.0, w) * ATTENUATION);
 	vec3 h = normalize(LIGHT + VIEW);
 	float nh = max(dot(NORMAL, h), 0.0);
 	SPECULAR_LIGHT += LIGHT_COLOR / PI * ATTENUATION * (pow(nh, 90.0) * v_g * v_g * 1.5 + pow(nh, 14.0) * v_g * 0.30);

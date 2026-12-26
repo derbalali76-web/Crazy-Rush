@@ -4,3 +4,4 @@ logs/
 *.translation
 work/
 /android/
+__pycache__/
