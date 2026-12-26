@@ -542,6 +542,7 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				rn.transform = tv._frame_xf(so, o.cx, 0.0)
 				node.add_child(rn)
 				tv.roller_nodes.append({"node": rn, "o": o, "ball": ValleyKit.node("c_orb", Transform3D(Basis(), Vector3(0, 0.95, 0)), rn, "city")})
+				ValleyKit.ground_shadow(rn, 1.0)
 			"ball":      # سيارة طائرة قادمة
 				var cn := Node3D.new()
 				node.add_child(cn)

@@ -769,7 +769,9 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				var rn := Node3D.new()
 				rn.transform = tv._frame_xf(so, o.cx, 0.0)
 				node.add_child(rn)
-				var mi := ValleyKit.node("v_ball", Transform3D(Basis(), Vector3(0, 1.0, 0)), rn, "volc")
+				var mi := ValleyKit.node("v_ball", Transform3D(Basis(), Vector3(0, 0.97, 0)), rn, "volc")
+				mi.mesh = ValleyKit.boulder(1.02, Color("5a4148"), Color("7a4a3c"), Color("ff7a1a"))
+				ValleyKit.ground_shadow(rn, 1.02)
 				tv.roller_nodes.append({"node": rn, "o": o, "ball": mi})
 			"meteor":
 				var g := Node3D.new()
@@ -786,6 +788,7 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				g.add_child(ring)
 				var rk := ValleyKit.node("v_ball", Transform3D(Basis.from_scale(Vector3.ONE * 1.15), Vector3(0, 40, 0)), g, "volc")
+				rk.mesh = ValleyKit.boulder(1.02, Color("5a4148"), Color("7a4a3c"), Color("ff7a1a"))
 				var tr := MeshInstance3D.new()
 				var tq := QuadMesh.new()
 				tq.size = Vector2(2.2, 9.0)

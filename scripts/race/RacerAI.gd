@@ -11,6 +11,7 @@ var _rng := RandomNumberGenerator.new()
 var _decided: Dictionary = {}     # معرّف العائق -> هل سيتصرف بشكل صحيح
 var _lane_t := 0.0
 var _lap := 0
+const MERCY := 5.0            # من ضُرب للتو يتركه الآخرون: لا يتناوبون عليه
 var chasing := false
 var _routes := {}              # معرّف التفرع -> true للمسار العلوي (اختصار بمهارة) / false للنفق
 
@@ -337,7 +338,7 @@ func _drive(dt: float, r: Runner, others: Array) -> void:
 	# قتال: اضرب منافسًا أمامك مباشرة
 	if r.punch_ready() and r.state != Runner.State.STUMBLE:
 		for other in others:
-			if other == r or other.t_invuln > 0.0 or other.t_won > 0.0:
+			if other == r or other.t_invuln > 0.0 or other.t_won > 0.0 or other.time - other.last_hit < MERCY:
 				continue
 			var ds: float = other.s - r.s
 			if ds > -0.2 and ds < Runner.PUNCH_RANGE - 0.2 and absf(other.x - r.x) < 1.5:
@@ -347,15 +348,15 @@ func _drive(dt: float, r: Runner, others: Array) -> void:
 	chasing = false
 	# هجوم: توجّه نحو أقرب منافس أمامك خلال 7 أمتار
 	if aggression > 0.3 and fk.is_empty() and jn < 0:
+		var prey: Runner = null      # الأقرب، لا أول القائمة: كانوا يتجمعون كلهم خلف متسابق واحد
 		for other in others:
-			if other == r:
-				continue
 			var ds2: float = other.s - r.s
-			if ds2 > 0.6 and ds2 < 14.0 and other.state != Runner.State.FALLING:
-				if ds2 < 9.0:
-					lane_x = lerpf(lane_x, other.x, 0.8)
-				chasing = true
-				break
+			if other != r and ds2 > 0.6 and ds2 < 14.0 and other.state != Runner.State.FALLING and (prey == null or other.s < prey.s):
+				prey = other
+		if prey != null:
+			if prey.s - r.s < 9.0 and prey.time - prey.last_hit > MERCY:
+				lane_x = lerpf(lane_x, prey.x, 0.8)
+			chasing = true
 	# قدرة خاصة: عند الجاهزية في مقطع مستقيم
 	var fits := true
 	if r.ability == "robo" or r.ability == "bibo":        # لا قفزة عالية في نفق أو قبله مباشرة

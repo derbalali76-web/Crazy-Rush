@@ -130,7 +130,7 @@ const TRAM_HALF := 3.36
 const CAR_HALF := Vector2(1.10, 1.36)      # نصف عرض السيارة الطائرة وطولها
 const BODY_H := 1.72             # أعلى الرأس: للعوائق المعلقة والمتدحرجة التي تلامسه من أعلى أو من الجانب
 const BODY_X := 0.40
-const WALL_X := 0.55              # بُعد الجسم عن جدار الممشى الجانبي
+const WALL_X := 0.70              # بُعد الجسم عن جدار الممشى الجانبي
 var mounted := false             # على ظهر النعامة
 var flutters := 0                # رفرفة ثانية في الهواء
 var hopping := false             # يقفز بين قبعات الفطر
@@ -1079,7 +1079,7 @@ func _wall_stop(nx: float) -> float:
 		return nx
 	for dir in [-1.0, 1.0]:
 		var p: float = nx + dir * WALL_X
-		if TrackData.col_of(p) != TrackData.col_of(nx) and track.solid_at(s, p) and track.deck_h(s, p) - y > 0.7:
+		if TrackData.col_of(p) != TrackData.col_of(nx) and track.deck_h(s, p) - y > 0.7:      # حتى عند فجوة الممشى: لا يدخل من تحته إلى حفرته
 			var edge := 2.0 if absf(p - 2.0) < WALL_X + 0.01 else -2.0
 			return edge - dir * WALL_X
 	return nx
@@ -2242,6 +2242,8 @@ func ducking() -> bool:
 
 
 ## إصابة من منافس: تعثّر قصير ثم حماية مؤقتة (لا تُصاب مرتين متتاليتين).
+var last_hit := -99.0
+
 func take_hit() -> bool:
 	if time < peace:
 		return false
@@ -2260,6 +2262,7 @@ func take_hit() -> bool:
 		t_punch_cd = maxf(t_punch_cd, BLOCK_COOLDOWN)
 		return false
 	times_hit += 1
+	last_hit = time
 	t_punch_cd = maxf(t_punch_cd, HIT_COOLDOWN)
 	_stumble("hit")
 	stumbles -= 1   # لا تُحسب ضمن عثرات المسار

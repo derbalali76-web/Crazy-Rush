@@ -5,9 +5,9 @@ extends RefCounted
 const PATH := "user://rewards.cfg"
 const COSTUMES_N := 6
 const PRICES := [0, 3500, 3000, 4000, 3500, 5000, 4500]      # سعر كل زي (0 الأساسي مجاني)
-const RANK_COINS := [120, 80, 50, 30]
-const RANK_STARS := [3, 2, 1, 1]
-const RANK_XP := [60, 40, 25, 10]
+const RANK_COINS := [120, 80, 50, 30, 20, 10]
+const RANK_STARS := [3, 2, 1, 1, 1, 1]
+const RANK_XP := [60, 40, 25, 10, 10, 10]
 const LEVEL_MUL := [1.0, 1.25, 1.5]          # صعوبة المنافسين
 const STARS_PER_CHEST := 10
 const CHEST_GEMS := 10                       # فتح صندوق إضافي بالجواهر
@@ -160,7 +160,7 @@ static func random_extra(rng: RandomNumberGenerator) -> Dictionary:
 ## يحسب ويسلّم جوائز السباق. rank من 1.
 static func race(rank: int, coins: int, level := 1, new_best := false, laps := 1) -> Dictionary:
 	_load()
-	var i := clampi(rank - 1, 0, 3)
+	var i := clampi(rank - 1, 0, 5)
 	var bonus := int(round(RANK_COINS[i] * float(LEVEL_MUL[clampi(level, 0, 2)]) * (1.0 + 0.7 * (laps - 1)) / 5.0)) * 5
 	var gems := (1 + (1 if level == 2 else 0) if rank == 1 else 0) + (1 if new_best else 0)
 	var stars: int = RANK_STARS[i]

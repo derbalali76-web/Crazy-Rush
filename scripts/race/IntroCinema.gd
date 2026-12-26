@@ -32,10 +32,10 @@ func setup(p_race: Race, short := false) -> void:
 	layer = 20
 	_vp = get_viewport().get_visible_rect().size
 	if not short:
-		shots.append({"kind": "crane", "dur": CRANE, "idx": -1})
+		shots.append({"kind": "crane", "dur": CRANE if RaceLogic.RACERS <= 4 else BEAT * 3, "idx": -1})
 		for i in range(RaceLogic.RACERS):
 			if i != race.logic.player:
-				shots.append({"kind": "orbit", "dur": PER, "idx": i})
+				shots.append({"kind": "orbit", "dur": PER if RaceLogic.RACERS <= 4 else BEAT * 2, "idx": i})
 		shots.append({"kind": "orbit", "dur": ME, "idx": race.logic.player})
 	shots.append({"kind": "swing", "dur": SWING, "idx": race.logic.player})
 	var u := _vp.y / 720.0

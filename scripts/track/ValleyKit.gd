@@ -15,6 +15,71 @@ static func mesh(n: String) -> Mesh:
 	return _mesh[n]
 
 
+## صخرة متدحرجة مستديرة: كرة ملساء الظل بنتوءات خفيفة وشقوق وطحلب، فلا تبدو مكعبًا يطفو. تُبنى مرة واحدة.
+static func boulder(rad: float, base: Color, moss: Color, glow := Color(0, 0, 0, 0)) -> Mesh:
+	var key := "boulder%.2f%s" % [rad, base.to_html()]
+	if _mesh.has(key):
+		return _mesh[key]
+	var n := FastNoiseLite.new()
+	n.seed = 7
+	n.frequency = 0.9
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := 12
+	var cols := 18
+	for i in range(rows + 1):
+		for j in range(cols + 1):
+			var a := PI * i / rows
+			var b := TAU * (j % cols) / cols
+			var v := Vector3(sin(a) * cos(b), cos(a), sin(a) * sin(b))
+			var h := n.get_noise_3dv(v * 1.4)
+			var crack := smoothstep(0.10, 0.0, absf(n.get_noise_3dv(v * 1.1 + Vector3(9, 4, 2))))
+			var c := base.lightened(clampf(h * 0.5, 0.0, 0.25)).darkened(clampf(-h * 0.5, 0.0, 0.2))
+			c = c.lerp(moss, smoothstep(0.16, 0.30, n.get_noise_3dv(v * 1.2 + Vector3(3, 8, 5))) * 0.85).darkened(crack * 0.42).lerp(glow, crack * glow.a)
+			c.a = 1.0
+			st.set_color(c)
+			st.set_smooth_group(0)
+			st.add_vertex(v * rad * (1.0 + h * 0.10 - crack * 0.05))
+	for i in range(rows):
+		for j in range(cols):
+			var p := i * (cols + 1) + j
+			for q in [p, p + 1, p + cols + 1, p + 1, p + cols + 2, p + cols + 1]:
+				st.add_index(q)
+	st.generate_normals()
+	_mesh[key] = st.commit()
+	return _mesh[key]
+
+
+## ظل ناعم على الأرض تحت ما يتدحرج: يلصقه بالطريق حين تُغلق الظلال الحقيقية.
+static func ground_shadow(parent: Node3D, rad: float) -> void:
+	if _shade == null:
+		_shade = StandardMaterial3D.new()
+		_shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(0, 0, 0, 0.55), Color(0, 0, 0, 0.42), Color(0, 0, 0, 0)])
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.width = 64
+		gt.height = 64
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		_shade.albedo_texture = gt
+	var q := PlaneMesh.new()
+	q.size = Vector2(rad, rad) * 2.6
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = _shade
+	mi.position.y = 0.05
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+static var _shade: StandardMaterial3D
+
+
 ## قطعة من حاجز يُنزلق تحته: القوائم التي تقع وسط الطريق تُقصّ فتبقى معلقة، فلا يمر المتسابق المنزلق عبر عمود.
 static func beam(n: String, left: bool, right: bool) -> Mesh:
 	if left and right:

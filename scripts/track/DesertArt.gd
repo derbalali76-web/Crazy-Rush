@@ -586,7 +586,10 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				var rn := Node3D.new()
 				rn.transform = tv._frame_xf(so, o.cx, 0.0)
 				node.add_child(rn)
-				tv.roller_nodes.append({"node": rn, "o": o, "ball": ValleyKit.node("d_ball", Transform3D(Basis(), Vector3(0, 0.95, 0)), rn, "sand")})
+				var mi := ValleyKit.node("d_ball", Transform3D(Basis(), Vector3(0, 0.97, 0)), rn, "sand")
+				mi.mesh = ValleyKit.boulder(1.02, Color("d9a860"), Color("f0cf8c"))
+				tv.roller_nodes.append({"node": rn, "o": o, "ball": mi})
+				ValleyKit.ground_shadow(rn, 1.0)
 			"hammer":
 				if o.px < 0.0:
 					ValleyKit.node("d_gantry", tv._frame_xf(so, 0.0, 0.0), node, "sand")

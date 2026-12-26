@@ -56,7 +56,7 @@ func _show_menu(open := "") -> void:
 func _start_race(again := false) -> void:
 	Net.leave()
 	Legends.check_selected()
-	RaceLogic.RACERS = 4
+	RaceLogic.RACERS = RaceLogic.FULL if Settings.tutorial_done else 4      # أول سباق أهدأ
 	_clear()
 	if not Settings.control_set and not again:      # مرة واحدة: طريقة القيادة
 		var cp := ControlPick.new()

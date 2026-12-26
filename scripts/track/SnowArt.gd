@@ -766,6 +766,7 @@ static func build_obstacles(tv: TrackView, s0: float, s1: float, node: Node3D) -
 				node.add_child(rn)
 				var r: float = 1.05 if o.type == "roller" else 1.40
 				var mi := ValleyKit.node("s_ball", Transform3D(Basis.from_scale(Vector3.ONE * r), Vector3(0, r * 0.95, 0)), rn, "snow")
+				ValleyKit.ground_shadow(rn, r)
 				tv.roller_nodes.append({"node": rn, "o": o, "ball": mi})
 			"hammer":
 				if o.px < 0.0:

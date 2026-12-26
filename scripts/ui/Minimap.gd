@@ -62,48 +62,53 @@ func _heading(s: float) -> float:
 func _process(delta: float) -> void:
 	if logic == null or not is_visible_in_tree():
 		return
-	if _map == null:
-		var bg := ColorRect.new()
-		bg.color = Color(0.04, 0.08, 0.24, 0.62)
-		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bg.show_behind_parent = true
-		add_child(bg)
-		_map = Control.new()
-		_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_map.show_behind_parent = true
-		_map.draw.connect(_draw_map)
-		clip_contents = true
-		add_child(_map)
 	var r := logic.runners[logic.player]
-	_c = _p2(r.s, r.x)
 	_rot = lerp_angle(_rot, _heading(r.s), 1.0 - exp(-delta * 5.0))
-	_map.rotation = -_rot
-	_map.position = Vector2(size.x * 0.5, size.y * 0.74) - (_c * SCALE).rotated(-_rot)
-	queue_redraw()
+	_n += 1
+	if _n % 4 == 1:      # لوحة الأعلى تُحدَّث 12 مرة في الثانية، فلا داعي للرسم أكثر
+		_c = _p2(r.s, r.x)
+		queue_redraw()
 
 
-## الطرق تُرسم مرة واحدة فقط، وكل إطار يحرّك الرسم ويدوّره (كان يعيد حساب مئات النقاط كل إطار).
-var _map: Control
+var _n := 0
 
 
+## ما حول المتسابق من الطرق فقط، يُرسم في مكانه مباشرة. (كان لوحًا كبيرًا واحدًا يُدار، فيختفي معظم السباق على بعض الهواتف.)
 func _draw_map() -> void:
-	for pass_ in range(2):
-		for l in _lines:
-			var pts := PackedVector2Array()
-			for p in l.pts:
-				pts.append(p * SCALE)
-			if pts.size() < 2:
-				continue
-			var main: bool = int(l.k) < 0
-			if pass_ == 0:
-				_map.draw_polyline(pts, Color(0.02, 0.05, 0.18, 0.95), 15.0 if main else 12.0, true)
-			else:
-				_map.draw_polyline(pts, l.col, 9.0 if main else 7.0, true)
-	var f := _finish * SCALE
-	for i in range(4):
-		for j in range(2):
-			_map.draw_rect(Rect2(f + Vector2(-16 + i * 8, -8 + j * 8), Vector2(8, 8)), Color.WHITE if (i + j) % 2 == 0 else Color("20242e"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.08, 0.24, 0.62))
+	var xf := Transform2D(-_rot, Vector2.ONE * SCALE, 0.0, Vector2(size.x * 0.5, size.y * 0.74)) * Transform2D(0.0, -_c)
+	var far := (size.length() + 30.0) / SCALE
+	var near: Array = []
+	for l in _lines:
+		var run := PackedVector2Array()
+		var last := Vector2.INF
+		for p in l.pts:
+			if absf(p.x - _c.x) < far and absf(p.y - _c.y) < far:
+				if run.is_empty() and last != Vector2.INF:
+					run.append(xf * last)
+				run.append(xf * p)
+			elif not run.is_empty():
+				run.append(xf * p)
+				near.append([run, l])
+				run = PackedVector2Array()
+			last = p
+		if run.size() > 1:
+			near.append([run, l])
+	for q in near:
+		draw_polyline(q[0], Color(0.02, 0.05, 0.18, 0.95), 15.0 if int(q[1].k) < 0 else 12.0)
+	for q in near:
+		draw_polyline(q[0], q[1].col, 9.0 if int(q[1].k) < 0 else 7.0)
+	shown = near.size()
+	var f := xf * _finish
+	if Rect2(Vector2.ZERO, size).grow(20.0).has_point(f):
+		draw_set_transform(f, -_rot)
+		for i in range(4):
+			for j in range(2):
+				draw_rect(Rect2(Vector2(-16 + i * 8, -8 + j * 8), Vector2(8, 8)), Color.WHITE if (i + j) % 2 == 0 else Color("20242e"))
+		draw_set_transform(Vector2.ZERO)
+
+
+var shown := 0      # للاختبار: كم قطعة طريق ظاهرة
 
 
 func _to(p: Vector2) -> Vector2:
@@ -113,6 +118,7 @@ func _to(p: Vector2) -> Vector2:
 func _draw() -> void:
 	if logic == null:
 		return
+	_draw_map()
 	for i in range(logic.runners.size()):
 		if i != logic.player:
 			var r := logic.runners[i]

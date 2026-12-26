@@ -15,6 +15,7 @@ const LOOK_BACK := 2.0
 const LOOK_FAR := 9.0            # متر: من هنا يؤخذ اتجاه الطريق
 const LEAD := 0.0070             # التفات مع التوجيه (راديان لكل م/ث): نحو 3.5 درجات في أقصى سرعة جانبية
 const TOP := 0.16                # أعلى موضع للمتسابق: 9 درجات فوق وسط الشاشة
+const ASIDE := 1.35              # بجانب ممشى عالٍ: تبتعد عن جداره كي لا يغطي الصخر المتسابق
 const LEAN := 0.0036             # ميل مع التوجيه: نحو درجتين
 
 var d: TrackData
@@ -99,6 +100,25 @@ func snap() -> void:
 	_an = Vector3.INF
 
 
+## جدار ممشى عالٍ على يمين المتسابق أو يساره قريبًا منه: إلى أين تزاح الكاميرا (بين جدارين لا تزاح).
+func _aside(r: Runner) -> float:
+	if not d.has_heights or r.s >= TrackData.BR or r.state == Runner.State.FALLING:
+		return 0.0
+	var c := TrackData.col_of(r.x)
+	var h := d.deck_h(r.s, r.x)
+	var out := 0.0
+	for dir in [-1, 1]:
+		var nb: int = c + dir
+		if nb < 0 or nb > 2:
+			continue
+		for q in [-4.0, 0.0, 5.0]:
+			var ss := r.s + float(q)
+			if ss > 0.0 and d.deck_h(ss, TrackData.COLX[nb]) - h > 1.5 and d.deck_h(ss, r.x) - h < 0.7:
+				out -= ASIDE * dir
+				break
+	return out
+
+
 var calm := false                # للقياس
 
 
@@ -130,6 +150,7 @@ func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Tra
 	_lock = r.lock_k if s < TrackData.BR else -1
 	var off := _sp("off", r.x * (1.0 - FOLLOW_X), 5.0, dt, 0.5, 0.3)
 	var cx := _sp("x", r.x, 10.0, dt, 0.62) - off
+	cx += _sp("aside", _aside(r), 3.6, dt, 0.0)
 	var vx := clampf((r.side_v() - r.shove_v) * r.rate, -9.0, 9.0)
 	var steer := 0.0 if r.state in [Runner.State.FINISHED, Runner.State.WAIT, Runner.State.FALLING] else vx
 	var lead := _sp("lead", steer * LEAD, 5.5, dt, 0.0)

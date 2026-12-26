@@ -1,6 +1,6 @@
 class_name RaceLogic
 extends RefCounted
-## منطق السباق متعدد المتسابقين (بلا رسوميات): اللاعب + 7 آليين، ضرب متبادل، ترتيب.
+## منطق السباق متعدد المتسابقين (بلا رسوميات): اللاعب + 5 آليين، ضرب متبادل، ترتيب.
 
 signal racer_hit(victim: int, attacker: int)
 signal ability_used(who: int)
@@ -10,7 +10,8 @@ signal avalanche_hit(who: int)
 signal trap_sprung(victim: int)
 signal punch_won(winner: int, loser: int)      # لكمتان متقابلتان: الأسبق فاز والأخرى أُلغيت
 
-static var RACERS := 4       # مع الأصدقاء قد يكونون اثنين أو ثلاثة بلا منافسي حاسوب
+const FULL := 6               # سباق عادي: حيوي دائمًا وبلا زحام (قيس بـ tools/pack.gd)
+static var RACERS := FULL    # مع الأصدقاء من اثنين إلى أربعة
 const PUNCH_SHOVE := 8.0         # ≈1.8 م: دفعة واضحة للعين
 const STOMP_R := 9.0            # دوسة دينو
 const STORM_R := 10.0           # عاصفة آرثر
@@ -64,19 +65,27 @@ func _init(player_runner: Runner, player_slot := 3, seed_v := 1234) -> void:
 		items = ItemLogic.new(self, seed_v)
 
 
-## شبكة انطلاق بصفّين: 4 أعمدة بتباعد 3 م، والصف الأمامي أمام الخلفي بـ ROW_GAP.
-## الخانة -> (عمود، صف) حيث الصف 0 أمامي. الخانة 3 (اللاعب افتراضيًا) في الصف الأمامي.
+## خط انطلاق متعرج: كلٌّ في مكانه بعرض الطريق فلا يقف أحد خلف أحد، والصف الأمامي يتقدم بـ ROW_GAP.
+const GRID_W := 9.4             # بين الأول والأخير
+const GRID_ORDER := {2: [0, 1], 3: [0, 2, 1], 4: [3, 0, 2, 1], 5: [4, 0, 2, 1, 3], 6: [5, 0, 3, 2, 4, 1]}      # الخانة -> موضعها من اليسار
+## لثمانية متسابقين (غير مستعمل في اللعبة): صفّان بأربعة أعمدة
 const GRID_COLS := [-4.5, -1.5, 1.5, 4.5]
-const ROW_GAP := 2.2
+const ROW_GAP := 1.3
 const SLOT_CELLS := [[3, 1], [0, 1], [2, 1], [1, 0], [2, 0], [0, 0], [3, 0], [1, 1]]
 
 
 ## Vector2(x جانبي، s على المسار) لكل خانة. الجميع يصل إلى خط النهاية نفسه، فالصف الخلفي يقطع ROW_GAP أكثر.
 static func _grid() -> Array:
 	var out := []
+	if GRID_ORDER.has(RACERS):
+		for i in range(RACERS):
+			var k: int = GRID_ORDER[RACERS][i]
+			var w := minf(GRID_W, 3.0 * (RACERS - 1))
+			out.append(Vector2(-w * 0.5 + w * k / (RACERS - 1), ROW_GAP if k % 2 == 0 else 0.0))
+		return out
 	for i in range(RACERS):
 		var cell: Array = SLOT_CELLS[i]
-		out.append(Vector2(GRID_COLS[cell[0]], ROW_GAP if cell[1] == 0 else 0.0))
+		out.append(Vector2(GRID_COLS[cell[0]], 2.2 if cell[1] == 0 else 0.0))
 	return out
 
 
@@ -94,6 +103,7 @@ func start() -> void:
 
 func step(dt: float) -> void:
 	var ref := _ref_prog()
+	_find_duel(ref)
 	t_sim += dt
 	for i in range(RACERS):
 		if is_remote(i):
@@ -102,14 +112,8 @@ func step(dt: float) -> void:
 		var ai = ais[i]
 		if ai != null:
 			var r := runners[i]
-			# تعويض خفيف: المتأخر يلحق والمتقدم جدًا يهدأ
-			var gap := r.prog() - ref
-			var rubber := 1.0
-			if gap > 14.0:
-				rubber = LEVELS[level][6]
-			elif gap < -14.0:
-				rubber = LEVELS[level][7]
-			r.speed_scale = 1.0 if fair else clampf(lerpf(LEVELS[level][4], LEVELS[level][5], ai.skill) * rubber * (1.03 if ai.chasing and level > 0 else 1.0), 0.88, LEVELS[level][8])
+			var chase: bool = i == duel[0] or i == duel[1]
+			r.speed_scale = 1.0 if fair else clampf(lerpf(LEVELS[level][4], LEVELS[level][5], ai.skill) * rubber(r.prog() - ref, chase) * (1.03 if ai.chasing and level > 0 else 1.0), 0.88, LEVELS[level][8] + (DUEL[level] if chase else 0.0))
 			ai.update(dt, r, runners)
 		if items:
 			items.pre_step(i, dt)
@@ -123,6 +127,38 @@ func step(dt: float) -> void:
 	_separate(dt)
 	_update_traps(dt)
 	_update_draft(dt)
+
+
+## تعويض متدرج بلا قفزة: من تأخر يلحق حتى يصل إلى كتفك ثم يسابقك بمهارته وحدها، ومن ابتعد يهدأ.
+## أقرب اثنين خلفك يطاردانك أكثر من غيرهما: لا يركض المتصدر وحده، ولا يتكدس الجميع عليه.
+const DUEL := [0.03, 0.08, 0.08]
+var duel := [-1, -1]
+
+static func rubber(gap: float, chase: bool) -> float:
+	var lv: Array = LEVELS[level]
+	if gap > 6.0:
+		return lerpf(1.0, lv[6], minf((gap - 6.0) / 12.0, 1.0))
+	if gap < -4.0:
+		return lerpf(1.0, lv[7] + (DUEL[level] if chase else 0.0), minf((-gap - 4.0) / 12.0, 1.0))
+	return 1.0
+
+
+func _find_duel(ref: float) -> void:
+	duel = [-1, -1]
+	var g0 := -1e9
+	var g1 := -1e9
+	for i in range(RACERS):
+		var g := runners[i].prog() - ref
+		if ais[i] == null or g > 0.0 or runners[i].state == Runner.State.FINISHED:
+			continue
+		if g > g0:
+			duel[1] = duel[0]
+			g1 = g0
+			duel[0] = i
+			g0 = g
+		elif g > g1:
+			duel[1] = i
+			g1 = g
 
 
 ## الانهيار الثلجي: يبدأ حين يدخل أولهم المنحدر، ومن يلحق به يحمله معه (المتأخر يُحمل أطول، فيلحق بالسباق).

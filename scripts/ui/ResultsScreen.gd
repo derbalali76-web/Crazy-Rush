@@ -7,7 +7,7 @@ signal restart_pressed
 signal home_pressed
 signal next_pressed
 
-const ROWS := [210.0, 273.0, 335.0, 397.0]
+const ROWS := [210.0, 273.0, 335.0, 397.0, 459.0, 521.0]      # الأربعة الأولى مرسومة في الصورة، والبقية تُرسم هنا
 const ROW_H := 54.0
 ## منصّة التتويج: {x مركز الشخصية، y القدمين، k الحجم}
 const VIEW := Rect2(560, 96, 940, 276)      # نافذة المنصة ثلاثية الأبعاد
@@ -56,7 +56,7 @@ func _build() -> void:
 	_star_row(int(pz.get("stars", 0)))
 	_double_button(got + bonus, cn)
 	if data.get("new_best", false):
-		txt(Loc.t("رقم قياسي جديد!"), Rect2(1330, 150, 300, 50), 30, Color("fff3a0"), Color("5a3a00"), 7)
+		txt(Loc.t("رقم قياسي جديد!"), Rect2(1330, 150, 300, 50) if cup < 0 else Rect2(1210, 146, 270, 44), 30, Color("fff3a0"), Color("5a3a00"), 7)
 	# جدول الترتيب
 	for k in range(mini(st.size(), ROWS.size())):
 		_row(k, st[k])
@@ -112,6 +112,9 @@ func _podium(st: Array) -> void:
 
 ## «سباقك»: أرقام هذا السباق في المساحة تحت الترتيب.
 func _my_race() -> void:
+	if (data.get("standings", []) as Array).size() > 4:
+		_my_race_small()
+		return
 	var b := Rect2(118, 442, 428, 232)
 	box(b, Color("10339e"), Color("4f8aff"), 26, 3)
 	txt(Loc.t("سباقك"), Rect2(b.position.x, b.position.y + 6, b.size.x, 42), 28, Color("ffe45a"), Color("0a1a5a"), 6)
@@ -127,6 +130,22 @@ func _my_race() -> void:
 		box(Rect2(b.position.x + 12, y, b.size.x - 24, 38), Color(0.02, 0.07, 0.33, 0.75), Color(0, 0, 0, 0), 14, 0)
 		txt(rows[k][0], Rect2(b.position.x + 160, y, 238, 38), 24, Color.WHITE, Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT)
 		num(rows[k][1], Rect2(b.position.x + 22, y, 140, 38), 24)
+
+
+## مع ستة متسابقين: الأرقام نفسها في أربع خانات صغيرة تحت الترتيب.
+func _my_race_small() -> void:
+	var best := float(data.get("best", 0.0))
+	var cells := [
+		[Loc.t("أفضل زمن"), "%02d:%05.2f" % [int(best) / 60, fmod(best, 60.0)] if best > 0.0 else "-"],
+		[Loc.t("تعثر وسقوط"), str(int(data.get("stumbles", 0)) + int(data.get("falls", 0)))],
+		[Loc.t("لكمات أصابت"), str(int(data.get("rival_hits", 0)))],
+		[Loc.t("لكمات تلقيتها"), str(int(data.get("times_hit", 0)))],
+	]
+	for k in range(4):
+		var b := Rect2(118 + 217 * (1 - k % 2), 558 + 60 * (k / 2), 211, 55)
+		box(b, Color("10339e"), Color("4f8aff"), 16, 2)
+		txt(cells[k][0], Rect2(b.position.x + 92, b.position.y + 6, 114, 43), 20, Color("ffe9a0"), Color("0a1a5a"), 4)
+		num(cells[k][1], Rect2(b.position.x + 4, b.position.y + 6, 90, 43), 21)
 
 
 ## إعلان اختياري يضاعف عملات هذا السباق مرة واحدة.
@@ -210,20 +229,23 @@ func _star_row(fresh: int) -> void:
 
 ## ترتيب البطولة حتى الآن أسفل نتيجة السباق.
 func _cup_table(cup: int) -> void:
-	txt(Loc.t("ترتيب البطولة"), Rect2(112, 436, 440, 44), 30, Color("ffe84a"), Color("4a1a00"), 6)
+	txt(Loc.t("ترتيب البطولة"), Rect2(1474, 160, 214, 40), 25, Color("ffe84a"), Color("4a1a00"), 6)
 	var tb := Ranking.cup_table(cup)
 	for k in range(tb.size()):
-		var y := 502.0 + k * 48.0
+		var y := 222.0 + k * 43.0
 		var me: bool = tb[k][0] == "me"
-		box(Rect2(116, y - 21, 432, 42), Color("f0a020") if me else Color("16308c"), Color.WHITE if me else Color("4f78ff"), 20, 2)
-		txt(str(k + 1), Rect2(122, y - 20, 50, 40), 26, Color.WHITE, Color("0a1a5a"), 5)
-		txt(Loc.t("أنت") if me else Characters.short_name(tb[k][0]), Rect2(190, y - 20, 200, 40), 26, Color.WHITE, Color("0a1a5a"), 5)
-		num(str(tb[k][1]), Rect2(420, y - 20, 110, 40), 26)
+		box(Rect2(1476, y - 19, 210, 39), Color("f0a020") if me else Color("16308c"), Color.WHITE if me else Color("4f78ff"), 18, 2)
+		txt(str(k + 1), Rect2(1480, y - 19, 34, 38), 22, Color.WHITE, Color("0a1a5a"), 5)
+		txt(Loc.t("أنت") if me else Characters.short_name(tb[k][0]), Rect2(1516, y - 19, 112, 38), 22, Color.WHITE, Color("0a1a5a"), 5)
+		num(str(tb[k][1]), Rect2(1628, y - 19, 54, 38), 23)
 
 
 func _row(k: int, e: Dictionary) -> void:
 	var c: float = ROWS[k]
 	var is_player: bool = bool(e.get("player", false))
+	if k >= 4:
+		box(Rect2(113, c - 27, 436, 55), Color("08207c"), Color("4f78ff"), 27, 2)
+		box(Rect2(115, c - 25, 90, 51), Color("5a63b8"), Color(0, 0, 0, 0), 25, 0)
 	txt(str(k + 1), Rect2(118, c - 28, 58, 56), 40, Color.WHITE, Color("3a1a00"), 6)
 	# الشخصية فوق الأفاتار المرسوم
 	var frame := box(Rect2(180, c - 28, 82, 56), Color("f6b81c") if k == 0 else Color("1d3fa8"), Color.WHITE, 20, 3)

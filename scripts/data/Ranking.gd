@@ -13,8 +13,9 @@ const CUPS := [
 	{"races": 5, "reward": 2500, "level": 2, "tracks": ["forest", "volcano", "desert", "city", "snow"]},
 	{"races": 8, "reward": 5000, "gems": 5, "level": 2, "tracks": ["waterfalls", "snow", "city", "desert", "forest", "volcano", "city", "volcano"]},
 ]
-const CUP_PTS := [10, 7, 5, 3]
-const CUP_SHARE := [1.0, 0.6, 0.35, 0.15]
+const CUP_PTS := [10, 7, 5, 3, 2, 1]
+const CUP_SHARE := [1.0, 0.6, 0.35, 0.15, 0.10, 0.05]
+const CUP_RIVALS := RaceLogic.FULL - 1
 const AGAIN_SHARE := 0.25          # إعادة بطولة سبق استلام جائزتها
 
 static var all_pts := 0
@@ -82,7 +83,7 @@ static func reset_for_tests() -> void:
 
 
 static func points_for(rank: int, coins: int) -> int:
-	return [100, 70, 50, 30][clampi(rank - 1, 0, 3)] + coins
+	return [100, 70, 50, 30, 20, 10][clampi(rank - 1, 0, 5)] + coins
 
 
 ## عند نهاية السباق
@@ -147,17 +148,27 @@ static func cup_track(i: int) -> String:
 	return CUPS[i]["tracks"][mini(cup_progress(i), CUPS[i]["races"] - 1)]
 
 
-## المنافسون أنفسهم طوال البطولة (ثلاثة ليس بينهم اللاعب عند بدايتها).
+## المنافسون أنفسهم طوال البطولة (خمسة ليس بينهم اللاعب عند بدايتها).
 static func cup_rivals(i: int, player_id: String) -> Array:
 	_load()
 	var out: Array = []
 	for k in tables[i]:
 		if k != "me":
 			out.append(k)
-	if out.size() == 3 and not out.has(player_id):
+	if out.size() == CUP_RIVALS and not out.has(player_id):
 		return out
-	var fresh := Characters.rivals_for(player_id, 3, randi() & 0x7fffffff)
-	if out.size() == 3:      # بدّل اللاعب شخصيته إلى أحدهم: تنتقل النقاط إلى بديل
+	if out.size() > 0 and out.size() < CUP_RIVALS:      # بطولة بدأت بعدد أقل قبل التحديث: ينضم الباقون بنقاط آخرهم ولا يضيع تقدمك
+		var low := 1 << 30
+		for q in out:
+			low = mini(low, int(tables[i][q]))
+		for f in Characters.rivals_for(player_id, 11, randi() & 0x7fffffff):
+			if out.size() < CUP_RIVALS and not out.has(f):
+				tables[i][f] = low
+				out.append(f)
+		save()
+		return cup_rivals(i, player_id)
+	var fresh := Characters.rivals_for(player_id, CUP_RIVALS, randi() & 0x7fffffff)
+	if out.size() == CUP_RIVALS:      # بدّل اللاعب شخصيته إلى أحدهم: تنتقل النقاط إلى بديل
 		var pts = tables[i][player_id]
 		tables[i].erase(player_id)
 		for f in Characters.rivals_for(player_id, 11, 1):
@@ -179,7 +190,7 @@ static func report_cup(order: Array) -> void:
 		return
 	var tb: Dictionary = tables[active]
 	for k in range(order.size()):
-		tb[order[k]] = int(tb.get(order[k], 0)) + int(CUP_PTS[mini(k, 3)])
+		tb[order[k]] = int(tb.get(order[k], 0)) + int(CUP_PTS[mini(k, 5)])
 	save()
 
 
@@ -202,7 +213,7 @@ static func cup_rank(i: int) -> int:
 
 
 static func cup_reward(i: int) -> int:
-	return int(round(float(CUPS[i]["reward"]) * float(CUP_SHARE[clampi(cup_rank(i) - 1, 0, 3)]) * (AGAIN_SHARE if again[i] else 1.0)))
+	return int(round(float(CUPS[i]["reward"]) * float(CUP_SHARE[clampi(cup_rank(i) - 1, 0, 5)]) * (AGAIN_SHARE if again[i] else 1.0)))
 
 
 static func claim_cup(i: int) -> int:

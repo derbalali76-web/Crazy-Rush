@@ -86,6 +86,7 @@ const ROW0 := 162.0
 const ROW_DY := 53.0
 
 var left_root: Control
+var rows_root: Control
 var right_root: Control
 var center_root: Control
 var live_root: Control         # ما يتغير كل إطار أو يُلمس: المؤقت وزر الإيقاف
@@ -205,10 +206,17 @@ func _build() -> void:
 	rank_num.add_theme_color_override("font_outline_color", Color("5a2400"))
 	left_root.add_child(rank_num)
 	_seat(rank_num, 14, 100, 66)
-	rank_tot = _num(UiKit.label("/4", 62, Color.WHITE, 10, HORIZONTAL_ALIGNMENT_LEFT))
+	rank_tot = _num(UiKit.label("/%d" % RaceLogic.RACERS, 62, Color.WHITE, 10, HORIZONTAL_ALIGNMENT_LEFT))
 	rank_tot.add_theme_color_override("font_outline_color", Color("3a2a10"))
 	left_root.add_child(rank_tot)
 	_seat(rank_tot, 120, 100, 80)
+	# خمسة فأكثر: القائمة كلها أصغر قليلًا فتبقى في الزاوية ولا تنزل إلى وسط الشاشة
+	var rk := 1.0 if RaceLogic.RACERS <= 4 else 0.80
+	rows_root = Control.new()
+	rows_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows_root.scale = Vector2(rk, rk)
+	rows_root.position.y = (ROW0 - 34.0) * (1.0 - rk)
+	left_root.add_child(rows_root)
 	for p in range(RaceLogic.RACERS):
 		_make_row(p)
 
@@ -280,7 +288,7 @@ func _build() -> void:
 	fps_label.size = Vector2(430, 120)
 	fps_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	left_root.add_child(fps_label)
-	fps_label.position = Vector2(14, 20 + ROW0 + ROW_DY * RaceLogic.RACERS)
+	fps_label.position = Vector2(14, rows_root.position.y + rk * (ROW0 + ROW_DY * RaceLogic.RACERS) - 14.0)
 
 
 ## الخريطة الصغيرة: تحت زر الإيقاف.
@@ -297,13 +305,13 @@ func set_map(d: TrackData, l: RaceLogic, icons: Array, colors: Array) -> void:
 func _make_row(p: int) -> void:
 	var yc := ROW0 + ROW_DY * float(p)
 	var row := {}
-	row.bg = _panel(left_root, Rect2(60, yc - 22, 176, 44), Color(0.08, 0.07, 0.18, 0.55), Color(0.5, 0.55, 0.8, 0.25), 20, 1)
-	row.hi = _panel(left_root, Rect2(11, yc - 25, 261, 50), Color("2a8cff"), Color.WHITE, 24, 3)
+	row.bg = _panel(rows_root, Rect2(60, yc - 22, 176, 44), Color(0.08, 0.07, 0.18, 0.55), Color(0.5, 0.55, 0.8, 0.25), 20, 1)
+	row.hi = _panel(rows_root, Rect2(11, yc - 25, 261, 50), Color("2a8cff"), Color.WHITE, 24, 3)
 	row.hi.visible = false
 	var shadow := row.hi.get_theme_stylebox("panel") as StyleBoxFlat
 	shadow.shadow_color = Color(0.2, 0.6, 1.0, 0.55)
 	shadow.shadow_size = 8
-	row.medal = _spr(left_root, T_MEDAL[p] if p < 3 else T_MEDAL[0], Vector2(8, yc - 30))
+	row.medal = _spr(rows_root, T_MEDAL[p] if p < 3 else T_MEDAL[0], Vector2(8, yc - 30))
 	row.medal.visible = p < 3
 	# ميدالية عامة للمراكز ≥ 4 (دائرة رمادية برقم)
 	var circ := Control.new()
@@ -316,11 +324,11 @@ func _make_row(p: int) -> void:
 		circ.draw_circle(Vector2(27, 27), 22, Color("6b7388"))
 		circ.draw_circle(Vector2(27, 25), 18, Color("858da3")))
 	circ.visible = p >= 3
-	left_root.add_child(circ)
+	rows_root.add_child(circ)
 	row.circ = circ
 	row.num = _b(UiKit.label(str(p + 1), 34, Color.WHITE, 7))
 	row.num.visible = p >= 3
-	left_root.add_child(row.num)
+	rows_root.add_child(row.num)
 	_seat(row.num, 10, 54, yc)
 	var face := TextureRect.new()
 	face.texture = load("res://assets/ui/hud/face_fox.png")
@@ -330,10 +338,10 @@ func _make_row(p: int) -> void:
 	face.position = Vector2(68, yc - 29)
 	face.size = Vector2(58, 58)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_root.add_child(face)
+	rows_root.add_child(face)
 	row.face = face
 	row.name = _b(UiKit.label("", 30, Color.WHITE, 6))
-	left_root.add_child(row.name)
+	rows_root.add_child(row.name)
 	_seat(row.name, 128, 106, yc, _word_up())
 	_rows.append(row)
 

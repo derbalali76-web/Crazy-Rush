@@ -219,7 +219,7 @@ func _tour() -> void:
 		elif Ranking.active == i or prog > 0:
 			label = Loc.t("متابعة")
 		txt(label, Rect2(582, y - 34, 190, 68), 36, Color.WHITE, Color("114a12"), 6)
-		if Ranking.cup_table(i).size() == 4 and prog > 0:      # مركزك في البطولة حتى الآن
+		if Ranking.cup_table(i).size() >= 4 and prog > 0:      # مركزك في البطولة حتى الآن
 			txt(Loc.t("المركز %s") % Loc.digits(str(Ranking.cup_rank(i))), Rect2(bx, y + 20, bw, 34), 22, Color("ffe84a"), Color("4a1a00"), 5)
 		if true:
 			var idx := i

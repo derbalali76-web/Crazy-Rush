@@ -19,6 +19,7 @@ func _ready() -> void:
 			Race.forced_costumes[ck.get_slice(":", 0)] = int(ck.get_slice(":", 1))
 	if args.has("trail"):
 		Race.forced_trail = int(args["trail"])
+	RaceLogic.RACERS = int(args.get("racers", str(RaceLogic.FULL)))
 	if args.has("rivals"):
 		Race.forced_rivals = Array(str(args["rivals"]).split(","))
 	if args.has("ql"):
@@ -75,7 +76,7 @@ func _ready() -> void:
 			var cr := Ranking.cup_rivals(1, "fox")
 			for k in range(2):
 				Ranking.report_race(1, 0)
-				Ranking.report_cup([cr[k], "me", cr[2], cr[1 - k]])
+				Ranking.report_cup([cr[k], "me", cr[2], cr[1 - k], cr[3], cr[4]])
 			if args.get("sel", "0") == "1":
 				var bs := BoardScreen.new()
 				bs.char_id = args.get("char", "tour")
@@ -86,7 +87,7 @@ func _ready() -> void:
 				add_child(bs)
 			else:
 				var rs := ResultsScreen.new()
-				rs.data = {"cup": 1, "coins": 31, "standings": [cr[1], "fox", cr[0], cr[2]].map(func(id): return {"name": Characters.short_name(id), "player": id == "fox", "time_text": "01:31.20", "character": id})}
+				rs.data = {"cup": 1, "coins": 31, "standings": [cr[1], "fox", cr[0], cr[2], cr[3], cr[4]].map(func(id): return {"name": Characters.short_name(id), "player": id == "fox", "time_text": "01:31.20", "character": id})}
 				add_child(rs)
 		"about":
 			add_child(AboutScreen.new())
@@ -535,7 +536,7 @@ func _ready() -> void:
 			var nm := ["أنت", "بومبو", "زيكو", "روبو", "لولو", "دينو", "بيبو", "بطبوط"]
 			for i in range(nn):
 				rows.append({"name": nm[i], "player": i == int(args.get("rank", "1")) - 1, "time_text": "01:%02d.%02d" % [28 + i, 36 + i * 7], "character": Characters.id_from_short(nm[i])})
-			rr.hud.show_result({"rank": int(args.get("rank", "1")), "total": nn, "time": 88.4, "coins": 23, "coins_total": 60, "best": 79.9, "new_best": true, "standings": rows, "avg_fps": 28.0, "p95_ms": 41.0, "quality": "عالية"})
+			rr.hud.show_result({"rank": int(args.get("rank", "1")), "total": nn, "time": 88.4, "coins": 23, "coins_total": 60, "best": 79.9, "rival_hits": 4, "times_hit": 2, "stumbles": 1, "falls": 1, "new_best": true, "standings": rows, "avg_fps": 28.0, "p95_ms": 41.0, "quality": "عالية"})
 		"pause":
 			var pr := Race.new()
 			pr.skip_intro = true
@@ -739,7 +740,7 @@ func _scene_race() -> void:
 	for q in r.data.branches.size():      # --br=رقم الطريق البديل الذي يسلكه اللاعب
 		pai._routes[r.data.branches[q].id + "*"] = str(q) in str(args.get("br", "-"))
 	_warp_routes(pai, r)
-	while r.runner.s < target_s and guard < 60000:
+	while (r.runner.s < target_s or r.runner.s >= TrackData.BR and target_s < TrackData.BR) and guard < 60000:
 		pai.update(1.0 / 120.0, r.runner, r.logic.runners)
 		r.logic.step(1.0 / 120.0)
 		guard += 1
@@ -766,6 +767,10 @@ func _scene_race() -> void:
 			r.runner.assist = 0
 			r.runner._aim(float(args.get("px", "0")))
 			r.runner.x = float(args.get("px", "0"))
+			if args.has("lean"):      # --lean=1: يضغط نحو الجدار طوال اللقطة
+				for o in r.data.obstacles:
+					o.alive = false
+				get_tree().process_frame.connect(func(): r.runner.input.hold = float(args.lean))
 			if args.has("chase"):
 				_chase_hammer(r)
 		"free": r.autopilot = null      # بلا قيادة: يسقط في أول حفرة (اختبار فقاعة الإنقاذ)

@@ -2,6 +2,7 @@ extends SceneTree
 ## يقيس متوسط زمن كل شخصية ويقترح TRIM. تشغيل: godot --headless -s tools/balance.gd -- جولات عيّنات [بذرة]
 func _init():
 	var a := OS.get_cmdline_user_args()
+	RaceLogic.RACERS = 4      # 12 شخصية في ثلاث مجموعات
 	TrackData.layout = int(a[3]) if a.size() > 3 else 4
 	var rounds := int(a[0]) if a.size() > 0 else 1
 	var n := int(a[1]) if a.size() > 1 else 24

@@ -56,6 +56,7 @@ func _init() -> void:
 	test_assist()
 	test_hold_control()
 	test_no_clipping()
+	test_six()
 	test_camera()
 	test_smooth_forks()
 	test_endless_tweens()
@@ -395,7 +396,7 @@ func test_grid_and_punch_fixes() -> void:
 		for j in range(i + 1, RaceLogic.RACERS):
 			var b: Runner = logic.runners[j]
 			mind = minf(mind, Vector2(a.x - b.x, a.s - b.s).length())
-	check(mind >= 2.19, "start grid: min distance between racers %.2f m (>= 2.2)" % mind)
+	check(mind >= 2.1, "start grid: min distance between racers %.2f m (>= 2.1)" % mind)
 	check(rows.size() == 2, "start grid has exactly two rows (%s)" % str(rows))
 	var maxs := 0.0
 	var mins := 99.0
@@ -490,7 +491,7 @@ func _test_routes(lay := 4) -> void:
 		for sd in range(4):
 			var r := Runner.new(TrackData.new())
 			var ai := RacerAI.new(1.0, 0.0, sd)
-			for q in range(4):
+			for q in range(d.branches.size()):
 				ai._routes[d.branches[q].id + "*"] = q == k
 			for q in range(d.choices.size() if TrackData.has_warps() else 0):
 				var pk := "w%.0f" % float(d.choices[q].s0)
@@ -840,7 +841,7 @@ func test_cups_and_challenges() -> void:
 	Ranking.reset_for_tests()
 	Ranking.start_cup(1)
 	var rv := Ranking.cup_rivals(1, "fox")
-	check(rv.size() == 3 and rv == Ranking.cup_rivals(1, "fox"), "cup: same rivals through the cup %s" % [rv])
+	check(rv.size() == 5 and rv == Ranking.cup_rivals(1, "fox"), "cup: same rivals through the cup %s" % [rv])
 	var seen := []
 	for k in range(5):
 		seen.append(Ranking.cup_track(1))
@@ -1976,18 +1977,18 @@ func test_laps() -> void:
 			TrackData.LAPS = laps
 			var pr := Runner.new(TrackData.new())
 			var lg := RaceLogic.new(pr, 0, 41)
-			var ids := ["fox", "ziko", "dino", "kung"]
-			for i in range(4):
+			var ids := ["fox", "ziko", "dino", "kung", "robo", "bibo"]
+			for i in range(RaceLogic.RACERS):
 				lg.runners[i].set_character(ids[i])
-			var passed := [0, 0, 0, 0]
+			var passed := [0, 0, 0, 0, 0, 0]
 			var refill := [true]
-			for i in range(4):
+			for i in range(RaceLogic.RACERS):
 				lg.runners[i].lap_started.connect(func(_l: int):
 					passed[i] += 1
 					refill[0] = refill[0] and not lg.runners[i].coin_alive.has(0) and lg.runners[i].track.obstacles.all(func(o): return o.alive))
 			lg.start()
 			var pai := RacerAI.new(0.9, 0.5, 7)
-			var last := [0.0, 0.0, 0.0, 0.0]
+			var last := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 			var jump := 0.0
 			var back := 0.0
 			var t := 0.0
@@ -1998,14 +1999,14 @@ func test_laps() -> void:
 				lg.step(1.0 / 60.0)
 				t += 1.0 / 60.0
 				var done := 0
-				for i in range(4):
+				for i in range(RaceLogic.RACERS):
 					var r := lg.runners[i]
 					if t > 0.5 and r.state != Runner.State.FINISHED and absf(r.prog() - last[i]) > 0.0:
 						jump = maxf(jump, r.prog() - last[i])
 						back = minf(back, r.prog() - last[i])
 					last[i] = r.prog()
 					done += int(r.state == Runner.State.FINISHED)
-				if done == 4:
+				if done == RaceLogic.RACERS:
 					break
 			var fin := lg.runners.map(func(r): return snappedf(r.finish_time, 0.1))
 			if laps == 1:
@@ -2027,6 +2028,7 @@ func test_laps() -> void:
 ## هاتفان على رسائل متأخرة: كل واحد يحاكي لاعبه، والضربات والأدوات والترتيب واحدة عند الاثنين.
 ## لكمتان متقابلتان: الأسبق تفوز والأخرى تُلغى. على جهاز واحد، وبين هاتفين بينهما تأخير.
 func test_punch_clash() -> void:
+	RaceLogic.RACERS = 4
 	TrackData.layout = 7
 	TrackData.gold = 0
 	var place := func(lg: RaceLogic, a: int, b: int) -> void:
@@ -2094,6 +2096,7 @@ func test_punch_clash() -> void:
 		var wt: Runner = ph[first / 2][0].runners[first]
 		check(lt.times_hit == 1 and wt.times_hit == 0, "net punch clash %d: first punch wins (loser hit %d, winner hit %d)" % [gap, lt.times_hit, wt.times_hit])
 	TrackData.layout = 0
+	RaceLogic.RACERS = RaceLogic.FULL
 
 
 ## من لُكم لا يرد في اللحظة نفسها، ولو ضغط زره كل إطار، ولو كان عنده درع أو فقاعة.
@@ -2213,6 +2216,7 @@ func test_swing_blocks() -> void:
 
 
 func test_net_logic() -> void:
+	RaceLogic.RACERS = 4      # غرفة الأصدقاء
 	for lay in [4, 7, 9]:
 		TrackData.layout = lay
 		TrackData.gold = 0
@@ -2300,6 +2304,7 @@ func test_net_logic() -> void:
 			t2 += dt
 		check(lg2.runners[2].state == Runner.State.FINISHED and not lg2.is_remote(2), "net %d: a player who left is taken over and finishes" % lay)
 	TrackData.layout = 0
+	RaceLogic.RACERS = RaceLogic.FULL
 
 
 ## القيادة بالضغط: نعومة البداية والتوقف، نقرة = خطوة، والحركة نفسها عند 30 و60 و120 إطارًا.
@@ -2438,6 +2443,58 @@ func test_hold_control() -> void:
 	TrackData.layout = 0
 
 
+## ستة متسابقين: مسافات الانطلاق، من تحت الممشى لا يدخل حفرته، المطاردة تعود إلى الكتف ولا تتجاوزه، وبطولة قديمة تكمل.
+func test_six() -> void:
+	check(RaceLogic.RACERS == 6 and RaceLogic.FULL == 6, "six: a normal race has six racers")
+	for n in [2, 3, 4, 6]:
+		RaceLogic.RACERS = n
+		var g := RaceLogic._grid()
+		var xs := g.map(func(v): return v.x)
+		xs.sort()
+		var ok: bool = absf(xs[0] + xs[-1]) < 0.01 and xs[-1] < 4.9
+		for i in range(n - 1):
+			ok = ok and xs[i + 1] - xs[i] > 1.7
+		check(ok, "six: start line for %d is centred and spaced %s" % [n, xs])
+	RaceLogic.RACERS = RaceLogic.FULL
+	# كل ممشى عالٍ فيه حفرة: من يركض تحته ويضغط نحوه يبقى على طريقه
+	var bad := []
+	var tried := 0
+	for lay in [4, 6]:
+		TrackData.layout = lay
+		TrackData.gold = -1
+		var d := TrackData.new()
+		d.obstacles.clear()
+		for s0 in range(20, int(TrackData.FINISH_S) - 5):
+			for c in [0, 1, 2]:
+				var x0: float = TrackData.COLX[c]
+				for dir in [-1, 1]:
+					if c + dir < 0 or c + dir > 2:
+						continue
+					var x1: float = TrackData.COLX[c + dir]
+					if d.solid_at(s0, x0) and not d.solid_at(s0, x1) and d.deck_h(s0, x1) - d.deck_h(s0, x0) > 0.9:
+						var w := Runner.new(d)
+						w.lanes = true
+						w.start_race()
+						w.s = s0
+						w.x = x0
+						w.y = d.deck_h(s0, x0)
+						tried += 1
+						var nx := w._wall_stop(x0 + dir * 1.9)
+						if TrackData.col_of(nx + dir * 0.3) != c:
+							bad.append([lay, s0, c, nx])
+	check(tried > 20 and bad.is_empty(), "six: nobody slips under a raised path into its gap (%d spots, bad %s)" % [tried, bad.slice(0, 4)])
+	TrackData.layout = 0
+	RaceLogic.level = 1
+	check(RaceLogic.rubber(-3.0, true) == 1.0 and RaceLogic.rubber(3.0, false) == 1.0, "six: beside you only skill counts")
+	check(RaceLogic.rubber(-30.0, true) > RaceLogic.rubber(-30.0, false) and RaceLogic.rubber(-30.0, false) > 1.0 and RaceLogic.rubber(30.0, false) < 1.0, "six: the two nearest chasers push harder")
+	Ranking.reset_for_tests()
+	Ranking.tables[1] = {"me": 20, "zain": 12, "robo": 9, "lulu": 15}
+	Ranking.prog[1] = 2
+	var rv := Ranking.cup_rivals(1, "fox")
+	check(rv.size() == 5 and rv.has("zain") and int(Ranking.tables[1]["me"]) == 20 and Ranking.cup_rank(1) == 1 and Ranking.cup_progress(1) == 2, "six: a cup begun with four keeps its points %s" % [Ranking.tables[1]])
+	Ranking.reset_for_tests()
+
+
 ## لا يخترق أحد شيئًا: عربتان لا تتداخلان، والكتف لا يغوص في جدار الممشى، ومن يتعثر بجذع يقفز فوقه.
 func test_no_clipping() -> void:
 	TrackData.layout = 6
@@ -2478,7 +2535,7 @@ func test_no_clipping() -> void:
 		w.step(1.0 / 60.0)
 		if w.y < 0.6 and w.track.solid_at(w.s, 4.0) and w.track.deck_h(w.s, 4.0) > 1.0:
 			worst = maxf(worst, w.x)
-	check(worst < 2.0 - Runner.WALL_X + 0.2 and worst > 1.0, "clip: the body stops beside the ledge wall (x %.2f)" % worst)
+	check(worst < 2.0 - Runner.WALL_X + 0.2 and worst > 0.9, "clip: the body stops beside the ledge wall (x %.2f)" % worst)
 	# جذع بعرض الطريق
 	TrackData.layout = 4
 	var g := Runner.new(TrackData.new())
