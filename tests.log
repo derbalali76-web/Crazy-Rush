@@ -1,0 +1,2697 @@
+Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/TrackView.gd:169)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/TrackView.gd:169)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/TrackView.gd:169)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/TrackView.gd:169)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/SnowArt.gd:960)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/TrackView.gd:169)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/track/WaterfallArt.gd:0)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/race/AbilityFx.gd:116)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/track/VolcArt.gd:0)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/TrackView.gd:169)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/SnowArt.gd:960)
+SCRIPT ERROR: Compile Error: Identifier not found: Ads
+          at: GDScript::reload (res://scripts/ui/StoreScreen.gd:84)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/ui/UiKit.gd:0)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/track/DesertArt.gd:0)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/SnowArt.gd:960)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/track/ValleyTerrain.gd:0)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/track/ValleyArt.gd:0)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/SnowArt.gd:960)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/track/ForestArt.gd:0)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/TrackView.gd:169)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/SnowArt.gd:960)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/track/CityArt.gd:0)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/track/SnowArt.gd:960)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/track/TrackData.gd:0)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://scripts/race/Runner.gd:0)
+SCRIPT ERROR: Compile Error: Identifier not found: Settings
+          at: GDScript::reload (res://scripts/ui/TrackSelect.gd:37)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+          at: GDScript::reload (res://tests/run_tests.gd:0)
+ERROR: Failed to load script "res://tests/run_tests.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript.cpp:3041)
+PASS  mesh proto 'board' builds
+PASS  mesh proto 'stringer' builds
+PASS  mesh proto 'post' builds
+PASS  mesh proto 'palm_a' builds
+PASS  mesh proto 'palm_b' builds
+PASS  Foxy builds
+PASS  missions: starts at 0
+PASS  missions: 3 races done
+PASS  missions: win done
+PASS  missions: fast done (<110s)
+PASS  missions: weekly fast needs <102s
+PASS  missions: claim pays reward
+PASS  missions: no double claim
+PASS  missions: unfinished can't be claimed
+PASS  missions: progress capped at goal
+PASS  chest: not ready at start
+PASS  chest: ready after all claimed
+PASS  chest: gives 3 gems
+PASS  chest: opens once
+PASS  ranking: new player is below the six rivals
+PASS  tournament: 3 races complete cup 1
+PASS  ranking: points = rank bonus + coins
+PASS  tournament: claim pays 500
+PASS  tournament: no double claim
+PASS  tournament: other cups untouched
+PASS  runner auto-runs forward (s=35.7)
+PASS  steering right moves x (x=5.38)
+PASS  x stays within track
+PASS  jump rises (peak=1.96)
+PASS  jump lands back to RUN
+PASS  slide enters SLIDE
+PASS  slide ends
+PASS  bot reaches finish line (t=65.9s, s=1000, falls=0, stumbles=3)
+PASS  track frame finite along entire length
+PASS  start area is solid
+PASS  all racers in the race
+PASS  at least 7/8 racers finish within 300s (finished=6, t=67s)
+PASS  standings produced; winner idx=2
+PASS  rival punches land during the race (hits=35)
+PASS  hit count consistent
+PASS  first hit lands
+PASS  victim is protected right after a hit
+PASS  punch hits rival in front (times_hit=1)
+PASS  rival hit sets longer cooldown
+PASS  victim gets short protection
+PASS  start grid: min distance between racers 2.29 m (>= 2.1)
+PASS  start grid has exactly two rows ({ 0.0: 3, 1.3: 3 })
+PASS  row stagger equals ROW_GAP (1.30 m) to the same finish line
+PASS  same-row lateral spacing 3.76 m (>= 3.0)
+PASS  punch resolves when the fist arrives (0.20 s)
+PASS  punch aims right toward the rival on the right
+PASS  punch aims left toward the rival on the left
+PASS  side punch connects with a rival 1.7 m to the side
+PASS  hit registered at fist arrival (0.20 s)
+PASS  victim shoved sideways away from attacker (-1.74 m)
+PASS  run arms stay abducted away from torso (min z 0.36 rad)
+PASS  winding layout keeps same length
+PASS  winding layout radius >= 55 m (k=0.0163)
+PASS  winding layout never nears itself (104.4 m)
+PASS  winding layout really turns (80 deg)
+PASS  default layout unchanged (k=0.0040)
+PASS  jungle hazards spaced >= 9 m (min 14.0)
+PASS  jungle final straight is hazard-free (last 892)
+PASS  jungle pits jumpable (max 8 m)
+PASS  jungle has coins (180)
+PASS  branch layout: 2 forks, 2 tunnels
+PASS  fork A: high lane is >= 6.5 m above low lane
+PASS  fork B: high lane is >= 5.5 m above low lane
+PASS  fork A: divider void with a drop/crossing window at 340
+PASS  tunnel ceiling only over the low lane
+PASS  centerline slope stays comfortable (max 0.150)
+PASS  tunnel/low route finishes cleanly (t=62.2, falls=0)
+PASS  high/shortcut route finishes cleanly (t=60.0, falls=0)
+PASS  shortcut gives a time reward (60.0s vs 62.2s)
+PASS  real vertical range experienced (17.1 m)
+PASS  branch: >= 7/8 racers finish (finished=6, falls=0, t=65s)
+PASS  branch: rank order consistent with distance (violations=0)
+PASS  AI splits between routes at fork A (high=2/7)
+PASS  waterfall layout: 1 fork with a tunnel
+PASS  waterfall layout: two canyon bridges
+PASS  waterfall layout: two full-width waterfall jumps (2)
+PASS  waterfall layout radius >= 50 m (k=0.0187)
+PASS  waterfall layout never nears itself (97.8 m)
+PASS  waterfall centerline slope comfortable (max 0.150)
+PASS  waterfall hazards spaced >= 4 m (fork lanes are separate) (min 4.0)
+PASS  waterfall final straight is hazard-free (last 913)
+PASS  waterfall low/tunnel route finishes (t=63.4, falls=0.3)
+PASS  waterfall high route finishes (t=61.6, falls=0.3)
+PASS  waterfall shortcut is faster (61.6 vs 63.4, stumbles 0 vs 1)
+PASS  fall under the bridge deck respawns fast (1.3 s)
+PASS  valley radius >= 23 m (k=0.0425)
+PASS  stacked track layers keep headroom (13.4 m)
+PASS  terrain map matches the track (run tools/bake_terrain.gd)
+PASS  launch at 218 always lands (s=238 falls=0)
+PASS  launch at 608 always lands (s=630 falls=0)
+PASS  launch at 652 always lands (s=674 falls=0)
+PASS  launch at 696 always lands (s=716 falls=0)
+PASS  launch at 1148 always lands (s=1170 falls=0)
+PASS  launch at 1344 always lands (s=1369 falls=0)
+PASS  launch at 10088 always lands (s=10107 falls=0)
+PASS  launch at 10162 always lands (s=10181 falls=0)
+PASS  launch at 20134 always lands (s=20148 falls=0)
+PASS  launch at 40090 always lands (s=40107 falls=0)
+PASS  launch at 40150 always lands (s=40167 falls=0)
+PASS  valley final straight is hazard-free (last 1345)
+PASS  valley low route finishes (t=87.3, falls=0)
+PASS  valley high route finishes (t=86.4, falls=0)
+PASS  valley cliff path is faster (86.4 vs 87.3)
+PASS  all alternative routes
+PASS  route -1 always finishes
+PASS  route -1 joins without a visible jump (0.00 m)
+PASS  route 0 always finishes
+PASS  route 0 joins without a visible jump (0.37 m)
+PASS  route 1 always finishes
+PASS  route 1 joins without a visible jump (0.99 m)
+PASS  route 2 always finishes
+PASS  route 2 joins without a visible jump (0.86 m)
+PASS  route 3 always finishes
+PASS  route 3 joins without a visible jump (0.33 m)
+PASS  routes take similar time: [86.9354166666819, 86.8270833333485, 87.4312500000156, 87.3562500000156, 85.1791666666805]
+PASS  all route choices
+PASS  وادي الفطر: take from x=-5.4 (s=10026 x=0.2)
+PASS  وادي الفطر: take ends on the road (x=0.2)
+PASS  وادي الفطر: take is smooth (0.14)
+PASS  وادي الفطر: stay from x=-5.4 (s=72 x=-0.5)
+PASS  وادي الفطر: stay ends on the road (x=-0.5)
+PASS  وادي الفطر: stay is smooth (0.15)
+PASS  وادي الفطر: late from x=-5.4 (s=10026 x=-1.1)
+PASS  وادي الفطر: late ends on the road (x=-1.1)
+PASS  وادي الفطر: late is smooth (0.14)
+PASS  وادي الفطر: back from x=-5.4 (s=10026 x=0.2)
+PASS  وادي الفطر: back ends on the road (x=0.2)
+PASS  وادي الفطر: back is smooth (0.14)
+PASS  وادي الفطر: take from x=-1.8 (s=10026 x=0.2)
+PASS  وادي الفطر: take ends on the road (x=0.2)
+PASS  وادي الفطر: take is smooth (0.15)
+PASS  وادي الفطر: stay from x=-1.8 (s=73 x=-0.6)
+PASS  وادي الفطر: stay ends on the road (x=-0.6)
+PASS  وادي الفطر: stay is smooth (0.15)
+PASS  وادي الفطر: late from x=-1.8 (s=72 x=-2.5)
+PASS  وادي الفطر: late ends on the road (x=-2.5)
+PASS  وادي الفطر: late is smooth (0.12)
+PASS  وادي الفطر: back from x=-1.8 (s=10026 x=0.2)
+PASS  وادي الفطر: back ends on the road (x=0.2)
+PASS  وادي الفطر: back is smooth (0.15)
+PASS  وادي الفطر: take from x=0.0 (s=10026 x=0.3)
+PASS  وادي الفطر: take ends on the road (x=0.3)
+PASS  وادي الفطر: take is smooth (0.15)
+PASS  وادي الفطر: stay from x=0.0 (s=73 x=-0.8)
+PASS  وادي الفطر: stay ends on the road (x=-0.8)
+PASS  وادي الفطر: stay is smooth (0.12)
+PASS  وادي الفطر: late from x=0.0 (s=73 x=-0.8)
+PASS  وادي الفطر: late ends on the road (x=-0.8)
+PASS  وادي الفطر: late is smooth (0.12)
+PASS  وادي الفطر: back from x=0.0 (s=10026 x=0.3)
+PASS  وادي الفطر: back ends on the road (x=0.3)
+PASS  وادي الفطر: back is smooth (0.15)
+PASS  وادي الفطر: take from x=1.8 (s=10027 x=-0.3)
+PASS  وادي الفطر: take ends on the road (x=-0.3)
+PASS  وادي الفطر: take is smooth (0.15)
+PASS  وادي الفطر: stay from x=1.8 (s=73 x=1.0)
+PASS  وادي الفطر: stay ends on the road (x=1.0)
+PASS  وادي الفطر: stay is smooth (0.13)
+PASS  وادي الفطر: late from x=1.8 (s=73 x=1.0)
+PASS  وادي الفطر: late ends on the road (x=1.0)
+PASS  وادي الفطر: late is smooth (0.13)
+PASS  وادي الفطر: back from x=1.8 (s=10027 x=-0.3)
+PASS  وادي الفطر: back ends on the road (x=-0.3)
+PASS  وادي الفطر: back is smooth (0.15)
+PASS  وادي الفطر: take from x=5.4 (s=10026 x=1.0)
+PASS  وادي الفطر: take ends on the road (x=1.0)
+PASS  وادي الفطر: take is smooth (0.16)
+PASS  وادي الفطر: stay from x=5.4 (s=73 x=4.7)
+PASS  وادي الفطر: stay ends on the road (x=4.7)
+PASS  وادي الفطر: stay is smooth (0.12)
+PASS  وادي الفطر: late from x=5.4 (s=73 x=4.7)
+PASS  وادي الفطر: late ends on the road (x=4.7)
+PASS  وادي الفطر: late is smooth (0.12)
+PASS  وادي الفطر: back from x=5.4 (s=10026 x=1.0)
+PASS  وادي الفطر: back ends on the road (x=1.0)
+PASS  وادي الفطر: back is smooth (0.16)
+PASS  درب الجبل: take from x=-5.4 (s=20020 x=-1.2)
+PASS  درب الجبل: take ends on the road (x=-1.2)
+PASS  درب الجبل: take is smooth (0.16)
+PASS  درب الجبل: stay from x=-5.4 (s=362 x=-4.0)
+PASS  درب الجبل: stay ends on the road (x=-4.0)
+PASS  درب الجبل: stay is smooth (0.13)
+PASS  درب الجبل: late from x=-5.4 (s=362 x=-4.0)
+PASS  درب الجبل: late ends on the road (x=-4.0)
+PASS  درب الجبل: late is smooth (0.13)
+PASS  درب الجبل: back from x=-5.4 (s=20020 x=-1.2)
+PASS  درب الجبل: back ends on the road (x=-1.2)
+PASS  درب الجبل: back is smooth (0.16)
+PASS  درب الجبل: take from x=-1.8 (s=20021 x=0.1)
+PASS  درب الجبل: take ends on the road (x=0.1)
+PASS  درب الجبل: take is smooth (0.15)
+PASS  درب الجبل: stay from x=-1.8 (s=361 x=-0.5)
+PASS  درب الجبل: stay ends on the road (x=-0.5)
+PASS  درب الجبل: stay is smooth (0.12)
+PASS  درب الجبل: late from x=-1.8 (s=361 x=-0.5)
+PASS  درب الجبل: late ends on the road (x=-0.5)
+PASS  درب الجبل: late is smooth (0.12)
+PASS  درب الجبل: back from x=-1.8 (s=20021 x=0.1)
+PASS  درب الجبل: back ends on the road (x=0.1)
+PASS  درب الجبل: back is smooth (0.15)
+PASS  درب الجبل: take from x=0.0 (s=20021 x=-0.5)
+PASS  درب الجبل: take ends on the road (x=-0.5)
+PASS  درب الجبل: take is smooth (0.15)
+PASS  درب الجبل: stay from x=0.0 (s=360 x=1.3)
+PASS  درب الجبل: stay ends on the road (x=1.3)
+PASS  درب الجبل: stay is smooth (0.12)
+PASS  درب الجبل: late from x=0.0 (s=360 x=1.3)
+PASS  درب الجبل: late ends on the road (x=1.3)
+PASS  درب الجبل: late is smooth (0.12)
+PASS  درب الجبل: back from x=0.0 (s=20021 x=-0.5)
+PASS  درب الجبل: back ends on the road (x=-0.5)
+PASS  درب الجبل: back is smooth (0.15)
+PASS  درب الجبل: take from x=1.8 (s=20021 x=-0.4)
+PASS  درب الجبل: take ends on the road (x=-0.4)
+PASS  درب الجبل: take is smooth (0.15)
+PASS  درب الجبل: stay from x=1.8 (s=360 x=1.4)
+PASS  درب الجبل: stay ends on the road (x=1.4)
+PASS  درب الجبل: stay is smooth (0.14)
+PASS  درب الجبل: late from x=1.8 (s=360 x=3.1)
+PASS  درب الجبل: late ends on the road (x=3.1)
+PASS  درب الجبل: late is smooth (0.12)
+PASS  درب الجبل: back from x=1.8 (s=20021 x=-0.4)
+PASS  درب الجبل: back ends on the road (x=-0.4)
+PASS  درب الجبل: back is smooth (0.15)
+PASS  درب الجبل: take from x=5.4 (s=20020 x=-0.4)
+PASS  درب الجبل: take ends on the road (x=-0.4)
+PASS  درب الجبل: take is smooth (0.14)
+PASS  درب الجبل: stay from x=5.4 (s=360 x=1.2)
+PASS  درب الجبل: stay ends on the road (x=1.2)
+PASS  درب الجبل: stay is smooth (0.15)
+PASS  درب الجبل: late from x=5.4 (s=20021 x=0.8)
+PASS  درب الجبل: late ends on the road (x=0.8)
+PASS  درب الجبل: late is smooth (0.12)
+PASS  درب الجبل: back from x=5.4 (s=20020 x=-0.4)
+PASS  درب الجبل: back ends on the road (x=-0.4)
+PASS  درب الجبل: back is smooth (0.14)
+PASS  المرج المشمس: take from x=-5.4 (s=30038 x=-1.3)
+PASS  المرج المشمس: take ends on the road (x=-1.3)
+PASS  المرج المشمس: take is smooth (0.50)
+PASS  المرج المشمس: stay from x=-5.4 (s=903 x=-2.8)
+PASS  المرج المشمس: stay ends on the road (x=-2.8)
+PASS  المرج المشمس: stay is smooth (0.17)
+PASS  المرج المشمس: late from x=-5.4 (s=903 x=-2.8)
+PASS  المرج المشمس: late ends on the road (x=-2.8)
+PASS  المرج المشمس: late is smooth (0.17)
+PASS  المرج المشمس: back from x=-5.4 (s=30038 x=-1.3)
+PASS  المرج المشمس: back ends on the road (x=-1.3)
+PASS  المرج المشمس: back is smooth (0.50)
+PASS  المرج المشمس: take from x=-1.8 (s=30027 x=-1.0)
+PASS  المرج المشمس: take ends on the road (x=-1.0)
+PASS  المرج المشمس: take is smooth (0.51)
+PASS  المرج المشمس: stay from x=-1.8 (s=898 x=1.0)
+PASS  المرج المشمس: stay ends on the road (x=1.0)
+PASS  المرج المشمس: stay is smooth (0.51)
+PASS  المرج المشمس: late from x=-1.8 (s=898 x=1.0)
+PASS  المرج المشمس: late ends on the road (x=1.0)
+PASS  المرج المشمس: late is smooth (0.51)
+PASS  المرج المشمس: back from x=-1.8 (s=30027 x=-1.0)
+PASS  المرج المشمس: back ends on the road (x=-1.0)
+PASS  المرج المشمس: back is smooth (0.51)
+PASS  المرج المشمس: take from x=0.0 (s=30027 x=-0.8)
+PASS  المرج المشمس: take ends on the road (x=-0.8)
+PASS  المرج المشمس: take is smooth (0.15)
+PASS  المرج المشمس: stay from x=0.0 (s=897 x=1.5)
+PASS  المرج المشمس: stay ends on the road (x=1.5)
+PASS  المرج المشمس: stay is smooth (0.16)
+PASS  المرج المشمس: late from x=0.0 (s=891 x=2.1)
+PASS  المرج المشمس: late ends on the road (x=2.1)
+PASS  المرج المشمس: late is smooth (0.12)
+PASS  المرج المشمس: back from x=0.0 (s=30027 x=-0.8)
+PASS  المرج المشمس: back ends on the road (x=-0.8)
+PASS  المرج المشمس: back is smooth (0.15)
+PASS  المرج المشمس: take from x=1.8 (s=30026 x=-0.7)
+PASS  المرج المشمس: take ends on the road (x=-0.7)
+PASS  المرج المشمس: take is smooth (0.15)
+PASS  المرج المشمس: stay from x=1.8 (s=897 x=1.1)
+PASS  المرج المشمس: stay ends on the road (x=1.1)
+PASS  المرج المشمس: stay is smooth (0.16)
+PASS  المرج المشمس: late from x=1.8 (s=30026 x=-1.3)
+PASS  المرج المشمس: late ends on the road (x=-1.3)
+PASS  المرج المشمس: late is smooth (0.15)
+PASS  المرج المشمس: back from x=1.8 (s=30026 x=-0.7)
+PASS  المرج المشمس: back ends on the road (x=-0.7)
+PASS  المرج المشمس: back is smooth (0.15)
+PASS  المرج المشمس: take from x=5.4 (s=30025 x=-0.7)
+PASS  المرج المشمس: take ends on the road (x=-0.7)
+PASS  المرج المشمس: take is smooth (0.15)
+PASS  المرج المشمس: stay from x=5.4 (s=895 x=0.6)
+PASS  المرج المشمس: stay ends on the road (x=0.6)
+PASS  المرج المشمس: stay is smooth (0.16)
+PASS  المرج المشمس: late from x=5.4 (s=30025 x=0.7)
+PASS  المرج المشمس: late ends on the road (x=0.7)
+PASS  المرج المشمس: late is smooth (0.15)
+PASS  المرج المشمس: back from x=5.4 (s=30025 x=-0.7)
+PASS  المرج المشمس: back ends on the road (x=-0.7)
+PASS  المرج المشمس: back is smooth (0.15)
+PASS  جسر المغامرين: take from x=-5.4 (s=40023 x=-1.3)
+PASS  جسر المغامرين: take ends on the road (x=-1.3)
+PASS  جسر المغامرين: take is smooth (0.17)
+PASS  جسر المغامرين: stay from x=-5.4 (s=1023 x=-4.2)
+PASS  جسر المغامرين: stay ends on the road (x=-4.2)
+PASS  جسر المغامرين: stay is smooth (0.13)
+PASS  جسر المغامرين: late from x=-5.4 (s=1023 x=-4.2)
+PASS  جسر المغامرين: late ends on the road (x=-4.2)
+PASS  جسر المغامرين: late is smooth (0.13)
+PASS  جسر المغامرين: back from x=-5.4 (s=40023 x=-1.3)
+PASS  جسر المغامرين: back ends on the road (x=-1.3)
+PASS  جسر المغامرين: back is smooth (0.17)
+PASS  جسر المغامرين: take from x=-1.8 (s=40025 x=0.2)
+PASS  جسر المغامرين: take ends on the road (x=0.2)
+PASS  جسر المغامرين: take is smooth (0.16)
+PASS  جسر المغامرين: stay from x=-1.8 (s=1023 x=-2.1)
+PASS  جسر المغامرين: stay ends on the road (x=-2.1)
+PASS  جسر المغامرين: stay is smooth (0.13)
+PASS  جسر المغامرين: late from x=-1.8 (s=1023 x=-2.1)
+PASS  جسر المغامرين: late ends on the road (x=-2.1)
+PASS  جسر المغامرين: late is smooth (0.13)
+PASS  جسر المغامرين: back from x=-1.8 (s=40025 x=0.2)
+PASS  جسر المغامرين: back ends on the road (x=0.2)
+PASS  جسر المغامرين: back is smooth (0.16)
+PASS  جسر المغامرين: take from x=0.0 (s=40024 x=0.2)
+PASS  جسر المغامرين: take ends on the road (x=0.2)
+PASS  جسر المغامرين: take is smooth (0.15)
+PASS  جسر المغامرين: stay from x=0.0 (s=1022 x=-0.3)
+PASS  جسر المغامرين: stay ends on the road (x=-0.3)
+PASS  جسر المغامرين: stay is smooth (0.12)
+PASS  جسر المغامرين: late from x=0.0 (s=1022 x=-0.3)
+PASS  جسر المغامرين: late ends on the road (x=-0.3)
+PASS  جسر المغامرين: late is smooth (0.12)
+PASS  جسر المغامرين: back from x=0.0 (s=40024 x=0.2)
+PASS  جسر المغامرين: back ends on the road (x=0.2)
+PASS  جسر المغامرين: back is smooth (0.15)
+PASS  جسر المغامرين: take from x=1.8 (s=40025 x=-0.4)
+PASS  جسر المغامرين: take ends on the road (x=-0.4)
+PASS  جسر المغامرين: take is smooth (0.15)
+PASS  جسر المغامرين: stay from x=1.8 (s=1022 x=1.7)
+PASS  جسر المغامرين: stay ends on the road (x=1.7)
+PASS  جسر المغامرين: stay is smooth (0.12)
+PASS  جسر المغامرين: late from x=1.8 (s=1022 x=1.7)
+PASS  جسر المغامرين: late ends on the road (x=1.7)
+PASS  جسر المغامرين: late is smooth (0.12)
+PASS  جسر المغامرين: back from x=1.8 (s=40025 x=-0.4)
+PASS  جسر المغامرين: back ends on the road (x=-0.4)
+PASS  جسر المغامرين: back is smooth (0.15)
+PASS  جسر المغامرين: take from x=5.4 (s=40027 x=-0.4)
+PASS  جسر المغامرين: take ends on the road (x=-0.4)
+PASS  جسر المغامرين: take is smooth (0.13)
+PASS  جسر المغامرين: stay from x=5.4 (s=1024 x=1.3)
+PASS  جسر المغامرين: stay ends on the road (x=1.3)
+PASS  جسر المغامرين: stay is smooth (0.15)
+PASS  جسر المغامرين: late from x=5.4 (s=40027 x=-0.3)
+PASS  جسر المغامرين: late ends on the road (x=-0.3)
+PASS  جسر المغامرين: late is smooth (0.13)
+PASS  جسر المغامرين: back from x=5.4 (s=40027 x=-0.4)
+PASS  جسر المغامرين: back ends on the road (x=-0.4)
+PASS  جسر المغامرين: back is smooth (0.13)
+PASS  الطريق العلوي: take from x=-5.4 (s=745 x=-5.4)
+PASS  الطريق العلوي: take ends on the road (x=-5.4)
+PASS  الطريق العلوي: take is smooth (0.14)
+PASS  الطريق العلوي: stay from x=-5.4 (s=747 x=-1.3)
+PASS  الطريق العلوي: stay ends on the road (x=-1.3)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=-5.4 (s=745 x=-5.4)
+PASS  الطريق العلوي: late ends on the road (x=-5.4)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=-5.4 (s=745 x=-5.4)
+PASS  الطريق العلوي: back ends on the road (x=-5.4)
+PASS  الطريق العلوي: back is smooth (0.14)
+PASS  الطريق العلوي: take from x=-1.8 (s=746 x=-5.4)
+PASS  الطريق العلوي: take ends on the road (x=-5.4)
+PASS  الطريق العلوي: take is smooth (0.15)
+PASS  الطريق العلوي: stay from x=-1.8 (s=748 x=-1.3)
+PASS  الطريق العلوي: stay ends on the road (x=-1.3)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=-1.8 (s=747 x=-4.0)
+PASS  الطريق العلوي: late ends on the road (x=-4.0)
+PASS  الطريق العلوي: late is smooth (0.65)
+PASS  الطريق العلوي: back from x=-1.8 (s=746 x=-5.4)
+PASS  الطريق العلوي: back ends on the road (x=-5.4)
+PASS  الطريق العلوي: back is smooth (0.15)
+PASS  الطريق العلوي: take from x=0.0 (s=746 x=-5.4)
+PASS  الطريق العلوي: take ends on the road (x=-5.4)
+PASS  الطريق العلوي: take is smooth (0.15)
+PASS  الطريق العلوي: stay from x=0.0 (s=748 x=-1.3)
+PASS  الطريق العلوي: stay ends on the road (x=-1.3)
+PASS  الطريق العلوي: stay is smooth (0.13)
+PASS  الطريق العلوي: late from x=0.0 (s=748 x=-1.3)
+PASS  الطريق العلوي: late ends on the road (x=-1.3)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=0.0 (s=746 x=-5.4)
+PASS  الطريق العلوي: back ends on the road (x=-5.4)
+PASS  الطريق العلوي: back is smooth (0.15)
+PASS  الطريق العلوي: take from x=1.8 (s=746 x=-5.4)
+PASS  الطريق العلوي: take ends on the road (x=-5.4)
+PASS  الطريق العلوي: take is smooth (0.15)
+PASS  الطريق العلوي: stay from x=1.8 (s=749 x=-0.4)
+PASS  الطريق العلوي: stay ends on the road (x=-0.4)
+PASS  الطريق العلوي: stay is smooth (0.13)
+PASS  الطريق العلوي: late from x=1.8 (s=749 x=-0.4)
+PASS  الطريق العلوي: late ends on the road (x=-0.4)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=1.8 (s=746 x=-5.4)
+PASS  الطريق العلوي: back ends on the road (x=-5.4)
+PASS  الطريق العلوي: back is smooth (0.15)
+PASS  الطريق العلوي: take from x=5.4 (s=745 x=-5.4)
+PASS  الطريق العلوي: take ends on the road (x=-5.4)
+PASS  الطريق العلوي: take is smooth (0.16)
+PASS  الطريق العلوي: stay from x=5.4 (s=751 x=3.1)
+PASS  الطريق العلوي: stay ends on the road (x=3.1)
+PASS  الطريق العلوي: stay is smooth (0.13)
+PASS  الطريق العلوي: late from x=5.4 (s=751 x=3.1)
+PASS  الطريق العلوي: late ends on the road (x=3.1)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=5.4 (s=745 x=-5.4)
+PASS  الطريق العلوي: back ends on the road (x=-5.4)
+PASS  الطريق العلوي: back is smooth (0.16)
+PASS  الطريق العلوي: take from x=-5.4 (s=1268 x=3.2)
+PASS  الطريق العلوي: take ends on the road (x=3.2)
+PASS  الطريق العلوي: take is smooth (0.16)
+PASS  الطريق العلوي: stay from x=-5.4 (s=1264 x=-5.4)
+PASS  الطريق العلوي: stay ends on the road (x=-5.4)
+PASS  الطريق العلوي: stay is smooth (0.12)
+PASS  الطريق العلوي: late from x=-5.4 (s=1264 x=-5.4)
+PASS  الطريق العلوي: late ends on the road (x=-5.4)
+PASS  الطريق العلوي: late is smooth (0.12)
+PASS  الطريق العلوي: back from x=-5.4 (s=1268 x=3.2)
+PASS  الطريق العلوي: back ends on the road (x=3.2)
+PASS  الطريق العلوي: back is smooth (0.16)
+PASS  الطريق العلوي: take from x=-1.8 (s=1268 x=3.1)
+PASS  الطريق العلوي: take ends on the road (x=3.1)
+PASS  الطريق العلوي: take is smooth (0.15)
+PASS  الطريق العلوي: stay from x=-1.8 (s=1265 x=-3.2)
+PASS  الطريق العلوي: stay ends on the road (x=-3.2)
+PASS  الطريق العلوي: stay is smooth (0.12)
+PASS  الطريق العلوي: late from x=-1.8 (s=1265 x=-3.2)
+PASS  الطريق العلوي: late ends on the road (x=-3.2)
+PASS  الطريق العلوي: late is smooth (0.12)
+PASS  الطريق العلوي: back from x=-1.8 (s=1268 x=3.1)
+PASS  الطريق العلوي: back ends on the road (x=3.1)
+PASS  الطريق العلوي: back is smooth (0.15)
+PASS  الطريق العلوي: take from x=0.0 (s=1268 x=2.5)
+PASS  الطريق العلوي: take ends on the road (x=2.5)
+PASS  الطريق العلوي: take is smooth (0.15)
+PASS  الطريق العلوي: stay from x=0.0 (s=1266 x=-1.4)
+PASS  الطريق العلوي: stay ends on the road (x=-1.4)
+PASS  الطريق العلوي: stay is smooth (0.12)
+PASS  الطريق العلوي: late from x=0.0 (s=1266 x=-1.4)
+PASS  الطريق العلوي: late ends on the road (x=-1.4)
+PASS  الطريق العلوي: late is smooth (0.12)
+PASS  الطريق العلوي: back from x=0.0 (s=1268 x=2.5)
+PASS  الطريق العلوي: back ends on the road (x=2.5)
+PASS  الطريق العلوي: back is smooth (0.15)
+PASS  الطريق العلوي: take from x=1.8 (s=1268 x=2.6)
+PASS  الطريق العلوي: take ends on the road (x=2.6)
+PASS  الطريق العلوي: take is smooth (0.15)
+PASS  الطريق العلوي: stay from x=1.8 (s=1266 x=-1.6)
+PASS  الطريق العلوي: stay ends on the road (x=-1.6)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=1.8 (s=1267 x=-0.0)
+PASS  الطريق العلوي: late ends on the road (x=-0.0)
+PASS  الطريق العلوي: late is smooth (0.45)
+PASS  الطريق العلوي: back from x=1.8 (s=1268 x=2.6)
+PASS  الطريق العلوي: back ends on the road (x=2.6)
+PASS  الطريق العلوي: back is smooth (0.15)
+PASS  الطريق العلوي: take from x=5.4 (s=1267 x=2.6)
+PASS  الطريق العلوي: take ends on the road (x=2.6)
+PASS  الطريق العلوي: take is smooth (0.14)
+PASS  الطريق العلوي: stay from x=5.4 (s=1266 x=-1.6)
+PASS  الطريق العلوي: stay ends on the road (x=-1.6)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=5.4 (s=1268 x=4.0)
+PASS  الطريق العلوي: late ends on the road (x=4.0)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=5.4 (s=1267 x=2.6)
+PASS  الطريق العلوي: back ends on the road (x=2.6)
+PASS  الطريق العلوي: back is smooth (0.14)
+PASS  snow radius >= 22 m (k=0.0436)
+PASS  snow track never crosses itself
+PASS  snow track is a real descent (115 m)
+PASS  snow terrain matches the track (run tools/bake_terrain.gd)
+PASS  snow final straight is hazard-free
+PASS  snow launch at 340 always lands (s=369)
+PASS  snow launch at 1160 always lands (s=1187)
+PASS  snow launch at 10090 always lands (s=10110)
+PASS  a jump at s=100 rises normally (1.96 m)
+PASS  a jump at s=430 rises normally (1.96 m)
+PASS  a jump at s=800 rises normally (1.96 m)
+PASS  a jump at s=1410 rises normally (1.96 m)
+PASS  kicker throws the runner
+PASS  trick outcome flip: ["kick", "spin", "flip", "jump"]
+PASS  kicker throws the runner
+PASS  trick outcome wobble: ["kick", "spin", "wobble", "jump"]
+PASS  kicker throws the runner
+PASS  trick outcome : ["kick", "jump"]
+PASS  slalom gate gives a boost
+PASS  rail 0 ride: clean (stumbles 0, ["grind", "grind_end"])
+PASS  rail 0 ridden to its end (13.2 m)
+PASS  rail 0 hop: clean (stumbles 0, ["grind", "spin", "spin", "wobble", "spin"])
+PASS  rail 0 ridden to its end (5.1 m)
+PASS  rail 1 ride: clean (stumbles 0, ["grind", "grind_end"])
+PASS  rail 1 ridden to its end (15.3 m)
+PASS  rail 1 hop: clean (stumbles 0, ["grind", "spin", "spin", "wobble", "spin"])
+PASS  rail 1 ridden to its end (5.0 m)
+PASS  rail 2 ride: clean (stumbles 0, ["grind", "grind_end"])
+PASS  rail 2 ridden to its end (18.1 m)
+PASS  rail 2 hop: clean (stumbles 0, ["grind", "spin", "spin", "wobble", "spin"])
+PASS  rail 2 ridden to its end (5.1 m)
+PASS  rail 3 ride: clean (stumbles 0, ["grind", "grind_end"])
+PASS  rail 3 ridden to its end (13.2 m)
+PASS  rail 3 hop: clean (stumbles 0, ["grind", "spin", "spin", "wobble", "spin"])
+PASS  rail 3 ridden to its end (5.1 m)
+PASS  rail 4 ride: clean (stumbles 0, ["grind", "grind_end"])
+PASS  rail 4 ridden to its end (14.1 m)
+PASS  rail 4 hop: clean (stumbles 0, ["grind", "spin", "spin", "wobble", "spin", "near"])
+PASS  rail 4 ridden to its end (5.1 m)
+PASS  snow race: everybody finishes (86 s)
+PASS  the avalanche carries the racers
+PASS  all alternative routes
+PASS  route -1 always finishes
+PASS  route -1 joins without a visible jump (0.00 m)
+PASS  route 0 always finishes
+PASS  route 0 joins without a visible jump (0.19 m)
+PASS  route 1 always finishes
+PASS  route 1 joins without a visible jump (0.21 m)
+PASS  route 2 always finishes
+PASS  route 2 joins without a visible jump (0.21 m)
+PASS  route 3 always finishes
+PASS  route 3 joins without a visible jump (0.14 m)
+PASS  routes take similar time: [79.497916666676, 80.4250000000101, 81.2291666666774, 80.0562500000098, 80.1854166666766]
+PASS  all route choices
+PASS  وادي الجليد: take from x=-5.4 (s=10030 x=-2.1)
+PASS  وادي الجليد: take ends on the road (x=-2.1)
+PASS  وادي الجليد: take is smooth (0.16)
+PASS  وادي الجليد: stay from x=-5.4 (s=603 x=-5.3)
+PASS  وادي الجليد: stay ends on the road (x=-5.3)
+PASS  وادي الجليد: stay is smooth (0.13)
+PASS  وادي الجليد: late from x=-5.4 (s=603 x=-5.3)
+PASS  وادي الجليد: late ends on the road (x=-5.3)
+PASS  وادي الجليد: late is smooth (0.13)
+PASS  وادي الجليد: back from x=-5.4 (s=10030 x=-2.1)
+PASS  وادي الجليد: back ends on the road (x=-2.1)
+PASS  وادي الجليد: back is smooth (0.16)
+PASS  وادي الجليد: take from x=-1.8 (s=10031 x=-0.6)
+PASS  وادي الجليد: take ends on the road (x=-0.6)
+PASS  وادي الجليد: take is smooth (0.15)
+PASS  وادي الجليد: stay from x=-1.8 (s=603 x=-1.7)
+PASS  وادي الجليد: stay ends on the road (x=-1.7)
+PASS  وادي الجليد: stay is smooth (0.13)
+PASS  وادي الجليد: late from x=-1.8 (s=603 x=-1.7)
+PASS  وادي الجليد: late ends on the road (x=-1.7)
+PASS  وادي الجليد: late is smooth (0.13)
+PASS  وادي الجليد: back from x=-1.8 (s=10031 x=-0.6)
+PASS  وادي الجليد: back ends on the road (x=-0.6)
+PASS  وادي الجليد: back is smooth (0.15)
+PASS  وادي الجليد: take from x=0.0 (s=10031 x=-0.9)
+PASS  وادي الجليد: take ends on the road (x=-0.9)
+PASS  وادي الجليد: take is smooth (0.15)
+PASS  وادي الجليد: stay from x=0.0 (s=603 x=0.1)
+PASS  وادي الجليد: stay ends on the road (x=0.1)
+PASS  وادي الجليد: stay is smooth (0.13)
+PASS  وادي الجليد: late from x=0.0 (s=603 x=0.1)
+PASS  وادي الجليد: late ends on the road (x=0.1)
+PASS  وادي الجليد: late is smooth (0.13)
+PASS  وادي الجليد: back from x=0.0 (s=10031 x=-0.9)
+PASS  وادي الجليد: back ends on the road (x=-0.9)
+PASS  وادي الجليد: back is smooth (0.15)
+PASS  وادي الجليد: take from x=1.8 (s=10030 x=-1.2)
+PASS  وادي الجليد: take ends on the road (x=-1.2)
+PASS  وادي الجليد: take is smooth (0.15)
+PASS  وادي الجليد: stay from x=1.8 (s=603 x=-0.0)
+PASS  وادي الجليد: stay ends on the road (x=-0.0)
+PASS  وادي الجليد: stay is smooth (0.14)
+PASS  وادي الجليد: late from x=1.8 (s=603 x=1.9)
+PASS  وادي الجليد: late ends on the road (x=1.9)
+PASS  وادي الجليد: late is smooth (0.13)
+PASS  وادي الجليد: back from x=1.8 (s=10030 x=-1.2)
+PASS  وادي الجليد: back ends on the road (x=-1.2)
+PASS  وادي الجليد: back is smooth (0.15)
+PASS  وادي الجليد: take from x=5.4 (s=10030 x=-1.1)
+PASS  وادي الجليد: take ends on the road (x=-1.1)
+PASS  وادي الجليد: take is smooth (0.15)
+PASS  وادي الجليد: stay from x=5.4 (s=603 x=-0.1)
+PASS  وادي الجليد: stay ends on the road (x=-0.1)
+PASS  وادي الجليد: stay is smooth (0.15)
+PASS  وادي الجليد: late from x=5.4 (s=10031 x=0.3)
+PASS  وادي الجليد: late ends on the road (x=0.3)
+PASS  وادي الجليد: late is smooth (0.15)
+PASS  وادي الجليد: back from x=5.4 (s=10030 x=-1.1)
+PASS  وادي الجليد: back ends on the road (x=-1.1)
+PASS  وادي الجليد: back is smooth (0.15)
+PASS  غابة رجل الثلج: take from x=-5.4 (s=20028 x=0.8)
+PASS  غابة رجل الثلج: take ends on the road (x=0.8)
+PASS  غابة رجل الثلج: take is smooth (0.14)
+PASS  غابة رجل الثلج: stay from x=-5.4 (s=784 x=-0.3)
+PASS  غابة رجل الثلج: stay ends on the road (x=-0.3)
+PASS  غابة رجل الثلج: stay is smooth (0.15)
+PASS  غابة رجل الثلج: late from x=-5.4 (s=20028 x=-0.6)
+PASS  غابة رجل الثلج: late ends on the road (x=-0.6)
+PASS  غابة رجل الثلج: late is smooth (0.14)
+PASS  غابة رجل الثلج: back from x=-5.4 (s=20028 x=0.8)
+PASS  غابة رجل الثلج: back ends on the road (x=0.8)
+PASS  غابة رجل الثلج: back is smooth (0.14)
+PASS  غابة رجل الثلج: take from x=-1.8 (s=20028 x=0.8)
+PASS  غابة رجل الثلج: take ends on the road (x=0.8)
+PASS  غابة رجل الثلج: take is smooth (0.15)
+PASS  غابة رجل الثلج: stay from x=-1.8 (s=784 x=-0.3)
+PASS  غابة رجل الثلج: stay ends on the road (x=-0.3)
+PASS  غابة رجل الثلج: stay is smooth (0.15)
+PASS  غابة رجل الثلج: late from x=-1.8 (s=784 x=-2.3)
+PASS  غابة رجل الثلج: late ends on the road (x=-2.3)
+PASS  غابة رجل الثلج: late is smooth (0.12)
+PASS  غابة رجل الثلج: back from x=-1.8 (s=20028 x=0.8)
+PASS  غابة رجل الثلج: back ends on the road (x=0.8)
+PASS  غابة رجل الثلج: back is smooth (0.15)
+PASS  غابة رجل الثلج: take from x=0.0 (s=20028 x=0.9)
+PASS  غابة رجل الثلج: take ends on the road (x=0.9)
+PASS  غابة رجل الثلج: take is smooth (0.15)
+PASS  غابة رجل الثلج: stay from x=0.0 (s=784 x=-0.5)
+PASS  غابة رجل الثلج: stay ends on the road (x=-0.5)
+PASS  غابة رجل الثلج: stay is smooth (0.12)
+PASS  غابة رجل الثلج: late from x=0.0 (s=784 x=-0.5)
+PASS  غابة رجل الثلج: late ends on the road (x=-0.5)
+PASS  غابة رجل الثلج: late is smooth (0.12)
+PASS  غابة رجل الثلج: back from x=0.0 (s=20028 x=0.9)
+PASS  غابة رجل الثلج: back ends on the road (x=0.9)
+PASS  غابة رجل الثلج: back is smooth (0.15)
+PASS  غابة رجل الثلج: take from x=1.8 (s=20028 x=0.3)
+PASS  غابة رجل الثلج: take ends on the road (x=0.3)
+PASS  غابة رجل الثلج: take is smooth (0.15)
+PASS  غابة رجل الثلج: stay from x=1.8 (s=784 x=1.3)
+PASS  غابة رجل الثلج: stay ends on the road (x=1.3)
+PASS  غابة رجل الثلج: stay is smooth (0.12)
+PASS  غابة رجل الثلج: late from x=1.8 (s=784 x=1.3)
+PASS  غابة رجل الثلج: late ends on the road (x=1.3)
+PASS  غابة رجل الثلج: late is smooth (0.12)
+PASS  غابة رجل الثلج: back from x=1.8 (s=20028 x=0.3)
+PASS  غابة رجل الثلج: back ends on the road (x=0.3)
+PASS  غابة رجل الثلج: back is smooth (0.15)
+PASS  غابة رجل الثلج: take from x=5.4 (s=20027 x=1.6)
+PASS  غابة رجل الثلج: take ends on the road (x=1.6)
+PASS  غابة رجل الثلج: take is smooth (0.16)
+PASS  غابة رجل الثلج: stay from x=5.4 (s=785 x=4.8)
+PASS  غابة رجل الثلج: stay ends on the road (x=4.8)
+PASS  غابة رجل الثلج: stay is smooth (0.12)
+PASS  غابة رجل الثلج: late from x=5.4 (s=785 x=4.8)
+PASS  غابة رجل الثلج: late ends on the road (x=4.8)
+PASS  غابة رجل الثلج: late is smooth (0.12)
+PASS  غابة رجل الثلج: back from x=5.4 (s=20027 x=1.6)
+PASS  غابة رجل الثلج: back ends on the road (x=1.6)
+PASS  غابة رجل الثلج: back is smooth (0.16)
+PASS  درب الشفق: take from x=-5.4 (s=30036 x=0.2)
+PASS  درب الشفق: take ends on the road (x=0.2)
+PASS  درب الشفق: take is smooth (0.20)
+PASS  درب الشفق: stay from x=-5.4 (s=987 x=-3.9)
+PASS  درب الشفق: stay ends on the road (x=-3.9)
+PASS  درب الشفق: stay is smooth (0.15)
+PASS  درب الشفق: late from x=-5.4 (s=987 x=-3.9)
+PASS  درب الشفق: late ends on the road (x=-3.9)
+PASS  درب الشفق: late is smooth (0.15)
+PASS  درب الشفق: back from x=-5.4 (s=30036 x=0.2)
+PASS  درب الشفق: back ends on the road (x=0.2)
+PASS  درب الشفق: back is smooth (0.20)
+PASS  درب الشفق: take from x=-1.8 (s=30037 x=0.2)
+PASS  درب الشفق: take ends on the road (x=0.2)
+PASS  درب الشفق: take is smooth (0.19)
+PASS  درب الشفق: stay from x=-1.8 (s=988 x=-2.2)
+PASS  درب الشفق: stay ends on the road (x=-2.2)
+PASS  درب الشفق: stay is smooth (0.15)
+PASS  درب الشفق: late from x=-1.8 (s=988 x=-2.2)
+PASS  درب الشفق: late ends on the road (x=-2.2)
+PASS  درب الشفق: late is smooth (0.15)
+PASS  درب الشفق: back from x=-1.8 (s=30037 x=0.2)
+PASS  درب الشفق: back ends on the road (x=0.2)
+PASS  درب الشفق: back is smooth (0.19)
+PASS  درب الشفق: take from x=0.0 (s=30038 x=1.8)
+PASS  درب الشفق: take ends on the road (x=1.8)
+PASS  درب الشفق: take is smooth (0.19)
+PASS  درب الشفق: stay from x=0.0 (s=988 x=-0.2)
+PASS  درب الشفق: stay ends on the road (x=-0.2)
+PASS  درب الشفق: stay is smooth (0.14)
+PASS  درب الشفق: late from x=0.0 (s=988 x=-0.2)
+PASS  درب الشفق: late ends on the road (x=-0.2)
+PASS  درب الشفق: late is smooth (0.14)
+PASS  درب الشفق: back from x=0.0 (s=30038 x=1.8)
+PASS  درب الشفق: back ends on the road (x=1.8)
+PASS  درب الشفق: back is smooth (0.19)
+PASS  درب الشفق: take from x=1.8 (s=30039 x=1.9)
+PASS  درب الشفق: take ends on the road (x=1.9)
+PASS  درب الشفق: take is smooth (0.18)
+PASS  درب الشفق: stay from x=1.8 (s=988 x=1.8)
+PASS  درب الشفق: stay ends on the road (x=1.8)
+PASS  درب الشفق: stay is smooth (0.14)
+PASS  درب الشفق: late from x=1.8 (s=988 x=1.8)
+PASS  درب الشفق: late ends on the road (x=1.8)
+PASS  درب الشفق: late is smooth (0.14)
+PASS  درب الشفق: back from x=1.8 (s=30039 x=1.9)
+PASS  درب الشفق: back ends on the road (x=1.9)
+PASS  درب الشفق: back is smooth (0.18)
+PASS  درب الشفق: take from x=5.4 (s=30043 x=0.2)
+PASS  درب الشفق: take ends on the road (x=0.2)
+PASS  درب الشفق: take is smooth (0.19)
+PASS  درب الشفق: stay from x=5.4 (s=992 x=0.6)
+PASS  درب الشفق: stay ends on the road (x=0.6)
+PASS  درب الشفق: stay is smooth (0.20)
+PASS  درب الشفق: late from x=5.4 (s=30043 x=-0.1)
+PASS  درب الشفق: late ends on the road (x=-0.1)
+PASS  درب الشفق: late is smooth (0.19)
+PASS  درب الشفق: back from x=5.4 (s=30043 x=0.2)
+PASS  درب الشفق: back ends on the road (x=0.2)
+PASS  درب الشفق: back is smooth (0.19)
+PASS  النهر المتجمد: take from x=-5.4 (s=40031 x=-1.6)
+PASS  النهر المتجمد: take ends on the road (x=-1.6)
+PASS  النهر المتجمد: take is smooth (0.17)
+PASS  النهر المتجمد: stay from x=-5.4 (s=1414 x=-4.9)
+PASS  النهر المتجمد: stay ends on the road (x=-4.9)
+PASS  النهر المتجمد: stay is smooth (0.15)
+PASS  النهر المتجمد: late from x=-5.4 (s=1414 x=-4.9)
+PASS  النهر المتجمد: late ends on the road (x=-4.9)
+PASS  النهر المتجمد: late is smooth (0.15)
+PASS  النهر المتجمد: back from x=-5.4 (s=40031 x=-1.6)
+PASS  النهر المتجمد: back ends on the road (x=-1.6)
+PASS  النهر المتجمد: back is smooth (0.17)
+PASS  النهر المتجمد: take from x=-1.8 (s=40032 x=-0.1)
+PASS  النهر المتجمد: take ends on the road (x=-0.1)
+PASS  النهر المتجمد: take is smooth (0.16)
+PASS  النهر المتجمد: stay from x=-1.8 (s=1414 x=-1.5)
+PASS  النهر المتجمد: stay ends on the road (x=-1.5)
+PASS  النهر المتجمد: stay is smooth (0.15)
+PASS  النهر المتجمد: late from x=-1.8 (s=1414 x=-1.5)
+PASS  النهر المتجمد: late ends on the road (x=-1.5)
+PASS  النهر المتجمد: late is smooth (0.15)
+PASS  النهر المتجمد: back from x=-1.8 (s=40032 x=-0.1)
+PASS  النهر المتجمد: back ends on the road (x=-0.1)
+PASS  النهر المتجمد: back is smooth (0.16)
+PASS  النهر المتجمد: take from x=0.0 (s=40032 x=-0.0)
+PASS  النهر المتجمد: take ends on the road (x=-0.0)
+PASS  النهر المتجمد: take is smooth (0.16)
+PASS  النهر المتجمد: stay from x=0.0 (s=1414 x=0.3)
+PASS  النهر المتجمد: stay ends on the road (x=0.3)
+PASS  النهر المتجمد: stay is smooth (0.15)
+PASS  النهر المتجمد: late from x=0.0 (s=1414 x=0.3)
+PASS  النهر المتجمد: late ends on the road (x=0.3)
+PASS  النهر المتجمد: late is smooth (0.15)
+PASS  النهر المتجمد: back from x=0.0 (s=40032 x=-0.0)
+PASS  النهر المتجمد: back ends on the road (x=-0.0)
+PASS  النهر المتجمد: back is smooth (0.16)
+PASS  النهر المتجمد: take from x=1.8 (s=40032 x=0.1)
+PASS  النهر المتجمد: take ends on the road (x=0.1)
+PASS  النهر المتجمد: take is smooth (0.16)
+PASS  النهر المتجمد: stay from x=1.8 (s=1414 x=0.5)
+PASS  النهر المتجمد: stay ends on the road (x=0.5)
+PASS  النهر المتجمد: stay is smooth (0.15)
+PASS  النهر المتجمد: late from x=1.8 (s=1414 x=2.1)
+PASS  النهر المتجمد: late ends on the road (x=2.1)
+PASS  النهر المتجمد: late is smooth (0.15)
+PASS  النهر المتجمد: back from x=1.8 (s=40032 x=0.1)
+PASS  النهر المتجمد: back ends on the road (x=0.1)
+PASS  النهر المتجمد: back is smooth (0.16)
+PASS  النهر المتجمد: take from x=5.4 (s=40032 x=-0.5)
+PASS  النهر المتجمد: take ends on the road (x=-0.5)
+PASS  النهر المتجمد: take is smooth (0.15)
+PASS  النهر المتجمد: stay from x=5.4 (s=1414 x=0.3)
+PASS  النهر المتجمد: stay ends on the road (x=0.3)
+PASS  النهر المتجمد: stay is smooth (0.16)
+PASS  النهر المتجمد: late from x=5.4 (s=40032 x=0.6)
+PASS  النهر المتجمد: late ends on the road (x=0.6)
+PASS  النهر المتجمد: late is smooth (0.15)
+PASS  النهر المتجمد: back from x=5.4 (s=40032 x=-0.5)
+PASS  النهر المتجمد: back ends on the road (x=-0.5)
+PASS  النهر المتجمد: back is smooth (0.15)
+PASS  volcano: the loop really closes
+PASS  volcano: bridge clears the start straight
+PASS  volcano: every lap has a different road
+PASS  volcano terrain matches the track (run tools/bake_terrain.gd)
+PASS  volcano: boards the cart (x=0.00)
+PASS  volcano: one swipe = one rail (x=4.00)
+PASS  volcano: no rail beyond the last (x=4.00)
+PASS  volcano: leaves the cart (s=594 x=0.01)
+PASS  volcano: flood burns only the low street (up=false)
+PASS  volcano: flood burns only the low street (up=true)
+PASS  volcano: everybody finishes (111 s)
+PASS  volcano: everybody finishes (112 s)
+PASS  volcano: everybody finishes (119 s)
+PASS  city radius >= 21 m (k=0.0436)
+PASS  city: a lit lane is always open (0 stuck)
+PASS  city: wings open after the ramp (y=3.8)
+PASS  city: swipe up = one level up (y=7.0)
+PASS  city: swipes down reach the lowest level
+PASS  city: lands on the roof (s=644 falls=0)
+PASS  city: runners stand on the tube wall, not inside it
+PASS  city: tube surface is continuous (0.56)
+PASS  city: tube walls are runnable
+PASS  city: everybody finishes (99 s)
+PASS  city: everybody finishes (100 s)
+PASS  city: everybody finishes (101 s)
+PASS  desert radius >= 19.5 m (k=0.0503)
+PASS  desert terrain matches the track (run tools/bake_terrain.gd)
+PASS  desert portal 600 from x=0.0 swipes [] -> -1 (got -1, x=0.0)
+PASS  desert portal 600 from x=0.0 swipes [-1] -> 0 (got 0, x=-2.4)
+PASS  desert portal 600 from x=0.0 swipes [1] -> 1 (got 1, x=2.4)
+PASS  desert portal 600 from x=-4.0 swipes [] -> 0 (got 0, x=-2.4)
+PASS  desert portal 600 from x=4.0 swipes [] -> 1 (got 1, x=2.4)
+PASS  desert portal 600 from x=4.0 swipes [-1] -> -1 (got -1, x=0.0)
+PASS  desert portal 600 from x=-4.0 swipes [1] -> -1 (got -1, x=0.0)
+PASS  desert portal 600 from x=4.0 swipes [-1, -1] -> 0 (got 0, x=-2.4)
+PASS  desert portal 600 from x=-4.0 swipes [1, 1] -> 1 (got 1, x=2.4)
+PASS  desert portal 600 from x=0.0 swipes [1, -1] -> -1 (got -1, x=0.0)
+PASS  desert portal 600 from x=5.4 swipes [1] -> 1 (got 1, x=2.4)
+PASS  desert portal 1310 from x=0.0 swipes [] -> -1 (got -1, x=-0.1)
+PASS  desert portal 1310 from x=0.0 swipes [-1] -> 2 (got 2, x=-2.4)
+PASS  desert portal 1310 from x=0.0 swipes [1] -> 3 (got 3, x=2.4)
+PASS  desert portal 1310 from x=-4.0 swipes [] -> 2 (got 2, x=-2.5)
+PASS  desert portal 1310 from x=4.0 swipes [] -> 3 (got 3, x=2.3)
+PASS  desert portal 1310 from x=4.0 swipes [-1] -> -1 (got -1, x=0.0)
+PASS  desert portal 1310 from x=-4.0 swipes [1] -> -1 (got -1, x=0.0)
+PASS  desert portal 1310 from x=4.0 swipes [-1, -1] -> 2 (got 2, x=-2.4)
+PASS  desert portal 1310 from x=-4.0 swipes [1, 1] -> 3 (got 3, x=2.4)
+PASS  desert portal 1310 from x=0.0 swipes [1, -1] -> -1 (got -1, x=0.0)
+PASS  desert portal 1310 from x=5.4 swipes [1] -> 3 (got 3, x=2.4)
+PASS  ostrich jumps farther, one flutter only: [9.75208320376879, 13.0122477099762, 18.3364240338625]
+PASS  door opening stays on the road
+PASS  door opening stays on the road
+PASS  door opening stays on the road
+PASS  door opening stays on the road
+PASS  door opening stays on the road
+PASS  door opening stays on the road
+PASS  door opening stays on the road
+PASS  desert door lets you pass
+PASS  desert door hits
+PASS  desert spikes lets you pass
+PASS  desert spikes hits
+PASS  desert: everybody finishes (101 s)
+PASS  desert: everybody finishes (102 s)
+PASS  desert: everybody finishes (101 s)
+PASS  forest radius >= 21 m (k=0.0333)
+PASS  forest track never crosses itself
+PASS  forest terrain matches the track (run tools/bake_terrain.gd)
+PASS  caps row 224 reachable (0.0 m in 0.71 s)
+PASS  caps row 238 reachable (1.9 m in 0.71 s)
+PASS  caps row 252 reachable (1.9 m in 0.71 s)
+PASS  caps row 266 reachable (0.0 m in 0.71 s)
+PASS  caps row 1154 reachable (1.9 m in 0.71 s)
+PASS  caps row 1168 reachable (2.3 m in 0.71 s)
+PASS  caps row 1182 reachable (1.2 m in 0.71 s)
+PASS  caps row 1196 reachable (4.8 m in 0.71 s)
+PASS  mushroom gorge, steering: falls=0 t=5.9
+PASS  mushroom gorge, hands off: falls=1 t=7.6
+PASS  vine with tap at -1.00: ["grab", "swing_off"]
+PASS  vine with tap at 0.40: ["grab", "swing_early", "swing_off"]
+PASS  vine with tap at 0.85: ["grab", "swing_ok", "swing_perfect"]
+PASS  good timing pays: [2.11666666666666, 2.11666666666666, 2.03333333333333]
+PASS  river: current helps, whirlpool costs [2.66666666666666, 2.49999999999999, 3.38333333333332]
+PASS  following the fireflies fills the glow (1.00)
+PASS  forest: everybody finishes (98 s)
+PASS  forest: everybody finishes (100 s)
+PASS  forest: everybody finishes (103 s)
+PASS  layout 4: every bar trips whoever ignores it (missed [])
+PASS  layout 4: coins on the road are collectable (0 of 22 missed)
+PASS  layout 5: every bar trips whoever ignores it (missed [])
+PASS  layout 5: coins on the road are collectable (0 of 9 missed)
+PASS  layout 7: every bar trips whoever ignores it (missed [])
+PASS  layout 7: coins on the road are collectable (0 of 14 missed)
+PASS  layout 8: every bar trips whoever ignores it (missed [])
+PASS  layout 8: coins on the road are collectable (0 of 14 missed)
+PASS  layout 9: every bar trips whoever ignores it (missed [])
+PASS  layout 9: coins on the road are collectable (0 of 6 missed)
+PASS  all alternative routes
+PASS  route -1 always finishes
+PASS  route -1 joins without a visible jump (0.00 m)
+PASS  route 0 always finishes
+PASS  route 0 joins without a visible jump (1.14 m)
+PASS  route 1 always finishes
+PASS  route 1 joins without a visible jump (0.88 m)
+PASS  route 2 always finishes
+PASS  route 2 joins without a visible jump (0.61 m)
+PASS  route 3 always finishes
+PASS  route 3 joins without a visible jump (0.61 m)
+PASS  routes take similar time: [91.0604166666852, 92.1520833333527, 91.2625000000187, 91.0458333333519, 92.2708333333528]
+PASS  all route choices
+PASS  ممشى الأشجار: take from x=-5.4 (s=10030 x=1.9)
+PASS  ممشى الأشجار: take ends on the road (x=1.9)
+PASS  ممشى الأشجار: take is smooth (0.14)
+PASS  ممشى الأشجار: stay from x=-5.4 (s=173 x=2.1)
+PASS  ممشى الأشجار: stay ends on the road (x=2.1)
+PASS  ممشى الأشجار: stay is smooth (0.15)
+PASS  ممشى الأشجار: late from x=-5.4 (s=10029 x=2.2)
+PASS  ممشى الأشجار: late ends on the road (x=2.2)
+PASS  ممشى الأشجار: late is smooth (0.14)
+PASS  ممشى الأشجار: back from x=-5.4 (s=10030 x=1.9)
+PASS  ممشى الأشجار: back ends on the road (x=1.9)
+PASS  ممشى الأشجار: back is smooth (0.14)
+PASS  ممشى الأشجار: take from x=-1.8 (s=10028 x=1.8)
+PASS  ممشى الأشجار: take ends on the road (x=1.8)
+PASS  ممشى الأشجار: take is smooth (0.14)
+PASS  ممشى الأشجار: stay from x=-1.8 (s=173 x=1.6)
+PASS  ممشى الأشجار: stay ends on the road (x=1.6)
+PASS  ممشى الأشجار: stay is smooth (0.15)
+PASS  ممشى الأشجار: late from x=-1.8 (s=173 x=1.5)
+PASS  ممشى الأشجار: late ends on the road (x=1.5)
+PASS  ممشى الأشجار: late is smooth (0.15)
+PASS  ممشى الأشجار: back from x=-1.8 (s=10028 x=1.8)
+PASS  ممشى الأشجار: back ends on the road (x=1.8)
+PASS  ممشى الأشجار: back is smooth (0.14)
+PASS  ممشى الأشجار: take from x=0.0 (s=10028 x=1.3)
+PASS  ممشى الأشجار: take ends on the road (x=1.3)
+PASS  ممشى الأشجار: take is smooth (0.14)
+PASS  ممشى الأشجار: stay from x=0.0 (s=171 x=3.4)
+PASS  ممشى الأشجار: stay ends on the road (x=3.4)
+PASS  ممشى الأشجار: stay is smooth (0.12)
+PASS  ممشى الأشجار: late from x=0.0 (s=171 x=3.4)
+PASS  ممشى الأشجار: late ends on the road (x=3.4)
+PASS  ممشى الأشجار: late is smooth (0.12)
+PASS  ممشى الأشجار: back from x=0.0 (s=10028 x=1.3)
+PASS  ممشى الأشجار: back ends on the road (x=1.3)
+PASS  ممشى الأشجار: back is smooth (0.14)
+PASS  ممشى الأشجار: take from x=1.8 (s=10027 x=1.6)
+PASS  ممشى الأشجار: take ends on the road (x=1.6)
+PASS  ممشى الأشجار: take is smooth (0.15)
+PASS  ممشى الأشجار: stay from x=1.8 (s=169 x=5.4)
+PASS  ممشى الأشجار: stay ends on the road (x=5.4)
+PASS  ممشى الأشجار: stay is smooth (0.13)
+PASS  ممشى الأشجار: late from x=1.8 (s=169 x=5.4)
+PASS  ممشى الأشجار: late ends on the road (x=5.4)
+PASS  ممشى الأشجار: late is smooth (0.13)
+PASS  ممشى الأشجار: back from x=1.8 (s=10027 x=1.6)
+PASS  ممشى الأشجار: back ends on the road (x=1.6)
+PASS  ممشى الأشجار: back is smooth (0.15)
+PASS  ممشى الأشجار: take from x=5.4 (s=10026 x=2.6)
+PASS  ممشى الأشجار: take ends on the road (x=2.6)
+PASS  ممشى الأشجار: take is smooth (0.17)
+PASS  ممشى الأشجار: stay from x=5.4 (s=168 x=5.4)
+PASS  ممشى الأشجار: stay ends on the road (x=5.4)
+PASS  ممشى الأشجار: stay is smooth (0.13)
+PASS  ممشى الأشجار: late from x=5.4 (s=168 x=5.4)
+PASS  ممشى الأشجار: late ends on the road (x=5.4)
+PASS  ممشى الأشجار: late is smooth (0.13)
+PASS  ممشى الأشجار: back from x=5.4 (s=10026 x=2.6)
+PASS  ممشى الأشجار: back ends on the road (x=2.6)
+PASS  ممشى الأشجار: back is smooth (0.17)
+PASS  مرج الزهور: take from x=-5.4 (s=20024 x=-2.4)
+PASS  مرج الزهور: take ends on the road (x=-2.4)
+PASS  مرج الزهور: take is smooth (0.16)
+PASS  مرج الزهور: stay from x=-5.4 (s=458 x=-5.4)
+PASS  مرج الزهور: stay ends on the road (x=-5.4)
+PASS  مرج الزهور: stay is smooth (0.13)
+PASS  مرج الزهور: late from x=-5.4 (s=458 x=-5.4)
+PASS  مرج الزهور: late ends on the road (x=-5.4)
+PASS  مرج الزهور: late is smooth (0.13)
+PASS  مرج الزهور: back from x=-5.4 (s=20024 x=-2.4)
+PASS  مرج الزهور: back ends on the road (x=-2.4)
+PASS  مرج الزهور: back is smooth (0.16)
+PASS  مرج الزهور: take from x=-1.8 (s=20026 x=-1.8)
+PASS  مرج الزهور: take ends on the road (x=-1.8)
+PASS  مرج الزهور: take is smooth (0.15)
+PASS  مرج الزهور: stay from x=-1.8 (s=459 x=-4.9)
+PASS  مرج الزهور: stay ends on the road (x=-4.9)
+PASS  مرج الزهور: stay is smooth (0.13)
+PASS  مرج الزهور: late from x=-1.8 (s=459 x=-4.9)
+PASS  مرج الزهور: late ends on the road (x=-4.9)
+PASS  مرج الزهور: late is smooth (0.13)
+PASS  مرج الزهور: back from x=-1.8 (s=20026 x=-1.8)
+PASS  مرج الزهور: back ends on the road (x=-1.8)
+PASS  مرج الزهور: back is smooth (0.15)
+PASS  مرج الزهور: take from x=0.0 (s=20027 x=-1.2)
+PASS  مرج الزهور: take ends on the road (x=-1.2)
+PASS  مرج الزهور: take is smooth (0.15)
+PASS  مرج الزهور: stay from x=0.0 (s=461 x=-3.0)
+PASS  مرج الزهور: stay ends on the road (x=-3.0)
+PASS  مرج الزهور: stay is smooth (0.12)
+PASS  مرج الزهور: late from x=0.0 (s=461 x=-3.0)
+PASS  مرج الزهور: late ends on the road (x=-3.0)
+PASS  مرج الزهور: late is smooth (0.12)
+PASS  مرج الزهور: back from x=0.0 (s=20027 x=-1.2)
+PASS  مرج الزهور: back ends on the road (x=-1.2)
+PASS  مرج الزهور: back is smooth (0.15)
+PASS  مرج الزهور: take from x=1.8 (s=20029 x=-1.7)
+PASS  مرج الزهور: take ends on the road (x=-1.7)
+PASS  مرج الزهور: take is smooth (0.15)
+PASS  مرج الزهور: stay from x=1.8 (s=464 x=-1.0)
+PASS  مرج الزهور: stay ends on the road (x=-1.0)
+PASS  مرج الزهور: stay is smooth (0.16)
+PASS  مرج الزهور: late from x=1.8 (s=464 x=-1.0)
+PASS  مرج الزهور: late ends on the road (x=-1.0)
+PASS  مرج الزهور: late is smooth (0.16)
+PASS  مرج الزهور: back from x=1.8 (s=20029 x=-1.7)
+PASS  مرج الزهور: back ends on the road (x=-1.7)
+PASS  مرج الزهور: back is smooth (0.15)
+PASS  مرج الزهور: take from x=5.4 (s=20031 x=-2.2)
+PASS  مرج الزهور: take ends on the road (x=-2.2)
+PASS  مرج الزهور: take is smooth (0.15)
+PASS  مرج الزهور: stay from x=5.4 (s=467 x=-0.8)
+PASS  مرج الزهور: stay ends on the road (x=-0.8)
+PASS  مرج الزهور: stay is smooth (0.16)
+PASS  مرج الزهور: late from x=5.4 (s=20030 x=-3.1)
+PASS  مرج الزهور: late ends on the road (x=-3.1)
+PASS  مرج الزهور: late is smooth (0.15)
+PASS  مرج الزهور: back from x=5.4 (s=20031 x=-2.2)
+PASS  مرج الزهور: back ends on the road (x=-2.2)
+PASS  مرج الزهور: back is smooth (0.15)
+PASS  جسر الشلال: take from x=-5.4 (s=30031 x=0.6)
+PASS  جسر الشلال: take ends on the road (x=0.6)
+PASS  جسر الشلال: take is smooth (0.18)
+PASS  جسر الشلال: stay from x=-5.4 (s=836 x=-0.6)
+PASS  جسر الشلال: stay ends on the road (x=-0.6)
+PASS  جسر الشلال: stay is smooth (0.17)
+PASS  جسر الشلال: late from x=-5.4 (s=30031 x=-0.7)
+PASS  جسر الشلال: late ends on the road (x=-0.7)
+PASS  جسر الشلال: late is smooth (0.18)
+PASS  جسر الشلال: back from x=-5.4 (s=30031 x=0.6)
+PASS  جسر الشلال: back ends on the road (x=0.6)
+PASS  جسر الشلال: back is smooth (0.18)
+PASS  جسر الشلال: take from x=-1.8 (s=30032 x=0.6)
+PASS  جسر الشلال: take ends on the road (x=0.6)
+PASS  جسر الشلال: take is smooth (0.18)
+PASS  جسر الشلال: stay from x=-1.8 (s=838 x=-0.8)
+PASS  جسر الشلال: stay ends on the road (x=-0.8)
+PASS  جسر الشلال: stay is smooth (0.17)
+PASS  جسر الشلال: late from x=-1.8 (s=30032 x=0.0)
+PASS  جسر الشلال: late ends on the road (x=0.0)
+PASS  جسر الشلال: late is smooth (0.18)
+PASS  جسر الشلال: back from x=-1.8 (s=30032 x=0.6)
+PASS  جسر الشلال: back ends on the road (x=0.6)
+PASS  جسر الشلال: back is smooth (0.18)
+PASS  جسر الشلال: take from x=0.0 (s=30025 x=0.5)
+PASS  جسر الشلال: take ends on the road (x=0.5)
+PASS  جسر الشلال: take is smooth (0.15)
+PASS  جسر الشلال: stay from x=0.0 (s=831 x=-1.3)
+PASS  جسر الشلال: stay ends on the road (x=-1.3)
+PASS  جسر الشلال: stay is smooth (0.14)
+PASS  جسر الشلال: late from x=0.0 (s=30026 x=1.9)
+PASS  جسر الشلال: late ends on the road (x=1.9)
+PASS  جسر الشلال: late is smooth (0.14)
+PASS  جسر الشلال: back from x=0.0 (s=30025 x=0.5)
+PASS  جسر الشلال: back ends on the road (x=0.5)
+PASS  جسر الشلال: back is smooth (0.15)
+PASS  جسر الشلال: take from x=1.8 (s=30027 x=0.8)
+PASS  جسر الشلال: take ends on the road (x=0.8)
+PASS  جسر الشلال: take is smooth (0.15)
+PASS  جسر الشلال: stay from x=1.8 (s=832 x=-1.5)
+PASS  جسر الشلال: stay ends on the road (x=-1.5)
+PASS  جسر الشلال: stay is smooth (0.12)
+PASS  جسر الشلال: late from x=1.8 (s=832 x=-1.5)
+PASS  جسر الشلال: late ends on the road (x=-1.5)
+PASS  جسر الشلال: late is smooth (0.12)
+PASS  جسر الشلال: back from x=1.8 (s=30027 x=0.8)
+PASS  جسر الشلال: back ends on the road (x=0.8)
+PASS  جسر الشلال: back is smooth (0.15)
+PASS  جسر الشلال: take from x=5.4 (s=30030 x=0.0)
+PASS  جسر الشلال: take ends on the road (x=0.0)
+PASS  جسر الشلال: take is smooth (0.16)
+PASS  جسر الشلال: stay from x=5.4 (s=836 x=2.4)
+PASS  جسر الشلال: stay ends on the road (x=2.4)
+PASS  جسر الشلال: stay is smooth (0.12)
+PASS  جسر الشلال: late from x=5.4 (s=836 x=2.4)
+PASS  جسر الشلال: late ends on the road (x=2.4)
+PASS  جسر الشلال: late is smooth (0.12)
+PASS  جسر الشلال: back from x=5.4 (s=30030 x=0.0)
+PASS  جسر الشلال: back ends on the road (x=0.0)
+PASS  جسر الشلال: back is smooth (0.16)
+PASS  قرية الفوانيس: take from x=-5.4 (s=40025 x=-2.4)
+PASS  قرية الفوانيس: take ends on the road (x=-2.4)
+PASS  قرية الفوانيس: take is smooth (0.16)
+PASS  قرية الفوانيس: stay from x=-5.4 (s=1099 x=-5.4)
+PASS  قرية الفوانيس: stay ends on the road (x=-5.4)
+PASS  قرية الفوانيس: stay is smooth (0.13)
+PASS  قرية الفوانيس: late from x=-5.4 (s=1099 x=-5.4)
+PASS  قرية الفوانيس: late ends on the road (x=-5.4)
+PASS  قرية الفوانيس: late is smooth (0.13)
+PASS  قرية الفوانيس: back from x=-5.4 (s=40025 x=-2.4)
+PASS  قرية الفوانيس: back ends on the road (x=-2.4)
+PASS  قرية الفوانيس: back is smooth (0.16)
+PASS  قرية الفوانيس: take from x=-1.8 (s=40027 x=-2.1)
+PASS  قرية الفوانيس: take ends on the road (x=-2.1)
+PASS  قرية الفوانيس: take is smooth (0.15)
+PASS  قرية الفوانيس: stay from x=-1.8 (s=1101 x=-5.4)
+PASS  قرية الفوانيس: stay ends on the road (x=-5.4)
+PASS  قرية الفوانيس: stay is smooth (0.13)
+PASS  قرية الفوانيس: late from x=-1.8 (s=1101 x=-5.4)
+PASS  قرية الفوانيس: late ends on the road (x=-5.4)
+PASS  قرية الفوانيس: late is smooth (0.13)
+PASS  قرية الفوانيس: back from x=-1.8 (s=40027 x=-2.1)
+PASS  قرية الفوانيس: back ends on the road (x=-2.1)
+PASS  قرية الفوانيس: back is smooth (0.15)
+PASS  قرية الفوانيس: take from x=0.0 (s=40028 x=-1.1)
+PASS  قرية الفوانيس: take ends on the road (x=-1.1)
+PASS  قرية الفوانيس: take is smooth (0.15)
+PASS  قرية الفوانيس: stay from x=0.0 (s=1102 x=-3.4)
+PASS  قرية الفوانيس: stay ends on the road (x=-3.4)
+PASS  قرية الفوانيس: stay is smooth (0.12)
+PASS  قرية الفوانيس: late from x=0.0 (s=1102 x=-3.4)
+PASS  قرية الفوانيس: late ends on the road (x=-3.4)
+PASS  قرية الفوانيس: late is smooth (0.12)
+PASS  قرية الفوانيس: back from x=0.0 (s=40028 x=-1.1)
+PASS  قرية الفوانيس: back ends on the road (x=-1.1)
+PASS  قرية الفوانيس: back is smooth (0.15)
+PASS  قرية الفوانيس: take from x=1.8 (s=40029 x=-1.5)
+PASS  قرية الفوانيس: take ends on the road (x=-1.5)
+PASS  قرية الفوانيس: take is smooth (0.15)
+PASS  قرية الفوانيس: stay from x=1.8 (s=1106 x=-1.5)
+PASS  قرية الفوانيس: stay ends on the road (x=-1.5)
+PASS  قرية الفوانيس: stay is smooth (0.16)
+PASS  قرية الفوانيس: late from x=1.8 (s=1106 x=-1.5)
+PASS  قرية الفوانيس: late ends on the road (x=-1.5)
+PASS  قرية الفوانيس: late is smooth (0.16)
+PASS  قرية الفوانيس: back from x=1.8 (s=40029 x=-1.5)
+PASS  قرية الفوانيس: back ends on the road (x=-1.5)
+PASS  قرية الفوانيس: back is smooth (0.15)
+PASS  قرية الفوانيس: take from x=5.4 (s=40032 x=-1.8)
+PASS  قرية الفوانيس: take ends on the road (x=-1.8)
+PASS  قرية الفوانيس: take is smooth (0.15)
+PASS  قرية الفوانيس: stay from x=5.4 (s=1110 x=-1.3)
+PASS  قرية الفوانيس: stay ends on the road (x=-1.3)
+PASS  قرية الفوانيس: stay is smooth (0.16)
+PASS  قرية الفوانيس: late from x=5.4 (s=40031 x=-2.8)
+PASS  قرية الفوانيس: late ends on the road (x=-2.8)
+PASS  قرية الفوانيس: late is smooth (0.15)
+PASS  قرية الفوانيس: back from x=5.4 (s=40032 x=-1.8)
+PASS  قرية الفوانيس: back ends on the road (x=-1.8)
+PASS  قرية الفوانيس: back is smooth (0.15)
+PASS  all alternative routes
+PASS  route -1 always finishes
+PASS  route -1 joins without a visible jump (0.00 m)
+PASS  route 0 always finishes
+PASS  route 0 joins without a visible jump (1380.28 m)
+PASS  route 1 always finishes
+PASS  route 1 joins without a visible jump (1146.05 m)
+PASS  route 2 always finishes
+PASS  route 2 joins without a visible jump (806.83 m)
+PASS  route 3 always finishes
+PASS  route 3 joins without a visible jump (1060.41 m)
+PASS  routes take similar time: [92.483333333353, 91.3416666666854, 91.170833333352, 92.5729166666864, 91.8437500000192]
+PASS  all alternative routes
+PASS  route -1 always finishes
+PASS  route -1 joins without a visible jump (0.00 m)
+PASS  route 0 always finishes
+PASS  route 0 joins without a visible jump (0.87 m)
+PASS  route 1 always finishes
+PASS  route 1 joins without a visible jump (0.18 m)
+PASS  route 2 always finishes
+PASS  route 2 joins without a visible jump (0.17 m)
+PASS  route 3 always finishes
+PASS  route 3 joins without a visible jump (0.00 m)
+PASS  routes take similar time: [91.9666666666859, 92.3562500000196, 93.2708333333536, 92.3437500000196, 91.9666666666859]
+PASS  all route choices
+PASS  زقاق السوق: take from x=-5.4 (s=10034 x=-3.8)
+PASS  زقاق السوق: take ends on the road (x=-3.8)
+PASS  زقاق السوق: take is smooth (0.20)
+PASS  زقاق السوق: stay from x=-5.4 (s=99 x=-5.4)
+PASS  زقاق السوق: stay ends on the road (x=-5.4)
+PASS  زقاق السوق: stay is smooth (0.16)
+PASS  زقاق السوق: late from x=-5.4 (s=99 x=-5.4)
+PASS  زقاق السوق: late ends on the road (x=-5.4)
+PASS  زقاق السوق: late is smooth (0.16)
+PASS  زقاق السوق: back from x=-5.4 (s=10034 x=-3.8)
+PASS  زقاق السوق: back ends on the road (x=-3.8)
+PASS  زقاق السوق: back is smooth (0.20)
+PASS  زقاق السوق: take from x=-1.8 (s=10029 x=-1.8)
+PASS  زقاق السوق: take ends on the road (x=-1.8)
+PASS  زقاق السوق: take is smooth (0.15)
+PASS  زقاق السوق: stay from x=-1.8 (s=93 x=-1.8)
+PASS  زقاق السوق: stay ends on the road (x=-1.8)
+PASS  زقاق السوق: stay is smooth (0.13)
+PASS  زقاق السوق: late from x=-1.8 (s=93 x=-1.8)
+PASS  زقاق السوق: late ends on the road (x=-1.8)
+PASS  زقاق السوق: late is smooth (0.13)
+PASS  زقاق السوق: back from x=-1.8 (s=10029 x=-1.8)
+PASS  زقاق السوق: back ends on the road (x=-1.8)
+PASS  زقاق السوق: back is smooth (0.15)
+PASS  زقاق السوق: take from x=0.0 (s=10036 x=-2.4)
+PASS  زقاق السوق: take ends on the road (x=-2.4)
+PASS  زقاق السوق: take is smooth (0.19)
+PASS  زقاق السوق: stay from x=0.0 (s=101 x=0.0)
+PASS  زقاق السوق: stay ends on the road (x=0.0)
+PASS  زقاق السوق: stay is smooth (0.17)
+PASS  زقاق السوق: late from x=0.0 (s=101 x=0.0)
+PASS  زقاق السوق: late ends on the road (x=0.0)
+PASS  زقاق السوق: late is smooth (0.17)
+PASS  زقاق السوق: back from x=0.0 (s=10036 x=-2.4)
+PASS  زقاق السوق: back ends on the road (x=-2.4)
+PASS  زقاق السوق: back is smooth (0.19)
+PASS  زقاق السوق: take from x=1.8 (s=10028 x=-2.3)
+PASS  زقاق السوق: take ends on the road (x=-2.3)
+PASS  زقاق السوق: take is smooth (0.15)
+PASS  زقاق السوق: stay from x=1.8 (s=93 x=-0.2)
+PASS  زقاق السوق: stay ends on the road (x=-0.2)
+PASS  زقاق السوق: stay is smooth (0.15)
+PASS  زقاق السوق: late from x=1.8 (s=93 x=1.8)
+PASS  زقاق السوق: late ends on the road (x=1.8)
+PASS  زقاق السوق: late is smooth (0.13)
+PASS  زقاق السوق: back from x=1.8 (s=10028 x=-2.3)
+PASS  زقاق السوق: back ends on the road (x=-2.3)
+PASS  زقاق السوق: back is smooth (0.15)
+PASS  زقاق السوق: take from x=5.4 (s=10027 x=-2.2)
+PASS  زقاق السوق: take ends on the road (x=-2.2)
+PASS  زقاق السوق: take is smooth (0.15)
+PASS  زقاق السوق: stay from x=5.4 (s=92 x=-0.2)
+PASS  زقاق السوق: stay ends on the road (x=-0.2)
+PASS  زقاق السوق: stay is smooth (0.15)
+PASS  زقاق السوق: late from x=5.4 (s=10028 x=-0.8)
+PASS  زقاق السوق: late ends on the road (x=-0.8)
+PASS  زقاق السوق: late is smooth (0.14)
+PASS  زقاق السوق: back from x=5.4 (s=10027 x=-2.2)
+PASS  زقاق السوق: back ends on the road (x=-2.2)
+PASS  زقاق السوق: back is smooth (0.15)
+PASS  نفق المترو: take from x=-5.4 (s=20029 x=1.0)
+PASS  نفق المترو: take ends on the road (x=1.0)
+PASS  نفق المترو: take is smooth (0.15)
+PASS  نفق المترو: stay from x=-5.4 (s=426 x=0.2)
+PASS  نفق المترو: stay ends on the road (x=0.2)
+PASS  نفق المترو: stay is smooth (0.15)
+PASS  نفق المترو: late from x=-5.4 (s=20030 x=-0.3)
+PASS  نفق المترو: late ends on the road (x=-0.3)
+PASS  نفق المترو: late is smooth (0.15)
+PASS  نفق المترو: back from x=-5.4 (s=20029 x=1.0)
+PASS  نفق المترو: back ends on the road (x=1.0)
+PASS  نفق المترو: back is smooth (0.15)
+PASS  نفق المترو: take from x=-1.8 (s=20029 x=1.1)
+PASS  نفق المترو: take ends on the road (x=1.1)
+PASS  نفق المترو: take is smooth (0.15)
+PASS  نفق المترو: stay from x=-1.8 (s=426 x=0.2)
+PASS  نفق المترو: stay ends on the road (x=0.2)
+PASS  نفق المترو: stay is smooth (0.15)
+PASS  نفق المترو: late from x=-1.8 (s=426 x=-1.8)
+PASS  نفق المترو: late ends on the road (x=-1.8)
+PASS  نفق المترو: late is smooth (0.13)
+PASS  نفق المترو: back from x=-1.8 (s=20029 x=1.1)
+PASS  نفق المترو: back ends on the road (x=1.1)
+PASS  نفق المترو: back is smooth (0.15)
+PASS  نفق المترو: take from x=0.0 (s=20029 x=1.1)
+PASS  نفق المترو: take ends on the road (x=1.1)
+PASS  نفق المترو: take is smooth (0.15)
+PASS  نفق المترو: stay from x=0.0 (s=426 x=0.0)
+PASS  نفق المترو: stay ends on the road (x=0.0)
+PASS  نفق المترو: stay is smooth (0.13)
+PASS  نفق المترو: late from x=0.0 (s=426 x=0.0)
+PASS  نفق المترو: late ends on the road (x=0.0)
+PASS  نفق المترو: late is smooth (0.13)
+PASS  نفق المترو: back from x=0.0 (s=20029 x=1.1)
+PASS  نفق المترو: back ends on the road (x=1.1)
+PASS  نفق المترو: back is smooth (0.15)
+PASS  نفق المترو: take from x=1.8 (s=20030 x=0.5)
+PASS  نفق المترو: take ends on the road (x=0.5)
+PASS  نفق المترو: take is smooth (0.15)
+PASS  نفق المترو: stay from x=1.8 (s=426 x=1.8)
+PASS  نفق المترو: stay ends on the road (x=1.8)
+PASS  نفق المترو: stay is smooth (0.13)
+PASS  نفق المترو: late from x=1.8 (s=426 x=1.8)
+PASS  نفق المترو: late ends on the road (x=1.8)
+PASS  نفق المترو: late is smooth (0.13)
+PASS  نفق المترو: back from x=1.8 (s=20030 x=0.5)
+PASS  نفق المترو: back ends on the road (x=0.5)
+PASS  نفق المترو: back is smooth (0.15)
+PASS  نفق المترو: take from x=5.4 (s=20029 x=2.0)
+PASS  نفق المترو: take ends on the road (x=2.0)
+PASS  نفق المترو: take is smooth (0.17)
+PASS  نفق المترو: stay from x=5.4 (s=426 x=5.4)
+PASS  نفق المترو: stay ends on the road (x=5.4)
+PASS  نفق المترو: stay is smooth (0.13)
+PASS  نفق المترو: late from x=5.4 (s=426 x=5.4)
+PASS  نفق المترو: late ends on the road (x=5.4)
+PASS  نفق المترو: late is smooth (0.13)
+PASS  نفق المترو: back from x=5.4 (s=20029 x=2.0)
+PASS  نفق المترو: back ends on the road (x=2.0)
+PASS  نفق المترو: back is smooth (0.17)
+PASS  جسر القطار: take from x=-5.4 (s=30022 x=1.0)
+PASS  جسر القطار: take ends on the road (x=1.0)
+PASS  جسر القطار: take is smooth (0.15)
+PASS  جسر القطار: stay from x=-5.4 (s=1148 x=0.2)
+PASS  جسر القطار: stay ends on the road (x=0.2)
+PASS  جسر القطار: stay is smooth (0.15)
+PASS  جسر القطار: late from x=-5.4 (s=30023 x=-0.4)
+PASS  جسر القطار: late ends on the road (x=-0.4)
+PASS  جسر القطار: late is smooth (0.13)
+PASS  جسر القطار: back from x=-5.4 (s=30022 x=1.0)
+PASS  جسر القطار: back ends on the road (x=1.0)
+PASS  جسر القطار: back is smooth (0.15)
+PASS  جسر القطار: take from x=-1.8 (s=30023 x=1.0)
+PASS  جسر القطار: take ends on the road (x=1.0)
+PASS  جسر القطار: take is smooth (0.14)
+PASS  جسر القطار: stay from x=-1.8 (s=1149 x=0.2)
+PASS  جسر القطار: stay ends on the road (x=0.2)
+PASS  جسر القطار: stay is smooth (0.15)
+PASS  جسر القطار: late from x=-1.8 (s=30023 x=2.1)
+PASS  جسر القطار: late ends on the road (x=2.1)
+PASS  جسر القطار: late is smooth (0.13)
+PASS  جسر القطار: back from x=-1.8 (s=30023 x=1.0)
+PASS  جسر القطار: back ends on the road (x=1.0)
+PASS  جسر القطار: back is smooth (0.14)
+PASS  جسر القطار: take from x=0.0 (s=30024 x=1.1)
+PASS  جسر القطار: take ends on the road (x=1.1)
+PASS  جسر القطار: take is smooth (0.15)
+PASS  جسر القطار: stay from x=0.0 (s=1149 x=-0.6)
+PASS  جسر القطار: stay ends on the road (x=-0.6)
+PASS  جسر القطار: stay is smooth (0.13)
+PASS  جسر القطار: late from x=0.0 (s=1149 x=-1.0)
+PASS  جسر القطار: late ends on the road (x=-1.0)
+PASS  جسر القطار: late is smooth (0.13)
+PASS  جسر القطار: back from x=0.0 (s=30024 x=1.1)
+PASS  جسر القطار: back ends on the road (x=1.1)
+PASS  جسر القطار: back is smooth (0.15)
+PASS  جسر القطار: take from x=1.8 (s=30024 x=0.5)
+PASS  جسر القطار: take ends on the road (x=0.5)
+PASS  جسر القطار: take is smooth (0.15)
+PASS  جسر القطار: stay from x=1.8 (s=1150 x=0.8)
+PASS  جسر القطار: stay ends on the road (x=0.8)
+PASS  جسر القطار: stay is smooth (0.13)
+PASS  جسر القطار: late from x=1.8 (s=1150 x=0.8)
+PASS  جسر القطار: late ends on the road (x=0.8)
+PASS  جسر القطار: late is smooth (0.13)
+PASS  جسر القطار: back from x=1.8 (s=30024 x=0.5)
+PASS  جسر القطار: back ends on the road (x=0.5)
+PASS  جسر القطار: back is smooth (0.15)
+PASS  جسر القطار: take from x=5.4 (s=30025 x=1.5)
+PASS  جسر القطار: take ends on the road (x=1.5)
+PASS  جسر القطار: take is smooth (0.16)
+PASS  جسر القطار: stay from x=5.4 (s=1151 x=4.5)
+PASS  جسر القطار: stay ends on the road (x=4.5)
+PASS  جسر القطار: stay is smooth (0.13)
+PASS  جسر القطار: late from x=5.4 (s=1151 x=4.5)
+PASS  جسر القطار: late ends on the road (x=4.5)
+PASS  جسر القطار: late is smooth (0.13)
+PASS  جسر القطار: back from x=5.4 (s=30025 x=1.5)
+PASS  جسر القطار: back ends on the road (x=1.5)
+PASS  جسر القطار: back is smooth (0.16)
+PASS  all alternative routes
+PASS  route -1 always finishes
+PASS  route -1 joins without a visible jump (0.00 m)
+PASS  route 0 always finishes
+PASS  route 0 joins without a visible jump (0.87 m)
+PASS  route 1 always finishes
+PASS  route 1 joins without a visible jump (0.37 m)
+PASS  route 2 always finishes
+PASS  route 2 joins without a visible jump (0.74 m)
+PASS  route 3 always finishes
+PASS  route 3 joins without a visible jump (0.48 m)
+PASS  routes take similar time: [107.318750000031, 107.393750000032, 105.472916666697, 103.956250000029, 104.852083333363]
+PASS  all route choices
+PASS  درب الرماد: take from x=-5.4 (s=10029 x=-0.3)
+PASS  درب الرماد: take ends on the road (x=-0.3)
+PASS  درب الرماد: take is smooth (0.34)
+PASS  درب الرماد: stay from x=-5.4 (s=137 x=-2.7)
+PASS  درب الرماد: stay ends on the road (x=-2.7)
+PASS  درب الرماد: stay is smooth (0.15)
+PASS  درب الرماد: late from x=-5.4 (s=10029 x=-1.6)
+PASS  درب الرماد: late ends on the road (x=-1.6)
+PASS  درب الرماد: late is smooth (0.32)
+PASS  درب الرماد: back from x=-5.4 (s=10029 x=-0.3)
+PASS  درب الرماد: back ends on the road (x=-0.3)
+PASS  درب الرماد: back is smooth (0.34)
+PASS  درب الرماد: take from x=-1.8 (s=10031 x=-0.3)
+PASS  درب الرماد: take ends on the road (x=-0.3)
+PASS  درب الرماد: take is smooth (0.30)
+PASS  درب الرماد: stay from x=-1.8 (s=138 x=-3.3)
+PASS  درب الرماد: stay ends on the road (x=-3.3)
+PASS  درب الرماد: stay is smooth (0.15)
+PASS  درب الرماد: late from x=-1.8 (s=10031 x=-0.4)
+PASS  درب الرماد: late ends on the road (x=-0.4)
+PASS  درب الرماد: late is smooth (0.30)
+PASS  درب الرماد: back from x=-1.8 (s=10031 x=-0.3)
+PASS  درب الرماد: back ends on the road (x=-0.3)
+PASS  درب الرماد: back is smooth (0.30)
+PASS  درب الرماد: take from x=0.0 (s=10032 x=-0.2)
+PASS  درب الرماد: take ends on the road (x=-0.2)
+PASS  درب الرماد: take is smooth (0.30)
+PASS  درب الرماد: stay from x=0.0 (s=138 x=-3.7)
+PASS  درب الرماد: stay ends on the road (x=-3.7)
+PASS  درب الرماد: stay is smooth (0.14)
+PASS  درب الرماد: late from x=0.0 (s=10032 x=1.4)
+PASS  درب الرماد: late ends on the road (x=1.4)
+PASS  درب الرماد: late is smooth (0.32)
+PASS  درب الرماد: back from x=0.0 (s=10032 x=-0.2)
+PASS  درب الرماد: back ends on the road (x=-0.2)
+PASS  درب الرماد: back is smooth (0.30)
+PASS  درب الرماد: take from x=1.8 (s=10033 x=-0.5)
+PASS  درب الرماد: take ends on the road (x=-0.5)
+PASS  درب الرماد: take is smooth (0.32)
+PASS  درب الرماد: stay from x=1.8 (s=139 x=-3.4)
+PASS  درب الرماد: stay ends on the road (x=-3.4)
+PASS  درب الرماد: stay is smooth (0.13)
+PASS  درب الرماد: late from x=1.8 (s=139 x=-3.4)
+PASS  درب الرماد: late ends on the road (x=-3.4)
+PASS  درب الرماد: late is smooth (0.13)
+PASS  درب الرماد: back from x=1.8 (s=10033 x=-0.5)
+PASS  درب الرماد: back ends on the road (x=-0.5)
+PASS  درب الرماد: back is smooth (0.32)
+PASS  درب الرماد: take from x=5.4 (s=10035 x=-0.8)
+PASS  درب الرماد: take ends on the road (x=-0.8)
+PASS  درب الرماد: take is smooth (0.32)
+PASS  درب الرماد: stay from x=5.4 (s=146 x=0.1)
+PASS  درب الرماد: stay ends on the road (x=0.1)
+PASS  درب الرماد: stay is smooth (0.13)
+PASS  درب الرماد: late from x=5.4 (s=146 x=0.1)
+PASS  درب الرماد: late ends on the road (x=0.1)
+PASS  درب الرماد: late is smooth (0.13)
+PASS  درب الرماد: back from x=5.4 (s=10035 x=-0.8)
+PASS  درب الرماد: back ends on the road (x=-0.8)
+PASS  درب الرماد: back is smooth (0.32)
+PASS  جسر الفوهة: take from x=-5.4 (s=20019 x=-2.8)
+PASS  جسر الفوهة: take ends on the road (x=-2.8)
+PASS  جسر الفوهة: take is smooth (0.30)
+PASS  جسر الفوهة: stay from x=-5.4 (s=742 x=-5.4)
+PASS  جسر الفوهة: stay ends on the road (x=-5.4)
+PASS  جسر الفوهة: stay is smooth (0.13)
+PASS  جسر الفوهة: late from x=-5.4 (s=742 x=-5.4)
+PASS  جسر الفوهة: late ends on the road (x=-5.4)
+PASS  جسر الفوهة: late is smooth (0.13)
+PASS  جسر الفوهة: back from x=-5.4 (s=20019 x=-2.8)
+PASS  جسر الفوهة: back ends on the road (x=-2.8)
+PASS  جسر الفوهة: back is smooth (0.30)
+PASS  جسر الفوهة: take from x=-1.8 (s=20020 x=-2.0)
+PASS  جسر الفوهة: take ends on the road (x=-2.0)
+PASS  جسر الفوهة: take is smooth (0.30)
+PASS  جسر الفوهة: stay from x=-1.8 (s=744 x=-5.4)
+PASS  جسر الفوهة: stay ends on the road (x=-5.4)
+PASS  جسر الفوهة: stay is smooth (0.13)
+PASS  جسر الفوهة: late from x=-1.8 (s=744 x=-5.4)
+PASS  جسر الفوهة: late ends on the road (x=-5.4)
+PASS  جسر الفوهة: late is smooth (0.13)
+PASS  جسر الفوهة: back from x=-1.8 (s=20020 x=-2.0)
+PASS  جسر الفوهة: back ends on the road (x=-2.0)
+PASS  جسر الفوهة: back is smooth (0.30)
+PASS  جسر الفوهة: take from x=0.0 (s=20021 x=-1.7)
+PASS  جسر الفوهة: take ends on the road (x=-1.7)
+PASS  جسر الفوهة: take is smooth (0.29)
+PASS  جسر الفوهة: stay from x=0.0 (s=746 x=-4.5)
+PASS  جسر الفوهة: stay ends on the road (x=-4.5)
+PASS  جسر الفوهة: stay is smooth (0.13)
+PASS  جسر الفوهة: late from x=0.0 (s=746 x=-4.5)
+PASS  جسر الفوهة: late ends on the road (x=-4.5)
+PASS  جسر الفوهة: late is smooth (0.13)
+PASS  جسر الفوهة: back from x=0.0 (s=20021 x=-1.7)
+PASS  جسر الفوهة: back ends on the road (x=-1.7)
+PASS  جسر الفوهة: back is smooth (0.29)
+PASS  جسر الفوهة: take from x=1.8 (s=20021 x=-2.0)
+PASS  جسر الفوهة: take ends on the road (x=-2.0)
+PASS  جسر الفوهة: take is smooth (0.51)
+PASS  جسر الفوهة: stay from x=1.8 (s=747 x=-3.3)
+PASS  جسر الفوهة: stay ends on the road (x=-3.3)
+PASS  جسر الفوهة: stay is smooth (0.51)
+PASS  جسر الفوهة: late from x=1.8 (s=747 x=-3.3)
+PASS  جسر الفوهة: late ends on the road (x=-3.3)
+PASS  جسر الفوهة: late is smooth (0.51)
+PASS  جسر الفوهة: back from x=1.8 (s=20021 x=-2.0)
+PASS  جسر الفوهة: back ends on the road (x=-2.0)
+PASS  جسر الفوهة: back is smooth (0.51)
+PASS  جسر الفوهة: take from x=5.4 (s=20022 x=-2.3)
+PASS  جسر الفوهة: take ends on the road (x=-2.3)
+PASS  جسر الفوهة: take is smooth (0.29)
+PASS  جسر الفوهة: stay from x=5.4 (s=749 x=-3.5)
+PASS  جسر الفوهة: stay ends on the road (x=-3.5)
+PASS  جسر الفوهة: stay is smooth (0.16)
+PASS  جسر الفوهة: late from x=5.4 (s=20022 x=-2.5)
+PASS  جسر الفوهة: late ends on the road (x=-2.5)
+PASS  جسر الفوهة: late is smooth (0.28)
+PASS  جسر الفوهة: back from x=5.4 (s=20022 x=-2.3)
+PASS  جسر الفوهة: back ends on the road (x=-2.3)
+PASS  جسر الفوهة: back is smooth (0.29)
+PASS  السكة القديمة: take from x=-5.4 (s=30026 x=0.0)
+PASS  السكة القديمة: take ends on the road (x=0.0)
+PASS  السكة القديمة: take is smooth (0.69)
+PASS  السكة القديمة: stay from x=-5.4 (s=1069 x=0.0)
+PASS  السكة القديمة: stay ends on the road (x=0.0)
+PASS  السكة القديمة: stay is smooth (0.17)
+PASS  السكة القديمة: late from x=-5.4 (s=30026 x=0.0)
+PASS  السكة القديمة: late ends on the road (x=0.0)
+PASS  السكة القديمة: late is smooth (0.69)
+PASS  السكة القديمة: back from x=-5.4 (s=30026 x=0.0)
+PASS  السكة القديمة: back ends on the road (x=0.0)
+PASS  السكة القديمة: back is smooth (0.69)
+PASS  السكة القديمة: take from x=-1.8 (s=30025 x=0.0)
+PASS  السكة القديمة: take ends on the road (x=0.0)
+PASS  السكة القديمة: take is smooth (0.69)
+PASS  السكة القديمة: stay from x=-1.8 (s=1067 x=0.0)
+PASS  السكة القديمة: stay ends on the road (x=0.0)
+PASS  السكة القديمة: stay is smooth (0.16)
+PASS  السكة القديمة: late from x=-1.8 (s=1067 x=0.0)
+PASS  السكة القديمة: late ends on the road (x=0.0)
+PASS  السكة القديمة: late is smooth (0.16)
+PASS  السكة القديمة: back from x=-1.8 (s=30025 x=0.0)
+PASS  السكة القديمة: back ends on the road (x=0.0)
+PASS  السكة القديمة: back is smooth (0.69)
+PASS  السكة القديمة: take from x=0.0 (s=30024 x=0.0)
+PASS  السكة القديمة: take ends on the road (x=0.0)
+PASS  السكة القديمة: take is smooth (0.69)
+PASS  السكة القديمة: stay from x=0.0 (s=1064 x=4.0)
+PASS  السكة القديمة: stay ends on the road (x=4.0)
+PASS  السكة القديمة: stay is smooth (0.14)
+PASS  السكة القديمة: late from x=0.0 (s=1064 x=4.0)
+PASS  السكة القديمة: late ends on the road (x=4.0)
+PASS  السكة القديمة: late is smooth (0.14)
+PASS  السكة القديمة: back from x=0.0 (s=30024 x=0.0)
+PASS  السكة القديمة: back ends on the road (x=0.0)
+PASS  السكة القديمة: back is smooth (0.69)
+PASS  السكة القديمة: take from x=1.8 (s=30023 x=0.0)
+PASS  السكة القديمة: take ends on the road (x=0.0)
+PASS  السكة القديمة: take is smooth (0.70)
+PASS  السكة القديمة: stay from x=1.8 (s=1062 x=4.0)
+PASS  السكة القديمة: stay ends on the road (x=4.0)
+PASS  السكة القديمة: stay is smooth (0.16)
+PASS  السكة القديمة: late from x=1.8 (s=1062 x=4.0)
+PASS  السكة القديمة: late ends on the road (x=4.0)
+PASS  السكة القديمة: late is smooth (0.16)
+PASS  السكة القديمة: back from x=1.8 (s=30023 x=0.0)
+PASS  السكة القديمة: back ends on the road (x=0.0)
+PASS  السكة القديمة: back is smooth (0.70)
+PASS  السكة القديمة: take from x=5.4 (s=30021 x=0.0)
+PASS  السكة القديمة: take ends on the road (x=0.0)
+PASS  السكة القديمة: take is smooth (0.68)
+PASS  السكة القديمة: stay from x=5.4 (s=1061 x=4.0)
+PASS  السكة القديمة: stay ends on the road (x=4.0)
+PASS  السكة القديمة: stay is smooth (0.16)
+PASS  السكة القديمة: late from x=5.4 (s=1061 x=4.0)
+PASS  السكة القديمة: late ends on the road (x=4.0)
+PASS  السكة القديمة: late is smooth (0.16)
+PASS  السكة القديمة: back from x=5.4 (s=30021 x=0.0)
+PASS  السكة القديمة: back ends on the road (x=0.0)
+PASS  السكة القديمة: back is smooth (0.68)
+PASS  قلب البركان: take from x=-5.4 (s=40019 x=-2.9)
+PASS  قلب البركان: take ends on the road (x=-2.9)
+PASS  قلب البركان: take is smooth (0.30)
+PASS  قلب البركان: stay from x=-5.4 (s=1358 x=-5.4)
+PASS  قلب البركان: stay ends on the road (x=-5.4)
+PASS  قلب البركان: stay is smooth (0.13)
+PASS  قلب البركان: late from x=-5.4 (s=1358 x=-5.4)
+PASS  قلب البركان: late ends on the road (x=-5.4)
+PASS  قلب البركان: late is smooth (0.13)
+PASS  قلب البركان: back from x=-5.4 (s=40019 x=-2.9)
+PASS  قلب البركان: back ends on the road (x=-2.9)
+PASS  قلب البركان: back is smooth (0.30)
+PASS  قلب البركان: take from x=-1.8 (s=40021 x=-2.0)
+PASS  قلب البركان: take ends on the road (x=-2.0)
+PASS  قلب البركان: take is smooth (0.28)
+PASS  قلب البركان: stay from x=-1.8 (s=1360 x=-5.4)
+PASS  قلب البركان: stay ends on the road (x=-5.4)
+PASS  قلب البركان: stay is smooth (0.13)
+PASS  قلب البركان: late from x=-1.8 (s=1360 x=-5.4)
+PASS  قلب البركان: late ends on the road (x=-5.4)
+PASS  قلب البركان: late is smooth (0.13)
+PASS  قلب البركان: back from x=-1.8 (s=40021 x=-2.0)
+PASS  قلب البركان: back ends on the road (x=-2.0)
+PASS  قلب البركان: back is smooth (0.28)
+PASS  قلب البركان: take from x=0.0 (s=40022 x=-1.7)
+PASS  قلب البركان: take ends on the road (x=-1.7)
+PASS  قلب البركان: take is smooth (0.29)
+PASS  قلب البركان: stay from x=0.0 (s=1362 x=-4.5)
+PASS  قلب البركان: stay ends on the road (x=-4.5)
+PASS  قلب البركان: stay is smooth (0.13)
+PASS  قلب البركان: late from x=0.0 (s=1362 x=-4.5)
+PASS  قلب البركان: late ends on the road (x=-4.5)
+PASS  قلب البركان: late is smooth (0.13)
+PASS  قلب البركان: back from x=0.0 (s=40022 x=-1.7)
+PASS  قلب البركان: back ends on the road (x=-1.7)
+PASS  قلب البركان: back is smooth (0.29)
+PASS  قلب البركان: take from x=1.8 (s=40022 x=-2.0)
+PASS  قلب البركان: take ends on the road (x=-2.0)
+PASS  قلب البركان: take is smooth (0.51)
+PASS  قلب البركان: stay from x=1.8 (s=1364 x=-3.3)
+PASS  قلب البركان: stay ends on the road (x=-3.3)
+PASS  قلب البركان: stay is smooth (0.51)
+PASS  قلب البركان: late from x=1.8 (s=1364 x=-3.3)
+PASS  قلب البركان: late ends on the road (x=-3.3)
+PASS  قلب البركان: late is smooth (0.51)
+PASS  قلب البركان: back from x=1.8 (s=40022 x=-2.0)
+PASS  قلب البركان: back ends on the road (x=-2.0)
+PASS  قلب البركان: back is smooth (0.51)
+PASS  قلب البركان: take from x=5.4 (s=40023 x=-2.4)
+PASS  قلب البركان: take ends on the road (x=-2.4)
+PASS  قلب البركان: take is smooth (0.29)
+PASS  قلب البركان: stay from x=5.4 (s=1365 x=-3.5)
+PASS  قلب البركان: stay ends on the road (x=-3.5)
+PASS  قلب البركان: stay is smooth (0.16)
+PASS  قلب البركان: late from x=5.4 (s=40023 x=-2.6)
+PASS  قلب البركان: late ends on the road (x=-2.6)
+PASS  قلب البركان: late is smooth (0.28)
+PASS  قلب البركان: back from x=5.4 (s=40023 x=-2.4)
+PASS  قلب البركان: back ends on the road (x=-2.4)
+PASS  قلب البركان: back is smooth (0.29)
+PASS  الطريق العلوي: take from x=-5.4 (s=50 x=4.3)
+PASS  الطريق العلوي: take ends on the road (x=4.3)
+PASS  الطريق العلوي: take is smooth (0.98)
+PASS  الطريق العلوي: stay from x=-5.4 (s=50 x=-3.4)
+PASS  الطريق العلوي: stay ends on the road (x=-3.4)
+PASS  الطريق العلوي: stay is smooth (0.98)
+PASS  الطريق العلوي: late from x=-5.4 (s=50 x=-3.4)
+PASS  الطريق العلوي: late ends on the road (x=-3.4)
+PASS  الطريق العلوي: late is smooth (0.98)
+PASS  الطريق العلوي: back from x=-5.4 (s=50 x=4.3)
+PASS  الطريق العلوي: back ends on the road (x=4.3)
+PASS  الطريق العلوي: back is smooth (0.98)
+PASS  الطريق العلوي: take from x=-1.8 (s=47 x=3.5)
+PASS  الطريق العلوي: take ends on the road (x=3.5)
+PASS  الطريق العلوي: take is smooth (0.18)
+PASS  الطريق العلوي: stay from x=-1.8 (s=47 x=0.5)
+PASS  الطريق العلوي: stay ends on the road (x=0.5)
+PASS  الطريق العلوي: stay is smooth (0.18)
+PASS  الطريق العلوي: late from x=-1.8 (s=47 x=0.5)
+PASS  الطريق العلوي: late ends on the road (x=0.5)
+PASS  الطريق العلوي: late is smooth (0.18)
+PASS  الطريق العلوي: back from x=-1.8 (s=47 x=3.5)
+PASS  الطريق العلوي: back ends on the road (x=3.5)
+PASS  الطريق العلوي: back is smooth (0.18)
+PASS  الطريق العلوي: take from x=0.0 (s=46 x=3.6)
+PASS  الطريق العلوي: take ends on the road (x=3.6)
+PASS  الطريق العلوي: take is smooth (0.32)
+PASS  الطريق العلوي: stay from x=0.0 (s=46 x=-0.2)
+PASS  الطريق العلوي: stay ends on the road (x=-0.2)
+PASS  الطريق العلوي: stay is smooth (0.32)
+PASS  الطريق العلوي: late from x=0.0 (s=46 x=2.4)
+PASS  الطريق العلوي: late ends on the road (x=2.4)
+PASS  الطريق العلوي: late is smooth (0.32)
+PASS  الطريق العلوي: back from x=0.0 (s=46 x=3.6)
+PASS  الطريق العلوي: back ends on the road (x=3.6)
+PASS  الطريق العلوي: back is smooth (0.32)
+PASS  الطريق العلوي: take from x=1.8 (s=45 x=3.7)
+PASS  الطريق العلوي: take ends on the road (x=3.7)
+PASS  الطريق العلوي: take is smooth (0.73)
+PASS  الطريق العلوي: stay from x=1.8 (s=45 x=-0.4)
+PASS  الطريق العلوي: stay ends on the road (x=-0.4)
+PASS  الطريق العلوي: stay is smooth (0.73)
+PASS  الطريق العلوي: late from x=1.8 (s=45 x=4.3)
+PASS  الطريق العلوي: late ends on the road (x=4.3)
+PASS  الطريق العلوي: late is smooth (0.73)
+PASS  الطريق العلوي: back from x=1.8 (s=45 x=3.7)
+PASS  الطريق العلوي: back ends on the road (x=3.7)
+PASS  الطريق العلوي: back is smooth (0.73)
+PASS  الطريق العلوي: take from x=5.4 (s=43 x=3.6)
+PASS  الطريق العلوي: take ends on the road (x=3.6)
+PASS  الطريق العلوي: take is smooth (1.22)
+PASS  الطريق العلوي: stay from x=5.4 (s=43 x=-0.5)
+PASS  الطريق العلوي: stay ends on the road (x=-0.5)
+PASS  الطريق العلوي: stay is smooth (1.22)
+PASS  الطريق العلوي: late from x=5.4 (s=43 x=5.0)
+PASS  الطريق العلوي: late ends on the road (x=5.0)
+PASS  الطريق العلوي: late is smooth (1.22)
+PASS  الطريق العلوي: back from x=5.4 (s=43 x=3.6)
+PASS  الطريق العلوي: back ends on the road (x=3.6)
+PASS  الطريق العلوي: back is smooth (1.22)
+PASS  الطريق العلوي: take from x=-5.4 (s=666 x=4.3)
+PASS  الطريق العلوي: take ends on the road (x=4.3)
+PASS  الطريق العلوي: take is smooth (0.17)
+PASS  الطريق العلوي: stay from x=-5.4 (s=666 x=-3.6)
+PASS  الطريق العلوي: stay ends on the road (x=-3.6)
+PASS  الطريق العلوي: stay is smooth (0.13)
+PASS  الطريق العلوي: late from x=-5.4 (s=666 x=-3.6)
+PASS  الطريق العلوي: late ends on the road (x=-3.6)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=-5.4 (s=666 x=4.3)
+PASS  الطريق العلوي: back ends on the road (x=4.3)
+PASS  الطريق العلوي: back is smooth (0.17)
+PASS  الطريق العلوي: take from x=-1.8 (s=663 x=3.5)
+PASS  الطريق العلوي: take ends on the road (x=3.5)
+PASS  الطريق العلوي: take is smooth (0.16)
+PASS  الطريق العلوي: stay from x=-1.8 (s=663 x=0.2)
+PASS  الطريق العلوي: stay ends on the road (x=0.2)
+PASS  الطريق العلوي: stay is smooth (0.13)
+PASS  الطريق العلوي: late from x=-1.8 (s=663 x=0.2)
+PASS  الطريق العلوي: late ends on the road (x=0.2)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=-1.8 (s=663 x=3.5)
+PASS  الطريق العلوي: back ends on the road (x=3.5)
+PASS  الطريق العلوي: back is smooth (0.16)
+PASS  الطريق العلوي: take from x=0.0 (s=662 x=3.6)
+PASS  الطريق العلوي: take ends on the road (x=3.6)
+PASS  الطريق العلوي: take is smooth (0.16)
+PASS  الطريق العلوي: stay from x=0.0 (s=662 x=-0.2)
+PASS  الطريق العلوي: stay ends on the road (x=-0.2)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=0.0 (s=662 x=2.1)
+PASS  الطريق العلوي: late ends on the road (x=2.1)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=0.0 (s=662 x=3.6)
+PASS  الطريق العلوي: back ends on the road (x=3.6)
+PASS  الطريق العلوي: back is smooth (0.16)
+PASS  الطريق العلوي: take from x=1.8 (s=661 x=3.7)
+PASS  الطريق العلوي: take ends on the road (x=3.7)
+PASS  الطريق العلوي: take is smooth (0.13)
+PASS  الطريق العلوي: stay from x=1.8 (s=661 x=-0.3)
+PASS  الطريق العلوي: stay ends on the road (x=-0.3)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=1.8 (s=661 x=4.0)
+PASS  الطريق العلوي: late ends on the road (x=4.0)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=1.8 (s=661 x=3.7)
+PASS  الطريق العلوي: back ends on the road (x=3.7)
+PASS  الطريق العلوي: back is smooth (0.13)
+PASS  الطريق العلوي: take from x=5.4 (s=660 x=3.6)
+PASS  الطريق العلوي: take ends on the road (x=3.6)
+PASS  الطريق العلوي: take is smooth (0.15)
+PASS  الطريق العلوي: stay from x=5.4 (s=659 x=-0.5)
+PASS  الطريق العلوي: stay ends on the road (x=-0.5)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=5.4 (s=660 x=5.0)
+PASS  الطريق العلوي: late ends on the road (x=5.0)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=5.4 (s=660 x=3.6)
+PASS  الطريق العلوي: back ends on the road (x=3.6)
+PASS  الطريق العلوي: back is smooth (0.15)
+PASS  الطريق العلوي: take from x=-5.4 (s=1282 x=4.3)
+PASS  الطريق العلوي: take ends on the road (x=4.3)
+PASS  الطريق العلوي: take is smooth (0.17)
+PASS  الطريق العلوي: stay from x=-5.4 (s=1282 x=-3.6)
+PASS  الطريق العلوي: stay ends on the road (x=-3.6)
+PASS  الطريق العلوي: stay is smooth (0.13)
+PASS  الطريق العلوي: late from x=-5.4 (s=1282 x=-3.6)
+PASS  الطريق العلوي: late ends on the road (x=-3.6)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=-5.4 (s=1282 x=4.3)
+PASS  الطريق العلوي: back ends on the road (x=4.3)
+PASS  الطريق العلوي: back is smooth (0.17)
+PASS  الطريق العلوي: take from x=-1.8 (s=1279 x=3.5)
+PASS  الطريق العلوي: take ends on the road (x=3.5)
+PASS  الطريق العلوي: take is smooth (0.16)
+PASS  الطريق العلوي: stay from x=-1.8 (s=1279 x=0.2)
+PASS  الطريق العلوي: stay ends on the road (x=0.2)
+PASS  الطريق العلوي: stay is smooth (0.13)
+PASS  الطريق العلوي: late from x=-1.8 (s=1279 x=0.2)
+PASS  الطريق العلوي: late ends on the road (x=0.2)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=-1.8 (s=1279 x=3.5)
+PASS  الطريق العلوي: back ends on the road (x=3.5)
+PASS  الطريق العلوي: back is smooth (0.16)
+PASS  الطريق العلوي: take from x=0.0 (s=1278 x=3.6)
+PASS  الطريق العلوي: take ends on the road (x=3.6)
+PASS  الطريق العلوي: take is smooth (0.16)
+PASS  الطريق العلوي: stay from x=0.0 (s=1278 x=-0.2)
+PASS  الطريق العلوي: stay ends on the road (x=-0.2)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=0.0 (s=1278 x=2.1)
+PASS  الطريق العلوي: late ends on the road (x=2.1)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=0.0 (s=1278 x=3.6)
+PASS  الطريق العلوي: back ends on the road (x=3.6)
+PASS  الطريق العلوي: back is smooth (0.16)
+PASS  الطريق العلوي: take from x=1.8 (s=1277 x=3.7)
+PASS  الطريق العلوي: take ends on the road (x=3.7)
+PASS  الطريق العلوي: take is smooth (0.13)
+PASS  الطريق العلوي: stay from x=1.8 (s=1277 x=-0.3)
+PASS  الطريق العلوي: stay ends on the road (x=-0.3)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=1.8 (s=1277 x=4.0)
+PASS  الطريق العلوي: late ends on the road (x=4.0)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=1.8 (s=1277 x=3.7)
+PASS  الطريق العلوي: back ends on the road (x=3.7)
+PASS  الطريق العلوي: back is smooth (0.13)
+PASS  الطريق العلوي: take from x=5.4 (s=1276 x=3.6)
+PASS  الطريق العلوي: take ends on the road (x=3.6)
+PASS  الطريق العلوي: take is smooth (0.15)
+PASS  الطريق العلوي: stay from x=5.4 (s=1275 x=-0.5)
+PASS  الطريق العلوي: stay ends on the road (x=-0.5)
+PASS  الطريق العلوي: stay is smooth (0.15)
+PASS  الطريق العلوي: late from x=5.4 (s=1276 x=5.0)
+PASS  الطريق العلوي: late ends on the road (x=5.0)
+PASS  الطريق العلوي: late is smooth (0.13)
+PASS  الطريق العلوي: back from x=5.4 (s=1276 x=3.6)
+PASS  الطريق العلوي: back ends on the road (x=3.6)
+PASS  الطريق العلوي: back is smooth (0.15)
+PASS  lanes 4: a step moves one lane in 0.8 s: [4.0, 4.0, 0.0, -4.0, -4.0]
+PASS  lanes 4: follows the finger and stays there (x=1.60, accel 62, top 7.6 m/s)
+PASS  lanes 4: hands off, curves turn by themselves (off 0.00 m)
+PASS  lanes 4: wild swiping never crosses a wall (0 bad, routes used [2, 3, 0, 1])
+PASS  lanes 4: tapping the sign takes the route
+PASS  rescue 4: 66 pit lanes, always set down after the pit in <= 1.2 s []
+PASS  boxes 4: every box is eaten from its lane, full hand gives coins (0 missed of 96)
+PASS  features 4: gates and rings are free (0 blocked)
+PASS  lanes 5: a step moves one lane in 0.8 s: [4.0, 4.0, 0.0, -4.0, -4.0]
+PASS  lanes 5: follows the finger and stays there (x=1.60, accel 62, top 7.6 m/s)
+PASS  lanes 5: hands off, curves turn by themselves (off 0.00 m)
+PASS  lanes 5: wild swiping never crosses a wall (0 bad, routes used [0, 1, 2, 3])
+PASS  lanes 5: tapping the sign takes the route
+PASS  rescue 5: 25 pit lanes, always set down after the pit in <= 1.0 s []
+PASS  boxes 5: every box is eaten from its lane, full hand gives coins (0 missed of 114)
+PASS  features 5: gates and rings are free (0 blocked)
+PASS  lanes 6: a step moves one lane in 0.8 s: [4.0, 4.0, 0.0, -4.0, -4.0]
+PASS  lanes 6: follows the finger and stays there (x=1.60, accel 62, top 7.6 m/s)
+PASS  lanes 6: hands off, curves turn by themselves (off 0.00 m)
+PASS  lanes 6: wild swiping never crosses a wall (0 bad, routes used [2, 3, 0, 1])
+PASS  lanes 6: tapping the sign takes the route
+PASS  rescue 6: 105 pit lanes, always set down after the pit in <= 1.0 s []
+PASS  boxes 6: every box is eaten from its lane, full hand gives coins (0 missed of 162)
+PASS  features 6: gates and rings are free (0 blocked)
+PASS  lanes 7: a step moves one lane in 0.8 s: [4.0, 4.0, 0.0, -4.0, -4.0]
+PASS  lanes 7: follows the finger and stays there (x=1.60, accel 62, top 7.6 m/s)
+PASS  lanes 7: hands off, curves turn by themselves (off 0.00 m)
+PASS  lanes 7: wild swiping never crosses a wall (0 bad, routes used [0, 1, 2])
+PASS  lanes 7: tapping the sign takes the route
+PASS  rescue 7: 29 pit lanes, always set down after the pit in <= 1.0 s []
+PASS  boxes 7: every box is eaten from its lane, full hand gives coins (0 missed of 132)
+PASS  features 7: gates and rings are free (0 blocked)
+PASS  lanes 8: a step moves one lane in 0.8 s: [4.0, 4.0, 0.0, -4.0, -4.0]
+PASS  lanes 8: follows the finger and stays there (x=1.60, accel 62, top 7.6 m/s)
+PASS  lanes 8: hands off, curves turn by themselves (off 0.00 m)
+PASS  lanes 8: wild swiping never crosses a wall (0 bad, routes used [3, 0, 2])
+PASS  lanes 8: tapping the sign takes the route
+PASS  rescue 8: 67 pit lanes, always set down after the pit in <= 1.0 s []
+PASS  boxes 8: every box is eaten from its lane, full hand gives coins (0 missed of 144)
+PASS  features 8: gates and rings are free (0 blocked)
+PASS  lanes 9: a step moves one lane in 0.8 s: [4.0, 4.0, 0.0, -4.0, -4.0]
+PASS  lanes 9: follows the finger and stays there (x=1.60, accel 62, top 7.6 m/s)
+PASS  lanes 9: hands off, curves turn by themselves (off 0.00 m)
+PASS  lanes 9: wild swiping never crosses a wall (0 bad, routes used [0, 1, 2, 3])
+PASS  lanes 9: tapping the sign takes the route
+PASS  rescue 9: 31 pit lanes, always set down after the pit in <= 1.0 s []
+PASS  boxes 9: every box is eaten from its lane, full hand gives coins (0 missed of 144)
+PASS  features 9: gates and rings are free (0 blocked)
+PASS  gorge without steering: 1 falls, crossed in 7.6 s
+PASS  gesture: a thumb-wide drag = one lane (1.06)
+PASS  gesture: a short drag = a small move (-0.47)
+PASS  gesture: up = jump, no side move
+PASS  gesture: going back returns the racer (-0.00)
+PASS  gesture: right then down without lifting
+PASS  gesture: up then right without lifting
+PASS  gesture: a small tremble does nothing
+PASS  gesture: a second finger drags while the first rests
+PASS  gesture: a drag that starts on a button counts
+PASS  gesture: a lifted finger is forgotten
+PASS  missions: coins do not write to disk one by one
+PASS  missions: saved when leaving the race
+PASS  pace 0: rises from 0.62 to 0.74 and converts both ways
+PASS  pace 1: rises from 0.75 to 0.90 and converts both ways
+PASS  pace 2: rises from 0.88 to 1.02 and converts both ways
+PASS  laps 4 x1: all finish [96.2, 93.0, 96.4, 93.5, 92.3, 95.8]
+PASS  laps 4 x2: all finish after one warp each [181.1, 181.8, 184.3, 183.5, 185.6, 182.7] [1, 1, 1, 1, 1, 1]
+PASS  laps 4 x2: crates and coins return
+PASS  laps 4 x2: twice as long (181.1 vs 96.2)
+PASS  laps 4 x2: progress is continuous (max step 0.6, min -0.1)
+PASS  laps 4 x2: standings by time
+PASS  laps 5 x1: all finish [89.4, 87.0, 88.0, 88.8, 89.3, 87.3]
+PASS  laps 5 x2: all finish after one warp each [172.2, 172.6, 173.0, 173.0, 173.1, 172.9] [1, 1, 1, 1, 1, 1]
+PASS  laps 5 x2: crates and coins return
+PASS  laps 5 x2: twice as long (172.2 vs 89.4)
+PASS  laps 5 x2: progress is continuous (max step 0.6, min -0.2)
+PASS  laps 5 x2: standings by time
+PASS  laps 5 x2: one avalanche per lap (2)
+PASS  laps 6 x1: all finish [114.6, 115.5, 114.4, 115.3, 114.9, 113.7]
+PASS  laps 6 x2: all finish after one warp each [234.0, 226.6, 232.6, 230.4, 222.9, 231.9] [1, 1, 1, 1, 1, 1]
+PASS  laps 6 x2: crates and coins return
+PASS  laps 6 x2: twice as long (234.0 vs 114.6)
+PASS  laps 6 x2: progress is continuous (max step 0.6, min -0.1)
+PASS  laps 6 x2: standings by time
+PASS  laps 7 x1: all finish [97.0, 97.3, 97.9, 96.8, 98.3, 97.2]
+PASS  laps 7 x2: all finish after one warp each [191.5, 191.5, 192.6, 194.1, 191.4, 193.8] [1, 1, 1, 1, 1, 1]
+PASS  laps 7 x2: crates and coins return
+PASS  laps 7 x2: twice as long (191.5 vs 97.0)
+PASS  laps 7 x2: progress is continuous (max step 0.5, min -0.0)
+PASS  laps 7 x2: standings by time
+PASS  laps 8 x1: all finish [102.3, 102.2, 102.8, 103.3, 103.7, 98.7]
+PASS  laps 8 x2: all finish after one warp each [204.3, 199.7, 204.2, 204.3, 204.6, 199.6] [1, 1, 1, 1, 1, 1]
+PASS  laps 8 x2: crates and coins return
+PASS  laps 8 x2: twice as long (204.3 vs 102.3)
+PASS  laps 8 x2: progress is continuous (max step 0.5, min -0.2)
+PASS  laps 8 x2: standings by time
+PASS  laps 9 x1: all finish [101.9, 100.4, 100.6, 99.6, 101.2, 101.1]
+PASS  laps 9 x2: all finish after one warp each [198.3, 196.9, 197.8, 199.6, 197.3, 199.6] [1, 1, 1, 1, 1, 1]
+PASS  laps 9 x2: crates and coins return
+PASS  laps 9 x2: twice as long (198.3 vs 101.9)
+PASS  laps 9 x2: progress is continuous (max step 0.5, min -0.1)
+PASS  laps 9 x2: standings by time
+PASS  punch clash 0 frames: one winner [[0, 1]], hits [0, 1], cancelled [0, 1]
+PASS  punch clash 1 frames: one winner [[1, 0]], hits [1, 0], cancelled [1, 0]
+PASS  punch clash 1 frames: the first punch wins
+PASS  punch clash 6 frames: one winner [[1, 0]], hits [1, 0], cancelled [1, 0]
+PASS  punch clash 6 frames: the first punch wins
+PASS  punch clash 20 frames: one winner [[1, 0]], hits [1, 0], cancelled [1, 0]
+PASS  punch clash 20 frames: the first punch wins
+PASS  net punch clash -8: first punch wins (loser hit 1, winner hit 0)
+PASS  net punch clash -2: first punch wins (loser hit 1, winner hit 0)
+PASS  net punch clash 2: first punch wins (loser hit 1, winner hit 0)
+PASS  net punch clash 8: first punch wins (loser hit 1, winner hit 0)
+PASS  no instant counter punch (plain): 1.80 s later
+PASS  no instant counter punch (bubble): 1.00 s later
+PASS  no instant counter punch (arthur): 1.00 s later
+PASS  no instant counter punch (bombo): 1.80 s later
+ASSIST 4 [[true, 21, 6, 103.0], [true, 21, 6, 103.1], [true, 23, 9, 105.9], [true, 0, 0, 86.8], [true, 13, 11, 97.9]]
+PASS  assist 4: a beginner on Easy finishes with few mistakes [true, 0, 0, 86.8]
+PASS  assist 4: far fewer mistakes with help (0 vs 21, avoid only 23)
+PASS  assist 4: the game does not play itself (hands off: 13 mistakes, 97.9 s vs 86.8 s)
+ASSIST 5 [[true, 15, 1, 95.0], [true, 15, 1, 95.0], [true, 12, 4, 97.5], [true, 0, 0, 88.3], [true, 4, 3, 91.5]]
+PASS  assist 5: a beginner on Easy finishes with few mistakes [true, 0, 0, 88.3]
+PASS  assist 5: far fewer mistakes with help (0 vs 15, avoid only 12)
+PASS  assist 5: the game does not play itself (hands off: 4 mistakes, 91.5 s vs 88.3 s)
+ASSIST 6 [[true, 30, 23, 138.7], [true, 30, 23, 138.7], [true, 29, 17, 138.0], [true, 7, 3, 115.2], [true, 25, 23, 131.5]]
+PASS  assist 6: a beginner on Easy finishes with few mistakes [true, 7, 3, 115.2]
+PASS  assist 6: far fewer mistakes with help (7 vs 30, avoid only 29)
+PASS  assist 6: the game does not play itself (hands off: 25 mistakes, 131.5 s vs 115.2 s)
+ASSIST 7 [[true, 24, 5, 110.3], [true, 24, 5, 110.3], [true, 23, 5, 110.1], [true, 1, 0, 96.2], [true, 6, 1, 97.5]]
+PASS  assist 7: a beginner on Easy finishes with few mistakes [true, 1, 0, 96.2]
+PASS  assist 7: far fewer mistakes with help (1 vs 24, avoid only 23)
+PASS  assist 7: the game does not play itself (hands off: 6 mistakes, 97.5 s vs 96.2 s)
+ASSIST 8 [[true, 29, 12, 119.3], [true, 29, 12, 119.2], [true, 23, 12, 114.4], [true, 0, 0, 95.3], [true, 12, 10, 105.5]]
+PASS  assist 8: a beginner on Easy finishes with few mistakes [true, 0, 0, 95.3]
+PASS  assist 8: far fewer mistakes with help (0 vs 29, avoid only 23)
+PASS  assist 8: the game does not play itself (hands off: 12 mistakes, 105.5 s vs 95.3 s)
+ASSIST 9 [[true, 21, 6, 114.1], [true, 20, 6, 113.5], [true, 20, 6, 115.0], [true, 0, 0, 99.8], [true, 15, 10, 113.7]]
+PASS  assist 9: a beginner on Easy finishes with few mistakes [true, 0, 0, 99.8]
+PASS  assist 9: far fewer mistakes with help (0 vs 20, avoid only 20)
+PASS  assist 9: the game does not play itself (hands off: 15 mistakes, 113.7 s vs 99.8 s)
+HOLD [[[1.26, 1.21, 0.002, 1.2], [2.24, 0.92, 0.003, 1.5], [8.7, 0.67, 0.003, 1.6]], [[1.23, 1.14, 0.003, 1.4], [2.04, 0.59, 0.003, 1.8], [8.67, 0.67, 0.003, 2.0]], [[1.15, 1.05, 0.003, 1.6], [2.02, 0.59, 0.003, 2.0], [8.65, 0.67, 0.003, 2.3]]]
+PASS  hold: a tap = one clear step (1.23 m)
+PASS  hold: a long press crosses the road (8.67 m in 0.9 s)
+PASS  hold: it stops soon after the finger lifts [[1.23, 1.14, 0.003, 1.4], [2.04, 0.59, 0.003, 1.8], [8.67, 0.67, 0.003, 2.0]]
+PASS  hold: never swings back [[1.23, 1.14, 0.003, 1.4], [2.04, 0.59, 0.003, 1.8], [8.67, 0.67, 0.003, 2.0]]
+PASS  hold: no sudden change of side speed [[1.23, 1.14, 0.003, 1.4], [2.04, 0.59, 0.003, 1.8], [8.67, 0.67, 0.003, 2.0]]
+PASS  hold: same move at 30 and 120 fps (1.26 / 1.15)
+PASS  hold: same move at 30 and 120 fps (2.24 / 2.02)
+PASS  hold: same move at 30 and 120 fps (8.70 / 8.65)
+PASS  hold: sensitivity really changes the steering [2.22, 3.92, 6.38]
+PASS  sides: hold right
+PASS  sides: a quick tap still steps
+PASS  sides: swipe up = jump only ["J"]
+PASS  sides: swipe down = slide only ["S"]
+PASS  sides: jump with the other thumb while turning ["L", "JL", "L"]
+PASS  sides: the last finger wins, then back ["L", "R", "L"]
+PASS  sides: sliding the thumb back flips the turn ["R", "L"]
+PASS  sides: a slow drift of the thumb is not a jump ["R"]
+PASS  thumb: follows the left thumb both ways ["R", "L"]
+PASS  thumb: tap on the right = jump
+PASS  thumb: swipe down on the right = slide
+PASS  tilt: tap anywhere = jump
+PASS  hold 4: a whole race by pressing [true, 0, 1, 87.5] vs dragging [true, 0, 2, 88.4]
+PASS  hold 5: a whole race by pressing [true, 1, 0, 78.1] vs dragging [true, 2, 0, 79.1]
+PASS  hold 6: a whole race by pressing [true, 1, 2, 107.3] vs dragging [true, 2, 0, 101.1]
+PASS  hold 7: a whole race by pressing [true, 4, 0, 90.8] vs dragging [true, 3, 0, 90.2]
+PASS  hold 8: a whole race by pressing [true, 3, 0, 93.2] vs dragging [true, 4, 0, 94.3]
+PASS  hold 9: a whole race by pressing [true, 2, 0, 94.0] vs dragging [true, 2, 0, 90.2]
+PASS  clip: carts on one rail move apart (1.69 m)
+PASS  clip: the body stops beside the ledge wall (x 1.30)
+PASS  clip: tripping on a log goes over it, not through it (deepest 0.00 m, 1 stumble)
+PASS  six: a normal race has six racers
+PASS  six: start line for 2 is centred and spaced [-1.5, 1.5]
+PASS  six: start line for 3 is centred and spaced [-3.0, 0.0, 3.0]
+PASS  six: start line for 4 is centred and spaced [-4.5, -1.5, 1.5, 4.5]
+PASS  six: start line for 6 is centred and spaced [-4.69999980926514, -2.8199999332428, -0.93999999761581, 0.93999999761581, 2.8199999332428, 4.69999980926514]
+PASS  six: nobody slips under a raised path into its gap (44 spots, bad [])
+PASS  six: beside you only skill counts
+PASS  six: the two nearest chasers push harder
+PASS  six: a cup begun with four keeps its points { "me": 20, "zain": 12, "robo": 9, "lulu": 15, "batboot": 9, "bombo": 9 }
+PASS  lean engine: no script uses a class the phone build lacks (88 files, [])
+PASS  camera 4: racer near the middle (mean 0.039, worst 0.085 of the width)
+PASS  camera 4: racer never leaves the screen (0.36 to 0.77)
+PASS  camera 4: no sudden swing (45 deg/s)
+PASS  camera 4: same place at 60 and 30 fps (0.000 m)
+PASS  camera 5: racer near the middle (mean 0.042, worst 0.089 of the width)
+PASS  camera 5: racer never leaves the screen (0.35 to 0.88)
+PASS  camera 5: no sudden swing (61 deg/s)
+PASS  camera 5: same place at 60 and 30 fps (0.001 m)
+PASS  camera 6: racer near the middle (mean 0.044, worst 0.108 of the width)
+PASS  camera 6: racer never leaves the screen (0.37 to 0.79)
+PASS  camera 6: no sudden swing (37 deg/s)
+PASS  camera 6: same place at 60 and 30 fps (0.002 m)
+PASS  camera 7: racer near the middle (mean 0.036, worst 0.096 of the width)
+PASS  camera 7: racer never leaves the screen (0.36 to 0.71)
+PASS  camera 7: no sudden swing (33 deg/s)
+PASS  camera 7: same place at 60 and 30 fps (0.000 m)
+PASS  camera 8: racer near the middle (mean 0.028, worst 0.085 of the width)
+PASS  camera 8: racer never leaves the screen (0.41 to 0.78)
+PASS  camera 8: no sudden swing (25 deg/s)
+PASS  camera 8: same place at 60 and 30 fps (0.000 m)
+PASS  camera 9: racer near the middle (mean 0.042, worst 0.089 of the width)
+PASS  camera 9: racer never leaves the screen (0.40 to 0.77)
+PASS  camera 9: no sudden swing (28 deg/s)
+PASS  camera 9: same place at 60 and 30 fps (0.000 m)
+PASS  forks 4: the chosen road is kept, and can be given up (8 tries) []
+PASS  forks 4: no jump at the join (racer 0.00 m, camera 0.00 m, turn 0 deg/s)
+PASS  forks 5: the chosen road is kept, and can be given up (6 tries) []
+PASS  forks 5: no jump at the join (racer 0.00 m, camera 0.00 m, turn 0 deg/s)
+PASS  forks 6: the chosen road is kept, and can be given up (8 tries) []
+PASS  forks 6: no jump at the join (racer 0.00 m, camera 0.00 m, turn 1 deg/s)
+PASS  forks 7: the chosen road is kept, and can be given up (6 tries) []
+PASS  forks 7: no jump at the join (racer 0.00 m, camera 0.00 m, turn 0 deg/s)
+PASS  forks 9: the chosen road is kept, and can be given up (8 tries) []
+PASS  forks 9: no jump at the join (racer 0.00 m, camera 0.00 m, turn 0 deg/s)
+PASS  endless animations belong to their own node []
+PASS  legends: basic characters are free, the four legends are locked
+PASS  legends: day 1 opens after 1 ads for 24 h
+PASS  legends: day 1 ends after 24 h
+PASS  legends: day 2 opens after 2 ads for 24 h
+PASS  legends: day 2 ends after 24 h
+PASS  legends: day 3 opens after 3 ads for 24 h
+PASS  legends: day 3 ends after 24 h
+PASS  legends: day 4 opens after 4 ads for 24 h
+PASS  legends: day 4 ends after 24 h
+PASS  legends: day 5 opens after 6 ads for 24 h
+PASS  legends: day 5 ends after 24 h
+PASS  legends: day 6 opens after 8 ads for 24 h
+PASS  legends: day 6 ends after 24 h
+PASS  legends: day 7 opens it forever
+PASS  legends: ads per day [1, 2, 3, 4, 6, 8, 10]
+PASS  legends: forever is forever
+PASS  legends: turning the clock back does not add time
+PASS  legends: not enough coins
+PASS  legends: coins open it forever
+PASS  legends: when the day ends the player returns to Foxy
+PASS  store ad: five a day
+PASS  store ad: stops after five
+PASS  weak phones are recognised
+PASS  late switch 4: still open after the fork line, last press at (m) ["A> 24", "A< 26", "B> 16", "B< 20", "C> 14", "C< 18", "D> 18", "D< 22"] falls 0
+PASS  late switch 4: no jump (racer 0.03 m, camera 0.03 m, turn 17 deg/s)
+PASS  late switch 5: still open after the fork line, last press at (m) ["A> 20", "A< 22", "B> 20", "B< 22", "D> 22", "D< 24"] falls 0
+PASS  late switch 5: no jump (racer 0.03 m, camera 0.03 m, turn 14 deg/s)
+PASS  late switch 6: still open after the fork line, last press at (m) ["A> 8", "A< 10", "B> 28", "B< 28", "D> 26", "D< 22"] falls 0
+PASS  late switch 6: no jump (racer 0.04 m, camera 0.05 m, turn 15 deg/s)
+PASS  late switch 7: still open after the fork line, last press at (m) ["A> 16", "A< 16", "B> 24", "B< 24", "C> 22", "C< 24"] falls 0
+PASS  late switch 7: no jump (racer 0.03 m, camera 0.03 m, turn 17 deg/s)
+PASS  late switch 9: still open after the fork line, last press at (m) ["A> 30", "A< 32", "B> 20", "B< 22", "C> 14", "C< 16", "D> 24", "D< 28"] falls 0
+PASS  late switch 9: no jump (racer 0.03 m, camera 0.03 m, turn 16 deg/s)
+PASS  late switch 4: stepping round a hole does not lose the chosen road (s 20000)
+PASS  haptics: 8 patterns, all long enough to feel and all used
+PASS  haptics: vibrate permission in the build
+PASS  layout 4: swinging blocks always block when they touch (0 of 696 missed)
+PASS  layout 5: swinging blocks always block when they touch (0 of 720 missed)
+PASS  layout 6: swinging blocks always block when they touch (0 of 720 missed)
+PASS  layout 7: swinging blocks always block when they touch (0 of 480 missed)
+PASS  layout 8: swinging blocks always block when they touch (0 of 720 missed)
+PASS  layout 9: swinging blocks always block when they touch (0 of 600 missed)
+PASS  net 4: both players finish on both phones
+PASS  net 4: racers match (average 0.05 m, worst 0.96 m at 45 ms)
+PASS  net 4: every hit is the same on both phones (25 vs 25)
+PASS  net 4: same order [0, 2] [0, 2]
+PASS  net 4: a player who left is taken over and finishes
+PASS  net 7: both players finish on both phones
+PASS  net 7: racers match (average 0.06 m, worst 0.89 m at 45 ms)
+PASS  net 7: every hit is the same on both phones (30 vs 30)
+PASS  net 7: same order [0, 2] [0, 2]
+PASS  net 7: a player who left is taken over and finishes
+PASS  net 9: both players finish on both phones
+PASS  net 9: racers match (average 0.06 m, worst 0.85 m at 45 ms)
+PASS  net 9: every hit is the same on both phones (30 vs 30)
+PASS  net 9: same order [0, 2] [0, 2]
+PASS  net 9: a player who left is taken over and finishes
+PASS  cup: same rivals through the cup ["kung", "zain", "lulu", "arthur", "batboot"]
+PASS  cup: plays its five tracks in order
+PASS  cup: points decide the place and the prize
+PASS  cup: claimed
+PASS  cup: can be replayed
+PASS  cup: switching to a rival's character replaces him
+PASS  cup: normal races do not count
+PASS  cup tracks exist
+PASS  cup tracks exist
+PASS  cup tracks exist
+PASS  cup tracks exist
+PASS  challenge: announced once
+PASS  challenge: next star is harder
+PASS  challenge: three stars then done
+PASS  layout 4 levels really differ (easy, medium, hard): [102.2, 92.3, 88.0]
+PASS  layout 5 levels really differ (easy, medium, hard): [94.3, 88.9, 81.8]
+PASS  layout 6 levels really differ (easy, medium, hard): [123.5, 116.4, 108.4]
+PASS  layout 7 levels really differ (easy, medium, hard): [106.3, 99.1, 94.2]
+PASS  layout 8 levels really differ (easy, medium, hard): [107.7, 99.0, 93.7]
+PASS  layout 9 levels really differ (easy, medium, hard): [110.2, 100.7, 93.3]
+PASS  item boxes on the valley track
+PASS  coconut hits the racer ahead
+PASS  bubble blocks coconut
+PASS  bees hits the racer ahead
+PASS  bubble blocks bees
+PASS  balloon hits the racer ahead
+PASS  bubble blocks balloon
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  valid item
+PASS  fox is playable with a model
+PASS  rivals exclude fox: ["bombo", "ziko", "robo"]
+PASS  bombo is playable with a model
+PASS  rivals exclude bombo: ["ziko", "robo", "lulu"]
+PASS  ziko is playable with a model
+PASS  rivals exclude ziko: ["bombo", "robo", "lulu"]
+PASS  robo is playable with a model
+PASS  rivals exclude robo: ["bombo", "ziko", "lulu"]
+PASS  lulu is playable with a model
+PASS  rivals exclude lulu: ["bombo", "ziko", "robo"]
+PASS  dino is playable with a model
+PASS  rivals exclude dino: ["bombo", "ziko", "robo"]
+PASS  bibo is playable with a model
+PASS  rivals exclude bibo: ["bombo", "ziko", "robo"]
+PASS  batboot is playable with a model
+PASS  rivals exclude batboot: ["bombo", "ziko", "robo"]
+PASS  kung is playable with a model
+PASS  rivals exclude kung: ["bombo", "ziko", "robo"]
+PASS  sosu is playable with a model
+PASS  rivals exclude sosu: ["bombo", "ziko", "robo"]
+PASS  zain is playable with a model
+PASS  rivals exclude zain: ["bombo", "ziko", "robo"]
+PASS  arthur is playable with a model
+PASS  rivals exclude arthur: ["bombo", "ziko", "robo"]
+PASS  fox ability starts its cooldown
+PASS  robo ability starts its cooldown
+PASS  rocket jump rises high (4.1 m), dash stays low
+PASS  speed bars match real speed: { "fox": 0.991782, "bombo": 1.015353, "ziko": 0.986733, "robo": 1.021211, "lulu": 1.0045, "dino": 1.0007, "bibo": 1.015757, "batboot": 0.9994, "kung": 1.005, "sosu": 0.9935, "zain": 1.015353, "arthur": 1.010202 }
+PASS  arthur shield blocks first hit
+PASS  arthur shield is spent after one hit
+PASS  bombo recovers faster
+PASS  trait for fox
+PASS  trait for bombo
+PASS  trait for ziko
+PASS  trait for robo
+PASS  trait for lulu
+PASS  trait for dino
+PASS  trait for bibo
+PASS  trait for batboot
+PASS  trait for kung
+PASS  trait for sosu
+PASS  trait for zain
+PASS  trait for arthur
+PASS  dino slows only the near rival
+PASS  arthur slows only the near rival
+PASS  lulu trap catches the follower, not her
+PASS  kung returns the punch
+PASS  batboot slide resists the punch
+PASS  bibo second jump goes higher (3.9 vs 2.0)
+PASS  fox vs log during ability: 1 stumbles
+PASS  zain vs log during ability: 0 stumbles
+PASS  fox hits a rival 3.4 m ahead: 0
+PASS  super punch ends after one strike (fox)
+PASS  bombo hits a rival 3.4 m ahead: 1
+PASS  super punch ends after one strike (bombo)
+PASS  prop oak x0.45 clears the road (edge 8.1)
+PASS  prop oak x1.00 clears the road (edge 6.4)
+PASS  prop oak x1.60 clears the road (edge 5.7)
+PASS  prop boulder1 x0.45 clears the road (edge 7.4)
+PASS  prop boulder1 x1.00 clears the road (edge 7.4)
+PASS  prop boulder1 x1.60 clears the road (edge 7.4)
+PASS  prop boulder2 x0.45 clears the road (edge 7.4)
+PASS  prop boulder2 x1.00 clears the road (edge 7.4)
+PASS  prop boulder2 x1.60 clears the road (edge 7.4)
+PASS  prop boulder3 x0.45 clears the road (edge 7.4)
+PASS  prop boulder3 x1.00 clears the road (edge 7.4)
+PASS  prop boulder3 x1.60 clears the road (edge 7.4)
+PASS  prop grass_tall x0.45 clears the road (edge 7.4)
+PASS  prop grass_tall x1.00 clears the road (edge 7.4)
+PASS  prop grass_tall x1.60 clears the road (edge 7.4)
+PASS  prop grass_short x0.45 clears the road (edge 7.4)
+PASS  prop grass_short x1.00 clears the road (edge 7.4)
+PASS  prop grass_short x1.60 clears the road (edge 7.4)
+PASS  prop plant x0.45 clears the road (edge 7.4)
+PASS  prop plant x1.00 clears the road (edge 7.4)
+PASS  prop plant x1.60 clears the road (edge 7.4)
+PASS  prop fern x0.45 clears the road (edge 7.4)
+PASS  prop fern x1.00 clears the road (edge 7.4)
+PASS  prop fern x1.60 clears the road (edge 7.4)
+PASS  prop pine x0.45 clears the road (edge 9.1)
+PASS  prop pine x1.00 clears the road (edge 6.8)
+PASS  prop pine x1.60 clears the road (edge 6.3)
+PASS  prop rock x0.45 clears the road (edge 7.4)
+PASS  prop rock x1.00 clears the road (edge 7.4)
+PASS  prop rock x1.60 clears the road (edge 7.4)
+PASS  prop bush x0.45 clears the road (edge 7.4)
+PASS  prop bush x1.00 clears the road (edge 7.4)
+PASS  prop bush x1.60 clears the road (edge 7.4)
+PASS  prop flower_pink x0.45 clears the road (edge 7.4)
+PASS  prop flower_pink x1.00 clears the road (edge 7.4)
+PASS  prop flower_pink x1.60 clears the road (edge 7.4)
+PASS  prop flower_white x0.45 clears the road (edge 7.4)
+PASS  prop flower_white x1.00 clears the road (edge 7.4)
+PASS  prop flower_white x1.60 clears the road (edge 7.4)
+PASS  prop pink_tree x0.45 clears the road (edge 9.0)
+PASS  prop pink_tree x1.00 clears the road (edge 6.7)
+PASS  prop pink_tree x1.60 clears the road (edge 6.2)
+PASS  prop lantern_glow x0.45 clears the road (edge 7.4)
+PASS  prop lantern_glow x1.00 clears the road (edge 7.4)
+PASS  prop lantern_glow x1.60 clears the road (edge 7.4)
+PASS  prop crystal1 x0.45 clears the road (edge 7.4)
+PASS  prop crystal1 x1.00 clears the road (edge 7.4)
+PASS  prop crystal1 x1.60 clears the road (edge 7.4)
+PASS  prop crystal2 x0.45 clears the road (edge 7.4)
+PASS  prop crystal2 x1.00 clears the road (edge 7.4)
+PASS  prop crystal2 x1.60 clears the road (edge 7.4)
+PASS  prop mushroom1 x0.45 clears the road (edge 7.4)
+PASS  prop mushroom1 x1.00 clears the road (edge 7.4)
+PASS  prop mushroom1 x1.60 clears the road (edge 7.4)
+PASS  prop mushroom2 x0.45 clears the road (edge 7.4)
+PASS  prop mushroom2 x1.00 clears the road (edge 7.4)
+PASS  prop mushroom2 x1.60 clears the road (edge 7.4)
+PASS  9 baked clips in AnimationPlayer
+PASS  AnimationTree state machine exists
+PASS  state machine reaches run
+PASS  run clip swings the leg (range=1.90)
+PASS  stride rate scales with speed ([8, 16])
+PASS  jump_up state
+PASS  fall_air state
+PASS  stumble state
+PASS  cheer raises arms
+PASS  landing bends the knees (-1.99)
+PASS  Foxy.create returns the GLB-rigged Foxy
+PASS  GLB skeleton has 27 bones
+PASS  GLB has all required clips (missing=[])
+PASS  GLB run swings the thigh (range 1.94 at speed 9)
+PASS  GLB run swings the thigh (range 1.94 at speed 18)
+PASS  GLB stride rate scales with speed ([6, 12])
+PASS  GLB state jump reached (got jump)
+PASS  GLB state fall reached (got fall)
+PASS  GLB state stumble reached (got stumble)
+PASS  GLB state pit_fall reached (got pit_fall)
+PASS  GLB state victory reached (got victory)
+PASS  GLB state slide reached (got slide)
+PASS  GLB landing clip triggers on notify_land
+PASS  GLB turn blend follows steering lean (1.00)
+PASS  GLB punch fires
+PASS  left filter only touches left-side bones (Rig/Skeleton3D:arm.L)
+PASS  left filter only touches left-side bones (Rig/Skeleton3D:forearm.L)
+PASS  right filter only touches right-side bones (Rig/Skeleton3D:arm.R)
+PASS  right filter only touches right-side bones (Rig/Skeleton3D:forearm.R)
+PASS  punch filters cover arm+forearm on each side (r=2 l=2)
+PASS  fox has its own model
+PASS  fox shares the game skeleton
+PASS  fox has clip idle
+PASS  fox has clip run
+PASS  fox has clip dash
+PASS  fox has clip turn_l
+PASS  fox has clip turn_r
+PASS  fox has clip jump
+PASS  fox has clip fall
+PASS  fox has clip slide
+PASS  fox has clip stumble
+PASS  fox has clip pit_fall
+PASS  fox has clip victory
+PASS  fox has clip land
+PASS  fox has clip punch
+PASS  fox has clip punch_l
+PASS  bombo has its own model
+PASS  bombo shares the game skeleton
+PASS  bombo has clip idle
+PASS  bombo has clip run
+PASS  bombo has clip dash
+PASS  bombo has clip turn_l
+PASS  bombo has clip turn_r
+PASS  bombo has clip jump
+PASS  bombo has clip fall
+PASS  bombo has clip slide
+PASS  bombo has clip stumble
+PASS  bombo has clip pit_fall
+PASS  bombo has clip victory
+PASS  bombo has clip land
+PASS  bombo has clip punch
+PASS  bombo has clip punch_l
+PASS  ziko has its own model
+PASS  ziko shares the game skeleton
+PASS  ziko has clip idle
+PASS  ziko has clip run
+PASS  ziko has clip dash
+PASS  ziko has clip turn_l
+PASS  ziko has clip turn_r
+PASS  ziko has clip jump
+PASS  ziko has clip fall
+PASS  ziko has clip slide
+PASS  ziko has clip stumble
+PASS  ziko has clip pit_fall
+PASS  ziko has clip victory
+PASS  ziko has clip land
+PASS  ziko has clip punch
+PASS  ziko has clip punch_l
+PASS  robo has its own model
+PASS  robo shares the game skeleton
+PASS  robo has clip idle
+PASS  robo has clip run
+PASS  robo has clip dash
+PASS  robo has clip turn_l
+PASS  robo has clip turn_r
+PASS  robo has clip jump
+PASS  robo has clip fall
+PASS  robo has clip slide
+PASS  robo has clip stumble
+PASS  robo has clip pit_fall
+PASS  robo has clip victory
+PASS  robo has clip land
+PASS  robo has clip punch
+PASS  robo has clip punch_l
+PASS  lulu has its own model
+PASS  lulu shares the game skeleton
+PASS  lulu has clip idle
+PASS  lulu has clip run
+PASS  lulu has clip dash
+PASS  lulu has clip turn_l
+PASS  lulu has clip turn_r
+PASS  lulu has clip jump
+PASS  lulu has clip fall
+PASS  lulu has clip slide
+PASS  lulu has clip stumble
+PASS  lulu has clip pit_fall
+PASS  lulu has clip victory
+PASS  lulu has clip land
+PASS  lulu has clip punch
+PASS  lulu has clip punch_l
+PASS  dino has its own model
+PASS  dino shares the game skeleton
+PASS  dino has clip idle
+PASS  dino has clip run
+PASS  dino has clip dash
+PASS  dino has clip turn_l
+PASS  dino has clip turn_r
+PASS  dino has clip jump
+PASS  dino has clip fall
+PASS  dino has clip slide
+PASS  dino has clip stumble
+PASS  dino has clip pit_fall
+PASS  dino has clip victory
+PASS  dino has clip land
+PASS  dino has clip punch
+PASS  dino has clip punch_l
+PASS  bibo has its own model
+PASS  bibo shares the game skeleton
+PASS  bibo has clip idle
+PASS  bibo has clip run
+PASS  bibo has clip dash
+PASS  bibo has clip turn_l
+PASS  bibo has clip turn_r
+PASS  bibo has clip jump
+PASS  bibo has clip fall
+PASS  bibo has clip slide
+PASS  bibo has clip stumble
+PASS  bibo has clip pit_fall
+PASS  bibo has clip victory
+PASS  bibo has clip land
+PASS  bibo has clip punch
+PASS  bibo has clip punch_l
+PASS  batboot has its own model
+PASS  batboot shares the game skeleton
+PASS  batboot has clip idle
+PASS  batboot has clip run
+PASS  batboot has clip dash
+PASS  batboot has clip turn_l
+PASS  batboot has clip turn_r
+PASS  batboot has clip jump
+PASS  batboot has clip fall
+PASS  batboot has clip slide
+PASS  batboot has clip stumble
+PASS  batboot has clip pit_fall
+PASS  batboot has clip victory
+PASS  batboot has clip land
+PASS  batboot has clip punch
+PASS  batboot has clip punch_l
+PASS  kung has its own model
+PASS  kung shares the game skeleton
+PASS  kung has clip idle
+PASS  kung has clip run
+PASS  kung has clip dash
+PASS  kung has clip turn_l
+PASS  kung has clip turn_r
+PASS  kung has clip jump
+PASS  kung has clip fall
+PASS  kung has clip slide
+PASS  kung has clip stumble
+PASS  kung has clip pit_fall
+PASS  kung has clip victory
+PASS  kung has clip land
+PASS  kung has clip punch
+PASS  kung has clip punch_l
+PASS  sosu has its own model
+PASS  sosu shares the game skeleton
+PASS  sosu has clip idle
+PASS  sosu has clip run
+PASS  sosu has clip dash
+PASS  sosu has clip turn_l
+PASS  sosu has clip turn_r
+PASS  sosu has clip jump
+PASS  sosu has clip fall
+PASS  sosu has clip slide
+PASS  sosu has clip stumble
+PASS  sosu has clip pit_fall
+PASS  sosu has clip victory
+PASS  sosu has clip land
+PASS  sosu has clip punch
+PASS  sosu has clip punch_l
+PASS  zain has its own model
+PASS  zain shares the game skeleton
+PASS  zain has clip idle
+PASS  zain has clip run
+PASS  zain has clip dash
+PASS  zain has clip turn_l
+PASS  zain has clip turn_r
+PASS  zain has clip jump
+PASS  zain has clip fall
+PASS  zain has clip slide
+PASS  zain has clip stumble
+PASS  zain has clip pit_fall
+PASS  zain has clip victory
+PASS  zain has clip land
+PASS  zain has clip punch
+PASS  zain has clip punch_l
+PASS  arthur has its own model
+PASS  arthur shares the game skeleton
+PASS  arthur has clip idle
+PASS  arthur has clip run
+PASS  arthur has clip dash
+PASS  arthur has clip turn_l
+PASS  arthur has clip turn_r
+PASS  arthur has clip jump
+PASS  arthur has clip fall
+PASS  arthur has clip slide
+PASS  arthur has clip stumble
+PASS  arthur has clip pit_fall
+PASS  arthur has clip victory
+PASS  arthur has clip land
+PASS  arthur has clip punch
+PASS  arthur has clip punch_l
+PASS  GLB ghost copy built
+PASS  84 outfits are complete ([])
+PASS  heaviest outfit has 9631 triangles
+PASS  costume purchase refused without enough coins
+PASS  costume bought, paid and worn
+PASS  a costume that is not owned cannot be worn
+PASS  back to the default outfit
+PASS  an owned costume is never paid twice
+PASS  owned costumes survive a restart
+PASS  trail list has eight entries, first one free
+PASS  trail 0 has an icon and a name
+PASS  trail 1 has an icon and a name
+PASS  trail 2 has an icon and a name
+PASS  trail 3 has an icon and a name
+PASS  trail 4 has an icon and a name
+PASS  trail 5 has an icon and a name
+PASS  trail 6 has an icon and a name
+PASS  trail 7 has an icon and a name
+PASS  trail refused without enough coins
+PASS  trail bought and equipped
+PASS  a trail that is not owned cannot be equipped
+PASS  an owned trail is never paid twice
+PASS  emote list has eight entries, first one free
+PASS  emote 0 has an icon and a name
+PASS  emote 1 has an icon and a name
+PASS  emote 2 has an icon and a name
+PASS  emote 3 has an icon and a name
+PASS  emote 4 has an icon and a name
+PASS  emote 5 has an icon and a name
+PASS  emote 6 has an icon and a name
+PASS  emote 7 has an icon and a name
+PASS  emote refused without enough coins
+PASS  emote bought and equipped
+PASS  a emote that is not owned cannot be equipped
+PASS  an owned emote is never paid twice
+PASS  trail 1 draws one strip
+PASS  trail 1 restarts after a respawn
+PASS  trail 2 draws one strip
+PASS  trail 2 restarts after a respawn
+PASS  trail 3 draws one strip
+PASS  trail 3 restarts after a respawn
+PASS  trail 4 draws one strip
+PASS  trail 4 restarts after a respawn
+PASS  trail 5 draws one strip
+PASS  trail 5 restarts after a respawn
+PASS  trail 6 draws one strip
+PASS  trail 6 restarts after a respawn
+PASS  trail 7 draws one strip
+PASS  trail 7 restarts after a respawn
+PASS  no trail node when none is chosen
+PASS  better places pay more ({ "coins": 40, "bonus": 150, "gems": 1, "stars": 3, "xp": 120, "level_up": false } / { "coins": 40, "bonus": 40, "gems": 0, "stars": 1, "xp": 70, "level_up": false })
+PASS  race coins and place bonus are paid once
+PASS  no chest before ten stars
+PASS  ten stars make a chest (0 stars, 1 chests)
+PASS  the chest pays [{ "t": "coins", "n": 310 }, { "t": "gems", "n": 3 }]
+PASS  gem chest refused without enough gems
+PASS  80 chests gave 18 costumes
+PASS  no costume left to give when all are owned
+PASS  day 1 of the streak is ready
+PASS  day 1 paid once
+PASS  day 2 of the streak is ready
+PASS  day 2 paid once
+PASS  day 3 of the streak is ready
+PASS  day 3 paid once
+PASS  day 4 of the streak is ready
+PASS  day 4 paid once
+PASS  day 5 of the streak is ready
+PASS  day 5 paid once
+PASS  day 6 of the streak is ready
+PASS  day 6 paid once
+PASS  day 7 of the streak is ready
+PASS  day 7 paid once
+PASS  the seventh day always gives a costume
+PASS  all seven days show as done
+PASS  a new week starts from day one
+PASS  missing a day restarts the streak
+PASS  spending coins keeps the level (5)
+PASS  four level rewards claimed in order (4)
+RESULT fails=0
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2514)
+ERROR: 7 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:795)
