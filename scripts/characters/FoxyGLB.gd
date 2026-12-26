@@ -31,6 +31,7 @@ var gplayer: AnimationPlayer
 var gtree: AnimationTree
 var _gplayback: AnimationNodeStateMachinePlayback
 var _gstate := ""
+var face: CharFace
 
 
 static func load_map() -> void:
@@ -105,6 +106,7 @@ func build(outline := true) -> void:
 			if bi >= 0:
 				_base_sc[bi] = CHIBI[bn]
 				skeleton.set_bone_pose_scale(bi, CHIBI[bn])
+		face = CharFace.make(skeleton, char_id)
 	_setup_gtree()
 
 
@@ -567,6 +569,8 @@ func _process(delta: float) -> void:
 	_apply_forest(delta)
 	_apply_punch()
 	_apply_emote(delta)
+	if face != null:
+		face.update(delta, self)
 	if _stars != null:
 		_star_t = maxf(_star_t - delta, 0.0)
 		_stars.visible = _star_t > 0.0

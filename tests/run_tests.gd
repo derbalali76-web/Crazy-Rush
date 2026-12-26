@@ -58,6 +58,7 @@ func _init() -> void:
 	test_no_clipping()
 	test_six()
 	test_lean_engine()
+	test_faces()
 	test_camera()
 	test_smooth_forks()
 	test_endless_tweens()
@@ -2442,6 +2443,52 @@ func test_hold_control() -> void:
 			res.append([r2.state == Runner.State.FINISHED, r2.stumbles, r2.falls, snappedf(r2.finish_time, 0.1)])
 		check(res[1][0] and res[1][1] + res[1][2] <= res[0][1] + res[0][2] + 4 and res[1][3] < res[0][3] * 1.08, "hold %d: a whole race by pressing %s vs dragging %s" % [lay, res[1], res[0]])
 	TrackData.layout = 0
+
+
+## وجه كل شخصية بكل زي: فك وعينان وجفون مربوطة، والأوزان مجموعها واحد (وإلا تشقق الوجه)، والفم ينغلق وينفتح فعلًا.
+func test_faces() -> void:
+	var bad := []
+	for id in FaceData.D:
+		for c in range(7):
+			var f := Foxy.create(false, id, c) as FoxyGLB
+			root.add_child(f)
+			if f.face == null or f._meshes.is_empty():
+				bad.append("%s_%d no face" % [id, c])
+				f.free()
+				continue
+			var a := (f._meshes[0].mesh as ArrayMesh).surface_get_arrays(0)
+			var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var bs: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var used := {}
+			for i in range(0, ws.size(), 4):
+				var s := 0.0
+				for q in range(4):
+					s += ws[i + q]
+					if ws[i + q] > 0.3:
+						used[bs[i + q]] = true
+				if absf(s - 1.0) > 0.01:
+					bad.append("%s_%d weights %.3f" % [id, c, s])
+					break
+			var sk := f._meshes[0].skin
+			var need := ["jaw", "eye.L", "eye.R"] + ([] if FaceData.D[id].has("led") else ["lid.L"]) + (["brow.R"] if FaceData.D[id].has("brow") and c < 6 else [])
+			for i in range(sk.get_bind_count()):
+				var bn := String(sk.get_bind_name(i))
+				if bn == "":
+					bn = f.skeleton.get_bone_name(sk.get_bind_bone(i))
+				if used.has(i):
+					need.erase(bn)
+			if not need.is_empty():
+				bad.append("%s_%d missing %s" % [id, c, need])
+			var jb := f.skeleton.find_bone("jaw")
+			f.face.open = 0.0
+			f.face.apply()
+			var p0 := f.skeleton.get_bone_pose(jb) * Vector3(0, 0.2, 0)
+			f.face.open = 1.2
+			f.face.apply()
+			if p0.distance_to(f.skeleton.get_bone_pose(jb) * Vector3(0, 0.2, 0)) < 0.015:
+				bad.append("%s_%d mouth still" % [id, c])
+			f.free()
+	check(FaceData.D.size() == 12 and bad.is_empty(), "faces: 84 outfits have a living face %s" % [bad.slice(0, 5)])
 
 
 ## محرك APK مخفف: كل صنف حُذفت وحدته يوقف السباق على الهاتف مع أنه يعمل هنا.

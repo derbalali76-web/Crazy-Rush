@@ -436,9 +436,25 @@ func _ready() -> void:
 				lf.rotation.y = deg_to_rad(float(spec[2]) if spec.size() > 2 else float(args.get("yaw", "0")))
 				lf.anim = {"idle": Foxy.Anim.IDLE, "run": Foxy.Anim.RUN}.get(args.get("an", "idle"), Foxy.Anim.IDLE)
 				lf.run_speed = 14.0
+				if args.has("glance"):
+					lf.face.can_glance = true
+					get_tree().process_frame.connect(func(): lf.face._gl_t = 0.5)
+				if args.has("talk"):      # --talk=4: يتكلمون، --an2=cheer|dash|fall بعد نصف المدة
+					lf.face.talk(float(args.talk) * randf_range(0.7, 1.0))
+					if args.has("an2"):
+						get_tree().create_timer(float(args.talk)).timeout.connect(func(): lf.anim = {"cheer": Foxy.Anim.CHEER, "dash": Foxy.Anim.DASH, "fall": Foxy.Anim.FALL}[args.an2])
+				if args.has("open"):      # --open=0..1.6 --lid= --brow= : وجه ثابت
+					lf.animated = false
+					lf.face.open = float(args.open)
+					lf.face.lid = float(args.get("lid", "0"))
+					lf.face.brow = float(args.get("brow", "0"))
+					lf.face.tilt = float(args.get("tilt", "0"))
+					lf.face.smile = float(args.get("smile", "0.25"))
+					lf.face.apply()
+			get_viewport().mesh_lod_threshold = float(args.get("lod", "1"))
 			var lc := Camera3D.new()
 			lc.projection = Camera3D.PROJECTION_ORTHOGONAL
-			lc.size = gy * rows
+			lc.size = gy * rows * float(args.get("zoom", "1"))
 			add_child(lc)
 			lc.position = Vector3(0.0, (1.42 if tight else float(args.get("cy", "0.98"))) - (rows - 1) * gy * 0.5, -9.0)
 			lc.rotation = Vector3(0, PI, 0)

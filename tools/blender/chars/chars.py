@@ -1,23 +1,37 @@
 """الشخصيات الاثنتا عشرة وأزياؤها. كل دالة f(c) تعيد (القطع، منطقة الوجه). c=0 الأساسي، 1..6 بترتيب CostumeStoreScreen.COSTUMES."""
-from wear import *
+from face import *
 
 SKIN, SKIN2 = '#f9b37c', '#ffc9a0'
 
 
-def kid_eyes(iris, brow_c, lash=False, ang=.30, w=20, h=23.5, bw=20, bth=3.2, mouth='teeth', z=0, drop=3.4, ex=16.0, line='#1a0f14', look=(.6, 0), extra=None, brow_z=16.2):
+class KF:
+    """مواصفات وجه طفل: العينان والحاجبان والفم ثلاثية الأبعاد، ولوحة v لما يُرسم على الجلد (ندبة، قناع)."""
+    def __init__(s, **k): s.__dict__.update(k)
+    def __getattr__(s, n): return getattr(s.__dict__['v'], n)
+
+
+def kid_eyes(iris, brow_c, lash=False, ang=.30, w=20, h=23.5, bw=20, bth=3.2, mouth='teeth', z=0, drop=3.4, ex=16.0, line='#1a0f14', look=(.6, 0), extra=None, brow_z=16.2, lid=None, bx=5.0):
     v = Cv(76, 56, 12)
     if extra: extra(v)
-    for s in (1, -1): eye(v, s * ex, 2 + z, w, h, iris, s, lash=lash, ang=ang, line=line, look=look, irx=.66)
-    if brow_c:
-        for s in (1, -1): brow(v, s * ex, brow_z + z, bw, brow_c, s, drop, bth)
-    if mouth == 'teeth': teeth_smile(v, 2.6, -13.4, 17.5, 7.4)
-    elif mouth == 'open': open_smile(v, 1, -11.6, 15.5, 9.4)
-    if mouth: v.ell(0, -5.6, 2.0, 1.1).fill('#a8502a', .35)
-    return v
+    return KF(v=v, iris=iris, brow_c=brow_c, lash=lash, ang=ang, w=w, h=h, bw=bw, bth=bth, mouth=mouth, z=z, drop=drop, ex=ex, line=line, brow_z=brow_z, lid=lid, bx=bx)
 
 
-def kid(sk, eyes, ears=True, jaw=1.0, blush='#ff7a5a'):
-    hp = face_decal(kid_skin(sk, blush), eyes.img()); L = [P_('head', kid_head(jaw), hp, 'head', 1.0, 1.9, 1.0)]
+def face_head(jaw=1.0, girl=False):
+    """رأس طفل بخدين ممتلئين وذقن صغيرة وتجويف خفيف للعينين وأنف بارز كما في الصور."""
+    c = U(ell((0, 0, 146), (36, 33, 31.5)), MIR(ell((13.0 * jaw, 12, 130), (17.5, 18.5, 14.0))), ell((0, 14, 122), (14.5 * jaw, 17, 10.5)), k=12)
+    c = SUB(c, MIR(ell((15, 41, 142), (12, 10.5, 12))), k=7)
+    return U(c, ell((0, 33.0, 130.6), (2.9, 3.2, 2.3) if girl else (3.6, 3.8, 2.9)), k=4)
+
+
+def kid(sk, e, ears=True, jaw=1.0, blush='#ff7a5a'):
+    girl = jaw < 1; H = face_head(jaw, girl); hp = face_decal(kid_skin(sk, blush), e.v.img())
+    M = {'teeth': lambda: Mouth(H, 123.4, 10.4, 3.0, 5.2, 1.1, .8, depth=10), 'open': lambda: Mouth(H, 124.6, 9.4, 3.0, 8.0, .5, .3, depth=10)}[e.mouth]()
+    base.FACE_W['m'] = M; INFO.update(gap=M.gap, smile=e.mouth); M.cut(hp)
+    E = eyes(H, hp, 15.0, 139.5 + e.z, (e.w * .5, 6.4, e.h * .5), 2.4, e.iris, e.lid or sk, e.line, e.ang, .52 if girl else .46, e.lash, brow_=(e.brow_c, e.bx, e.bw * 1.05, 137 + e.brow_z + e.z, e.drop, e.bth * 1.25) if e.brow_c else None)
+    L = [P_('head', SUB(H, M.hole(), k=1.3), hp, 'face', .8, 3.0, 1.0)] + E + M.parts(3.7 if e.mouth == 'teeth' else 2.3, 2.2 if e.mouth == 'teeth' else 0)
+    if e.__dict__.get('mask'):
+        P = [(0, 4.6), (10, 10.6), (24, 13.4), (35, 10.6), (37, 2), (31, -8), (18, -12), (7, -8.4), (0, -4.4)]; P = P + [(-x, y) for x, y in P[::-1][1:-1]]; q = bez([P[-1]] + P + [P[0]], 60)[:, [0, 2]] if False else np.array(P, f32); g = lambda P_: poly2(q, P_[:, 0], P_[:, 2] - 140.5); eye_ = MIR(ell((15.0, surf(H, 15, 139.5) - 2.4, 139.5), (9.6, 20, 9.6), (0, 0, -20)))
+        L.append(P_('dmask', SUB(Node(lambda P_: np.maximum(np.maximum(H(P_) - 1.3, g(P_) * .8), -P_[:, 1]), (-38, 0, 124), (38, 44, 158)), eye_, k=.8), Paint(e.mask[0], .75).line(Node(g, [-INF] * 3, [INF] * 3), 2.2, e.mask[1], .8), 'head', .7, 1.0, hide=2))
     if ears: L.append(P_('ears', kid_ears(), Paint(sk).fill(MIR(ell((40, .5, 137), (3.6, 4, 6))), '#e58a58', w=1.0), 'head', .8, .6))
     return L
 
@@ -41,7 +55,7 @@ def gloves(red, white=WH, stripe=True):
 
 
 def bombo(c=0):
-    b = Body(SKIN); v = kid_eyes(('#4a200c', '#c06a22'), '#3a1c10'); v.c.save(); v.c.translate(-25.5, -7); v.c.rotate(.35); v.poly([(-4, -2), (4, -2), (4, 2), (-4, 2)]).fill('#f5c08a', keep=True).stroke('#c97a40', .4); v.c.restore()
+    b = Body(SKIN); v = kid_eyes(('#4a200c', '#c8702a'), '#3a1c10', w=18.5, h=20.5, brow_z=11.6, bth=3.6, bx=4.0); v.c.save(); v.c.translate(-25.5, -7); v.c.rotate(.35); v.poly([(-4, -2), (4, -2), (4, 2), (-4, 2)]).fill('#f5c08a', keep=True).stroke('#c97a40', .4); v.c.restore()
     L = kid(SKIN, v, c not in (4, 5)); red = '#e01f22'
     side = P_('sideburn', MIR(chain([(34.5, 8, 146), (34.2, 10, 138), (32.6, 12, 131)], [3.0, 2.6, .5], ((1, 0, 0), .5))), Paint('#3e1d10'), 'head', .8, .25)
     skinarm, skinleg = arms(b, SKIN), legs(SKIN)
@@ -66,11 +80,11 @@ def bombo(c=0):
 
 
 # ================================================================== زيكو
-def ziko_head(b1, navy, em='star', emc='#e6ebf5', tails=True, plain=False):
-    v = kid_eyes(('#0a3ab0', '#4ab8ff'), '#241c30', ang=.42, w=19.5, h=21, mouth=None, z=3, drop=4.2, bth=3.4, brow_z=14); H = U(SK, ell((0, 5, 127), (28, 27, 17)), k=12)
-    slot = Node(lambda P: np.where(P[:, 1] > 0, (np.sqrt((P[:, 0] / 31) ** 4 + ((P[:, 2] - 146.5) / 11.5) ** 4) ** .5 - 1) * 14, 9.), [-60, 0, 100], [60, 60, 200]); mask = ell((0, 32, 124), (33, 30, 15.5))
-    hp = Paint(SKIN).L and None or Paint(SKIN); hp = face_decal(hp, v.img(), 140); hp.fill(Node(lambda P: -slot(P), slot.lo, slot.hi), b1).fill(INT(mask, half((0, -1, 0), -2)), navy).line(slot, .7, navy); hp.L.append(lambda P, N, C, A: (C * (1 + .06 * np.sin((P[:, 2] + .3 * np.abs(P[:, 0])) * .9) * (P[:, 2] < 137))[:, None], A))
-    L = [P_('head', U(H, ell((0, 33, 131), (10, 5, 8)), k=8), hp, 'head', 1.0, 1.9)]
+def ziko_head(b1, navy, em='star', emc='#e6ebf5', tails=True, plain=False, iris=('#0a3ab0', '#4ab8ff')):
+    H = U(face_head(1.0), ell((0, 5, 127), (28, 27, 17)), k=8); H = U(H, ell((0, 31, 128), (9, 6, 9)), k=8)
+    slot = Node(lambda P: np.where(P[:, 1] > 0, (np.sqrt((P[:, 0] / 31) ** 4 + ((P[:, 2] - 143.0) / 11.0) ** 4) ** .5 - 1) * 14, 9.), [-60, 0, 100], [60, 60, 200]); mask = ell((0, 32, 121), (34, 30, 16.0))
+    hp = Paint(SKIN); hp.fill(Node(lambda P: -slot(P), slot.lo, slot.hi), b1).fill(INT(mask, half((0, -1, 0), -2)), navy).line(slot, .7, navy); hp.L.append(lambda P, N, C, A: (C * (1 + .06 * np.sin((P[:, 2] + .3 * np.abs(P[:, 0])) * .9) * (P[:, 2] < 134))[:, None], A))
+    base.FACE_W['m'] = Mouth(H, 125, 11, 1.0, 4.0, spread=1.1); INFO.update(gap=4.0, mask=1); E = eyes(H, hp, 15.0, 142.0, (9.6, 6.4, 9.6), 2.4, iris, SKIN, ang=.42, open_=.40, brow_=('#241c30', 4.0, 21, 151.0, 4.6, 4.0)); L = [P_('head', H, hp, 'face', .85, 2.2)] + E
     if plain: return L
     L.append(P_('cap', INT(OFF(SK, 2.6), plane(0, .10, -1, -160)), Paint(b1, .2).fur(.07, 8).line(slab(0, -.1, .1), .5, '#0a1a5a', k=.4), 'head', 1.0, .9)); L.append(P_('band', headband(160, 37.0, -.5, 6.4, .93, -5), Paint(navy, .25).fur(.06, 5), 'head', .9, .9)); L.append(P_('emb', prism(star_pts(0, 0, 9.5, .5, 5), 1.5, (0, 35.5, 161), (6, 0, 0), .7, 1.2), Paint(emc, .9), 'head', .8, .6))
     if tails:
@@ -93,15 +107,16 @@ def ziko(c=0):
     if c == 0: L = ziko_head(bl, nv) + ninja_body(b, bl, nv, '#e02530')
     elif c == 1: L = ziko_head('#d81f26', '#2a1a22') + ninja_body(b, '#d81f26', '#2a1a22', '#ffc420', shoe='#d81f26')
     elif c == 2:
-        L = ziko_head('#1c1826', '#14111c', plain=True); v = Cv(76, 56, 12)
-        for s in (1, -1): v.poly([(s * 6, 2), (s * 26, 13), (s * 24, 4), (s * 12, -1)]).fill('#c05aff', keep=True).stroke('#f0d0ff', .8)
-        L[0].paint.fill(half((0, -1, 0), 0), '#120e1a').decal(v.img(), (0, 22, 143), (76, 56), amin=.05, depth=30, glow=GLOW)
+        L = ziko_head('#1c1826', '#14111c', plain=True, iris=('#7a2ae0', '#e0a0ff')); L[0].paint.fill(half((0, -1, 0), 0), '#120e1a')
+        for q in L:
+            if q.name in ('lids', 'brows'): q.paint = Paint('#1c1826', .3)
+            if q.name == 'eyes': q.paint.L.append(lambda P, N, C, A: (C * .55 + hexc('#a04aff') * .45, np.full(len(P), GLOW + .22)))
         L += hood('#2c2540', '#6a3ab0', point=12, open_=(30, 26)) + ninja_body(b, '#2c2540', '#14111c', '#7a3ae0', '#4a4060', emc='#c08aff', skinhand='#14111c', shoe='#2c2540') + cape('#241d38', '#6a3ab0', 'star', '#8a4af0', ragged=1.0)
     elif c == 3: L = ziko_head('#c81e1a', '#1a1016', plain=True) + dragon_head() + ninja_body(b, '#c81e1a', '#1a1016', GOLD, GOLD, emc=GOLD, shoe='#c81e1a') + pauldrons('#c81e1a', GOLD, .95)
     elif c == 4: L = ziko_head('#d8efff', '#2a6ab8', plain=True) + hood('#8fd0f5', None, point=6, open_=(29, 24), furrim=WH, paint=Paint('#8fd0f5', .2).fur(.06, 6).decal(emblem('snow', 13, WH), (0, 36, 172), (17, 17), d=(0, 1, .7), depth=12)) + ninja_body(b, '#8fd0f5', '#2a6ab8', '#2a6ab8', WH, 'snow', '#e8fbff', shoe='#5ab0ee') + [collar_fur(b, WH)] + cape('#5ab0ee', WH, 'snow', WH, fur=True)
     elif c == 5: L = ziko_head(GOLD, '#1a1720', plain=True) + samurai('#1f1c28', GOLD, GOLD) + ninja_body(b, '#1f1c28', '#14121a', GOLD, GOLD, emc=GOLD, shoe='#1f1c28') + [chestplate(b, '#e8a81a', '#1f1c28', None, 3.0)[0]] + pauldrons('#e8a81a', '#1f1c28', 1.08)
     else:
-        L = ziko_head('#3a2f66', '#1c1838', plain=True); p = Paint('#3a2f66', .8).line(MIR(ell((0, -2, 178), (24, 60, 22))), 1.2, '#38e0ff', GLOW); L += shell_helmet('#3a2f66', (31, 17), 145, 4.4, '#38e0ff', p, 112) + ear_discs('#3a2f66', '#38e0ff', 145, 38, 8) + visor('#c03aff', '#1c1838', 145, 11)
+        L = ziko_head('#3a2f66', '#1c1838', plain=True); p = Paint('#3a2f66', .8).line(MIR(ell((0, -2, 178), (24, 60, 22))), 1.2, '#38e0ff', GLOW); L += shell_helmet('#3a2f66', (31, 17), 145, 4.4, None, p, 112) + ear_discs('#3a2f66', '#38e0ff', 145, 38, 8) + visor('#c03aff', '#1c1838', 145, 11)
         L += ninja_body(b, '#3a2f66', '#1c1838', '#c03aff', '#38e0ff', 'bolt', '#38e0ff', '#1c1838', '#3a2f66') + chestplate(b, '#4a3d80', '#38e0ff', '#c03aff') + pauldrons('#4a3d80', '#38e0ff')
     if c in (2, 4): L = [q for q in L if isinstance(q, list) or q.name not in ('sashtails',)]
     return L, FACE
@@ -111,11 +126,10 @@ def ziko(c=0):
 def robo_parts(y, k='#23232e', g='#2ab4ff', face=True, ant=True, headp=None, em=None, trim=None):
     H = U(box((0, 0, 145), (39, 31, 27), 20), k=1); f_ = INT(box((0, 26, 145), (30.5, 12, 17.5), 10), half((0, -1, 0), 0)); v = Cv(76, 48, 12)
     for s in (1, -1):
-        for r, a in ((11, .16), (9.4, .30), (8.0, .5)): v.ell(s * 14, 2, r, r * 1.10).fill(g, a)
-        v.ell(s * 14, 2, 6.6, 7.6).gfill(s * 14, 2, s * 14, 2, [(0, '#ffffff'), (.55, '#d8f6ff'), (1, g)], rad=(0, 8))
+        for r, a in ((12, .16), (10.6, .26), (9.4, .4)): v.ell(s * 14, 2, r, r * 1.10).fill(g, a)
     p = Paint(y, .75).line(slab(0, -.1, .1), .45, '#8a5a00' if y.startswith('#ff') else '#5a6070', k=.5).line(INT(slab(2, 160, 160.2), Node(lambda P: P[:, 1] - 18, [-INF] * 3, [INF] * 3)), .45, '#5a4a30', k=.5); face_ = box((0, 30, 145), (30.5, 30, 17.5), 10); p.fill(INT(face_, half((0, -1, 0), 0)), '#0e1330', .98).line(INT(face_, half((0, -1, 0), 0)), 1.4, k, .6); p.L.append(lambda P, N, C, A: (C + (np.array([.25, .35, .6], f32) - C) * ((P[:, 1] > 20) & (np.abs(P[:, 0]) < 27) & (P[:, 2] > 153) & (P[:, 2] < 160))[:, None] * .28, A))
-    p.decal(v.img(), (0, 25, 145), (76, 48), amin=.3, glow=GLOW); m = Cv(24, 12, 14); m.smooth([(-6.5, 2), (0, -1.6), (6.5, 2), (0, .2)], True).fill('#1a1420'); p.decal(m.img(), (0, 28, 122.5), (24, 12), amin=.1)
-    L = [P_('head', H, p, 'head', 1.1, 1.8)]
+    p.decal(v.img(), (0, 25, 145), (76, 48), amin=.3, glow=GLOW); M = Mouth(H, 122.6, 7.6, 2.2, 4.6, depth=8); W['m'] = M; INFO.update(gap=4.6, led=1, eye=[14, surf(H, 14, 147), 147], r=[8, 1.4, 9]); M.cut(p, '#1a1420', '#3a2a10')
+    L = [P_('head', SUB(H, M.hole(), k=1.0), p, 'face', .9, 2.2), P_('mouthglow', ell((0, M.y - 6.5, 120), (6.4, 1.2, 1.5)), Paint(g).fill(slab(2, 0, 400), g, GLOW), 'jaw', .6, .2, hide=3), P_('eyes', MIR(ell((14, surf(H, 14, 147), 147), (7.4, 1.5, 8.4))), Paint('#ffffff').fill(slab(2, 0, 400), '#e8fbff', GLOW).line(MIR(ell((14, surf(H, 14, 147), 147), (6.6, 9, 7.6))), 1.4, g, GLOW), 'eye', .6, .7, 1.2)]
     if headp: headp(L)
     L.append(P_('earo', MIR(cyl((39.5, 0, 145), 14, 5.6, 2.6, (0, 90, 0))), Paint(y, .75), 'head', .9, .9)); L.append(P_('eari', MIR(cyl((44, 0, 145), 10.4, 4.4, 1.6, (0, 90, 0))), Paint(k, .7).line(MIR(cyl((48, 0, 145), 6.2, 9, .3, (0, 90, 0))), 2.2, g, GLOW), 'head', .8, .8))
     if ant: L += [P_('antb', U(cyl((0, -2, 173), 8.5, 2.6, 1.2), cyl((0, -2, 180), 2.8, 7, .8)), Paint(k, .6), 'head', .8, .5), P_('ant', ell((0, -2, 190), 7.6), Paint(y if ant is True else ant, .95), 'head', .8, .5)]
@@ -176,7 +190,7 @@ def lulu(c=0):
     b = Body(SKIN2, .86); pk, pd = '#ff4fc0', '#b8209a'; extra = None
     if c == 6:
         pass
-    L = kid(SKIN2, kid_eyes(('#0f4ad0', '#58c8ff'), '#8a2a7a', True, .16, 19.5, 24, 16, 2.0, 'open', drop=2.2, brow_z=17.4), jaw=.96)
+    L = kid(SKIN2, kid_eyes(('#0f4ad0', '#58c8ff'), '#8a2a7a', True, .07, 19.5, 22.5, 16, 2.2, 'open', drop=1.4, brow_z=15.0, bx=6.5), jaw=.96)
     L.append(P_('earring', MIR(prism([(0, 4.4), (2.8, 0), (0, -4.4), (-2.8, 0)], 1.2, (39.5, 1, 124), (0, 0, 90), .4, .8)), Paint('#ff8af0', .95), 'head', .7, .3))
     if c == 0: L += girl_hair(pk, pd) + witch_hat('#5a1fc8') + lulu_body(b, '#5a1fc8')
     elif c == 1: L += girl_hair(pk, pd) + witch_hat('#c81e22', band='#7a0e14') + lulu_body(b, '#c81e22', top2='#7a0e14')
@@ -188,21 +202,27 @@ def lulu(c=0):
     elif c == 4: L += girl_hair('#ff7ad0', '#c03aa0') + witch_hat('#5ab4f0', WH, '#ffffff', None, fur=WH, band=WH) + lulu_body(b, '#6abcf2', WH, em='snow', emc=WH, furt=WH, top2='#2a7ac8')
     elif c == 5: L += girl_hair('#ff5ac0', pd) + crown(GOLD, '#ff3a9a', 168, 27, 7, 15, 7, front=6) + lulu_body(b, '#fff0f6', GOLD, '#ff7ac0', em='crown', emc=GOLD, top2=GOLD) + pauldrons(GOLD, '#ff7ac0', .72)
     else:
-        L += girl_hair('#c84aff', '#5a2ab8', tip='#38d0ff') + witch_hat('#2a1f5a', '#38e0ff', '#38e0ff', band='#c03aff') + visor('#38e0ff', '#1a1438', 147, 9) + lulu_body(b, '#2a1f5a', '#38e0ff', em='bolt', emc='#38e0ff', top2='#c03aff')
+        L += girl_hair('#c84aff', '#5a2ab8', tip='#38d0ff') + witch_hat('#2a1f5a', '#38e0ff', '#38e0ff', band='#c03aff') + visor('#38e0ff', '#1a1438', 152, 8) + lulu_body(b, '#2a1f5a', '#38e0ff', em='bolt', emc='#38e0ff', top2='#c03aff')
     return L, FACE
 
 
 # ================================================================== دينو
 def dino_head(g='#43b81f', cream='#ffd9a0', spikes=True, ears_only=False):
-    up = U(ell((0, -4, 149), (32, 32, 28)), ell((0, 26, 147), (23, 27, 14)), MIR(ell((9, 47, 152), (7.5, 7, 6.5))), MIR(ell((17, 15, 166), (13.5, 13, 13))), ell((0, -6, 124), (22, 22, 16)), k=9); jaw = U(ell((0, 20, 119), (20, 27, 8.0), (-9, 0, 0)), ell((0, -4, 124), (25, 20, 12)), k=6)
-    mouth = ell((0, 24, 131), (27, 28, 9.5)); v = Cv(76, 56, 12)
-    for s in (1, -1): eye(v, s * 16.5, 2, 20, 23, ('#5a2408', '#d07a1e'), s, ang=.34, look=(.4, -.6), irx=.66)
-    for s in (1, -1): brow(v, s * 17, 13.8, 22, '#1e5210', s, 3.6, 3.6)
-    p = Paint(g, .3).fur(.07, 4).fill(INT(ell((0, -2, 120), (30, 50, 15)), half((0, -1, 0), 4)), cream).fill(mouth, '#8a1420'); face_decal(p, v.img(), 164, 12, depth=19); p.fill(MIR(ell((8, 53, 154), (2.6, 4, 2.2))), '#123a0a'); p.L.append(lambda P, N, C, A: (C * (1 + .10 * (P[:, 2] - 150) / 30)[:, None], A))
-    L = [P_('head', up, p, 'head', 1.1, 2.0), P_('jaw', jaw, Paint(cream, .25).fill(INT(ell((0, 18, 130), (17.4, 25, 10), (-9, 0, 0)), plane(0, .16, -1, -119)), '#a01a28').fill(ell((0, 20, 128), (10, 18, 9)), '#ff5a62', .7), 'head', 1.0, 1.1)]
-    T_ = [spike((np.sin(a) * 21.5, 26 + np.cos(a) * 24, 138.5), (np.sin(a) * 21.5, 26.5 + np.cos(a) * 24, 131.5 - (1.5 if abs(a) > 1 else 0)), 3.0, n=4) for a in np.linspace(-1.55, 1.55, 9)] + [spike((np.sin(a) * 17, 22 + np.cos(a) * 21, 117.5), (np.sin(a) * 17, 22 + np.cos(a) * 21, 126), 2.8, n=4) for a in (-1.25, -.75, .75, 1.25)]; L.append(P_('teeth', U(*T_), Paint('#fffdf4', .7), 'head', .8, 1.0))
-    if spikes: L.append(P_('spikes', U(*[prism([(-9 * s, -4), (0, 15 * s), (9 * s, -4), (0, -9)], 2.6, (0, y, z), (0, 0, 90), 1.6, 1.4) if False else XF(prism([(-9 * s, -5), (-1.5, 15 * s), (9 * s, -5)], 2.4, (0, 0, 0), (0, 0, 90), 1.8, 1.4), (0, 0, 0), (0, y, z), (r, 0, 0)) for y, z, s, r in ((10, 178, .95, -8), (-9, 180, 1.12, 14), (-27, 168, 1.12, 48), (-36, 148, 1.0, 82), (-32, 128, .8, 100))]), Paint('#ff7a1a', .35).grad(2, 120, 196, '#e84a12', '#ffa03a', .5), 'head', 1.0, 1.2))
+    up = U(ell((0, -4, 149), (32, 32, 28)), ell((0, 24, 146), (24.5, 29, 13.5)), ell((0, 42, 147), (19, 14, 12)), MIR(ell((8.6, 49, 154), (7.0, 6.2, 5.4))), MIR(ell((16, 13, 165), (13.0, 12.5, 12.5))), ell((0, -6, 124), (22, 22, 16)), k=8); jaw = U(ell((0, 21, 118.5), (21.5, 29, 8.0), (-9, 0, 0)), ell((0, -4, 124), (25, 20, 12)), k=6); hinge(-2, 128, 19)
+    mouth = ell((0, 24, 130.6), (28, 32, 9.5)); p = Paint(g, .3).fur(.07, 4).fill(INT(ell((0, -2, 120), (30, 50, 15)), half((0, -1, 0), 4)), cream).fill(mouth, '#7a1018'); W.pop('m', None)
+    E = eyes(up, p, 16.0, 163.5, (9.6, 6.6, 10.8), 1.6, ('#6a2c08', '#e8862a'), g, ang=.30, open_=.44, yaw=24, gaze=.16, brow_=('#1e5210', 5.0, 21, 174, 4.4, 4.6)); p.fill(MIR(ell((8, 54.5, 156), (2.8, 4, 2.4))), '#123a0a'); p.L.append(lambda P, N, C, A: (C * (1 + .10 * (P[:, 2] - 150) / 30)[:, None], A))
+    L = [P_('head', up, p, 'head', 1.0, 2.0)] + E + [P_('jaw', jaw, Paint(cream, .25).fill(INT(ell((0, 19, 130), (18.4, 27, 10), (-9, 0, 0)), plane(0, .16, -1, -119)), '#8a1420'), 'jaw', 1.0, 1.2), P_('tongue', U(ell((0, 22, 121.6), (10.5, 19, 4.0), (-9, 0, 0))), Paint('#ff5a62', .6).line(slab(0, -.1, .1), .6, '#d83a4c', k=.6), 'jaw', .8, .5, hide=2.5)]
+    T_ = [spike((np.sin(a) * 21.5, 27 + np.cos(a) * 26, 138.0), (np.sin(a) * 21.5, 27.5 + np.cos(a) * 26, 131.0 - (1.5 if abs(a) > 1 else 0)), 3.0, n=4) for a in np.linspace(-1.55, 1.55, 9)]; L.append(P_('teeth', U(*T_), Paint('#fffdf4', .7), 'head', .8, 1.0))
+    L.append(P_('teethl', U(*[spike((np.sin(a) * 17.5, 23 + np.cos(a) * 22, 117.5), (np.sin(a) * 17.5, 23 + np.cos(a) * 22, 126), 2.8, n=4) for a in (-1.25, -.75, .75, 1.25)]), Paint('#fffdf4', .7), 'jaw', .8, .5))
+    if spikes: L.append(P_('spikes', U(*[XF(prism([(-9 * s, -5), (-1.5, 15 * s), (9 * s, -5)], 2.4, (0, 0, 0), (0, 0, 90), 1.8, 1.4), (0, 0, 0), (0, y, z), (r, 0, 0)) for y, z, s, r in ((10, 178, .95, -8), (-9, 180, 1.12, 14), (-27, 168, 1.12, 48), (-36, 148, 1.0, 82), (-32, 128, .8, 100))]), Paint('#ff7a1a', .35).grad(2, 120, 196, '#e84a12', '#ffa03a', .5), 'head', 1.0, 1.2))
     return L
+
+
+def dino_beanie(col='#3a9ae8'):
+    """قلنسوة صوف على مؤخرة رأس الديناصور خلف عينيه، بحافة فرو وكرة."""
+    sk = U(ell((0, -4, 149), (32, 32, 28)), ell((0, -6, 124), (22, 22, 16)), k=8); cut = plane(0, 1, -.30, -45.0); b = Node(lambda P: np.abs((P[:, 1] - .30 * P[:, 2] + 45.0) / 1.044) - 3.6, [-INF] * 3, [INF] * 3); p = Paint(col, .15).fur(.07, 6)
+    for a in (2.3, -2.3, 3.14): p.decal(emblem('snow', 13, WH), (np.sin(a) * 30, np.cos(a) * 28, 156), (17, 17), d=(np.sin(a), np.cos(a), .4), depth=12, amin=.3)
+    return [P_('cap', INT(OFF(sk, 3.0), cut, slab(2, 126, 230)), p, 'head', 1.0, 1.4), P_('furring', FURRY(INT(OFF(sk, 5.6), b, slab(2, 122, 230), k=2), 1.4, 4), Paint(WH).fur(.14, 2.6), 'head', 1.1, 1.3), P_('pom', FURRY(ell((0, -26, 178), 9.0), 2.0, 3.6), Paint(WH).fur(.16, 2.4), 'head', 1.0, .7)]
 
 
 DFACE = ((0, 0, 156), 38, 34, 1.9)
@@ -228,7 +248,7 @@ def dino(c=0):
         L += [q for q in knight(plume='#e0222a', open_=(34, 30), oz=146) if q.name in ('plume',)]; m = Paint('#b9c4d8', .9).fill(slab(0, -2.4, 2.4), GOLD, .85); L.append(P_('helm', U(INT(OFF(ell((0, -4, 149), (32, 32, 28)), 3.6), plane(0, .55, -1, -148), half((0, 1, 0), 4)), INT(OFF(ell((0, -4, 149), (32, 32, 28)), 3.6), half((0, 1, 0), 4), slab(2, 150, 200))), m, 'head', 1.0, 1.3)); L.append(P_('visorup', INT(tor((0, 2, 172), 28, 3.4, (-24, 0, 0), .95, 1.6), half((0, -1, 0), -2)), Paint('#b9c4d8', .9).fill(slab(0, -1.4, 1.4), GOLD), 'head', .9, .7))
         L += [top(b, '#7a8498', 1.6), chestplate(b, '#b9c4d8', GOLD, None, 3.4), sleeves('#8a94aa'), cuffs('#b9c4d8', UA + 4, UA + FA, 9.0, 1.4, .9), Hn, coat_skirt(b, '#d0202a', GOLD, 45, 72, .22, .02, bone='shorts'), pants(b, '#7a8498'), kneepads('#b9c4d8', GOLD)] + pauldrons('#b9c4d8', GOLD, 1.1) + belt(b, 68, '#5a3a1a', 2.8, GOLD, out=2.6) + boots('#9aa6bc', '#4a5266', GOLD, 33, None, None, None, 1.8, None, .85) + cape('#d0202a', GOLD, 'crown', GOLD, zb=44, w1=32)
     elif c == 3: L += crown(GOLD, '#ff2a3a', 173, 23, 7, 13, 7) + [T(g)] + royal(b, '#c81e2a', capec='#c81e2a', glove=g)
-    elif c == 4: L += [q for q in winter_hat('#3a9ae8', gog=('#7a5a3a', '#6ad8ff', '#4a3a30'), zf=190, zb=148, flaps=False, gz=190, gy=10)] + parka(b, '#3a9ae8', WH, em=('snow', WH), glove='#2a6ac0', scarf_=('#ffffff', '#3a9ae8'))
+    elif c == 4: L += dino_beanie() + parka(b, '#3a9ae8', WH, em=('snow', WH), glove='#2a6ac0', scarf_=('#ffffff', '#3a9ae8'))
     else:
         o = ell((0, 30, 146), (36, 60, 36)); w = P_('helm', SUB(OFF(ell((0, -4, 151), (34, 34, 32)), 5), INT(o, half((0, -1, 0), 0)), k=1), Paint(WH, .7).fill(slab(0, -3, 3), '#2f6ae8'), 'head', 1.1, 1.6); L += [w] + ear_discs(WH, '#ffd23a', 148, 38, 9) + [P_('hant', U(chain([(30, -10, 178), (34, -14, 196)], 1.2), ell((34, -14, 198), 3)), Paint('#ff5a4a', .6), 'head', .8, .3)] + spacesuit(b, glove=WH)
     return L, DFACE
@@ -236,11 +256,10 @@ def dino(c=0):
 
 # ================================================================== بيبو
 def bibo_head(pk='#ff9ccc', deep='#ff5fa8', white='#fff4fa', ears=True):
-    H = U(SK, ell((0, 5, 127), (27, 26, 17)), MIR(ell((24, 16, 130), (14, 15, 11))), ell((0, 32, 129), (13, 10, 8)), k=11); tuft = MIR(U(spike((29, 8, 133), (52, -4, 137), 9, (0, 0, -2)), spike((28, 10, 126), (49, 0, 123), 9, (0, 0, -2)), spike((24, 12, 120), (40, 4, 111), 8, (0, 0, -1)), k=4)); v = Cv(76, 56, 12)
-    for s in (1, -1): eye(v, s * 16.5, 2.5, 20.5, 24, ('#6a0a34', '#ff3a7a'), s, lash=True, ang=.18, look=(.6, 0), irx=.68)
-    for s in (1, -1): brow(v, s * 17, 16.6, 16, '#6a1a3a', s, 3.0, 2.6)
-    open_smile(v, 0, -14.4, 18, 11.5, buck=4.2); v.smooth([(-3.6, -7.4), (0, -6.2), (3.6, -7.4), (0, -11)], True).fill('#d82a4a'); wm = U(ell((0, 34, 123), (24, 26, 14)), MIR(ell((28, 14, 126), (22, 26, 13))), k=6)
-    p = Paint(pk, .15).fur(.08, 3).fill(wm, white, w=1.6); face_decal(p, v.img(), 142); L = [P_('head', H, p, 'head', 1.0, 2.0), P_('tufts', tuft, Paint(white).grad(0, 20, 50, white, white).fur(.10, 3).fill(MIR(plane(-.2, 0, -1, -134.5)), pk, w=2), 'head', 1.0, 1.1)]
+    H = U(SK, MIR(ell((18, 13, 129), (17, 17.5, 13.5))), ell((0, 28, 128), (14, 12, 9)), ell((0, 22, 119), (12, 14, 7)), k=10); H = SUB(H, MIR(ell((15.5, 42, 145), (11.5, 12, 12))), k=7)
+    tuft = MIR(U(spike((27, 8, 133), (51, -4, 137), 9, (0, 0, -2)), spike((26, 10, 126), (48, 0, 123), 9, (0, 0, -2)), spike((23, 12, 120), (39, 4, 111), 8, (0, 0, -1)), k=4)); wm = U(ell((0, 34, 121), (22, 26, 12.5)), MIR(ell((28, 14, 124), (22, 26, 12)), ), k=6); p = Paint(pk, .15).fur(.08, 3).fill(wm, white, w=1.6)
+    L = animal(H, p, dict(z=125.6, w=11.0, lift=3.4, gap=8.4, skew=.4, dip=-1.2, depth=11), dict(ex=15.4, ez=142.5, r=(10.0, 6.6, 12.0), iris=('#8a0a44', '#ff4a8a'), ang=.12, open_=.56, lash=True, yaw=22, irx=.66), ('#6a1a3a', 6, 15, 155, 1.6, 3.0), pk, teeth=0, buck=4.4, lip='#8a2a4a'); y = surf(H, 0, 131.5)
+    L += [P_('nose', U(ell((0, y + .6, 131.8), (4.2, 2.4, 2.5)), ell((0, y + .4, 130.2), (2.2, 2.0, 2.2)), k=1.6), Paint('#d82a4a', .9), 'head', .7, .4), P_('tufts', tuft, Paint(white).grad(0, 20, 50, white, white).fur(.10, 3).fill(MIR(plane(-.2, 0, -1, -134.5)), pk, w=2), 'head', 1.0, 1.1)]
     if ears:
         e1 = [(13, -4, 172), (20, -8, 192), (27, -22, 212), (31, -44, 216), (32, -62, 204)]; ear = curve(e1, [6, 10, 12, 11, 6], 20, ((-.35, .75, .45), .5)); inn = curve([(x, y + 5 - i * 1.2, z + i * 1.1) for i, (x, y, z) in enumerate(e1[:4])], [2.5, 5.6, 7.4, 5], 14, ((-.35, .75, .45), .55)); L.append(P_('earm', MIR(ear), Paint(pk, .15).fur(.08, 3).fill(MIR(inn), deep, w=.6).fill(MIR(ell((32, -62, 204), 11)), white, w=4), 'ear', 1.0, 1.5))
     return L
@@ -262,17 +281,19 @@ def bibo(c=0):
         p = Paint(WH, .8).fill(slab(0, -5, 5), '#e02a3a', .8).fill(MIR(slab(0, 6.5, 8)), BK); L += shell_helmet(WH, (35, 31), 137, 3.8, None, p, 132) + goggles('#2a2a36', '#ff9a2a', BK, 166, 30, 22, s=.95); s_ = Paint('#e02a3a', .4).fill(INT(slab(2, 80, 87)), WH).decal(emblem('star', 15, BK), (0, -16, 84), (19.5, 19.5), d=(0, -1, 0)); L += [top(b, '#e02a3a', 2.2, (60, 103), (8, 6), None, s_), sleeves('#e02a3a', paint=Paint('#e02a3a', .4).fill(MIR(XF(half((0, 0, -1), 6), (0, 0, 0), SH, ARMROT)), WH)), cuffs(BK, UA + FA - 7, UA + FA, 9, .6), hands('#e02a3a', 1.02, .4), pants(b, WH, paint=Paint(WH, .3).fill(slab(1, -2.6, 2.6), '#e02a3a'))] + belt(b, 67, BK, 2.4, SILV, out=1.6) + boots('#e02a3a', '#2a2a36', BK, 30)
     elif c == 4: L += winter_hat('#58b8f2', pom=True, flaps=False, zf=178, zb=150) + parka(b, '#58b8f2', WH, em=('snow', WH), glove=WH, scarf_=('#2f8ae0', WH), pantsc='#e8f4ff')
     elif c == 5: L += crown(GOLD, '#ff3a9a', 170, 24, 7, 11, 6, front=6) + [top(b, '#ff8ad0', 1.8, (60, 98), (13, 13), None, Paint('#ff8ad0', .3).fur(.05, 5).line(slab(2, 70, 70.2), 1.6, GOLD, .8)), skirt(b, '#ff8ad0', GOLD, 40, .12, .044), P_('puff', MIR(ell(A(4, 1), (11, 11, 10))), Paint('#ffc0e6', .2).fur(.08, 4), 'armu', .9, .8), arms(b, pk), cuffs(GOLD, UA + FA - 8, UA + FA - 2, 7, .5), Hn, lg] + belt(b, 70, GOLD, 1.8, None, gem=(GOLD, '#ff3a9a')) + boots('#ff5fb0', '#c8308a', GOLD, 28) + cape('#c85ae8', GOLD, 'crown', GOLD, zb=36, w1=32)
-    else: L += visor('#c83aff', '#e8ecf8', 149, 9.5) + headphones(WH, '#c83aff', 146) + [top(b, '#e8ecf8', 2.4, (60, 103), (8, 6), None, Paint('#e8ecf8', .6).line(MIR(ell((0, 0, 84), (13, 60, 16))), 1.6, '#c83aff', GLOW).fill(slab(2, 66, 68), '#3a3458')), sleeves('#e8ecf8', paint=Paint('#e8ecf8', .6).fill(MIR(XF(slab(2, -UA - 4, -UA + 1), (0, 0, 0), SH, ARMROT)), '#3a3458')), cuffs('#3a3458', line='#c83aff'), hands(WH, 1.02, .5), pants(b, '#3a3458', paint=Paint('#3a3458', .4).fill(slab(2, 42, 46), '#e8ecf8').line(slab(2, 34, 34.3), 1.2, '#c83aff', GLOW))] + shoes('#e8ecf8', '#3a3458', None, 'bolt', '#c83aff', glow='#c83aff', lace=None, high=30)
+    else: L = [q for q in L if q.name != 'lash'] + visor('#c83aff', '#e8ecf8', 145, 12) + headphones(WH, '#c83aff', 146) + [top(b, '#e8ecf8', 2.4, (60, 103), (8, 6), None, Paint('#e8ecf8', .6).line(MIR(ell((0, 0, 84), (13, 60, 16))), 1.6, '#c83aff', GLOW).fill(slab(2, 66, 68), '#3a3458')), sleeves('#e8ecf8', paint=Paint('#e8ecf8', .6).fill(MIR(XF(slab(2, -UA - 4, -UA + 1), (0, 0, 0), SH, ARMROT)), '#3a3458')), cuffs('#3a3458', line='#c83aff'), hands(WH, 1.02, .5), pants(b, '#3a3458', paint=Paint('#3a3458', .4).fill(slab(2, 42, 46), '#e8ecf8').line(slab(2, 34, 34.3), 1.2, '#c83aff', GLOW))] + shoes('#e8ecf8', '#3a3458', None, 'bolt', '#c83aff', glow='#c83aff', lace=None, high=30)
     return L, ((0, 0, 142), 40, 38, 2.0)
 
 
 # ================================================================== بطبوط
 def penguin_head(nv='#20285e', gog=False):
-    H = U(SK, ell((0, 3, 126), (30, 28, 18)), k=12); v = Cv(76, 60, 12)
-    for s in (1, -1): eye(v, s * 16, 5, 20.5, 25, ('#4a1408', '#b84a22'), s, ang=.28, look=(.5, 0), irx=.66)
-    for s in (1, -1): v.ell(s * 25.5, -10, 6.2, 3.6).fill('#ff7a8a', .6); brow(v, s * 16.5, 19, 20, '#10143a', s, 3.8, 3.4)
-    wm = U(MIR(ell((14.5, 32, 145), (17.5, 30, 20.5))), MIR(ell((14, 32, 124), (21, 30, 15))), k=4); p = Paint(nv, .25).fur(.06, 4).fill(INT(wm, half((0, -1, 0), -3)), '#ffffff', w=.3); face_decal(p, v.img(), 142)
-    bk = '#ffb81a'; up = INT(curve([(0, 24, 135), (0, 36, 137), (0, 46, 134.5), (0, 52, 130)], [12.5, 10.4, 6.2, 1.6], 10, ((0, 0, 1), .62)), plane(0, -.10, -1, -134.2)); lo = INT(curve([(0, 24, 125), (0, 34, 122.5), (0, 43, 121)], [10.0, 8.0, 3.0], 8, ((0, 0, 1), .8)), plane(0, .22, 1, 131.5)); return [P_('head', H, p, 'head', 1.0, 1.9), P_('beaku', up, Paint(bk, .6), 'head', .85, .8), P_('mouthin', ell((0, 27, 129), (8.4, 11, 5.4)), Paint('#a01a26', .4).fill(half((0, 0, 1), 127), '#ff5a62'), 'head', .8, .3), P_('beakl', lo, Paint(bk, .6).fill(ell((0, 32, 126), (7.8, 11, 6)), '#8a1a22').fill(ell((0, 34, 124.4), (5.0, 7.4, 4)), '#ff5a62', .6), 'head', .8, .6)]
+    H = U(SK, ell((0, 3, 126), (31, 29, 18)), k=12); H = SUB(H, MIR(ell((16, 44, 146), (11, 12, 12))), k=7)
+    wm = U(MIR(ell((14.5, 32, 145), (17.5, 30, 20.5))), MIR(ell((14, 32, 124), (21, 30, 15))), k=4); p = Paint(nv, .25).fur(.06, 4).fill(INT(wm, half((0, -1, 0), -3)), '#ffffff', w=.3); v = Cv(76, 60, 12)
+    for s in (1, -1): v.ell(s * 26.5, -11, 6.4, 3.8).fill('#ff7a8a', .6)
+    face_decal(p, v.img(), 142); W.pop('m', None); E = eyes(H, p, 16.2, 145.5, (10.2, 6.6, 12.4), 2.4, ('#5a1408', '#c8502a'), nv, ang=.30, open_=.46, yaw=22, brow_=('#10143a', 6, 19, 157, 4.0, 4.2)); bk = '#ffb81a'
+    up = INT(curve([(0, 22, 135), (0, 36, 137.5), (0, 47, 134.5), (0, 54, 129)], [14, 11.6, 7.0, 1.8], 12, ((0, 0, 1), .62)), plane(0, -.10, -1, -134.0)); lo = INT(curve([(0, 22, 124), (0, 35, 121), (0, 46, 120)], [12, 9.4, 3.4], 10, ((0, 0, 1), .8)), plane(0, .24, 1, 130.8)); hinge(18, 131, 23)
+    inn = Paint(bk, .7).fill(OFF(INT(curve([(0, 20, 129), (0, 36, 131), (0, 47, 130)], [11.4, 9.0, 4.4], 10, ((0, 0, 1), .5)), slab(2, 100, 200)), 0), '#8a1420')
+    return [P_('head', H, p, 'head', .9, 1.9)] + E + [P_('beaku', up, inn, 'head', .75, 1.0), P_('mouthin', ell((0, 25, 129), (9.4, 11, 6.0)), Paint('#6a0f1c', .4), 'head', .8, .3), P_('beakl', lo, Paint(bk, .7).fill(ell((0, 33, 126.4), (8.8, 13, 6.4)), '#8a1a22'), 'jaw', .75, .8), P_('tongue', ell((0, 33, 123.6), (5.4, 9, 2.6), (-7, 0, 0)), Paint('#ff5a62', .6), 'jaw', .7, .3, hide=2.5)]
 
 
 def batboot(c=0):
@@ -296,12 +317,9 @@ def batboot(c=0):
 
 # ================================================================== كونغ
 def panda_head(ears=True):
-    H = U(ell((0, 0, 145), (38, 34, 32)), ell((0, 4, 128), (33, 28, 18)), ell((0, 30, 131), (13, 11, 9)), k=11); bk = '#1d1c26'; v = Cv(76, 56, 12)
-    for s in (1, -1):
-        v.c.save(); v.c.translate(s * 17.5, 4); v.c.rotate(-s * .42); v.ell(0, 0, 12.4, 14.6).fill(bk); v.c.restore()
-    for s in (1, -1): eye(v, s * 15.5, 5, 15.5, 16.5, ('#4a1c08', '#d8741e'), s, ang=.40, look=(.4, 0), irx=.70, lidw=1.6, line='#08070c'); brow(v, s * 16, 15.6, 17, '#0c0b12', s, 4.0, 3.0)
-    v.smooth([(-4.6, -6.0), (0, -4.6), (4.6, -6.0), (0, -10.4)], True).fill('#15141c'); v.ell(-1.4, -6.2, 1.2, .7).fill('#8a8a9a'); taper(v, [(0, -10), (0, -12.4)], [.6, .6], '#3a3440'); taper(v, [(-8, -12.6), (-3.4, -14.6), (0, -12.4)], [.3, .8, .6], '#3a3440'); taper(v, [(0, -12.4), (4, -14.6), (9.6, -12), (11.4, -9.4)], [.6, .8, .9, .3], '#3a3440')
-    p = Paint('#fbfbff', .12).fur(.05, 4); face_decal(p, v.img()); L = [P_('head', H, p, 'head', 1.0, 1.9)]
+    H = U(ell((0, 0, 145), (38, 34, 32)), MIR(ell((17, 10, 128), (21, 20, 15))), ell((0, 29, 129.5), (13.5, 12, 9)), ell((0, 22, 119), (14, 15, 7.5)), k=11); H = SUB(H, MIR(ell((15.5, 44, 145), (11, 12, 11))), k=7); bk = '#1d1c26'; patch = MIR(ell((17.5, 24, 141.5), (13.0, 26, 14.4), (0, -26, 0)))
+    p = Paint('#fbfbff', .12).fur(.05, 4).fill(patch, bk, w=.7); L = animal(H, p, dict(z=125.2, w=11.0, lift=3.6, gap=6.4, skew=1.2, dip=-1.4, depth=11), dict(ex=15.4, ez=142.0, r=(8.6, 6.0, 9.4), iris=('#5a2408', '#e8802a'), line='#08070c', ang=.36, open_=.40, yaw=20, irx=.68), ('#0c0b12', 4.0, 17, 151.0, 4.4, 3.4), bk, teeth=2.6, lip='#3a3440'); y = surf(H, 0, 133)
+    L.append(P_('nose', U(ell((0, y + .4, 133.4), (5.2, 2.8, 3.0)), ell((0, y + .2, 131.2), (2.6, 2.4, 2.6)), k=2), Paint('#15141c', .97), 'head', .7, .4))
     if ears: L.append(P_('pears', MIR(ell((27, -6, 172), (11, 7, 11), (0, 0, 0))), Paint(bk, .2).fur(.10, 3).fill(MIR(ell((26.4, 0, 172), (6.2, 6, 6.2))), '#7a2a30', w=1.0), 'head', .95, .7))
     return L
 
@@ -363,7 +381,7 @@ def tiara(col=GOLD, gem='#ff1a2a', z=161):
 def sosu(c=0):
     b = Body(SKIN2, .86); sk = SKIN2
     def fm(v): taper(v, [(-7, 15.5), (0, 10.2), (7, 15.5)], [.3, 1.5, .3], '#ffc420'); taper(v, [(-6, 19), (0, 14.6), (6, 19)], [.3, 1.2, .3], '#ffc420')
-    ir = {4: ('#0a3ab0', '#58c8ff'), 6: ('#6a1a5a', '#ff6ab8')}.get(c, ('#4a1c08', '#e07a1e')); br = {4: '#2a4a9a', 6: '#a02a6a'}.get(c, '#5a1410'); L = kid(sk, kid_eyes(ir, br, True, .20, 19.5, 24, 17, 2.4, 'open', drop=2.8, brow_z=17.2, extra=fm), jaw=.96); L.append(P_('earring', MIR(ell((39.5, 1, 124), (2.8, 2.8, 3.8))), Paint(GOLD, .95), 'head', .7, .3))
+    ir = {4: ('#0a3ab0', '#58c8ff'), 6: ('#6a1a5a', '#ff6ab8')}.get(c, ('#4a1c08', '#e07a1e')); br = {4: '#2a4a9a', 6: '#a02a6a'}.get(c, '#5a1410'); L = kid(sk, kid_eyes(ir, br, True, .12, 19.5, 22.5, 17, 2.4, 'open', drop=2.0, brow_z=14.6, bx=6.0, extra=fm), jaw=.96); L.append(P_('earring', MIR(ell((39.5, 1, 124), (2.8, 2.8, 3.8))), Paint(GOLD, .95), 'head', .7, .3))
     def body(m, tr, gem, wg=None, arm=None):
         p = Paint(m, .35).fur(.05, 5).line(INT(ell((0, 18, 100), (13, 24, 12)), half((0, -1, 0), 0)), 1.8, tr, .85); R = [P_('torso', b.T, Paint(sk), 'hips'), top(b, m, 1.6, (58, 96), (13, 14), None, p), skirt(b, m, tr, 43, .12, .042), arms(b, sk, (6.0, 5.2, 4.9)), legs(sk, (8.0, 6.8, 6.2)), cuffs(m, UA + FA - 11, UA + FA - 1, 7.2, 1.0, .4, tr), hands(m, .96, .4)] + pauldrons(tr, m, .74) + belt(b, 70, tr, 2.0, None, gem=(tr, gem), out=.8) + boots(m, '#7a3a12', tr, 34, tr, None, None, 2.4)
         R.append(P_('bootwing', MIR(U(*[curve([(24, -4, 20 + i * 2), (30, -10 - i, 25 + i * 4), (32, -17 - i, 31 + i * 5)], [2.4, 3.2, .4], 6, ((1, 0, 0), .4)) for i in range(3)], k=.6)), Paint(tr, .8), 'shin', .8, .7)); return R + (wings(*wg) if wg else [])
@@ -391,7 +409,7 @@ def zain_face(mk, ir=('#0a3ac8', '#4ab8ff'), edge=None, brow_=None):
         P = [(0, 8.4), (10, 14.6), (24, 17), (34, 13.6), (36, 4), (31, -6), (18, -10), (7, -6.4), (0, -2.4)]; v.smooth(P + [(-x, y) for x, y in P[::-1][1:-1]], True)
         if edge: v.stroke(edge, 2.0, keep=True)
         v.fill(mk)
-    return kid_eyes(ir, brow_, False, .40, 18.5, 18.5, 19, 3.0, 'teeth', drop=3.6, extra=ex)
+    e = kid_eyes(ir, brow_, False, .36, 18.5, 18.5, 19, 3.0, 'teeth', drop=3.6, lid=mk); e.mask = (mk, edge); return e
 
 
 def hero_suit(b, m, k, tr=GOLD, em='bolt', emc='#ffd84a', plate=SILV, sk=SKIN, capec=None, sleevec=None):
@@ -412,12 +430,11 @@ def zain(c=0):
 
 # ================================================================== آرثر
 def wolf_head(fur='#dfe6fb', sh='#7d9be8', dark='#4a6ad0', ears=True):
-    H = U(SK, ell((0, 5, 127), (26, 25, 16)), ell((0, 31, 133), (15, 17, 9.5)), ell((0, 44, 135.5), (9.5, 9, 7)), k=9); jaw = ell((0, 28, 120.5), (12.5, 17, 5.6)); mouth = ell((0, 34, 125.6), (15.5, 18, 4.6)); v = Cv(76, 56, 12)
+    H = U(SK, MIR(ell((17, 11, 129), (15, 17, 13))), ell((0, 30, 131.5), (14.5, 17, 9.5)), ell((0, 43, 133.5), (9.5, 9.5, 7)), ell((0, 26, 119.5), (12.5, 17, 7)), k=9); H = SUB(H, MIR(ell((15.5, 42, 146), (11, 12, 10))), k=7); v = Cv(76, 56, 12)
     for s in (1, -1): v.smooth([(s * 4, 3), (s * 14, 12), (s * 30, 15), (s * 33, 3), (s * 20, -6), (s * 8, -4)], True).fill(sh)
-    for s in (1, -1): eye(v, s * 15.5, 4, 18, 16.5, ('#0a4ac8', '#58d8ff'), s, ang=.52, look=(.2, 0), irx=.66, line='#141a3a')
-    for s in (1, -1): brow(v, s * 16.5, 13.6, 24, '#ffffff', s, 5.4, 4.4)
-    p = Paint(fur, .15).fur(.09, 3).fill(INT(plane(0, .30, -1, -157), half((0, 1, 0), 60)), sh, w=2.5).fill(INT(mouth, half((0, -1, 0), -12)), '#7a1220'); face_decal(p, v.img(), 149); L = [P_('head', H, p, 'head', 1.0, 1.9), P_('jaw', jaw, Paint(fur, .15).fur(.08, 3).fill(INT(ell((0, 30, 126), (10.4, 15, 4.6)), half((0, 0, -1), -121)), '#c82a3a'), 'head', .9, .7), P_('nose', ell((0, 52.5, 139.5), (5.2, 3.8, 4)), Paint('#15182a', .95), 'head', .8, .4)]
-    L.append(P_('fangs', U(*[spike((s * x, y, 127.4), (s * x, y + .4, z), r, n=4) for s in (-1, 1) for x, y, z, r in ((7.4, 46, 121.6, 2.3), (11.6, 37, 123.6, 1.8), (3, 50, 123.6, 1.5))], *[spike((s * 6.4, 41, 121), (s * 6.4, 42, 128), 2.0, n=4) for s in (-1, 1)]), Paint('#ffffff', .8), 'head', .75, .8)); T_ = []
+    p = Paint(fur, .15).fur(.09, 3).fill(INT(plane(0, .30, -1, -157), half((0, 1, 0), 60)), sh, w=2.5); face_decal(p, v.img(), 142)
+    L = animal(H, p, dict(z=126.4, w=13.0, lift=4.0, gap=9.4, skew=.6, dip=-1.0, depth=16, pw=.75), dict(ex=15.2, ez=143.2, r=(9.0, 6.2, 8.8), iris=('#0a4ac8', '#68e0ff'), line='#141a3a', ang=.44, open_=.32, yaw=22), ('#ffffff', 3.6, 23, 152.5, 5.6, 5.4), sh, teeth=2.0, lip='#2a2440', fangs=((-8.4, 5.6, 2.0), (8.4, 5.6, 2.0), (-4.4, 3.6, 1.3), (4.4, 3.6, 1.3)))
+    L.append(P_('fangsl', MIR(spike((6.2, surf(H, 6, 118) - 2.0, 117.6), (6.2, surf(H, 6, 118) - 1.6, 123.2), 1.8, n=4)), Paint('#ffffff', .8), 'jaw', .6, .3, hide=2)); L.append(P_('nose', U(ell((0, 51.6, 138), (5.4, 3.8, 3.8)), ell((0, 50.6, 135.6), (2.6, 3, 2.6)), k=2), Paint('#15182a', .97), 'head', .75, .4)); T_ = []
     for s in (-1, 1): T_ += [spike((s * 28, 8, 138), (s * 48, -6, 136), 9.5, (0, 0, -3)), spike((s * 27, 10, 129), (s * 46, -4, 121), 9.5, (0, 0, -3)), spike((s * 22, 12, 121), (s * 36, 2, 107), 8.6, (0, 0, -2)), spike((s * 12, 16, 116), (s * 18, 10, 101), 7.6, (0, 0, -1))]
     L.append(P_('mane', U(*T_, *hair_spikes([(-60, 58, 20, 8.6, (-.4, -.8, .8)), (60, 58, 20, 8.6, (.4, -.8, .8)), (0, 78, 24, 9.6, (0, -.9, 1.0)), (-125, 58, 30, 10, (-.6, -.8, .9)), (125, 58, 30, 10, (.6, -.8, .9)), (180, 60, 32, 11, (0, -.7, 1.1)), (-98, 28, 28, 9.6, (-.9, -.8, .4)), (98, 28, 28, 9.6, (.9, -.8, .4)), (-142, 34, 32, 11, (-1.0, -.5, .4)), (142, 34, 32, 11, (1.0, -.5, .4)), (-122, 4, 30, 10.4, (-1.2, -.3, -.2)), (122, 4, 30, 10.4, (1.2, -.3, -.2)), (-160, 14, 32, 11.4, (-.6, -.3, -1.1)), (160, 14, 32, 11.4, (.6, -.3, -1.1)), (180, 30, 34, 12, (0, -.2, -1.2)), (-140, -16, 28, 10.6, (-.8, -.2, -1.0)), (140, -16, 28, 10.6, (.8, -.2, -1.0)), (180, -12, 30, 11.6, (0, -.2, -1.3))]), INT(OFF(SK, 2.2), plane(0, .55, -1, -146)), k=3), Paint(fur, .2).strands((0, -4, 146), .16).grad(2, 104, 190, sh, fur, .55), 'head', 1.1, 2.4))
     if ears: L.append(P_('wears', MIR(spike((20, -2, 170), (31, -6, 200), 9.5, (3, 0, 0), ((0, 1, 0), .5))), Paint(fur, .15).fur(.1, 3).fill(INT(MIR(spike((20, 3, 172), (30, -1, 194), 5.6, (3, 0, 0), ((0, 1, 0), .8))), half((0, -1, 0), 4)), '#8a9ae0', w=.6), 'ear', .95, .8))
@@ -444,14 +461,22 @@ def arthur(c=0):
 
 # ================================================================== فوكسي
 def fox_head(ears=True, tuft=True):
-    og = '#ff7f14'; H = U(SK, ell((0, 5, 127), (27, 26, 16)), MIR(ell((24, 15, 131), (13, 14, 11))), ell((0, 31, 131), (14, 15, 9)), ell((0, 42, 134.5), (7, 8, 6)), k=10); v = Cv(76, 56, 12)
-    for s in (1, -1): eye(v, s * 16.5, 6, 19.5, 24, ('#5a2008', '#d8761c'), s, ang=.24, look=(.7, 0), irx=.66, lash=False); brow(v, s * 17, 20.6, 21, '#5a2410', s, 4.0, 3.6)
-    taper(v, [(-9.4, -9.4), (-5.4, -13.2), (0, -14.4), (5, -13.4), (9, -10.6), (11, -7.6)], [.3, .9, 1.0, 1.0, .9, .3], '#5a2410'); wm = U(ell((0, 36, 122), (21, 26, 15)), MIR(ell((27, 16, 124), (21, 26, 13.5))), k=6)
-    p = Paint(og, .2).fur(.09, 3).fill(wm, '#fff6ea', w=1.0); face_decal(p, v.img(), 142); p.L.append(lambda P, N, C, A: (C * (1 - .16 * ((np.abs(P[:, 0]) < 5) & (P[:, 2] > 160) & (P[:, 1] > 0)))[:, None], A)); L = [P_('head', H, p, 'head', 1.0, 2.0), P_('nose', ell((0, 48.6, 138), (5.0, 3.8, 3.8)), Paint('#17121a', .98), 'head', .8, .4)]
-    L.append(P_('tufts', MIR(U(spike((29, 7, 139), (54, -8, 143), 9.5, (0, 0, -3)), spike((29, 9, 131), (54, -4, 130), 9.0, (0, 0, -3)), spike((25, 12, 123), (45, 2, 115), 7.8, (0, 0, -2)), k=3)), Paint(og, .2).fur(.09, 3).fill(MIR(plane(-.10, 0, 1, 129)), '#fff6ea', w=1.6), 'head', 1.0, 1.2))
+    og = '#ff7f14'; H = U(SK, MIR(ell((19, 12, 129), (16.5, 17, 13.5))), ell((0, 29, 129.5), (15, 15.5, 9)), ell((0, 40, 132), (8.5, 8.5, 6)), ell((0, 25, 120), (12.5, 14, 7)), k=9); H = SUB(H, MIR(ell((15.5, 43, 146), (11, 12, 11))), k=7)
+    wm = U(ell((0, 36, 121), (22, 27, 13)), MIR(ell((27, 16, 122), (22, 26, 12.5))), k=6)
+    p = Paint(og, .2).fur(.09, 3).fill(wm, '#fff6ea', w=1.0); p.L.append(lambda P, N, C, A: (C * (1 - .16 * ((np.abs(P[:, 0]) < 4.5) & (P[:, 2] > 157) & (P[:, 1] > 0)))[:, None], A))
+    L = animal(H, p, dict(z=125.4, w=12.6, lift=4.6, gap=6.4, skew=.6, dip=-1.6, depth=12, pw=.7), dict(ex=15.2, ez=143.5, r=(9.6, 6.4, 11.4), iris=('#5a2008', '#f08a1e'), ang=.26, open_=.48, yaw=22), ('#4a1c0c', 4.6, 20, 154.5, 4.2, 4.4), og, teeth=2.8)
+    L.append(P_('nose', U(ell((0, 48.0, 135.8), (5.2, 3.8, 3.6)), ell((0, 47.4, 133.4), (2.6, 3.0, 2.6)), k=2), Paint('#17121a', .98), 'head', .7, .5))
+    L.append(P_('tufts', MIR(U(spike((27, 7, 138), (53, -8, 142), 9.5, (0, 0, -3)), spike((27, 9, 130), (53, -4, 129), 9.0, (0, 0, -3)), spike((24, 11, 122), (44, 2, 114), 7.8, (0, 0, -2)), k=3)), Paint(og, .2).fur(.09, 3).fill(MIR(plane(-.10, 0, 1, 129)), '#fff6ea', w=1.6), 'head', 1.0, 1.2))
     if ears: L.append(P_('earf', MIR(spike((22, -3, 166), (39, -8, 211), 14, (4, 0, 2), ((.25, 1, 0), .48))), Paint(og, .2).fur(.09, 3).grad(2, 198, 208, og, '#4a200e', .9).fill(INT(MIR(spike((23, 5, 169), (37.5, 0, 202), 9.0, (4, 0, 2), ((.25, 1, 0), .9))), half((0, -1, 0), 2.0)), '#ff9a9a', w=.8).fill(INT(MIR(spike((21, 6, 168), (27, 4, 184), 5, (0, 0, 0))), half((0, -1, 0), 2)), '#fff6ea', w=1.0), 'ear', 1.0, 1.5))
     if tuft: L.append(P_('ftuft', U(spike((0, 8, 174), (5, 0, 190), 5.4, (0, 0, 2)), spike((-4, 6, 174), (-5, -4, 188), 5, (0, 0, 2)), spike((4, 4, 174), (12, -6, 184), 5, (0, 0, 2)), k=2), Paint(og, .2).fur(.09, 3), 'head', .9, .5))
     return L
+
+
+def fox_goggles(fr='#b9c8e6', lens='#1f7af0', strap_=BK, z=164.5):
+    """نظارة الصورة: إطار واحد زاوي بعدستين مائلتين وحزام."""
+    o = [(q[0] * 1.10, q[1] * 1.12) for q in [(.6, -4.5), (1.6, 6.5), (6, 9.5), (17, 9.8), (22, 5), (21, -3.5), (15, -9), (6.5, -8.5)]]; i = [(q[0] * .80 + 2.3, q[1] * .74 + .1) for q in o]; c = (0, 32.2, z); r = (6, 0, -19)
+    F = MIR(prism(o, 3.2, c, r, 1.6)); IN = MIR(prism(i, 9, c, r, 1.0)); G = MIR(prism(i, 2.6, c, r, 1.0, 1.6)); lp = Paint(lens, .98).grad(2, z - 7, z + 9, '#0a48d8', '#4ac0ff', .85); lp.L.append(lambda P, N, C, A: (C + (1 - C) * (.75 * (np.abs(((np.abs(P[:, 0]) - 11) * .8 + (P[:, 2] - z) * .6 + 3.6) % 40 - 2.2) < 1.5) + .5 * (np.abs(((np.abs(P[:, 0]) - 11) * .8 + (P[:, 2] - z) * .6 + 8.2) % 40 - 2.2) < .6))[:, None], A))
+    return [P_('gogf', SUB(U(F, box((0, 34.5, z + 1.5), (3, 2.4, 3.0), 1.4), k=1.5), IN, k=.8), Paint(fr, .85).fill(MIR(prism([(q[0] * .9 + 1.1, q[1] * .88) for q in o], 12, c, r)), '#2a3a78'), 'head', .75, 1.2), P_('gogl', G, lp, 'head', .75, .8, 1.3), P_('gogs', SUB(tor((0, -1, z - 1.5), 36.2, 1.5, (-4, 0, 0), .94, 3.0), box((0, 34, z), (23, 14, 14), 2)), Paint(strap_, .3).line(slab(2, z - 1.6, z - 1.4), .8, '#4a4a5a'), 'head', .9, .7)]
 
 
 def fox_tail(tip='#fff8ee', og='#ff7f14'):
@@ -463,7 +488,7 @@ def fox_tail(tip='#fff8ee', og='#ff7f14'):
 def fox(c=0):
     og = '#ff7f14'; b = Body(og, .94); L = fox_head(c != 6, c == 0) + fox_tail(); A_ = arms(b, og, (6.8, 6.0, 5.8)); lg = legs(og, (8.4, 7.4, 7.0)); Hn = hands('#23232c', 1.0, .3, og)
     if c == 0:
-        d = '#1f5fd8'; L += goggles('#a9bde0', '#1f7af0', BK, 163, 31, 16) + [P_('torso', b.T, Paint(WH, .1).fur(.03, 5), 'hips'), top(b, d, 2.0, (68, 100), (12, 13), frontgap(5, .05), Paint(d, .15).fur(.09, 3).line(frontgap(5, .05), 1.4, '#123a90').line(slab(2, 71, 71.2), .6, '#8ab0ff', k=.8).line(slab(2, 91, 91.2), .5, '#123a90').line(MIR(box((11, 20, 82), (4.4, 9, 4.4), .8)), .7, '#123a90').decal(emblem('star', 21, '#ffc21a', '#c87a00', .8), (0, -16, 84), (27, 27), d=(0, -1, 0))), short_sleeves(d, '#4a8af0', 16, (10.2, 9.8)), A_, cuffs(WH, UA + FA - 8, UA + FA - 1, 7.4, .5, .2), Hn, shorts(b, d, 41, '#4a8af0', None, Paint(d, .15).fur(.09, 3)), lg, socks(WH, None, (21, 32), 9.0)]
+        d = '#1f5fd8'; L += fox_goggles() + [P_('torso', b.T, Paint(WH, .1).fur(.03, 5), 'hips'), top(b, d, 2.0, (68, 100), (12, 13), frontgap(5, .05), Paint(d, .15).fur(.09, 3).line(frontgap(5, .05), 1.4, '#123a90').line(slab(2, 71, 71.2), .6, '#8ab0ff', k=.8).line(slab(2, 91, 91.2), .5, '#123a90').line(MIR(box((11, 20, 82), (4.4, 9, 4.4), .8)), .7, '#123a90').decal(emblem('star', 21, '#ffc21a', '#c87a00', .8), (0, -16, 84), (27, 27), d=(0, -1, 0))), short_sleeves(d, '#4a8af0', 16, (10.2, 9.8)), A_, cuffs(WH, UA + FA - 8, UA + FA - 1, 7.4, .5, .2), Hn, shorts(b, d, 41, '#4a8af0', None, Paint(d, .15).fur(.09, 3)), lg, socks(WH, None, (21, 32), 9.0)]
         L[-8 + 0].name; 
         for q in L:
             if q.name == 'sleeves': q.paint.decal(emblem('star', 10, '#ffc21a', '#c87a00', .6), tuple(np.array(A(5, 9))), (13, 13), d=(.9, 0, .3), mirror=True, depth=8)
@@ -475,7 +500,7 @@ def fox(c=0):
     elif c == 4: L += winter_hat('#2f7ae8', flaps=False, zf=174, zb=150) + parka(b, '#2f7ae8', WH, em=('snow', WH), belt_='#7a4a22', glove='#1c4a9a', bootc='#7a4a22')
     elif c == 5: L += crown(GOLD, '#38c8ff', 170, 24, 7, 14, 7, front=4) + royal(b, '#f0b01a', '#fff6e0', '#fff0b8', '#ff2a3a', WH, '#c8860a', '#c81e2a', ('crown', GOLD))
     else:
-        s_, pu, cy = '#e6eaf8', '#8a3aff', '#38e8d8'; p = Paint(s_, .8).fill(slab(0, -3, 3), pu).line(MIR(ell((0, -4, 170), (24, 60, 26))), 1.2, cy, GLOW); L += shell_helmet(s_, (32, 25), 141, 4.4, pu, p, 118) + visor('#c84aff', '#3a2a6a', 150, 10) + ear_discs(s_, cy, 146, 39, 9) + [P_('hears', MIR(spike((22, -3, 172), (36, -8, 206), 12, (4, 0, 2), ((.25, 1, 0), .48))), Paint(s_, .8).fill(INT(MIR(spike((23, 5, 175), (35, 0, 199), 7.4, (4, 0, 2), ((.25, 1, 0), .9))), half((0, -1, 0), 2)), pu, GLOW), 'ear', .95, .9)]
+        s_, pu, cy = '#e6eaf8', '#8a3aff', '#38e8d8'; p = Paint(s_, .8).fill(slab(0, -3, 3), pu).line(MIR(ell((0, -4, 170), (24, 60, 26))), 1.2, cy, GLOW); L += shell_helmet(s_, (35, 31), 137, 4.4, None, p, 118) + visor('#c84aff', '#3a2a6a', 156, 8) + ear_discs(s_, cy, 146, 39, 9) + [P_('hears', MIR(spike((22, -3, 172), (36, -8, 206), 12, (4, 0, 2), ((.25, 1, 0), .48))), Paint(s_, .8).fill(INT(MIR(spike((23, 5, 175), (35, 0, 199), 7.4, (4, 0, 2), ((.25, 1, 0), .9))), half((0, -1, 0), 2)), pu, GLOW), 'ear', .95, .9)]
         L += [top(b, s_, 2.4, (58, 103), (8, 6), None, Paint(s_, .6).fill(MIR(ell((21, 0, 80), (8, 40, 16))), '#3a2a6a').line(ell((0, 0, 84), (10, 60, 9)), 1.8, cy, GLOW)), sleeves('#3a2a6a', paint=Paint('#3a2a6a', .5).fill(MIR(XF(slab(2, -17, -8), (0, 0, 0), SH, ARMROT)), s_)), cuffs(s_, UA + 3, UA + FA - 1, 9.0, .8, .7, cy), hands('#3a2a6a', 1.02, .5), pants(b, '#3a2a6a', paint=Paint('#3a2a6a', .5).line(slab(2, 44, 44.2), 1.4, cy, GLOW)), kneepads(s_, cy)] + belt(b, 66, pu, 2.4, s_, out=1.4) + shoes(s_, '#3a2a6a', None, 'bolt', pu, pu, None, glow=cy, high=30)
     return L, ((0, 0, 142), 40, 38, 2.0)
 

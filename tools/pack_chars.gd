@@ -45,7 +45,12 @@ func _init() -> void:
 		var bi := (cut.call(nv * 16) as PackedByteArray).to_int32_array()
 		for i in range(bi.size()): bi[i] = remap[bi[i]]
 		var bw := (cut.call(nv * 16) as PackedByteArray).to_float32_array()
-		for i in range(bw.size()): bw[i] = snappedf(bw[i], 1.0 / 32.0)
+		for i in range(0, bw.size(), 4):      # الأوزان مجموعها واحد دائمًا، وإلا تشقق السطح
+			var s := 0.0
+			for q in range(1, 4):
+				bw[i + q] = snappedf(bw[i + q], 1.0 / 32.0)
+				s += bw[i + q]
+			bw[i] = 1.0 - s
 		var idx := (cut.call(ni * 4) as PackedByteArray).to_int32_array()
 		var a := []; a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_NORMAL] = nor; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = idx

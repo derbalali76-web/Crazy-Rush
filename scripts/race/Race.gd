@@ -577,6 +577,8 @@ func _build_rivals() -> void:
 		var cid: String = rival_ids[k]
 		var f := Foxy.create(bool(prof.outline), cid, int(costumes.get(cid, 0)))
 		add_child(f)
+		if f is FoxyGLB and (f as FoxyGLB).face != null:
+			(f as FoxyGLB).face.can_glance = true
 		var lb := Label3D.new()
 		lb.text = _name_of(i)
 		lb.font = font

@@ -60,9 +60,9 @@ def _k(f, amt, *names):
 _k(h_sleeve, 1.0, 'sleeves'); _k(h_leg, 1.0, 'pants'); _k(h_top, 1.0, 'top', 'capelet', 'scol'); _k(h_skirt, 1.0, 'skirt', 'skirtin'); _k(h_shorts, 1.0, 'shorts'); _k(h_cape, 1.0, 'cape', 'capein'); _k(h_scarf, 1.0, 'scarf', 'hoodb')
 _k(h_ribbon, 1.0, 'scarftail', 'tails', 'bandtails', 'sashtails', 'sash', 'scarffront', 'knotk'); _k(h_hood, 1.0, 'hood'); _k(h_cone, 1.0, 'hatcone'); _k(h_felt, 1.0, 'hatbrim', 'hatdome', 'sailor', 'roll', 'wetcap'); _k(h_plain, 1.0, 'cap', 'band', 'hatband', 'straps', 'pack', 'socks', 'ankle', 'ankw', 'cufft', 'puff')
 _k(h_leather, 1.0, 'shoes'); _k(h_grain, 1.0, 'gloves', 'belt', 'bag', 'bagstrap', 'bagstrapb', 'cuffs', 'tongue')
-_k(h_fur, .9, 'collar', 'bootfur', 'hemfur', 'furring', 'flaps', 'pom', 'hoodrim', 'cuffur', 'bearskin', 'whood'); _k(h_hair, 1.0, 'hair', 'mane', 'plume', 'dmane'); _k(furdir((0, .94, .35), 2.6, .95, 14, .25), 1.0, 'hairback', 'pony'); _k(h_feather, 1.0, 'wings', 'bootwing', 'feather')
+_k(h_fur, .9, 'collar', 'bootfur', 'hemfur', 'furring', 'flaps', 'pom', 'hoodrim', 'cuffur', 'bearskin', 'whood'); _k(h_hair, .62, 'hair', 'mane', 'plume', 'dmane'); _k(furdir((0, .94, .35), 2.6, .95, 14, .25), .6, 'hairback', 'pony'); _k(h_feather, 1.0, 'wings', 'bootwing', 'feather')
 _k(h_furhead, .9, 'tufts', 'ftuft')
-FURRY = {'fox': 1.0, 'bibo': .75, 'arthur': .95, 'kung': .55, 'batboot': .45}
+FURRY = {'fox': .55, 'bibo': .36, 'arthur': .50, 'kung': .26, 'batboot': .22}
 
 
 def kind(cid, p):
@@ -75,7 +75,7 @@ def kind(cid, p):
         if p.name in ('ears', 'earm', 'earf', 'pears', 'wears', 'whears', 'hears'): return furdir((.2, -.2, .95), 2.2, .5, 9, .25), a
         if p.name in ('arms', 'hands'): return furdir((.39, 0, -.92), 2.2, .6, 9, .3) if False else h_fur, a * .55
         if p.name in ('legs', 'torso'): return furdir((0, 0, -1), 2.2, .55, 9, .35), a * .8
-    if cid == 'dino' and p.name in ('head', 'torso', 'arms', 'legs', 'tail', 'hands'): return h_scales, 1.0
+    if cid == 'dino' and p.name in ('head', 'torso', 'arms', 'legs', 'tail', 'hands'): return h_scales, .55
     return KIND.get(p.name)
 
 

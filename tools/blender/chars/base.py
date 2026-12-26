@@ -17,15 +17,25 @@ for s, d in (('L', -1), ('R', 1)):
     BONES['ear.' + s] = ('head', (22. * d, 0, 166 + HDZ), (32. * d, 0, 200 + HDZ)); BONES['wing.' + s] = ('hips', (7. * d, -15, 88), (50. * d, -24, 104))
 for g, (par, pts) in CH.items():
     for i in range(3): BONES[f'{g}.{i + 1}'] = (par if i == 0 else f'{g}.{i}', pts[i], pts[i + 1])
+BONES['jaw'] = ('head', (0, 6, 126 + HDZ), (0, 26, 120 + HDZ))
+for s, d in (('L', -1), ('R', 1)):          # عظام الوجه: مواضعها هنا شكلية، والمركز الحقيقي لكل شخصية في FaceData.gd
+    for n, x, z in (('lip', 9, 127), ('eye', 15, 143), ('lid', 15, 150), ('brow', 15, 158)): BONES[f'{n}.{s}'] = ('head', (x * d, 26, z + HDZ), (x * d, 34, z + HDZ))
 NAMES = list(BONES); IX = {n: i for i, n in enumerate(NAMES)}
 ss = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
 
 
+FACE_W = {}
 def weightfn(rule, P):
     n = len(P); x, y, z = P.T; L = x < 0; W = {}
     def both(b, w): W[b + '.L'] = np.where(L, w, 0); W[b + '.R'] = np.where(L, 0, w)
     Q = np.c_[np.abs(x), y, z]; t = (Q - SH) @ AD
-    if rule in ('hips', 'head'): W[rule] = np.ones(n)
+    if rule in ('hips', 'head', 'jaw'): W[rule] = np.ones(n)
+    elif rule == 'face':
+        P0 = (P - np.array([0, 0, HDZ], f32)).astype(f32)
+        j, c = (FACE_W['m'].jaw(P0), FACE_W['m'].corner(P0)) if FACE_W.get('m') else (np.zeros(n), np.zeros(n)); W['jaw'] = j * (1 - c); both('lip', c); W['head'] = 1 - W['jaw'] - c
+    elif rule in ('eye', 'brow'): both(rule, np.ones(n))
+    elif rule == 'lidtip': both('lid', np.ones(n))
+    elif rule == 'lid': w = FACE_W['lid']((P - np.array([0, 0, HDZ], f32)).astype(f32)); both('lid', w); W['head'] = 1 - w
     elif rule == 'arm': f = ss(UA - 6, UA + 6, t); both('forearm', f); both('arm', 1 - f)
     elif rule == 'sleeve':          # كم متصل بالجذع
         f = ss(UA - 6, UA + 6, t); a = ss(-6, 7, t); both('forearm', f); both('arm', (1 - f) * a); W['hips'] = (1 - f) * (1 - a)
@@ -123,11 +133,11 @@ HC = np.array([0, 0, 143.])
 def kid_head(jaw=1.0): return U(ell((0, 0, 145), (36, 33, 32)), ell((0, 5, 127), (26 * jaw, 25, 17)), ell((0, 33.2, 134.5), (2.8, 3.2, 2.4)), k=12)
 def kid_ears(): return MIR(SUB(ell((36.5, -3, 137), (5.2, 4.4, 8.4), (0, 0, -16)), ell((40.5, .5, 137), (3.0, 2.6, 5.2), (0, 0, -16)), k=1.0))
 def kid_skin(sk, blush='#ff8a6a'):
-    p = Paint(sk, .18).grad(2, 112, 128, '#c8703a', sk, .35)
+    p = Paint(sk, .18).grad(2, 108, 122, '#e08a50', sk, .30)
     if blush:
         for s in (-1, 1): p.fill(ell((s * 25, 26, 131), (7, 9, 4.5)), blush, w=3.0) if False else p.L.append((lambda s: (lambda P, N, C, A: (C + (hexc(blush) - C) * (np.exp(-(((P[:, 0] - s * 23) / 7) ** 2 + ((P[:, 2] - 130) / 4.5) ** 2)) * (P[:, 1] > 8) * .42)[:, None], A)))(s))
     return p
-FACE = ((0, 0, 140), 40, 36, 2.1)          # منطقة الوجه: كثافة نسيج أعلى
+FACE = ((0, 0, 140), 40, 36, 2.5)          # منطقة الوجه: كثافة نسيج أعلى
 def face_decal(p, img, z=140, y=22, gl=.72, depth=30): return p.decal(img, (0, y, z), (img.shape[1] / 12, img.shape[0] / 12), amin=.05, depth=depth, gloss=gl)
 
 
@@ -139,7 +149,10 @@ def hair_spikes(rows, c=(0, -2, 146), r=(37.5, 35.5, 34.5)):
     return out
 
 
-def headband(z=153, R=37.6, y0=-.5, w=4.2, sq=.93, tilt=-5): return tor((0, y0, z), R - .6, 1.7, (tilt, 0, 0), sq, w / 1.7)
+def headband(z=153, R=37.6, y0=-.5, w=4.2, sq=.93, tilt=-5):
+    """عصابة ملتصقة بالجمجمة نفسها (لا حلقة تطفو حولها)."""
+    sk = ell((0, 0, 145), (36 + R - 35.0, 33 + R - 35.0, 32 + R - 35.0)); n = np.array([0, -np.sin(np.radians(tilt)), np.cos(np.radians(tilt))], f32)
+    return INT(sk, Node(lambda P: np.abs((P - np.array([0, y0, z], f32)) @ n) - w, [-INF] * 3, [INF] * 3), k=1.6)
 
 
 def ribbon(pts, w, t=1.0, ax=(1, 0, 0)): return curve(pts, w, 14, flat=(ax, t / max(w)))

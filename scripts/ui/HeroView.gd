@@ -57,6 +57,9 @@ func add_hero(id: String, costume := 0, x := 0.0, floor_ := 0.0, scale_ := 1.0, 
 	vp.add_child(hold)
 	f.anim = Foxy.Anim.IDLE
 	heroes.append(hold)
+	if f is FoxyGLB and (f as FoxyGLB).face != null:
+		(f as FoxyGLB).face.chatty = true
+		(f as FoxyGLB).face.talk(1.5)
 	return f
 
 

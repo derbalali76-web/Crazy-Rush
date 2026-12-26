@@ -43,7 +43,7 @@ func _init() -> void:
 			im2[Mesh.ARRAY_WEIGHTS] = ws
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, im2, [], {}, null, "", 0)
 		im.generate_lods(60.0, 25.0, [])
-		if im.get_surface_lod_count(0) > 0 and not n.begins_with("prop_"):      # الأساس = أول تبسيط (فرق سنتيمتر): نصف الرؤوس التي يحرّكها الهاتف
+		if false:      # معطل: كان يشوه الوجه؛ المولّد يحدد العدد الآن. الأساس = أول تبسيط (فرق سنتيمتر): نصف الرؤوس التي يحرّكها الهاتف
 			im2 = _compact(im2, im.get_surface_lod_indices(0, 0))
 			im = ImporterMesh.new()
 			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, im2, [], {}, null, "", 0)

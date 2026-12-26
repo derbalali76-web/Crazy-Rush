@@ -305,6 +305,7 @@ def gradn(node, P, e=.25):
 
 
 def mesh_part(p, tris):
+    if p.name == 'hatcone': p.h = 3.4          # شبكة خشنة منتظمة: التبسيط كان يلغي انحناء القبعة
     lo, hi = p.node.lo - 2 * p.h, p.node.hi + 2 * p.h; V, o = grid_eval(p.node, lo, hi, p.h)
     v, f, _, _ = marching_cubes(V, 0.0, spacing=(p.h,) * 3); v = (v + o).astype(f32); f = f[:, ::-1].astype(np.int32)
     return v, f
@@ -319,7 +320,7 @@ def finish_part(p, v, f, tris, others):
         hid = d < -p.hide; keep = ~hid[f].all(1); f = f[keep]
         if len(f) == 0: return None
         u, inv = np.unique(f, return_inverse=True); v = v[u]; f = inv.reshape(-1, 3).astype(np.int32)
-    if len(f) > tris: v, f = fsim.simplify(v, f, target_count=int(tris), agg=6)
+    if len(f) > tris: v, f = fsim.simplify(v, f, target_count=int(tris), agg=3 if fixed(p) else 6)
     if len(f) > tris * 1.3: v, f = fsim.simplify(v.astype(f32), f.astype(np.int32), target_count=int(tris), agg=8); v = v.astype(f32); f = f.astype(np.int32)
     for _ in range(2):          # إعادة النقاط إلى السطح الحقيقي
         n = gradn(p.node, v); v = v - n * np.clip(p.node(v), -.8, .8)[:, None]
@@ -401,7 +402,7 @@ def pack(rects, T, pad=3):
     return lo, tryp(lo)
 
 
-MIRB = ('arm', 'sleeve', 'armu', 'forearm', 'shin', 'leg', 'thigh', 'ear', 'earall', 'wing')
+MIRB = ('arm', 'sleeve', 'armu', 'forearm', 'shin', 'leg', 'thigh', 'ear', 'earall', 'wing', 'lid', 'lidtip', 'brow')
 def mirror_half(p, v, f):
     """القطع المزدوجة (أطراف، أحذية، آذان): يبقى النصف الأيمن فقط ثم يُعكس، والنصفان يتقاسمان النسيج نفسه فتتضاعف دقته."""
     if p.bone not in MIRB or p.mesh or np.abs(v[:, 0]).min() < 1.0: return None
@@ -416,7 +417,7 @@ def shift_head(parts, dz, zs=1.0):
     """كل ما يتبع الرأس يُنزل dz دون تغيير تعريفه."""
     o = np.array([0, 0, dz], f32)
     for p in parts:
-        if p.bone in ('head', 'hair', 'ear', 'earall'):
+        if p.bone in ('head', 'hair', 'ear', 'earall', 'face', 'jaw', 'eye', 'lid', 'lidtip', 'brow'):
             n, q = p.node, p.paint; p.node = Node((lambda f: lambda P: f(P - o))(n.f), n.lo + o, n.hi + o); p.paint = (lambda q: lambda P, N: q(P - o, N))(q)
 
 
@@ -440,17 +441,22 @@ def sheet(pt, U_, V_, closed, t, tin, trim=True):
     return (np.concatenate(vs), np.concatenate(ns).astype(f32), np.concatenate(fs), np.concatenate(wp)), (I, -N0, F[:, ::-1].copy(), C0)
 
 
+# مثلثات ثابتة لأجزاء الوجه: هي ما يُرى عن قرب ويتحرك، فلا يأكل منها التبسيط
+FACE_T = dict(eyes=420, lids=200, blink=220, brows=150, teethu=150, teethl=80, tongue=110, lash=150, nose=100, buck=90, dmask=320, fangsu=90, fangsl=40, mouthglow=60, hatcone=900)
+def fixed(p): return FACE_T.get(p.name, 1900 if p.name == 'head' and p.bone == 'face' else (1300 if p.name == 'head' else (420 if p.name in ('jaw', 'beaku', 'beakl') else 0)))
+
+
 def build(parts, weightfn, bones, tris=7000, T=1024, face=None, log=True, detail=None):
     """parts -> dict(pos,nor,uv,idx,bi,bw), نسيج RGBA uint8. face=(c, half w, half h, density): منطقة وجه بإسقاط أمامي وكثافة أعلى."""
     raw = [p.mesh()[::2] if p.mesh else mesh_part(p, 0) for p in parts]; areas = []; tris = max(tris - sum(len(r[1]) for p, r in zip(parts, raw) if p.mesh) * .55, tris * .8)
     for p, (v, f) in zip(parts, raw): areas.append((np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1).sum() / 2) ** .62 * p.w)
-    tot = sum(a for a, p in zip(areas, parts) if not p.mesh); M = []
+    tris = max(tris - sum(fixed(p) for p in parts), 2800); tot = sum(a for a, p in zip(areas, parts) if not p.mesh and not fixed(p)); M = []
     for i, (p, (v, f)) in enumerate(zip(parts, raw)):
         if p.mesh: M.append(p.mesh()[:3]); continue
         hf = mirror_half(p, v, f); mir = hf is not None
         if mir: u_, inv_ = np.unique(hf, return_inverse=True); v = v[u_]; f = inv_.reshape(-1, 3).astype(np.int32)
         oth = [q for j, q in enumerate(parts) if j != i and np.all(q.node.hi > v.min(0)) and np.all(q.node.lo < v.max(0))] if not p.keep else []
-        M.append(finish_part(p, v, f, max(110, tris * areas[i] / tot) * (.5 if mir else 1), oth)); p.mir = mir
+        M.append(finish_part(p, v, f, (fixed(p) or max(70, tris * areas[i] / tot)) * (.5 if mir else 1), oth)); p.mir = mir
     VP, VN, VU, VI, VB, VW, rects, info = [], [], [], [], [], [], [], []
     for pi, (p, m) in enumerate(zip(parts, M)):
         if m is None: continue
@@ -492,7 +498,7 @@ def build(parts, weightfn, bones, tris=7000, T=1024, face=None, log=True, detail
             s_ = ndi.map_coordinates(G, ((P + N * d - lo) / h).T, order=1, mode='nearest'); ao += w * np.clip(1 - s_ / d, 0, 1)
         ao = np.clip(ao * 1.15, 0, 1) * p.ao; em = (A < .45); k = np.where(em, 0, ao)[:, None]
         L_ = (C * np.array([.3, .59, .11], f32)).sum(1, keepdims=True); deep = np.clip(L_ + (C - L_) * 1.25, 0, 1) * np.array([.50, .46, .62], f32)          # الظل أشبع وأميل للبنفسجي
-        C = C + (deep - C) * k * .85; C = C * np.where(em, 1, .93 + .09 * N[:, 2])[:, None]
+        C = C + (deep - C) * k * (.55 if p.bone in ('face', 'head') else .78); C = C * np.where(em, 1, .93 + .09 * N[:, 2])[:, None]
         img[m, :3] = np.clip(C, 0, 1); img[m, 3] = np.clip(A, 0, 1)
     im = img.reshape(T, T, 4); miss = (oi < 0).reshape(T, T); ii = ndi.distance_transform_edt(miss, return_distances=False, return_indices=True); im = im[ii[0], ii[1]]
     r = dict(pos=np.concatenate(VP).astype(f32), nor=np.concatenate(VN).astype(f32), uv=np.concatenate(VU).astype(f32), idx=np.concatenate(VI).astype(np.int32), bi=np.concatenate(VB).astype(np.int32), bw=np.concatenate(VW).astype(f32))
