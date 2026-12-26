@@ -20,9 +20,6 @@ static func boulder(rad: float, base: Color, moss: Color, glow := Color(0, 0, 0,
 	var key := "boulder%.2f%s" % [rad, base.to_html()]
 	if _mesh.has(key):
 		return _mesh[key]
-	var n := FastNoiseLite.new()
-	n.seed = 7
-	n.frequency = 0.9
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rows := 12
@@ -32,10 +29,10 @@ static func boulder(rad: float, base: Color, moss: Color, glow := Color(0, 0, 0,
 			var a := PI * i / rows
 			var b := TAU * (j % cols) / cols
 			var v := Vector3(sin(a) * cos(b), cos(a), sin(a) * sin(b))
-			var h := n.get_noise_3dv(v * 1.4)
-			var crack := smoothstep(0.10, 0.0, absf(n.get_noise_3dv(v * 1.1 + Vector3(9, 4, 2))))
+			var h := _lump(v * 1.4)
+			var crack := smoothstep(0.10, 0.0, absf(_lump(v * 1.1 + Vector3(9, 4, 2))))
 			var c := base.lightened(clampf(h * 0.5, 0.0, 0.25)).darkened(clampf(-h * 0.5, 0.0, 0.2))
-			c = c.lerp(moss, smoothstep(0.16, 0.30, n.get_noise_3dv(v * 1.2 + Vector3(3, 8, 5))) * 0.85).darkened(crack * 0.42).lerp(glow, crack * glow.a)
+			c = c.lerp(moss, smoothstep(0.16, 0.30, _lump(v * 1.2 + Vector3(3, 8, 5))) * 0.85).darkened(crack * 0.42).lerp(glow, crack * glow.a)
 			c.a = 1.0
 			st.set_color(c)
 			st.set_smooth_group(0)
@@ -48,6 +45,12 @@ static func boulder(rad: float, base: Color, moss: Color, glow := Color(0, 0, 0,
 	st.generate_normals()
 	_mesh[key] = st.commit()
 	return _mesh[key]
+
+
+## تموج ناعم بين ‎-0.6 و0.6 (محرك النسخة المخففة بلا FastNoiseLite).
+static func _lump(p: Vector3) -> float:
+	var q := p * 2.6
+	return (sin(q.x * 1.7 + 1.3 * sin(q.y * 1.1 + 0.7)) + sin(q.y * 1.9 + 1.2 * sin(q.z * 1.3 + 2.1)) + sin(q.z * 1.6 + 1.4 * sin(q.x * 1.2 + 4.0))) * 0.2
 
 
 ## ظل ناعم على الأرض تحت ما يتدحرج: يلصقه بالطريق حين تُغلق الظلال الحقيقية.

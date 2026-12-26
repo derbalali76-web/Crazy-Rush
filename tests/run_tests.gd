@@ -57,6 +57,7 @@ func _init() -> void:
 	test_hold_control()
 	test_no_clipping()
 	test_six()
+	test_lean_engine()
 	test_camera()
 	test_smooth_forks()
 	test_endless_tweens()
@@ -2441,6 +2442,28 @@ func test_hold_control() -> void:
 			res.append([r2.state == Runner.State.FINISHED, r2.stumbles, r2.falls, snappedf(r2.finish_time, 0.1)])
 		check(res[1][0] and res[1][1] + res[1][2] <= res[0][1] + res[0][2] + 4 and res[1][3] < res[0][3] * 1.08, "hold %d: a whole race by pressing %s vs dragging %s" % [lay, res[1], res[0]])
 	TrackData.layout = 0
+
+
+## محرك APK مخفف: كل صنف حُذفت وحدته يوقف السباق على الهاتف مع أنه يعمل هنا.
+func test_lean_engine() -> void:
+	var gone := RegEx.create_from_string("\\b(FastNoiseLite|NoiseTexture[23]D|RegEx|CSG\\w+|GridMap|GLTF\\w+|FBX\\w+|WebSocket\\w+|WebRTC\\w+|Navigation\\w+|ZIPReader|ZIPPacker|AudioStreamMP3|AudioStreamInteractive|AudioStreamPlaylist|AudioStreamSynchronized|UPNP|JSONRPC|Camera(Server|Feed|Texture)|CryptoKey|X509Certificate|StreamPeerTLS|LightmapGI|RayCast3D|RigidBody3D|CharacterBody3D|StaticBody3D|Area3D)\\b")
+	var bad := []
+	var seen := 0
+	var dirs := ["res://scripts"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for q in DirAccess.get_directories_at(d):
+			if q != "dev":
+				dirs.append(d + "/" + q)
+		for q in DirAccess.get_files_at(d):
+			if not q.ends_with(".gd"):
+				continue
+			seen += 1
+			for ln in FileAccess.get_file_as_string(d + "/" + q).split("\n"):
+				var m := gone.search(ln.get_slice("#", 0))
+				if m:
+					bad.append("%s: %s" % [q, m.get_string()])
+	check(seen > 50 and bad.is_empty(), "lean engine: no script uses a class the phone build lacks (%d files, %s)" % [seen, bad])
 
 
 ## ستة متسابقين: مسافات الانطلاق، من تحت الممشى لا يدخل حفرته، المطاردة تعود إلى الكتف ولا تتجاوزه، وبطولة قديمة تكمل.

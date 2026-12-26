@@ -11,7 +11,7 @@ var _rng := RandomNumberGenerator.new()
 var _decided: Dictionary = {}     # معرّف العائق -> هل سيتصرف بشكل صحيح
 var _lane_t := 0.0
 var _lap := 0
-const MERCY := 5.0            # من ضُرب للتو يتركه الآخرون: لا يتناوبون عليه
+const MERCY := 8.0            # من ضُرب للتو يتركه الآخرون: لا يتناوبون عليه
 var chasing := false
 var _routes := {}              # معرّف التفرع -> true للمسار العلوي (اختصار بمهارة) / false للنفق
 
