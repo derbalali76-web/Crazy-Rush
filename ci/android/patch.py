@@ -1,7 +1,7 @@
 """يضيف إضافة الإعلانات إلى قالب أندرويد قبل التصدير. usage: python3 ci/android/patch.py android/build"""
 import pathlib, shutil, sys
 
-APP_ID = "ca-app-pub-3940256099942544~3347511713"      # معرّف التجربة الرسمي من Google؛ يُبدَّل قبل النشر مع Ads.UNIT
+APP_ID = "ca-app-pub-2543802268630336~7716851522"      # معرّف التجربة الرسمي من Google؛ يُبدَّل قبل النشر مع Ads.UNIT
 b = pathlib.Path(sys.argv[1])
 here = pathlib.Path(__file__).parent
 

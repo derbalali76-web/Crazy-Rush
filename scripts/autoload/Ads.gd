@@ -4,8 +4,9 @@ extends Node
 
 signal closed(ok: bool)      # أُغلق الإعلان: ok = شوهد كاملًا
 
-## معرّفات التجربة الرسمية من Google. تُبدَّل بمعرّفات حساب AdMob قبل النشر (ومعها معرّف التطبيق في ci/android/patch.py).
-const UNIT := "ca-app-pub-3940256099942544/5224354917"
+## الإعلان الحقيقي في نسخة المتجر وحدها (ميزة store في إعداد التصدير). النسخ المباشرة والمحاكي بإعلانات Google التجريبية.
+const UNIT_STORE := "ca-app-pub-2543802268630336/7484596431"
+const UNIT_TEST := "ca-app-pub-3940256099942544/5224354917"
 
 var fake := false
 var busy := false
@@ -38,7 +39,7 @@ func ready_now() -> bool:
 ## يُستدعى عند فتح شاشة فيها زر إعلان: لا اتصال قبل ذلك، فيبقى تشغيل اللعبة خفيفًا.
 func warm() -> void:
 	if _p and not ready_now():
-		_p.load(UNIT)
+		_p.load(UNIT_STORE if OS.has_feature("store") else UNIT_TEST)
 
 
 ## يعرض إعلانًا (ينتظر تحميله حتى 12 ثانية) ثم يمنح reward (دالة ثابتة) ويطلق closed.
@@ -58,7 +59,7 @@ func watch(reward := Callable()) -> void:
 		_want = true
 		_wait = 12.0
 		set_process(true)
-		_p.load(UNIT)
+		_p.load(UNIT_STORE if OS.has_feature("store") else UNIT_TEST)
 
 
 func _show() -> void:
