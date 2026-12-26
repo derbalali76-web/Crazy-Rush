@@ -28,6 +28,9 @@ sub("AndroidManifest.xml", "        <profileable", f"""        <meta-data androi
         <profileable""")
 # اللعبة مناسبة للأطفال: بلا معرّف إعلاني
 sub("AndroidManifest.xml", "    <application", """    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_TOPICS" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
 
     <application""")
 # Google Play يشترط استهداف أندرويد 16 منذ 31 أغسطس 2026

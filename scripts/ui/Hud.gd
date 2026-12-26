@@ -528,6 +528,7 @@ func show_banner(text: String, color := Color("7dffb0")) -> void:
 	if not _claim(text, 2):
 		return
 	banner.text = text
+	banner.add_theme_font_size_override("font_size", 54 if text.length() < 26 else 42 if text.length() < 36 else 34)      # الجمل الطويلة في اللغات الأخرى لا تبلغ عداد العملات
 	banner.add_theme_color_override("font_color", color)
 	_banner_t = 0.9
 

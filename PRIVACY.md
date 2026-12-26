@@ -14,7 +14,7 @@
 ### الإعلانات
 - الإعلانات **اختيارية**: لا يظهر أي إعلان إلا إذا ضغطت أنت زر «شاهد إعلانًا» لتحصل على مكافأة.
 - يعرضها Google AdMob. كل طلب إعلان من اللعبة موسوم بأنه موجّه للأطفال، وبمحتوى مناسب للجميع (G)، فلا تُعرض إعلانات مخصّصة. واللعبة لا تطلب إذن معرّف الإعلانات في أندرويد.
-- لعرض الإعلان ومنع الاحتيال قد تعالج Google بيانات تقنية مثل عنوان IP (ومنه موقع تقريبي)، ونوع الجهاز، والتفاعل مع الإعلان. التفاصيل: https://policies.google.com/technologies/partner-sites
+- لعرض الإعلان ومنع الاحتيال قد تعالج Google بيانات تقنية مثل عنوان IP (ومنه موقع تقريبي)، ومعرّفات تقنية للجهاز، ومعلومات تشخيص عن الأداء، والتفاعل مع الإعلان. التفاصيل: https://policies.google.com/technologies/partner-sites
 
 ### الأطفال
 اللعبة مناسبة لكل الأعمار. لا نطلب من الأطفال ولا من غيرهم أي معلومات شخصية. ننصح الطفل ألا يكتب اسمه الحقيقي الكامل كاسم لاعب.
@@ -45,7 +45,7 @@ When you open or join a room, the phones on the same network exchange directly t
 ### Ads
 - Ads are **optional**: an ad is shown only when you press a "watch an ad" button to get a reward.
 - They are served by Google AdMob. Every ad request from the game is tagged as child-directed and limited to content rated G (general audiences), so no personalised ads are shown. The game does not request the Android advertising ID permission.
-- To deliver an ad and prevent fraud, Google may process technical data such as the IP address (and the approximate location derived from it), the type of device, and interactions with the ad. Details: https://policies.google.com/technologies/partner-sites
+- To deliver an ad and prevent fraud, Google may process technical data such as the IP address (and the approximate location derived from it), technical device identifiers, performance diagnostics, and interactions with the ad. Details: https://policies.google.com/technologies/partner-sites
 
 ### Children
 The game is suitable for all ages. We do not ask children, or anyone else, for personal information. We advise children not to use their full real name as a player name.
