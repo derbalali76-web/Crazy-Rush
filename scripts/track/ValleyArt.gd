@@ -25,7 +25,7 @@ static var _tree_c := Vector3.ZERO
 static func ground_mat() -> ShaderMaterial:
 	if not _m.has("g"):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/valley_ground.gdshader")
+		Lite.use(m, "res://shaders/valley_ground.gdshader")
 		m.set_shader_parameter("dirt", load("res://assets/valley/dirt.png"))
 		m.set_shader_parameter("grass", load("res://assets/valley/grass.png"))
 		m.set_shader_parameter("noise_tex", ValleyKit.noise_tex())

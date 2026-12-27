@@ -33,7 +33,11 @@ void fragment() {
 	if (!(fade0 < 3.0 && v_wn.y > 0.6 && v_wp.y < CAMERA_POSITION_WORLD.y - 0.8) && fd < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
 	vec3 n = abs(v_wn);
 	vec2 uv = n.y > max(n.x, n.z) ? v_wp.xz : (n.x > n.z ? v_wp.zy * vec2(1.0, 0.62) : v_wp.xy * vec2(1.0, 0.62));
+#ifdef LITE
+	float g = texture(noise_tex, uv * grain_scale).r;
+#else
 	float g = texture(noise_tex, uv * grain_scale).r * 0.65 + texture(noise_tex, uv * grain_scale * 3.7).r * 0.35;
+#endif
 	vec3 c = COLOR.rgb * tint.rgb;
 	c *= 1.0 + (g - 0.5) * 2.0 * grain;
 	c *= vec3(1.0 + (v_r - 0.5) * 0.10, 1.0, 1.0 - (v_r - 0.5) * 0.12);

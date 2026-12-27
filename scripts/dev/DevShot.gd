@@ -25,6 +25,7 @@ func _ready() -> void:
 	if args.has("ql"):
 		Settings.quality = int(args["ql"])
 		Settings.auto_quality = false
+		Settings.slow = args.has("slow")
 	if args.has("pc"):
 		Settings.selected_character = args["pc"]
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
@@ -154,14 +155,23 @@ func _ready() -> void:
 		"room":      # شاشة غرفة الواي فاي: --view=home|find|none|room|guest|pick
 			var vw: String = args.get("view", "home")
 			var rm := RoomScreen.new()
+			rm.web = args.has("web")
 			if vw in ["room", "guest", "pick"]:
 				Net.host()
 				Net.players[7] = {"name": "عمر", "char": "kung", "costume": 2, "trail": 0, "emote": 0, "at": "room"}
 				Net.players[9] = {"name": "SARA", "char": "lulu", "costume": 0, "trail": 0, "emote": 0, "at": "pick" if vw == "guest" else "room"}
 				Net.set_opt("track", args.get("track", "forest"))
 				Net.hosting = vw != "guest"
+			if rm.web and vw in ["room", "guest", "pick"]:
+				Net.web = true
+				Net.code = "48213"
 			add_child(rm)
 			await get_tree().process_frame
+			if vw == "code":
+				rm._code = args.get("code", "482")
+				rm._go("code")
+			elif vw == "wait":
+				rm._go("wait")
 			if vw in ["find", "none"]:
 				rm._go("find")
 				if vw == "find":
@@ -213,6 +223,36 @@ func _ready() -> void:
 			return
 		"uitest":      # يبني الشاشات الجديدة ويضغط أزرارها. godot --headless res://scenes/DevShot.tscn -- --mode=uitest
 			var check := func(ok: bool, s: String): print("PASS  " if ok else "FAIL  ", s)
+			# تغيير الاسم: لوحة المفاتيح تصغّر النافذة، والنافذة الصغيرة يجب أن تبقى ثم يُحفظ الاسم
+			var was_done := Settings.tutorial_done
+			var was_name := Settings.player_name
+			Settings.tutorial_done = false
+			var mn2: Node = load("res://scenes/Main.tscn").instantiate()
+			add_child(mn2)
+			await get_tree().process_frame
+			var menu0: Menu = mn2.current
+			menu0._open_account()
+			await get_tree().process_frame
+			var acc: AccountScreen = menu0._settings
+			acc._rename()
+			await get_tree().process_frame
+			menu0.custom_minimum_size += Vector2(300, 0)      # كأن اللوحة غيّرت المقاس
+			mn2._on_resize()
+			await get_tree().create_timer(0.5).timeout
+			check.call(is_instance_valid(menu0) and mn2.current == menu0 and acc._dialog != null, "rename: the keyboard does not send the player back to the menu")
+			var box2: LineEdit = null
+			for q in acc.find_children("*", "LineEdit", true, false):
+				box2 = q
+			check.call(box2.position.y + 180.0 < 330.0, "rename: the box and its buttons sit above the keyboard")
+			box2.text = "NOUR"
+			box2.text_submitted.emit("NOUR")
+			check.call(Settings.player_name == "NOUR" and acc._dialog == null, "rename: the keyboard's Done key saves the name")
+			await get_tree().create_timer(1.2).timeout
+			check.call(mn2.current is Menu and mn2.current != menu0, "rename: a real size change is still applied afterwards")
+			mn2.queue_free()
+			Settings.player_name = was_name
+			Settings.tutorial_done = was_done
+			Settings.save_settings()
 			# الشاشات تُبنى وتعمل بلا أخطاء
 			for id in ["fox", "ziko", "arthur"]:
 				var cs := CostumeStoreScreen.new()
@@ -547,7 +587,57 @@ func _ready() -> void:
 			for v in ms:
 				sum += v
 			ms.sort()
+			var parts := {}
+			for nm in ["foxes", "sync", "sim", "hud", "fx", "cam", "guide", "vis", "ham"]:
+				var t1 := Time.get_ticks_usec()
+				for k in range(200):
+					match nm:
+						"foxes":
+							for q in [cr.foxy] + cr.rivals.map(func(v): return v.foxy):
+								q.anim_every = 1
+								q._process(1.0 / 60.0)
+						"sync": cr._sync_foxy(0.016)
+						"sim": cr._run_sim(0.016)
+						"hud":
+							cr._hud_n = 0
+							cr._update_hud()
+						"fx": cr._update_fx(0.016)
+						"cam": cr._update_camera(0.016)
+						"guide": cr._guide(0.016)
+						"vis": cr.view.update_visibility(cr.runner.s, 150.0)
+						"ham": cr.view.update_hammers(1.0)
+				parts[nm] = snappedf((Time.get_ticks_usec() - t1) / 200000.0, 0.01)
+			print("PARTS ", parts)
 			print("CPU layout=%d frames=%d mean=%.2f p95=%.2f p99=%.2f max=%.1f ms" % [TrackData.layout, ms.size(), sum / ms.size(), ms[int(ms.size() * 0.95)], ms[int(ms.size() * 0.99)], ms[-1]])
+		"load":      # حمل الرسم طوال السباق: --ql=0 --layout=7 (نافذة صغيرة: العدّ لا يتأثر)
+			var lr := Race.new()
+			lr.skip_intro = true
+			add_child(lr)
+			while lr.phase == Race.Phase.LOADING:
+				await get_tree().process_frame
+			lr.autopilot = RacerAI.new(1.0, 0.3, 5)
+			while lr.phase != Race.Phase.RACING:
+				await get_tree().process_frame
+			var dr: Array = []
+			var pr3: Array = []
+			var cpu := 0.0
+			var cn := 0
+			if args.has("nolite"):
+				Lite.refresh(false)
+			var w0 := Time.get_ticks_usec()
+			while lr.phase == Race.Phase.RACING:
+				await get_tree().process_frame
+				cpu += Performance.get_monitor(Performance.TIME_PROCESS)
+				cn += 1
+				if cn % 20 == 0:
+					dr.append(int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)))
+					pr3.append(int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0))
+			print("LOADWALL %.2f ms/frame lite=%s slow=%s" % [(Time.get_ticks_usec() - w0) / 1000.0 / cn, Lite.on, Settings.slow])
+			dr.sort()
+			pr3.sort()
+			print("LOAD layout=%d q=%d draws med=%d p95=%d max=%d | ktris med=%d p95=%d max=%d | script %.2f ms | tex %.0f MB buf %.0f MB" % [TrackData.layout, Settings.quality, dr[dr.size() / 2], dr[int(dr.size() * 0.95)], dr[-1], pr3[pr3.size() / 2], pr3[int(pr3.size() * 0.95)], pr3[-1], cpu / cn * 1000.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
+			get_tree().quit()
+			return
 		"props":
 			await _scene_props()
 		"trees":
@@ -1443,6 +1533,8 @@ func _scene_net_app() -> void:
 	var beat := float(args.get("beat", "0"))      # وقفة تُرى فيها كل شاشة
 	var n := int(args.get("n", "2"))
 	var host: bool = args.get("role", "host") == "host"
+	Net.racer_left.connect(func(i: int, w: String): said.call("LEFT %d %s" % [i, w]))
+	Net.host_lost.connect(func(): said.call("HOST LOST"))
 	var main: Node = load("res://scenes/Main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
@@ -1450,11 +1542,19 @@ func _scene_net_app() -> void:
 		main.current._settings._close()
 		await get_tree().process_frame
 	await get_tree().create_timer(beat + 0.01).timeout
-	main.current.open_room()
+	var wb := args.has("web")
+	if wb:
+		RoomPeer.url = args["web"] if str(args["web"]).begins_with("ws") else RoomPeer.URL
+	main.current.open_room(wb)
 	await get_tree().create_timer(beat + 0.01).timeout
 	var rs: RoomScreen = main.current._settings
 	if host:
 		rs._create()
+		if wb:
+			await until.call(func(): return Net.phase == Net.ROOM and Net.code.length() == 5, "internet room open", 20.0)
+			var cw := FileAccess.open("/tmp/room_code", FileAccess.WRITE)
+			cw.store_string(Net.code)
+			cw.close()
 		Net.set_opt("track", args.get("track", "waterfalls"))
 		Net.set_opt("bots", args.get("bots", "1") == "1")
 		Net.set_opt("pace", 2)
@@ -1463,10 +1563,16 @@ func _scene_net_app() -> void:
 			return
 	else:
 		await get_tree().create_timer(beat * 0.5 + 0.01).timeout
-		rs._go("find")
-		await until.call(func(): return not Net.rooms.is_empty(), "room found", 30.0)
-		await get_tree().create_timer(beat + 0.01).timeout
-		rs._join(Net.rooms.keys()[0])
+		if wb:
+			await until.call(func(): return FileAccess.file_exists("/tmp/room_code"), "got the code", 40.0)
+			rs._go("code")
+			rs._code = FileAccess.get_file_as_string("/tmp/room_code")
+			rs._join_code()
+		else:
+			rs._go("find")
+			await until.call(func(): return not Net.rooms.is_empty(), "room found", 30.0)
+			await get_tree().create_timer(beat + 0.01).timeout
+			rs._join(Net.rooms.keys()[0])
 		await until.call(func(): return Net.phase == Net.ROOM and rs.view == "room", "joined", 20.0)
 		await get_tree().create_timer(beat + 0.01).timeout
 		rs._open_pick()

@@ -19,6 +19,8 @@ var music_volume: float = 0.7
 var show_fps: bool = false
 var auto_quality: bool = true
 var res_k: float = 1.0            # تخفيض تلقائي لدقة المشهد على هذا الهاتف
+var slow: bool = false            # هاتف ضعيف جدًا: دقة أقل، مسافة أقصر، أربعة متسابقين
+var fps_cap: int = 0               # 30 على هاتف لا يلحق بستين: ثابتة أنعم من متأرجحة
 var hd: bool = false              # دقة الشاشة الكاملة وحواف أنعم (للأجهزة القوية)
 var vibration: bool = true
 var haptic_state: int = 0          # حالة الاهتزاز الدقيق على هذا الهاتف (Haptics)
@@ -52,14 +54,19 @@ func _ready() -> void:
 func load_settings() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(PATH) != OK:
-		quality = _guess_default_quality()
+		_guess()
 		language = "ar"
 		Loc.set_lang(language)
 		return
 	quality = clampi(int(cf.get_value("gfx", "quality", Quality.MEDIUM)), 0, 2)
 	auto_quality = bool(cf.get_value("gfx", "auto_quality", true))
 	hd = bool(cf.get_value("gfx", "hd", false))
-	res_k = clampf(float(cf.get_value("gfx", "res_k", 1.0)), 0.7, 1.0)
+	res_k = clampf(float(cf.get_value("gfx", "res_k", 1.0)), RES_MIN, 1.0)
+	slow = bool(cf.get_value("gfx", "slow", false))
+	fps_cap = 30 if int(cf.get_value("gfx", "fps_cap", 0)) == 30 else 0
+	if int(cf.get_value("gfx", "perf_v", 0)) < 2 and auto_quality:      # 1.0.5: كشف أوسع للهواتف الضعيفة، مرة واحدة لمن حدّث اللعبة
+		if weak_phone():
+			_guess()
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
 	control = clampi(int(cf.get_value("controls", "scheme", 0)), 0, 2)
@@ -106,6 +113,9 @@ func save_settings() -> void:
 	cf.set_value("gfx", "auto_quality", auto_quality)
 	cf.set_value("gfx", "hd", hd)
 	cf.set_value("gfx", "res_k", res_k)
+	cf.set_value("gfx", "slow", slow)
+	cf.set_value("gfx", "fps_cap", fps_cap)
+	cf.set_value("gfx", "perf_v", 2)
 	cf.set_value("gfx", "show_fps", show_fps)
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
 	cf.set_value("controls", "scheme", control)
@@ -141,7 +151,7 @@ func save_settings() -> void:
 
 
 func reset_defaults() -> void:
-	quality = _guess_default_quality()
+	_guess()
 	steer_sensitivity = 1.0
 	lane_mode = true
 	control = 0
@@ -159,8 +169,79 @@ func reset_defaults() -> void:
 	quality_changed.emit()
 
 
-func _guess_default_quality() -> int:
-	return Quality.LOW if weak_phone() else Quality.MEDIUM      # والتخفيف التلقائي يتكفل بالباقي
+const RES_MIN := 0.7
+
+
+## الجودة الأولى حسب الهاتف، والتخفيف التلقائي يتكفل بالباقي.
+func _guess() -> void:
+	quality = Quality.LOW if weak_phone() else Quality.MEDIUM
+	slow = very_weak()
+	fps_cap = 0
+	res_k = 1.0
+	hd = false
+
+
+## خطوة تخفيف حسب ما يحققه الهاتف فعلًا: كلما ابتعد عن الهدف كانت القفزة أكبر بدل انتظار خطوات صغيرة. تعيد نوع الخطوة أو "".
+func step_down(fps: float) -> String:
+	if fps_cap == 30:
+		if fps >= 26.0:
+			return ""
+	elif fps >= 53.0:
+		return ""
+	if hd:
+		if fps >= 44.0:
+			return ""
+		hd = false
+		return "hd"
+	if quality > Quality.LOW and fps < 34.0:
+		quality = Quality.LOW
+		slow = slow or fps < 24.0
+		res_k = 1.0
+		return "quality"
+	if quality == Quality.LOW and not slow and fps < 34.0:
+		slow = true
+		res_k = 1.0
+		return "slow"
+	if res_k > RES_MIN + 0.02:
+		res_k = maxf(res_k - (0.15 if fps < 45.0 else 0.08), RES_MIN)
+		return "res"
+	if quality > Quality.LOW:
+		if fps >= 46.0:
+			return ""
+		quality -= 1
+		res_k = 1.0
+		return "quality"
+	if not slow and fps < 46.0:
+		slow = true
+		res_k = 1.0
+		return "slow"
+	if fps < 50.0 and fps_cap != 30:
+		fps_cap = 30
+		return "cap"
+	return ""
+
+
+static func very_weak() -> bool:
+	if OS.get_name() != "Android":
+		return false
+	var ram := float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
+	return ram > 0.0 and ram < 2.3 or OS.get_processor_count() <= 4 or feeble_gpu(RenderingServer.get_video_adapter_name())
+
+
+static func feeble_gpu(n: String) -> bool:
+	n = n.to_lower()
+	for k in ["mali-t", "mali-4", "g31", "ge8", "videocore"]:
+		if k in n:
+			return true
+	return "adreno" in n and _digits(n) > 0 and _digits(n) < 509
+
+
+static func _digits(n: String) -> int:
+	var d := ""
+	for ch in n:
+		if ch >= "0" and ch <= "9":
+			d += ch
+	return int(d)
 
 
 ## هاتف ضعيف؟ ذاكرة قليلة أو معالج رسوم قديم. لأول تشغيل فقط، واللاعب يغيّرها متى شاء.
@@ -168,21 +249,17 @@ static func weak_phone() -> bool:
 	if OS.get_name() != "Android":
 		return false
 	var ram := float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
-	return ram > 0.0 and ram < 3.3 or OS.get_processor_count() <= 4 or weak_gpu(RenderingServer.get_video_adapter_name())
+	return ram > 0.0 and ram < 3.9 or OS.get_processor_count() <= 4 or weak_gpu(RenderingServer.get_video_adapter_name())
 
 
 static func weak_gpu(n: String) -> bool:
 	n = n.to_lower()
 	if "mali" in n:
-		for k in ["mali-t", "mali-4", "g31", "g51", "g52 mc1", "mali-g52 1"]:
+		for k in ["mali-t", "mali-4", "g31", "g51", "g52", "g57 mc1"]:
 			if k in n:
 				return true
 	if "adreno" in n:
-		var d := ""
-		for ch in n:
-			if ch >= "0" and ch <= "9":
-				d += ch
-		return d != "" and int(d) < 612
+		return _digits(n) > 0 and _digits(n) < 618
 	return "powervr" in n or "videocore" in n
 
 
@@ -204,6 +281,8 @@ func set_best(id: String, t: float) -> void:
 func set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
 	res_k = 1.0
+	slow = false      # اختيار اللاعب: نبدأ القياس من جديد
+	fps_cap = 0
 	quality_changed.emit()
 
 
@@ -220,6 +299,8 @@ func profile() -> Dictionary:
 func _profile() -> Dictionary:
 	match quality:
 		Quality.LOW:
+			if slow:
+				return {"scale": 0.52, "msaa": 0, "shadows": false, "density": 0.2, "view": 150.0, "outline": false, "fog": true}
 			return {"scale": 0.62, "msaa": 0, "shadows": false, "density": 0.3, "view": 150.0, "outline": false, "fog": true}
 		Quality.HIGH:
 			return {"scale": 1.0, "msaa": 2, "shadows": true, "density": 1.0, "view": 260.0, "outline": true, "fog": true}

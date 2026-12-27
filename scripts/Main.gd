@@ -7,6 +7,7 @@ var _greeted := false
 
 func _ready() -> void:
 	Net.race_starting.connect(_start_net_race)
+	Engine.max_fps = Settings.fps_cap
 	get_tree().root.size_changed.connect(_on_resize)
 	Ads.closed.connect(func(_ok): _on_resize())
 	_show_menu()
@@ -21,9 +22,15 @@ func _on_resize() -> void:
 		return
 	_resizing = true
 	await get_tree().create_timer(0.15).timeout
+	while typing():      # لوحة المفاتيح تصغّر النافذة: إعادة البناء هنا كانت تغلق نافذة تغيير الاسم وتعيد اللاعب إلى الرئيسية
+		await get_tree().create_timer(0.7).timeout
 	_resizing = false
 	if current is Menu and not Ads.busy and not Net.on() and (current as Menu).get_viewport_rect().size.distance_to((current as Menu).custom_minimum_size) > 4.0:
 		_show_menu("menu")
+
+
+func typing() -> bool:
+	return get_viewport().gui_get_focus_owner() is LineEdit or DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) and DisplayServer.virtual_keyboard_get_height() > 0
 
 
 func _clear() -> void:
@@ -56,7 +63,7 @@ func _show_menu(open := "") -> void:
 func _start_race(again := false) -> void:
 	Net.leave()
 	Legends.check_selected()
-	RaceLogic.RACERS = RaceLogic.FULL if Settings.tutorial_done else 4      # أول سباق أهدأ
+	RaceLogic.RACERS = RaceLogic.FULL if Settings.tutorial_done and not Settings.slow else 4      # أول سباق أهدأ، والهاتف الضعيف يكفيه أربعة
 	_clear()
 	if not Settings.control_set and not again:      # مرة واحدة: طريقة القيادة
 		var cp := ControlPick.new()

@@ -17,8 +17,13 @@ void fragment() {
 	float fade = smoothstep(60.0, 14.0, dist);
 	vec3 sand = mix(vec3(0.80, 0.50, 0.235), vec3(0.96, 0.70, 0.36), smoothstep(0.25, 0.75, big * 0.6 + n * 0.4));
 	sand *= 1.0 + (0.085 * rp * fade) + (n2 - 0.5) * 0.10;
+#ifdef LITE
+	float pat = big * 0.5 + n * 0.5;
+#else
+	float pat = texture(noise_tex, wp.xz * 0.045 + 0.4).r;
+#endif
 	// الدرب: أفتح ومدكوك مع أثر أقدام
-	vec3 path = mix(vec3(0.86, 0.60, 0.33), vec3(0.98, 0.78, 0.48), n * 0.6 + n2 * 0.4) * (1.0 - 0.12 * smoothstep(0.55, 0.62, texture(noise_tex, wp.xz * 0.045 + 0.4).r));
+	vec3 path = mix(vec3(0.86, 0.60, 0.33), vec3(0.98, 0.78, 0.48), n * 0.6 + n2 * 0.4) * (1.0 - 0.12 * smoothstep(0.55, 0.62, pat));
 	// بلاط
 	vec2 q = UV * vec2(0.42, 0.46) + (vec2(n, n2) - 0.5) * 0.12;
 	float row = floor(q.y);

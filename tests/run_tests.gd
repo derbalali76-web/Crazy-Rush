@@ -71,6 +71,8 @@ func _init() -> void:
 	test_haptics()
 	test_swing_blocks()
 	test_net_logic()
+	test_web_room()
+	test_step_down()
 	test_cups_and_challenges()
 	test_difficulty()
 	_test_items()
@@ -2625,7 +2627,7 @@ func test_day_time() -> void:
 
 
 func test_lean_engine() -> void:
-	var gone := RegEx.create_from_string("\\b(FastNoiseLite|NoiseTexture[23]D|RegEx|CSG\\w+|GridMap|GLTF\\w+|FBX\\w+|WebSocket\\w+|WebRTC\\w+|Navigation\\w+|ZIPReader|ZIPPacker|AudioStreamMP3|AudioStreamInteractive|AudioStreamPlaylist|AudioStreamSynchronized|UPNP|JSONRPC|Camera(Server|Feed|Texture)|CryptoKey|X509Certificate|StreamPeerTLS|LightmapGI|RayCast3D|RigidBody3D|CharacterBody3D|StaticBody3D|Area3D)\\b")
+	var gone := RegEx.create_from_string("\\b(FastNoiseLite|NoiseTexture[23]D|RegEx|CSG\\w+|GridMap|GLTF\\w+|FBX\\w+|WebRTC\\w+|Navigation\\w+|ZIPReader|ZIPPacker|AudioStreamMP3|AudioStreamInteractive|AudioStreamPlaylist|AudioStreamSynchronized|UPNP|JSONRPC|Camera(Server|Feed|Texture)|CryptoKey|X509Certificate|StreamPeerTLS|LightmapGI|RayCast3D|RigidBody3D|CharacterBody3D|StaticBody3D|Area3D)\\b")
 	var bad := []
 	var seen := 0
 	var dirs := ["res://scripts"]
@@ -2936,6 +2938,53 @@ func test_legends() -> void:
 	Legends.reset_for_tests()
 	var gpu = load("res://scripts/autoload/Settings.gd")
 	check(gpu.weak_gpu("Mali-G31") and gpu.weak_gpu("Adreno (TM) 505") and not gpu.weak_gpu("Adreno (TM) 730") and not gpu.weak_gpu("Mali-G78"), "weak phones are recognised")
+
+
+## غرفة الإنترنت: تغليف الرسائل ودمجها، وفك ما يصل، والتقاط الرمز من رسالة منسوخة.
+func test_web_room() -> void:
+	var a := RoomPeer.new()
+	a._host = true
+	a._control("{\"t\":\"hi\",\"id\":1,\"peers\":[],\"code\":\"12345\"}")
+	var seen := []
+	a.peer_connected.connect(func(q: int): seen.append(q))
+	a.peer_disconnected.connect(func(q: int): seen.append(-q))
+	for q in [2, 3, 4]:
+		a._control("{\"t\":\"in\",\"id\":%d}" % q)
+	check(a._get_unique_id() == 1 and a._is_server() and seen == [2, 3, 4], "web room: host sees three friends")
+	for q in [2, 3, 4]:
+		a._set_target_peer(q)
+		a._put_packet_script(PackedByteArray([9, 9]))
+	a._set_target_peer(3)
+	a._put_packet_script(PackedByteArray([1]))
+	check(a._out.size() == 2 and a._out[0][0] == [2, 3, 4], "web room: the same message to everyone travels once")
+	a._unpack(PackedByteArray([3, 2, 0, 7, 8, 1, 0, 5]))
+	a._unpack(PackedByteArray([77, 1, 0, 5]))      # مرسل لا نعرفه
+	a._unpack(PackedByteArray([2, 200, 0, 5]))      # رسالة مبتورة
+	check(a._get_available_packet_count() == 2 and a._get_packet_peer() == 3 and a._get_packet_script() == PackedByteArray([7, 8]) and a._get_packet_script() == PackedByteArray([5]), "web room: packets unpack, junk is ignored")
+	a._control("{\"t\":\"out\",\"id\":3}")
+	a._control("not json")
+	a._control("{\"t\":\"end\"}")
+	check(seen == [2, 3, 4, -3, -2, -4] and a._get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED, "web room: friends leaving and the room closing %s" % [seen])
+	check(RoomPeer.code_in("رمز غرفتي: 48213") == "48213" and RoomPeer.code_in("0550123456") == "" and RoomPeer.code_in("12345") == "12345" and RoomPeer.code_in("") == "", "web room: code read from a copied message")
+
+
+## التخفيف التلقائي: كل هاتف يستقر بسرعة على إعداد يلحق به ولا يهتز بعدها.
+func test_step_down() -> void:
+	var S = load("res://scripts/autoload/Settings.gd")
+	for load_ms in [12.0, 19.0, 26.0, 40.0, 70.0]:      # زمن رسم الإطار على الجودة المتوسطة كاملة
+		var st = S.new()
+		st.quality = 1
+		var n := 0
+		var fps := 0.0
+		for k in range(12):
+			var px: float = pow(st.profile().scale / 0.85, 2.0) * (1.0 if st.quality == 1 else 0.6)
+			var ms: float = load_ms * (0.25 + 0.75 * px) * (0.9 if st.slow else 1.0)
+			fps = minf(1000.0 / ms, 30.0 if st.fps_cap == 30 else 60.0)
+			if st.step_down(fps) == "":
+				break
+			n += 1
+		check(n <= 5 and fps >= (52.0 if load_ms < 27.0 else 26.0), "auto quality: %.0f ms phone settles after %d steps at %.0f fps (q%d slow=%s cap=%d)" % [load_ms, n, fps, st.quality, st.slow, st.fps_cap])
+		st.free()
 
 
 func Settings_reset_coins(n: int) -> void:

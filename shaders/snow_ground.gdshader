@@ -20,7 +20,11 @@ void fragment() {
 	}
 	road = mix(road, vec3(0.86, 0.95, 1.0), clamp(tr, 0.0, 1.0) * 0.55);
 	// الجليد: عمق فيروزي وشقوق بيضاء
+	#ifdef LITE
+	float cr = abs(n - big);
+#else
 	float cr = abs(texture(noise_tex, wp.xz * 0.031).r - texture(noise_tex, wp.zx * 0.043 + 0.4).r);
+#endif
 	float crack = smoothstep(0.022, 0.004, cr);
 	vec3 ic = mix(vec3(0.10, 0.42, 0.78), vec3(0.34, 0.76, 0.96), smoothstep(0.30, 0.70, big * 0.5 + n * 0.5));
 	ic = mix(ic, vec3(0.90, 0.98, 1.0), crack * 0.55 + smoothstep(0.62, 0.74, n2) * 0.28 + clamp(tr, 0.0, 1.0) * 0.30);
@@ -38,10 +42,18 @@ void fragment() {
 	vec3 c = mix(road, sn, k);
 	c = mix(c, c * vec3(0.80, 1.05, 1.25), UV2.y * 0.6);
 	// شفق ينعكس على الثلج والجليد
+	#ifdef LITE
+	float au = big;
+#else
 	float au = texture(noise_tex, wp.xz * 0.006 + vec2(TIME * 0.004, 0.0)).r;
+#endif
 	ALBEDO = c;
+#ifdef LITE
+	float sp = 0.0;
+#else
 	vec2 sg = wp.xz * 7.0; vec2 si = floor(sg); float sh = fract(sin(dot(si, vec2(12.9898, 78.233))) * 43758.5453);
 	float sp = step(0.965, sh) * smoothstep(0.22, 0.06, length(fract(sg) - 0.5)) * smoothstep(0.2, 1.0, sin(TIME * 2.2 + sh * 900.0)) * smoothstep(24.0, 5.0, length(VERTEX));
+#endif
 	EMISSION = vec3(0.02, 0.17, 0.20) * smoothstep(0.42, 0.70, au) * (0.25 + 0.75 * ik) * (1.0 - UV2.y) + vec3(0.75) * sp * (1.0 - st) + ic * ik * 0.10;
 	ROUGHNESS = 1.0;
 }

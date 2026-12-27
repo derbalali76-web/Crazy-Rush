@@ -99,12 +99,12 @@ var net := {}                     # Net.cfg، فارغ في السباق الع�
 var _go_at := -1.0                # لحظة «انطلق!» بالساعة المشتركة
 var _send_t := 0.0
 var _settled := false
-const NET_RATE := 1.0 / 30.0
 const NET_WAIT := 14.0            # أقصى انتظار لبقية الأصدقاء بعد وصولي
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	Engine.max_fps = Settings.fps_cap      # يبقى من سباق إلى سباق
 	_setup_environment()
 	hud = Hud.new()
 	add_child(hud)
@@ -231,8 +231,10 @@ func _load() -> void:
 	intro.visible = false
 	intro.setup(self, short_intro)
 	_sync_foxy(0.0)
+	var pre := Prewarm.build(self, cam)
 	for i in range(8):
 		await get_tree().process_frame
+	pre.queue_free()
 	if not net.is_empty():
 		loading.set_progress(1.0)
 		loading.say(Loc.t("بانتظار بقية الأصدقاء..."))
@@ -285,6 +287,7 @@ func Perf_reset() -> void:
 # ------------------------------------------------------------------ بيئة
 func _setup_environment() -> void:
 	var prof := Settings.profile()
+	Lite.refresh(Settings.quality == Settings.Quality.LOW)
 	Toon.detail_enabled = float(prof.density) >= 0.5
 	var sky := Sky.new()
 	var pm := ProceduralSkyMaterial.new()
@@ -422,7 +425,7 @@ func _quality_look() -> void:
 		if _fog.is_empty():
 			_fog = [env.fog_depth_begin, env.fog_depth_end, env.fog_density]
 		env.fog_depth_begin = minf(_fog[0], 22.0) if low else _fog[0]
-		env.fog_depth_end = minf(_fog[1], 118.0) if low else _fog[1]
+		env.fog_depth_end = minf(_fog[1], 98.0 if Settings.slow else 118.0) if low else _fog[1]
 		env.fog_density = maxf(_fog[2], 0.94) if low else _fog[2]
 
 
@@ -1082,8 +1085,8 @@ func _process(delta: float) -> void:
 	if _slow_t > 0.0:
 		_slow_t -= delta / Engine.time_scale
 		Engine.time_scale = 1.0 if _slow_t <= 0.0 else (0.12 if _slow_t > 0.16 else 0.45)
-	delta = minf(delta, 0.05)
 	_track_perf(delta)
+	delta = minf(delta, 0.05)
 	if phase == Phase.INTRO:
 		_sync_foxy(delta)
 		intro.step(delta)
@@ -1886,30 +1889,23 @@ func _track_perf(delta: float) -> void:
 	if _frame_times.size() > 6000:
 		_frame_times.pop_front()
 	_perf_window += delta
-	_perf_sum += delta
-	_perf_n += 1
 	_auto_cooldown -= delta
-	if _perf_window >= 2.0:
+	if delta < 0.2:      # تجمّد عابر (تحميل صوت أو نافذة) ليس بطء رسم
+		_perf_sum += delta
+		_perf_n += 1
+	if _perf_window >= 1.2 and _perf_n >= 10:
 		var fps := float(_perf_n) / _perf_sum
-		if Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 53.0 and not Settings.hd and Settings.res_k > 0.72:
-			# دقة المشهد تنخفض قليلًا قبل أن يُحس البطء (الكتابة والأزرار تبقى حادة)
-			Settings.res_k = maxf(Settings.res_k - (0.15 if fps < 45.0 else 0.08), 0.70)
-			Settings.save_settings()
-			Settings.apply_to_viewport(get_viewport(), sun)
-			_auto_cooldown = 2.0
-		elif Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 44.0 and Settings.hd:      # أول ما يُخفَّف: دقة HD
-			Settings.hd = false
-			Settings.save_settings()
-			Settings.apply_to_viewport(get_viewport(), sun)
-			hud.show_toast(Loc.t("أُوقفت دقة HD لأن الجهاز لا يلحق بها"))
-			_auto_cooldown = 6.0
-		elif Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 44.0 and Settings.quality > Settings.Quality.LOW:
-			Settings.set_quality(Settings.quality - 1)
-			Settings.apply_to_viewport(get_viewport(), sun)
-			hud.show_toast(Loc.t("تم تخفيف الرسومات تلقائيًا إلى: %s (%.0f إطار/ث)") % [Settings.quality_name(), fps])
-			_auto_cooldown = 6.0
-		elif Settings.auto_quality and _auto_cooldown <= 0.0 and fps < 40.0 and Settings.quality == Settings.Quality.LOW and Engine.max_fps != 30:
-			Engine.max_fps = 30      # أضعف هاتف: 30 ثابتة أنعم من سرعة تتأرجح
+		if Settings.auto_quality and _auto_cooldown <= 0.0:
+			var step := Settings.step_down(fps)
+			if step != "":
+				Settings.save_settings()
+				if step in ["quality", "slow"]:
+					Settings.quality_changed.emit()
+				Settings.apply_to_viewport(get_viewport(), sun)
+				Engine.max_fps = Settings.fps_cap
+				_auto_cooldown = 1.2
+				if step == "hd":
+					hud.show_toast(Loc.t("أُوقفت دقة HD لأن الجهاز لا يلحق بها"))
 		_perf_window = 0.0
 		_perf_sum = 0.0
 		_perf_n = 0
@@ -2265,7 +2261,7 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
-	Engine.max_fps = 0
+	Engine.max_fps = Settings.fps_cap
 	Missions.flush()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
@@ -2313,7 +2309,7 @@ func _net_send(delta: float) -> void:
 	_send_t -= delta / pace
 	if _send_t > 0.0 or not Net.on():
 		return
-	_send_t = maxf(_send_t + NET_RATE, 0.0)
+	_send_t = maxf(_send_t + Net.send_rate(), 0.0)
 	for e in logic.pack_states():
 		Net.send_state(e[0], e[1])
 

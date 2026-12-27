@@ -1,5 +1,5 @@
 extends Node
-## اللعب مع الأصدقاء على الشبكة المحلية (واي فاي أو نقطة اتصال هاتف): بلا إنترنت ولا خادم.
+## اللعب مع الأصدقاء: على الشبكة المحلية (واي فاي أو نقطة اتصال هاتف) بلا خادم، أو عبر الإنترنت برمز من خمسة أرقام (RoomPeer).
 ## هاتف واحد يستضيف الغرفة، والبقية يعثرون عليها تلقائيًا بنداء UDP، ثم يتصلون به مباشرة (ENet).
 ## كل هاتف يحاكي متسابقه، والمضيف يحاكي منافسي الحاسوب أيضًا. القرار في الغرفة للمضيف وحده.
 
@@ -21,13 +21,19 @@ const PROTO := 5                 # يزيد كلما تغيّر شكل الرس�
 const MAX := 4
 const ROOM_TTL := 6.0
 const JOIN_WAIT := 6.0
+const WEB_WAIT := 14.0          # الدخول عبر الإنترنت أبطأ (أول اتصال آمن)
+const WEB_LOST := 9.0           # أثناء السباق: من صمت هذه المدة انقطع
 const LOAD_WAIT := 60.0
 const LEAD := 5.2                # من اكتمال التحميل إلى «انطلق!»: التفاف الكاميرا ثم العد
+
+const WEB_FAIL := "تعذّر الاتصال: تأكد من الإنترنت أو حاول لاحقًا"
 
 enum { OFF, JOINING, ROOM, LOADING, RACE }
 
 var phase := OFF
 var hosting := false
+var web := false                # غرفة إنترنت
+var code := ""                  # رمزها
 var players := {}                # رقم الجهاز -> {name, char, costume, trail, emote, at}   at: room | pick | race
 var opts := {"track": "waterfalls", "level": 1, "bots": true, "pace": 2, "laps": 1}
 var cfg := {}                    # السباق الجاري
@@ -49,6 +55,8 @@ var _join_t := 0.0
 var _loaded := {}
 var _load_t := 0.0
 var _kick_msg := ""
+var _why := ""
+var _web_t := -99.0
 
 
 func _ready() -> void:
@@ -56,7 +64,8 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer)
 	multiplayer.peer_disconnected.connect(_on_peer_gone)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func(): _fail("تعذّر الاتصال بالغرفة"))
+	multiplayer.connection_failed.connect(func():
+		_fail({"none": "لا توجد غرفة بهذا الرمز", "full": "الغرفة ممتلئة"}.get(_why, WEB_FAIL) if web else "تعذّر الاتصال بالغرفة"))
 	multiplayer.server_disconnected.connect(_on_host_gone)
 
 
@@ -101,6 +110,16 @@ func host() -> bool:
 	if p.create_server(PORT, MAX - 1) != OK:
 		return false
 	multiplayer.multiplayer_peer = p
+	_open_host()
+	_find = PacketPeerUDP.new()
+	_find.set_broadcast_enabled(true)      # على أندرويد: يسمح للهاتف باستقبال النداء العام
+	if _find.bind(FIND_PORT) != OK:
+		push_warning("Net: discovery port busy")
+	room_changed.emit()
+	return true
+
+
+func _open_host() -> void:
 	hosting = true
 	phase = ROOM
 	_off = 0.0
@@ -109,12 +128,62 @@ func host() -> bool:
 	_fill_me()
 	players = {1: me.duplicate()}
 	opts = {"track": Settings.track, "level": Settings.difficulty, "bots": true, "pace": Settings.pace, "laps": Settings.laps}
-	_find = PacketPeerUDP.new()
-	_find.set_broadcast_enabled(true)      # على أندرويد: يسمح للهاتف باستقبال النداء العام
-	if _find.bind(FIND_PORT) != OK:
-		push_warning("Net: discovery port busy")
-	room_changed.emit()
+
+
+# ------------------------------------------------------------------ غرفة عبر الإنترنت
+func host_web() -> bool:
+	return _open_web("/new", true)
+
+
+func join_web(c: String) -> bool:
+	if not _open_web("/join/" + c, false):
+		return false
+	code = c
 	return true
+
+
+func _open_web(path: String, as_host: bool) -> bool:
+	leave()
+	var p := RoomPeer.new()
+	if not p.open(path, as_host):
+		return false
+	web = true
+	_why = ""
+	phase = JOINING
+	_join_t = WEB_WAIT
+	_fill_me()
+	p.ready_code.connect(func(c: String):
+		_open_host()
+		code = c
+		joined.emit()
+		room_changed.emit())
+	p.refused.connect(func(why: String): _why = why)
+	multiplayer.multiplayer_peer = p
+	return true
+
+
+func send_rate() -> float:
+	return 1.0 / 15.0 if web else 1.0 / 30.0
+
+
+## من انقطع بلا وداع أثناء السباق (نفق، بطارية): المضيف يخرجه، والضيف يكمل وحده إن صمت المضيف.
+func _watch_web() -> void:
+	var p := multiplayer.multiplayer_peer as RoomPeer
+	if p == null or phase != RACE and phase != LOADING:
+		_web_t = -99.0
+		return
+	var t := RoomPeer._now()
+	if t - _web_t > 1.5:      # هاتفي أنا توقف (مكالمة أو تطبيق آخر): لا نحاسب الآخرين على صمتي
+		for q in p.heard:
+			p.heard[q] = t
+	_web_t = t
+	var lost := WEB_LOST if phase == RACE else 25.0      # هاتف ضعيف قد يصمت وهو يحمّل الحلبة
+	if hosting:
+		for q in p.heard.keys():
+			if t - float(p.heard[q]) > lost and players.has(q) and players[q].at == "race":
+				p.disconnect_peer(q)
+	elif t - float(p.heard.get(1, t)) > lost:
+		_on_host_gone()
 
 
 func _fill_me() -> void:
@@ -223,11 +292,13 @@ func leave() -> void:
 	if _find:
 		_find.close()
 		_find = null
-	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer or multiplayer.multiplayer_peer is RoomPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	phase = OFF
 	hosting = false
+	web = false
+	code = ""
 	players = {}
 	cfg = {}
 	_loaded.clear()
@@ -254,7 +325,7 @@ func _on_peer(id: int) -> void:
 
 ## من اختفى فجأة: أثناء السباق يُستبدل خلال ثوانٍ، وفي الغرفة نصبر عليه (قد يخرج ليشغّل نقطة الاتصال ثم يعود).
 func _steady(id: int) -> void:
-	if not multiplayer.get_peers().has(id):
+	if web or not multiplayer.get_peers().has(id):
 		return
 	var p := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
 	if p:
@@ -298,7 +369,7 @@ func _racer_gone(slot: int, who: String) -> void:
 
 func _on_host_gone() -> void:
 	var was := phase
-	var msg := _kick_msg if _kick_msg != "" else "غادر صاحب الغرفة"
+	var msg := _kick_msg if _kick_msg != "" else "انقطع الاتصال بالإنترنت" if web and hosting else "غادر صاحب الغرفة"
 	leave()
 	if was == LOADING or was == RACE:
 		host_lost.emit()
@@ -474,6 +545,8 @@ func _begin(c: Dictionary) -> void:
 	cfg["me"] = my_slot()
 	me.at = "race"
 	phase = LOADING
+	if not hosting:      # رسالة «أنا في الغرفة» قد تصل المضيف بعد بدء السباق
+		_me.rpc_id(1, me)
 	_steady_all()
 	race_starting.emit(cfg)
 
@@ -602,6 +675,8 @@ func _pong(t: float, host_t: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if web:
+		_watch_web()
 	if hosting:
 		_answer()
 		if phase == LOADING:
@@ -616,12 +691,12 @@ func _process(delta: float) -> void:
 	if phase == JOINING:
 		_join_t -= delta
 		if _join_t <= 0.0:
-			_fail("تعذّر الاتصال بالغرفة")
+			_fail(WEB_FAIL if web else "تعذّر الاتصال بالغرفة")
 	elif on() and not hosting:
 		_off += clampf(_off_goal - _off, -0.02 * delta, 0.02 * delta)      # تصحيح لا يُلاحظ
 		_ping_t -= delta
 		if _ping_t <= 0.0:
-			_ping_t = 0.12 if _pings.size() < 10 else 0.6
+			_ping_t = 0.12 if _pings.size() < 10 else 0.6 if not web else 15.0 if phase == ROOM else 1.0      # الغرفة تنام بين الرسائل
 			_ping.rpc_id(1, _now())
 
 

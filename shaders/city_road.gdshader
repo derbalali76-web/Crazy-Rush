@@ -13,10 +13,18 @@ void fragment() {
 	float hw = UV2.x;
 	float aa = max(fwidth(x), 0.012);
 	float n = texture(noise_tex, wp.xz * 0.05).r;
+	#ifdef LITE
+	float n2 = n;
+#else
 	float n2 = texture(noise_tex, wp.xz * 0.31).r;
+#endif
 	vec3 c = mix(vec3(0.120, 0.110, 0.185), vec3(0.215, 0.190, 0.285), n * 0.6 + n2 * 0.4);
 	vec3 e = vec3(0.0);
+	#ifdef LITE
+	float wet = smoothstep(0.42, 0.60, n);
+#else
 	float wet = smoothstep(0.42, 0.60, texture(noise_tex, wp.zx * 0.021 + 0.3).r);
+#endif
 	vec3 vv = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	float gr = pow(1.0 - clamp(abs(vv.y), 0.0, 1.0), 2.2);
 	if (UV2.y > 1.5) {      // الأنبوب: ألواح زجاجية سداسية الإيقاع تتوهج عند الجدران

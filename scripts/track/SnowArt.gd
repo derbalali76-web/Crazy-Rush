@@ -22,7 +22,7 @@ static var _spots: Array = []               # مواضع لا تُوزع فوق�
 static func ground_mat() -> ShaderMaterial:
 	if not _m.has("g"):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/snow_ground.gdshader")
+		Lite.use(m, "res://shaders/snow_ground.gdshader")
 		m.set_shader_parameter("noise_tex", ValleyKit.noise_tex())
 		_m["g"] = m
 	return _m["g"]

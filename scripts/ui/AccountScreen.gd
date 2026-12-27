@@ -67,36 +67,42 @@ func _rename() -> void:
 	_root.add_child(_dialog)
 	var dim := box(Rect2(0, 0, W, H), Color(0.02, 0.03, 0.16, 0.72), Color(0, 0, 0, 0), 0, 0)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	var panel := box(Rect2(W * 0.5 - 330, 200, 660, 340), Color("14246e"), Color("ffc21a"), 36, 6)
+	var panel := box(Rect2(W * 0.5 - 330, 14, 660, 300), Color("14246e"), Color("ffc21a"), 36, 6)
 	var title := UiKit.label(Loc.t("تغيير الاسم"), 46, Color("ffe45a"), 8)
-	title.position = Vector2(W * 0.5 - 330, 216)
+	title.position = Vector2(W * 0.5 - 330, 22)      # أعلى الشاشة: لوحة المفاتيح تغطي نصفها الأسفل
 	title.size = Vector2(660, 70)
 	_root.add_child(title)
 	var le := LineEdit.new()
 	le.text = Settings.player_name
 	le.max_length = 12
 	le.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	le.position = Vector2(W * 0.5 - 270, 300)
+	le.position = Vector2(W * 0.5 - 270, 98)
 	le.size = Vector2(540, 80)
 	le.add_theme_font_size_override("font_size", 44)
 	le.add_theme_font_override("font", UiKit.font())
 	_root.add_child(le)
 	var ok := UiKit.button(Loc.t("حفظ"), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, Vector2(250, 80), 36)
-	ok.position = Vector2(W * 0.5 - 270, 420)
-	ok.pressed.connect(func():
+	ok.position = Vector2(W * 0.5 - 270, 200)
+	var keep := func():
+		if _dialog == null:
+			return
 		var n := le.text.strip_edges()
 		if n != "":
 			Settings.player_name = n
 			Settings.save_settings()
 			_name_label.text = n
-		_close_dialog(dim, panel, title, le))
+		_close_dialog(dim, panel, title, le)
+	ok.pressed.connect(keep)
+	le.text_submitted.connect(func(_t: String): keep.call())      # «تم» في لوحة المفاتيح تحفظ
 	_root.add_child(ok)
 	var cancel := UiKit.button(Loc.t("إلغاء"), UiKit.C_RED_TOP, UiKit.C_RED_BOT, Vector2(250, 80), 36)
-	cancel.position = Vector2(W * 0.5 + 20, 420)
+	cancel.position = Vector2(W * 0.5 + 20, 200)
 	cancel.pressed.connect(func(): _close_dialog(dim, panel, title, le))
 	_root.add_child(cancel)
 	_dialog.set_meta("extra", [ok, cancel])
+	le.set_meta("name_box", true)
 	le.grab_focus()
+	le.caret_column = le.text.length()
 
 
 func _close_dialog(dim: Control, panel: Control, title: Control, le: Control) -> void:

@@ -9,8 +9,10 @@ const NAVY := Color("0a1a5a")
 const GREEN := Color("1f9a3a")
 const GRID := ["fox", "bombo", "ziko", "robo", "lulu", "dino", "bibo", "batboot", "kung", "sosu", "zain", "arthur"]
 
-var start_room := false         # من بطاقة «غرفة الأصدقاء»: يفتح غرفته فورًا إن كان على شبكة
-var view := "home"               # home | find | room
+var web := false                # من بطاقة «غرفة الأصدقاء»: عبر الإنترنت برمز، وإلا واي فاي
+var view := "home"               # home | find | code | wait | room
+var _code := ""
+var _paste := ""
 var _body: Control
 var _over: Control                # فوق المجسمات: الأسماء والحالات
 var _heroes: HeroView
@@ -41,12 +43,13 @@ func _build() -> void:
 	Net.joined.connect(func(): _go("room"))
 	Net.closed.connect(func(why: String):
 		_close_pick()
-		_go("home" if view == "room" else "find")
+		_code = ""
+		_go("home" if view == "room" or web and not _joining else "code" if web else "find")
 		_toast(Loc.t(why), 2.6))
 	_net_ok = not Net.nets().is_empty()
+	if Net.on():
+		web = Net.web
 	_go("room" if Net.on() else "home")
-	if start_room and _net_ok and not Net.on():
-		_create()
 
 
 func _home() -> void:
@@ -54,7 +57,10 @@ func _home() -> void:
 		"room":
 			Net.leave()
 			_go("home")
-		"find":
+		"find", "code":
+			_go("home")
+		"wait":
+			Net.leave()
 			_go("home")
 		_:
 			_close()
@@ -63,7 +69,9 @@ func _home() -> void:
 func _go(v: String) -> void:
 	view = v
 	_find_t = 0.0
-	if not Net.hosting:
+	if v == "code" and DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD) and DisplayServer.clipboard_has():      # مرة عند فتح الشاشة: أندرويد ينبّه عند كل قراءة
+		_paste = RoomPeer.code_in(DisplayServer.clipboard_get())
+	if not Net.hosting and not web:
 		Net.search(v == "find")
 	_draw_view()
 
@@ -71,16 +79,21 @@ func _go(v: String) -> void:
 func _exit_tree() -> void:
 	if not Net.hosting:
 		Net.search(false)
+	if Net.phase == Net.JOINING:
+		Net.leave()
 
 
 func _process(delta: float) -> void:
 	_net_t -= delta
-	if _net_t <= 0.0:
+	if _net_t <= 0.0 and not web:
 		_net_t = 1.5
 		var ok := not Net.nets().is_empty()
 		if ok != _net_ok:
 			_net_ok = ok
 			_draw_view()
+	if view == "wait" and _dots and is_instance_valid(_dots):
+		_find_t += delta
+		_dots.text = Loc.t("جارٍ الاتصال") + " " + ".".repeat(1 + int(_find_t * 2.5) % 3)
 	if view == "find":
 		var was := _find_t
 		_find_t += delta
@@ -112,6 +125,8 @@ func _draw_view() -> void:
 	match view:
 		"home": _draw_home()
 		"find": _draw_find()
+		"code": _draw_code()
+		"wait": _draw_wait()
 		"room": _draw_room()
 	_host = _root
 	if _pick:
@@ -156,10 +171,10 @@ func _draw_home() -> void:
 	txt(Loc.t("أنشئ غرفة"), Rect2(a.position.x + 205, a.position.y + 62, 345, 80), 54, Color.WHITE, Color("06451a"), 9)
 	txt(Loc.t("أنت تختار الحلبة"), Rect2(a.position.x + 205, a.position.y + 146, 345, 56), 30, Color("e6ffd8"), Color("06451a"), 5)
 	txt(Loc.t("انضم إلى صديق"), Rect2(b.position.x + 205, b.position.y + 62, 345, 80), 54, Color.WHITE, NAVY, 9)
-	txt(Loc.t("تظهر غرفته وحدها"), Rect2(b.position.x + 205, b.position.y + 146, 345, 56), 30, Color("dcecff"), NAVY, 5)
+	txt(Loc.t("اكتب رمز غرفته" if web else "تظهر غرفته وحدها"), Rect2(b.position.x + 205, b.position.y + 146, 345, 56), 30, Color("dcecff"), NAVY, 5)
 	hit(a, _create)
-	hit(b, func(): _go("find"))
-	var steps := ["اتصلوا بالواي فاي نفسه، أو يشغّل أحدكم نقطة الاتصال ويتصل بها الباقون", "أحدكم ينشئ الغرفة، والباقون يضغطون «انضم إلى صديق»", "حتى 4 لاعبين، بلا إنترنت وبلا حساب"]
+	hit(b, func(): _go("code" if web else "find"))
+	var steps := ["أنشئ غرفة وأرسل رمزها إلى أصدقائك", "يضغط صديقك «انضم إلى صديق» ويكتب الرمز", "حتى 4 لاعبين من أي مكان، بلا حساب"] if web else ["اتصلوا بالواي فاي نفسه، أو يشغّل أحدكم نقطة الاتصال ويتصل بها الباقون", "أحدكم ينشئ الغرفة، والباقون يضغطون «انضم إلى صديق»", "حتى 4 لاعبين، بلا إنترنت وبلا حساب"]
 	for i in range(3):
 		var y := 440.0 + i * 72.0
 		box(Rect2(600, y, 1167, 64), Color("123ab8"), Color("2f6af0"), 26, 2)
@@ -170,6 +185,9 @@ func _draw_home() -> void:
 		txt(Loc.t(steps[i]), Rect2(620 if right else 680, y, 1068, 64), 32, Color.WHITE, NAVY, 5, false, HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT)
 	_side_character()
 	live_hero(Vector2(284, 590), 460)
+	if web:
+		_status(Loc.t("عبر الإنترنت: واي فاي أو بيانات الهاتف"), true)
+		return
 	_status(Loc.t("الشبكة جاهزة: يمكنكم اللعب الآن") if _net_ok else Loc.t("لست على شبكة: افتح الواي فاي أو نقطة الاتصال أولًا"), _net_ok)
 
 
@@ -198,12 +216,99 @@ func _side_character() -> void:
 	hit(SIDE, _open_pick)
 
 
+var _joining := false
+
+
 func _create() -> void:
+	if web:
+		_joining = false
+		if Net.host_web():
+			_go("wait")
+		else:
+			_toast(Loc.t(Net.WEB_FAIL), 2.6)
+		return
 	if not Net.host():
 		_toast(Loc.t("تعذّر إنشاء الغرفة، أعد المحاولة"))
 		return
 	Snd.sfx("rankup", -6.0)
 	_go("room")
+
+
+# ------------------------------------------------------------------ رمز الغرفة (إنترنت)
+func _draw_wait() -> void:
+	_icon("res://assets/ui/room/host.webp" if not _joining else "res://assets/ui/room/join.webp", Rect2(1065, 200, 236, 236))
+	_dots = txt(Loc.t("جارٍ الاتصال") + " ...", Rect2(700, 460, 966, 80), 50, Color.WHITE, NAVY, 8)
+	_side_character()
+	live_hero(Vector2(284, 590), 460)
+	_status(Loc.t("عبر الإنترنت: واي فاي أو بيانات الهاتف"), true)
+
+
+## لوحة أرقام مرسومة: لا تحتاج لوحة مفاتيح الهاتف التي تغطي الشاشة.
+func _draw_code() -> void:
+	txt(Loc.t("اكتب رمز غرفة صديقك"), Rect2(600, 158, 560, 64), 40, Color("ffe45a"), NAVY, 7)
+	for i in range(5):
+		var r := Rect2(606 + i * 112, 240, 102, 128)
+		var here := i == _code.length()
+		box(r, Color("123ab8"), Color("ffd23a") if here else Color("5aa0ff"), 24, 5 if here else 3)
+		if i < _code.length():
+			num(_code[i], Rect2(r.position.x, r.position.y + 14, 102, 96), 78)
+	var ok := _code.length() == 5
+	var j := Rect2(606, 400, 550, 104)
+	_card(j, Color("34d454") if ok else Color("4a5a9a"), Color("17a53a") if ok else Color("3a4882"), Color("d8ffb0") if ok else Color("8a9ad8"), 42, 5)
+	txt(Loc.t("انضم"), j, 50, Color.WHITE, Color("06451a") if ok else NAVY, 8)
+	if ok:
+		hit(j, _join_code)
+	var c := _paste
+	if c != "" and not ok:
+		var pr := Rect2(606, 528, 550, 84)
+		box(pr, Color("1d58d8"), Color("aee0ff"), 36, 3)
+		txt(Loc.t("لصق الرمز %s") % c, pr, 36, Color.WHITE, NAVY, 6)
+		hit(pr, func():
+			_code = c
+			_draw_view())
+	var keys := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "×", "0", "‹"]
+	for i in range(12):
+		var r := Rect2(1190 + (i % 3) * 194, 154 + (i / 3) * 126, 182, 114)
+		var act: bool = keys[i] in ["×", "‹"]
+		_card(r, Color("ff7a5a") if act else Color("3a86ff"), Color("d8432a") if act else Color("1d58d8"), Color("ffd0c0") if act else Color("aee0ff"), 30, 4)
+		num(keys[i], Rect2(r.position.x, r.position.y + 10, 182, 90), 62)
+		hit(r, func():
+			Snd.sfx("click", -4.0)
+			if keys[i] == "×":
+				_code = ""
+			elif keys[i] == "‹":
+				_code = _code.left(-1)
+			elif _code.length() < 5:
+				_code += keys[i]
+			_draw_view())
+	_side_character()
+	live_hero(Vector2(284, 590), 460)
+	_status(Loc.t("خمسة أرقام تظهر في غرفة صديقك"), true)
+
+
+func _join_code() -> void:
+	Snd.sfx("click")
+	_joining = true
+	if Net.join_web(_code):
+		_go("wait")
+	else:
+		_toast(Loc.t(Net.WEB_FAIL), 2.6)
+
+
+func _share_code() -> void:
+	var t: String = Loc.t("العب معي في Crazy Rush! رمز غرفتي: %s") % Net.code
+	DisplayServer.clipboard_set(t)
+	var rt: Object = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null
+	if rt:
+		var cls: Object = JavaClassWrapper.wrap("android.content.Intent")
+		var it: Object = cls.Intent()
+		it.setAction("android.intent.action.SEND")
+		it.setType("text/plain")
+		it.putExtra("android.intent.extra.TEXT", t)
+		rt.getActivity().startActivity(cls.createChooser(it, "Crazy Rush"))
+		if JavaClassWrapper.get_exception() == null:
+			return
+	_toast(Loc.t("نُسخ الرمز: ألصقه في رسالة لصديقك"), 2.4)
 
 
 # ------------------------------------------------------------------ البحث
@@ -262,15 +367,15 @@ func _type_address() -> void:
 	_root.add_child(d)
 	_host = d
 	box(Rect2(-600, -200, W + 1200, H + 400), Color(0.02, 0.03, 0.16, 0.78)).mouse_filter = Control.MOUSE_FILTER_STOP
-	box(Rect2(W * 0.5 - 360, 110, 720, 330), Color("14246e"), Color("ffc21a"), 36, 6)
-	txt(Loc.t("العنوان المكتوب في غرفة صديقك"), Rect2(W * 0.5 - 340, 122, 680, 70), 36, Color("ffe45a"), NAVY, 6)
+	box(Rect2(W * 0.5 - 360, 14, 720, 300), Color("14246e"), Color("ffc21a"), 36, 6)
+	txt(Loc.t("العنوان المكتوب في غرفة صديقك"), Rect2(W * 0.5 - 340, 22, 680, 70), 36, Color("ffe45a"), NAVY, 6)
 	var le := LineEdit.new()
 	var n := Net.nets()
 	le.text = str(n[0].ip).get_basename() + "." if not n.is_empty() else "192.168."
 	le.max_length = 15
 	le.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
 	le.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	le.position = Vector2(W * 0.5 - 270, 206)
+	le.position = Vector2(W * 0.5 - 270, 98)
 	le.size = Vector2(540, 80)
 	le.add_theme_font_size_override("font_size", 44)
 	d.add_child(le)
@@ -278,7 +383,7 @@ func _type_address() -> void:
 			if le.text.strip_edges().is_valid_ip_address():
 				d.queue_free()
 				_join(le.text.strip_edges())], ["إلغاء", Color("c8323a"), 20.0, func(): d.queue_free()]]:
-		var r := Rect2(W * 0.5 + q[2], 320, 250, 84)
+		var r := Rect2(W * 0.5 + q[2], 200, 250, 84)
 		box(r, q[1], Color.WHITE, 38, 4)
 		txt(Loc.t(q[0]), r, 38, Color.WHITE, NAVY, 6)
 		hit(r, q[3])
@@ -340,6 +445,9 @@ func _draw_room() -> void:
 			txt(Loc.t("يختار شخصيته" if p.at == "pick" else "يشاهد النتيجة"), Rect2(x + 26, 160, COL_W - 52, 42), 24, Color("ffe45a"), NAVY, 4)
 	_draw_options()
 	_side_character()
+	live_hero(Vector2(284, 590), 250 if web and Net.hosting else 460, 0.42, Net.me.get("char", ""))
+	if web and Net.hosting:
+		_draw_my_code()
 	# زر البدء
 	var r2 := Rect2(BAR.position.x + 12, BAR.position.y + 9, BAR.size.x - 24, BAR.size.y - 18)
 	if Net.hosting:
@@ -354,6 +462,18 @@ func _draw_room() -> void:
 	else:
 		_card(r2, Color("2f6af0"), Color("1c4fc8"), Color("aee0ff"), 42, 4)
 		txt(Loc.t("بانتظار %s ليبدأ السباق...") % Net.players.get(1, {"name": ""}).name, r2, 40, Color.WHITE, NAVY, 8)
+
+
+## رمز الغرفة كبيرًا فوق فوكسي مع زر الإرسال.
+func _draw_my_code() -> void:
+	var r := Rect2(65, 132, 471, 196)
+	box(r, Color("0d2f9c"), Color("ffd23a"), 36, 5)
+	txt(Loc.t("رمز الغرفة"), Rect2(80, 138, 441, 46), 30, Color("ffe45a"), NAVY, 5)
+	num(" ".join(Net.code.split("")), Rect2(80, 176, 441, 76), 66)
+	var b := Rect2(95, 254, 411, 62)
+	box(b, GREEN, Color("c8ffb0"), 30, 3)
+	txt(Loc.t("أرسله إلى أصدقائك"), b, 32, Color.WHITE, Color("06451a"), 6)
+	hit(b, _share_code)
 
 
 func _draw_options() -> void:
@@ -424,7 +544,9 @@ func _draw_options() -> void:
 			Snd.sfx("click", -4.0)
 			Net.set_opt("bots", not bots))
 		var n := Net.nets()
-		if n.is_empty():
+		if web:
+			pass
+		elif n.is_empty():
 			txt(Loc.t("لست على شبكة الآن، فلن يرى أصدقاؤك غرفتك"), Rect2(1080, 810, 720, 32), 22, Color("ffd0a0"), Color("4a1400"), 5)
 		else:
 			txt(Loc.t("عنوان الغرفة: %s") % n[0].ip, Rect2(1180, 812, 620, 30), 19, Color("dfe8ff"), NAVY, 4)

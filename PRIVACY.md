@@ -1,15 +1,21 @@
 # سياسة الخصوصية — Crazy Rush
 
-آخر تحديث: 26 ديسمبر 2026
+آخر تحديث: 27 ديسمبر 2026
 
 **Crazy Rush** لعبة سباق مجانية يطوّرها Ali Derbal. وُضعت هذه السياسة لتشرح ببساطة ما الذي يحدث لبياناتك.
 
 ### ما تحفظه اللعبة
-- تقدّمك (العملات، الأزياء، الشخصيات، أفضل الأزمنة وتسجيل أفضل سباق) والإعدادات والاسم الذي تختاره: **كلها على هاتفك فقط**. لا حسابات، ولا خادم لنا، ولا نستلم شيئًا منها.
+- تقدّمك (العملات، الأزياء، الشخصيات، أفضل الأزمنة وتسجيل أفضل سباق) والإعدادات والاسم الذي تختاره: **كلها على هاتفك فقط**. لا حسابات، ولا نستلم شيئًا منها.
 - حذف اللعبة أو مسح بياناتها يحذف كل ذلك.
 
 ### اللعب مع الأصدقاء عبر الواي فاي
 حين تفتح غرفة أو تدخلها، تتبادل الهواتف على الشبكة نفسها مباشرة: الاسم الذي اخترته، وشخصيتك وزيّك، وحركة السباق. لا تمر هذه البيانات بالإنترنت ولا تُحفظ بعد السباق.
+
+### اللعب مع الأصدقاء عبر الإنترنت
+- إن أنشأت «غرفة أصدقاء» أو دخلتها برمزها، يمر الاسم الذي اخترته وشخصيتك وزيّك وحركة السباق عبر خادم وسيط (Cloudflare) إلى اللاعبين الموجودين في غرفتك وحدهم. الخادم ينقلها لحظتها **ولا يحفظها**.
+- لا يدخل الغرفة إلا من يعرف رمزها. لا دردشة، ولا صور، ولا بحث عن غرباء.
+- لإتمام الاتصال تعالج Cloudflare عنوان IP: https://www.cloudflare.com/privacypolicy/
+- إن لم تستعمل هذه الميزة فلا يحدث أي من ذلك.
 
 ### الإعلانات
 - الإعلانات **اختيارية**: لا يظهر أي إعلان إلا إذا ضغطت أنت زر «شاهد إعلانًا» لتحصل على مكافأة.
@@ -31,16 +37,22 @@
 
 # Privacy Policy — Crazy Rush
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 **Crazy Rush** is a free racing game developed by Ali Derbal. This policy explains what happens to your data.
 
 ### What the game stores
-- Your progress (coins, costumes, characters, best times and the recording of your best run), your settings and the player name you choose are kept **on your phone only**. There are no accounts, we run no server, and we receive none of it.
+- Your progress (coins, costumes, characters, best times and the recording of your best run), your settings and the player name you choose are kept **on your phone only**. There are no accounts, and we receive none of it.
 - Uninstalling the game or clearing its data deletes all of it.
 
 ### Playing with friends over Wi-Fi
 When you open or join a room, the phones on the same network exchange directly the player name you chose, your character and costume, and the movement of the race. This data does not go through the internet and is not kept after the race.
+
+### Playing with friends over the internet
+- If you create a "friends room" or join one with its code, the player name you chose, your character and costume, and the movement of the race pass through a relay server (Cloudflare) to the players in your room only. The server forwards this data instantly and **does not store it**.
+- Only people who know the code can enter. There is no chat, no pictures and no search for strangers.
+- To make the connection, Cloudflare processes your IP address: https://www.cloudflare.com/privacypolicy/
+- If you do not use this feature, none of this happens.
 
 ### Ads
 - Ads are **optional**: an ad is shown only when you press a "watch an ad" button to get a reward.

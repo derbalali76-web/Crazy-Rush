@@ -67,7 +67,7 @@ static func hash1(a: float, b: float) -> float:
 static func ground_mat() -> ShaderMaterial:
 	if not _m.has("g"):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/forest_ground.gdshader")
+		Lite.use(m, "res://shaders/forest_ground.gdshader")
 		m.set_shader_parameter("noise_tex", ValleyKit.noise_tex())
 		m.set_shader_parameter("grass", load("res://assets/valley/grass.png"))
 		_m["g"] = m

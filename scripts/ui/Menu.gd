@@ -119,7 +119,7 @@ func _build() -> void:
 	_hit(Rect2(1000, 570, 90, 100), func(): _set_focus(_focus + 1))
 	# --- الأزرار اليمنى
 	_unavailable(Rect2(1148, 340, 510, 115), 20, 0.0, true, true)
-	_hit(Rect2(1138, 468, 520, 120), func(): open_room(true))          # غرفة الأصدقاء: تنشئ غرفتك مباشرة
+	_hit(Rect2(1138, 468, 520, 120), func(): open_room(true))          # غرفة الأصدقاء: عبر الإنترنت برمز
 	_hit(Rect2(1130, 590, 535, 130), func(): open_room())                       # مع الأصدقاء على الواي فاي
 	# --- الشريط السفلي
 	_hit(Rect2(25, 808, 200, 112), func(): _open_screen("tour"))      # البطولات
@@ -388,11 +388,11 @@ func _gift_button() -> void:
 	_root = keep
 
 
-func open_room(create := false) -> void:
+func open_room(web := false) -> void:
 	if _settings:
 		return
 	var rs := RoomScreen.new()
-	rs.start_room = create
+	rs.web = web
 	rs.closed.connect(func():
 		_focus = maxi(0, ORDER.find(Settings.selected_character))
 		_back())

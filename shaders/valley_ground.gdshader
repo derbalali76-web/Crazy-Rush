@@ -18,7 +18,11 @@ void fragment() {
 	d *= 1.0 - 0.16 * smoothstep(0.42, 0.10, abs(rx));                       // أثر عجلات
 	d *= 1.0 + 0.10 * smoothstep(0.24, 0.05, abs(abs(rx) - 0.46));           // حافة مضيئة للأثر
 	// ألواح ترابية مسطحة متشققة: بقع بحواف واضحة كما في المرجع
+	#ifdef LITE
+	float sl = n * 0.7 + n2 * 0.3;
+#else
 	float sl = texture(noise_tex, wp.xz * 0.045 + 0.37).r * 0.7 + n2 * 0.3;
+#endif
 	float slab = smoothstep(0.55, 0.60, sl);
 	d *= 1.0 - 0.085 * slab;
 	d *= mix(vec3(1.0), vec3(1.05, 0.97, 0.88), 0.8);
@@ -30,12 +34,20 @@ void fragment() {
 	d *= 1.0 - 0.32 * smoothstep(-0.55, 0.0, e) * (1.0 - k);
 	// المنحدرات الحادة صخر
 	float st = smoothstep(0.80, 0.66, abs(normalize(wn).y) + (n - 0.5) * 0.18) * step(6.5, abs(UV2.x));
+	#ifdef LITE
+	vec3 rk = mix(vec3(0.16, 0.17, 0.18), vec3(0.36, 0.37, 0.37), n) * (0.75 + 0.5 * n2);
+#else
 	vec3 rk = mix(vec3(0.16, 0.17, 0.18), vec3(0.36, 0.37, 0.37), n) * (0.75 + 0.5 * texture(noise_tex, vec2(wp.x + wp.z, wp.y * 2.2) * 0.09).r);
+#endif
 	g = mix(g, rk, st);
 	vec3 c = mix(d, g, k);
 	c = mix(c, c * vec3(0.62, 0.60, 0.68), UV2.y);
 	// بقع ضوء تعبر الأوراق: ظلال ناعمة تتحرك ببطء، تزداد نحو الأشجار
+	#ifdef LITE
+	float dp = big * 0.62 + n2 * 0.38;
+#else
 	float dp = texture(noise_tex, wp.xz * 0.034 + vec2(TIME * 0.0016, 0.0)).r * 0.62 + texture(noise_tex, wp.zx * 0.11 - vec2(TIME * 0.0022, 0.0)).r * 0.38;
+#endif
 	float sh = smoothstep(0.53, 0.45, dp) * smoothstep(3.0, 8.5, abs(UV2.x)) * (1.0 - UV2.y);
 	c *= mix(vec3(1.0), vec3(0.62, 0.70, 0.80), sh * 0.8);
 	ALBEDO = c * COLOR.rgb;

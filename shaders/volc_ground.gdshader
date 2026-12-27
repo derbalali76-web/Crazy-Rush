@@ -33,7 +33,11 @@ void fragment() {
 	vec3 ash = mix(vec3(0.145, 0.10, 0.165), vec3(0.34, 0.235, 0.30), smoothstep(0.25, 0.75, n * 0.55 + big * 0.45)) * (0.85 + 0.3 * n2);
 	float slope = smoothstep(0.78, 0.60, abs(normalize(wn).y) + (n - 0.5) * 0.2) * step(6.5, ax);
 	ash = mix(ash, mix(vec3(0.10, 0.065, 0.12), vec3(0.25, 0.165, 0.22), n), slope);
+	#ifdef LITE
+	float cr = abs(n - big);
+#else
 	float cr = abs(texture(noise_tex, wp.xz * 0.024).r - texture(noise_tex, wp.zx * 0.033 + 0.4).r);
+#endif
 	float wd = 0.006 + 0.012 * heat;
 	float crack = smoothstep(wd * 2.4, wd * 0.6, cr) * smoothstep(0.40 - heat * 0.14, 0.60 - heat * 0.12, big);
 	float ed = ax - 5.9 + (n - 0.5) * 1.1 + (n2 - 0.5) * 0.5;

@@ -146,13 +146,13 @@ static func mat(kind := "") -> ShaderMaterial:
 		_mats[kind] = vm
 	if kind.begins_with("snow") and not _mats.has(kind):
 		var sm := ShaderMaterial.new()
-		sm.shader = load("res://shaders/snow.gdshader")
+		Lite.use(sm, "res://shaders/snow.gdshader")
 		sm.set_shader_parameter("noise_tex", noise_tex())
 		sm.set_shader_parameter("emit", {"snow_glow": 0.50, "snow_ice": 0.22, "snow_flag": 0.55, "snow_far": 0.16}.get(kind, 0.0))
 		_mats[kind] = sm
 	if not _mats.has(kind):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/valley.gdshader")
+		Lite.use(m, "res://shaders/valley.gdshader")
 		m.set_shader_parameter("noise_tex", noise_tex())
 		match kind:
 			"far":

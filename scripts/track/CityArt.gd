@@ -20,7 +20,7 @@ static func ground_mat() -> ShaderMaterial:
 static func road_mat() -> ShaderMaterial:
 	if not _m.has("r"):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/city_road.gdshader")
+		Lite.use(m, "res://shaders/city_road.gdshader")
 		m.set_shader_parameter("noise_tex", ValleyKit.noise_tex())
 		_m["r"] = m
 	return _m["r"]
