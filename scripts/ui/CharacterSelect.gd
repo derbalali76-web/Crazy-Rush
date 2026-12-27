@@ -126,24 +126,9 @@ func _refresh() -> void:
 		txt("%s: %s" % [Loc.t("القدرة") if q[1] == 0.0 else Loc.t("الميزة"), q[0][0]], Rect2(1224, 773 + q[1], 426, 42), 30, q[2], Color("0a1a4a"), 5)
 		txt(q[0][1], Rect2(1224, 811 + q[1], 426, 40), 25, Color.WHITE, Color("0a1a4a"), 4)
 	var fr := _card_rect(_focus)
-	# بطاقة فوكسي مرسومة «مختارة» في الخلفية: نغطيها حين يُختار غيره، ونضع العلامة على المختار فعلًا
-	var fi := ORDER.find("fox")
-	var foxr := _card_rect(fi)
-	if id != "fox" and foxr.size.x > 0.0:
-		box(foxr.grow(5), Color("0b3fae"), Color("4aa3ff"), 24, 4).mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var fp := TextureRect.new()
-		fp.texture = Characters.icon("fox")
-		fp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		fp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		fp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		fp.position = foxr.position + Vector2(foxr.size.x * 0.5 - 58, 2)
-		fp.size = Vector2(116, 116)
-		fp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_dyn.add_child(fp)
-		txt(Characters.short_name("fox"), Rect2(foxr.position.x + 10, foxr.end.y - 44, foxr.size.x - 20, 40), 28, Color.WHITE, Color("0a1a5a"), 5)
 	if fr.size.x > 0.0:
 		box(fr, Color(0, 0, 0, 0), Color("ffd54a"), 26, 5)
-		if playable and id != "fox" and Legends.open(id):
+		if playable and Legends.open(id):
 			var ck := box(Rect2(fr.end.x - 36, fr.position.y - 12, 46, 46), Color("35c22e"), Color.WHITE, 23, 4)
 			ck.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var tick := Line2D.new()

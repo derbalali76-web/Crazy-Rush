@@ -9,7 +9,7 @@ const MUSIC := {"menu": "quest", "race": "race", "snow": "quest", "volcano": "go
 const SFX := {"click": "click", "card": "click", "beep": "click", "coin": "coin", "count": "coin", "gift": "gift", "go": "gift", "magic": "gift", "rankup": "gift", "shield": "gift",
 	"punch": "punch", "crate": "punch", "stomp": "punch", "meteor": "punch", "hurt": "hit", "boing": "hit", "rail": "hit", "jump": "jump", "swing": "jump", "throw": "jump",
 	"fall": "fall", "boost": "boost", "rocket": "boost", "warp": "boost", "cheer": "cheer"}
-## ضحكة كل شخصية وصوت ألمها.
+## ضحكة كل شخصية وأول صوت ألم لها. أصوات الألم الثلاثة تتناوب بعده: كان اللاعب يسمع صوتًا واحدًا دائمًا.
 const VOICE := {"fox": [4, 1], "zain": [1, 1], "ziko": [5, 2], "bombo": [4, 2], "robo": [6, 3], "lulu": [1, 1], "sosu": [3, 1], "dino": [6, 3], "bibo": [2, 1], "batboot": [2, 2], "kung": [5, 3], "arthur": [6, 2]}
 const MUSIC_DB := -7.0
 const MUSIC_TRIM := {"quest": -5.5, "go": -2.6}      # حتى تتساوى الثلاث في الجهارة
@@ -122,6 +122,8 @@ func music_pitch(v: float) -> void:
 var _voices: Array[AudioStreamPlayer] = []
 var _vi := 0
 var _v_last := {}
+var _ow := {}                     # الشخصية -> آخر صوت ألم
+const OW_N := 3
 const VOICE_KINDS := ["laugh", "hurt", "win"]
 
 
@@ -134,6 +136,8 @@ func voice(id: String, kind: String, db := 0.0, gap := 450) -> bool:
 	if s == null:
 		return false
 	_v_last[id] = now
+	if kind == "hurt":
+		_ow[id] = ow_of(id) % OW_N + 1
 	var p := _voices[_vi]
 	_vi = (_vi + 1) % _voices.size()
 	p.stream = s
@@ -143,9 +147,14 @@ func voice(id: String, kind: String, db := 0.0, gap := 450) -> bool:
 	return true
 
 
+## صوت الألم القادم للشخصية (1..3).
+func ow_of(id: String) -> int:
+	return int(_ow.get(id, VOICE.get(id, [4, 1])[1]))
+
+
 func _voice_stream(id: String, kind: String) -> AudioStream:
 	var v: Array = VOICE.get(id, [4, 1])
-	var k := "voice/win" if kind == "win" else "voice/laugh%d" % v[0] if kind == "laugh" else "voice/ow%d" % v[1] if kind == "hurt" else ""
+	var k := "voice/win" if kind == "win" else "voice/laugh%d" % v[0] if kind == "laugh" else "voice/ow%d" % ow_of(id) if kind == "hurt" else ""
 	if k == "":
 		return null
 	if not _cache.has(k):
@@ -157,6 +166,10 @@ func preload_voices(ids: Array) -> void:
 	for id in ids:
 		for k in VOICE_KINDS:
 			_voice_stream(id, k)
+	for k in range(1, OW_N + 1):
+		var n := "voice/ow%d" % k
+		if not _cache.has(n):
+			_cache[n] = load(DIR + n + ".ogg")
 
 
 func sfx(e: String, db := 0.0, pitch := 1.0, _vary := 0.0) -> void:

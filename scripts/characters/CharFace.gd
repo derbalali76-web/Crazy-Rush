@@ -204,7 +204,7 @@ func update(delta: float, r: Foxy) -> void:
 	apply()
 
 
-## المنافس الذي أمامك مباشرة يلتفت إليك لحظة ويضحك: هكذا ترى وجوههم أثناء السباق.
+## المنافس الذي أمامك مباشرة يلتفت إليك لحظة ويبتسم بلا صوت: هكذا ترى وجوههم أثناء السباق.
 func _glance(delta: float, r: Foxy) -> void:
 	if not can_glance:
 		return
@@ -220,7 +220,6 @@ func _glance(delta: float, r: Foxy) -> void:
 		if c.z < 6.0 or c.z > 15.0 or absf(c.x) > 5.0:
 			return
 		_gl_t = 0.0
-		_shout("laugh", -10.0, 450)
 		_gl_side = -1.0 if c.x > 0.0 else 1.0
 	_gl_t += delta
 	var w := smoothstep(0.0, 0.22, _gl_t) * (1.0 - smoothstep(0.85, 1.1, _gl_t))

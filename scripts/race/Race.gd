@@ -962,8 +962,30 @@ func _voice(i: int, kind: String, db := 0.0) -> void:
 		Snd.voice(char_of(i), kind, db - 4.0 - far * 0.55)
 
 
+## لا يضحك في السباق إلا من أصابك أنت، بعد صرختك بلحظة.
+var _laugh_cd := 0.0
+
+func _mock(by: int, victim: int) -> void:
+	if victim != logic.player or by == logic.player or by < 0 or by >= RaceLogic.RACERS or logic.t_sim < _laugh_cd or phase != Phase.RACING:
+		return
+	_laugh_cd = logic.t_sim + 2.0
+	get_tree().create_timer(0.5).timeout.connect(func():
+		if is_instance_valid(self) and is_inside_tree() and phase == Phase.RACING and Snd.voice(char_of(by), "laugh", -3.0):
+			var f := _foxy_of(by)
+			if f is FoxyGLB and (f as FoxyGLB).face != null:
+				(f as FoxyGLB).face.talk(1.6))
+
+
+## صرخة المضروب بعد الضربة بلحظة: معها تمامًا كانت تختفي تحت صوت اللكمة.
+func _ouch(i: int) -> void:
+	get_tree().create_timer(0.09).timeout.connect(func():
+		if is_instance_valid(self) and is_inside_tree() and not logic.runners[i].out:
+			_voice(i, "hurt", 0.0 if i == logic.player else -3.0))
+
+
 func _on_racer_hit(victim: int, attacker: int) -> void:
-	_voice(victim, "hurt", -3.0)
+	_ouch(victim)
+	_mock(attacker, victim)
 	var vr := logic.runners[victim]
 	var pos := data.world(vr.s, vr.x, vr.y + 1.0)
 	_spark(pos)
@@ -1287,6 +1309,8 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 	elif k == "twister":
 		_spin[v] = 1.0
 	Snd.sfx("hurt", _near_db(v, -3.0) if by != logic.player else -6.0)
+	_ouch(v)
+	_mock(by, v)
 	if v == logic.player:
 		hud.show_item_msg(k, "%s %s" % [_racer_name(by), Loc.t("أصابك!")], Color("ff8a7a"))
 		hud.splat(k)
@@ -2227,7 +2251,7 @@ func _on_eliminated(i: int, k: int) -> void:
 	fx.impact(f, Vector3(0, 1.0, 0), true, true)
 	_spark(f.global_position + Vector3.UP)
 	f.visible = false
-	Snd.sfx("thunder", -8.0 if i == logic.player else -16.0)
+	Snd.sfx("fall" if i == logic.player else "stomp", -4.0 if i == logic.player else -9.0)
 	if i == logic.player:
 		_out_me()
 	else:
@@ -2315,11 +2339,9 @@ func _reset_camera() -> void:
 ## من خلف اللاعب وعلى وشك لكمه (رقم المتسابق أو -1). يبقى لحظة بعد زوال الخطر كي لا تهتز الكاميرا ذهابًا وإيابًا.
 var chaser := -1
 var _chase_hold := 0.0
-var _taunt_cd := 0.0
 
 
 func _find_chaser(delta: float) -> void:
-	_taunt_cd = maxf(_taunt_cd - delta, 0.0)
 	var best := 1e9
 	var who := -1
 	if phase == Phase.RACING and runner.time > runner.peace and runner.state != Runner.State.FALLING:
@@ -2335,9 +2357,6 @@ func _find_chaser(delta: float) -> void:
 					best = w
 					who = i
 	if who >= 0:
-		if chaser < 0 and _taunt_cd <= 0.0:      # يضحك خلفك وهو يقترب
-			_taunt_cd = 9.0
-			_voice(who, "laugh", -2.0)
 		chaser = who
 		_chase_hold = 0.5
 	else:

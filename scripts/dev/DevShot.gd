@@ -226,6 +226,14 @@ func _ready() -> void:
 			return
 		"uitest":      # يبني الشاشات الجديدة ويضغط أزرارها. godot --headless res://scenes/DevShot.tscn -- --mode=uitest
 			var check := func(ok: bool, s: String): print("PASS  " if ok else "FAIL  ", s)
+			for id in ["fox", "robo", "arthur"]:      # من يُضرب يسمع الأصوات الثلاثة بالتناوب
+				var heard := []
+				for q in range(6):
+					heard.append(Snd.ow_of(id))
+					Snd._v_last.erase(id)
+					if not Snd.voice(id, "hurt"):
+						heard.append(-1)
+				check.call(heard.slice(0, 3) == heard.slice(3) and heard.has(1) and heard.has(2) and heard.has(3) and not heard.has(-1), "%s: three pain sounds take turns %s" % [id, heard])
 			# تغيير الاسم: لوحة المفاتيح تصغّر النافذة، والنافذة الصغيرة يجب أن تبقى ثم يُحفظ الاسم
 			var was_done := Settings.tutorial_done
 			var was_name := Settings.player_name
