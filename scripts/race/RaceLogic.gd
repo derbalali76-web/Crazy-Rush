@@ -8,10 +8,14 @@ signal racer_slowed(victim: int, by: int)
 signal avalanche_started
 signal avalanche_hit(who: int)
 signal trap_sprung(victim: int)
+signal eliminated(who: int, gate: int)          # خرج عند البوابة
+signal gate_passed(who: int, gate: int)
+signal said(who: int, k: int)                  # عبارة من متفرج
 signal punch_won(winner: int, loser: int)      # لكمتان متقابلتان: الأسبق فاز والأخرى أُلغيت
 
 const FULL := 6               # سباق عادي: حيوي دائمًا وبلا زحام (قيس بـ tools/pack.gd)
-static var RACERS := FULL    # مع الأصدقاء من اثنين إلى أربعة
+static var RACERS := FULL    # مع الأصدقاء من اثنين إلى ستة
+static var elim := false      # سباق إقصاء: عند كل بوابة يخرج الأخير
 const PUNCH_SHOVE := 8.0         # ≈1.8 م: دفعة واضحة للعين
 const STOMP_R := 9.0            # دوسة دينو
 const STORM_R := 10.0           # عاصفة آرثر
@@ -61,6 +65,8 @@ func _init(player_runner: Runner, player_slot := 3, seed_v := 1234) -> void:
 	for i in range(RACERS):
 		runners[i].punch_strike.connect(_on_strike.bind(i))
 		runners[i].dashed.connect(_on_ability.bind(i))
+	if elim:
+		_place_gates()
 	if not runners[player].track.boxes.is_empty():
 		items = ItemLogic.new(self, seed_v)
 
@@ -120,6 +126,8 @@ func step(dt: float) -> void:
 		runners[i].step(dt)
 		if online():
 			runners[i].net_track(dt)
+	if elim:
+		_elim_step()
 	if items:
 		items.step(dt)
 	if TrackData.is_snow():
@@ -141,6 +149,133 @@ static func rubber(gap: float, chase: bool) -> float:
 	if gap < -4.0:
 		return lerpf(1.0, lv[7] + (DUEL[level] if chase else 0.0), minf((-gap - 4.0) / 12.0, 1.0))
 	return 1.0
+
+
+# ------------------------------------------------------------------ الإقصاء
+## بوابات بعدد المتسابقين إلا واحدًا على مسافات متساوية، وآخرها خط النهاية. البوابة مكان لا مؤقت: يمر الجميع ويخرج من بقي خلفها.
+## كل هاتف يبلّغ بلحظة عبور متسابقه، والمضيف وحده يعلن من خرج.
+var gates: PackedFloat32Array = []      # بمسافة السباق كله (prog)
+var out_at: PackedInt32Array = []       # خانة -> البوابة التي خرج عندها (‎-1 ما زال يركض)
+var gate := 0                           # البوابة القادمة
+var judge := true                       # هذا الهاتف يعلن
+var _nx: PackedInt32Array = []          # بوابة كل متسابق التالية
+var _gt := {}                           # بوابة -> {خانة: لحظة العبور}
+var _close_t := -1.0
+const GATE_GRACE := 0.4                 # ننتظر رسالة عبور في الطريق من هاتف آخر
+
+
+## عدد اللفات المناسب: بوابة كل نصف دقيقة تقريبًا.
+static func elim_laps(layout: int, n: int) -> int:
+	return 2 if n > 4 and layout != 6 else 1
+
+
+func _place_gates() -> void:
+	var t := runners[player].track
+	var total := TrackData.race_len()
+	for k in range(1, RACERS):
+		var g := TrackData.START_S + (total - TrackData.START_S) * k / (RACERS - 1)
+		gates.append(total if k == RACERS - 1 else _clear_spot(t, g))
+	out_at.resize(RACERS)
+	out_at.fill(-1)
+	_nx.resize(RACERS)
+	_nx.fill(0)
+
+
+## أقرب موضع بلا طريق بديل ولا حفرة ولا نقل، كي يرى الجميع البوابة ويمروا بها.
+static func _clear_spot(t: TrackData, g: float) -> float:
+	for q in range(0, 45):
+		for sg in [1.0, -1.0]:
+			var p: float = g + sg * q * 2.0
+			var at := spot_of(p)
+			var s := at.y
+			if s < TrackData.GATE_S + 20.0 or s > TrackData.FINISH_S - 25.0:
+				continue
+			var ok := true
+			for b in t.branches:
+				if s > float(b.s0) - 6.0 and s < float(b.s1) + 6.0:
+					ok = false
+			for w in t.warps:
+				if absf(s - float(w)) < 14.0:
+					ok = false
+			for x in [-4.0, 0.0, 4.0]:
+				for d in [-3.0, 0.0, 3.0]:
+					if ok and not t.solid_at(s + d, x):
+						ok = false
+			if ok:
+				return p
+	return g
+
+
+## مسافة السباق -> (اللفة، s على المسار).
+static func spot_of(p: float) -> Vector2:
+	var l := 0
+	while l < TrackData.LAPS - 1 and p >= TrackData.FINISH_S:
+		p -= TrackData.lap_len()
+		l += 1
+	return Vector2(l, p)
+
+
+func alive() -> Array:
+	return range(RACERS).filter(func(i): return out_at.is_empty() or out_at[i] < 0)
+
+
+func _elim_step() -> void:
+	for i in range(RACERS):
+		if is_remote(i) or out_at[i] >= 0 or _nx[i] >= gates.size():
+			continue
+		var r := runners[i]
+		var last := _nx[i] == gates.size() - 1
+		if (r.state == Runner.State.FINISHED) if last else (r.prog() >= gates[_nx[i]]):
+			var at := r.finish_time if last else t_sim
+			if online():
+				outbox.call(i, ["gt", _nx[i], at], -1)
+			_cross(i, _nx[i], at)
+	if judge and gate < gates.size():
+		_judge()
+
+
+func _cross(i: int, k: int, t: float) -> void:
+	if k < 0 or k >= gates.size() or out_at[i] >= 0:
+		return
+	if not _gt.has(k):
+		_gt[k] = {}
+	if _gt[k].has(i):
+		return
+	_gt[k][i] = t
+	_nx[i] = maxi(_nx[i], k + 1)
+	gate_passed.emit(i, k)
+
+
+func _judge() -> void:
+	var left := alive()
+	var got: Dictionary = _gt.get(gate, {})
+	var passed := left.filter(func(i): return got.has(i))
+	if left.size() < 2 or passed.size() < left.size() - 1:
+		_close_t = -1.0
+		return
+	if _close_t < 0.0:
+		_close_t = t_sim
+	if online() and t_sim - _close_t < GATE_GRACE:
+		return
+	var who := -1
+	for i in left:
+		if not got.has(i):
+			who = i
+		elif who < 0 or got.has(who) and float(got[i]) > float(got[who]):
+			who = i
+	if online():
+		outbox.call(player, ["out", who, gate], -1)
+	_throw_out(who, gate)
+
+
+func _throw_out(i: int, k: int) -> void:
+	if i < 0 or i >= RACERS or out_at[i] >= 0:
+		return
+	out_at[i] = k
+	gate = k + 1
+	_close_t = -1.0
+	runners[i].eliminate()
+	eliminated.emit(i, k)
 
 
 func _find_duel(ref: float) -> void:
@@ -201,7 +336,7 @@ func _update_draft(dt: float) -> void:
 		for j in range(RACERS):
 			var b := runners[j]
 			var ds := b.s - a.s
-			if j != i and ds > 1.6 and ds < 8.5 and absf(b.x - a.x) < 1.1 and b.state != Runner.State.FALLING:
+			if j != i and not b.out and ds > 1.6 and ds < 8.5 and absf(b.x - a.x) < 1.1 and b.state != Runner.State.FALLING:
 				behind = true
 		a.draft_step(behind, dt)
 
@@ -242,7 +377,7 @@ func _update_traps(dt: float) -> void:
 		tr.t -= dt
 		for j in range(RACERS):
 			var v := runners[j]
-			if v.t_bubble > 0.0 or is_remote(j):
+			if v.t_bubble > 0.0 or v.out or is_remote(j):
 				continue
 			if j != int(tr.owner) and v.is_grounded() and v.t_slip <= 0.0 and absf(v.s - float(tr.s)) < 1.0 and absf(v.x - float(tr.x)) < TRAP_X:
 				if tr.has("k"):      # من أدوات الحلبة
@@ -331,7 +466,7 @@ func punch_target(attacker: int) -> Vector2:
 	for j in range(RACERS):
 		var v := runners[j]
 		var d := Vector2(v.x - a.x, v.s - a.s)
-		if j != attacker and v.time >= v.peace and d.y > -0.9 and d.y < a.punch_range() + 0.6 and absf(d.x) < a.punch_reach_x() + 0.4 and d.length() < best:
+		if j != attacker and not v.out and v.time >= v.peace and d.y > -0.9 and d.y < a.punch_range() + 0.6 and absf(d.x) < a.punch_reach_x() + 0.4 and d.length() < best:
 			best = d.length()
 			out = d if d != Vector2.ZERO else Vector2(0.1, 0.1)
 	return out
@@ -346,6 +481,8 @@ func punch_side(attacker: int) -> float:
 		if j == attacker:
 			continue
 		var v := runners[j]
+		if v.out:
+			continue
 		var ds := v.s - a.s
 		var dx := v.x - a.x
 		if ds > -0.9 and ds < Runner.PUNCH_RANGE + 1.2 and absf(dx) < Runner.PUNCH_REACH_X + 0.6:
@@ -362,6 +499,8 @@ func standings() -> Array:
 	idx.sort_custom(func(a: int, b: int) -> bool:
 		var ra := runners[a]
 		var rb := runners[b]
+		if elim and out_at[a] != out_at[b]:      # من خرج أخيرًا أسبق، ومن ما زال يركض قبل الجميع
+			return out_at[a] < 0 or out_at[b] >= 0 and out_at[a] > out_at[b]
 		var fa := ra.state == Runner.State.FINISHED
 		var fb := rb.state == Runner.State.FINISHED
 		if fa and fb:
@@ -396,6 +535,7 @@ func is_remote(i: int) -> bool:
 ## bots[i]: يقوده الحاسوب. host: هذا الهاتف هو من يحاكي منافسي الحاسوب.
 func go_online(bots: Array, host: bool, out: Callable) -> void:
 	outbox = out
+	judge = host
 	for i in range(RACERS):
 		human.append(not bots[i])
 		remote.append(i != player and not (bots[i] and host))
@@ -420,12 +560,19 @@ func _tell(i: int, ev: Array) -> void:
 
 ## مرجع تعويض منافسي الحاسوب: اللاعب، أو متوسط الأصدقاء كي لا يُحابى أحدهم.
 func _ref_prog() -> float:
+	if elim and (runners[player].out or not human.is_empty()):
+		var left := alive().filter(func(i): return i < human.size() and human[i])
+		if left.is_empty():      # لم يبق إلا الحاسوب: يتسابقون بلا تعويض تقريبًا
+			var top := -1e9
+			for i in alive():
+				top = maxf(top, runners[i].prog())
+			return top - 5.0
 	if human.is_empty():
 		return runners[player].prog()
 	var sum := 0.0
 	var n := 0
 	for i in range(RACERS):
-		if human[i]:
+		if human[i] and not runners[i].out:
 			sum += runners[i].prog()
 			n += 1
 	return sum / maxf(n, 1.0) if n > 0 else runners[player].prog()
@@ -532,6 +679,14 @@ func net_event(i: int, ev: Array) -> void:
 		return
 	var r := runners[i]
 	match ev[0]:
+		"gt":
+			if elim:
+				_cross(i, int(ev[1]), float(ev[2]))
+		"out":
+			if elim and not judge and int(ev[2]) >= gate and int(ev[2]) < gates.size():
+				_throw_out(int(ev[1]), int(ev[2]))
+		"say":
+			said.emit(i, int(ev[1]))
 		"a":
 			match int(ev[1]):
 				0:

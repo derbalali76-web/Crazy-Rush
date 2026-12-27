@@ -72,6 +72,8 @@ func _init() -> void:
 	test_swing_blocks()
 	test_net_logic()
 	test_web_room()
+	test_elim()
+	test_elim_net()
 	test_step_down()
 	test_cups_and_challenges()
 	test_difficulty()
@@ -2940,6 +2942,111 @@ func test_legends() -> void:
 	check(gpu.weak_gpu("Mali-G31") and gpu.weak_gpu("Adreno (TM) 505") and not gpu.weak_gpu("Adreno (TM) 730") and not gpu.weak_gpu("Mali-G78"), "weak phones are recognised")
 
 
+## سباق الإقصاء: بوابة لكل خروج، في كل حلبة وبكل عدد، والفائز آخر الباقين.
+func test_elim() -> void:
+	RaceLogic.elim = true
+	for lay in [4, 9, 8, 7, 5, 6]:
+		for n in [4, 6]:
+			TrackData.layout = lay
+			TrackData.gold = -1
+			RaceLogic.RACERS = n
+			TrackData.LAPS = RaceLogic.elim_laps(lay, n)
+			var lg := RaceLogic.new(Runner.new(TrackData.new()), 1, 50 + lay)
+			var ap := RacerAI.new(0.9, 0.5, 3)
+			var log_ := []
+			lg.eliminated.connect(func(i: int, k: int): log_.append([i, k, lg.t_sim, lg.runners.filter(func(r): return not r.out).size()]))
+			lg.start()
+			for q in range(45 * 260):
+				if not lg.runners[1].out:
+					ap.update(1.0 / 45.0, lg.runners[1], lg.runners)
+				lg.step(1.0 / 45.0)
+				if lg.gate >= lg.gates.size():
+					break
+			var ts := log_.map(func(e): return int(e[2]))
+			var gap := 999
+			for i in range(1, ts.size()):
+				gap = mini(gap, ts[i] - ts[i - 1])
+			var ok: bool = log_.size() == n - 1 and log_.map(func(e): return e[1]) == range(n - 1) and log_[-1][3] == 1
+			var st := lg.standings()
+			var rev := log_.map(func(e): return e[0])
+			rev.reverse()
+			check(ok and st.slice(1) == rev and lg.runners[st[0]].state == Runner.State.FINISHED and not lg.runners[st[0]].out, "knockout %d x%d: one out per gate at %s s, winner %d" % [lay, n, ts, st[0]])
+			check(ts[0] >= 16 and gap >= 9, "knockout %d x%d: gates are spread out (first %d s, closest %d s)" % [lay, n, ts[0], gap])
+			for g in lg.gates.slice(0, -1):
+				var sp := RaceLogic.spot_of(g)
+				if sp.y < 40.0 or sp.y > TrackData.FINISH_S or not lg.runners[1].track.solid_at(sp.y, 0.0):
+					check(false, "knockout %d x%d: gate at %.0f does not stand on the road" % [lay, n, g])
+	RaceLogic.elim = false
+	RaceLogic.RACERS = RaceLogic.FULL
+	TrackData.LAPS = 1
+	TrackData.layout = 0
+
+
+## ثلاثة هواتف: يخرج الأشخاص أنفسهم بالترتيب نفسه عند الجميع، ولو غادر المضيف في منتصف السباق.
+func test_elim_net() -> void:
+	RaceLogic.elim = true
+	RaceLogic.RACERS = 6
+	TrackData.gold = 0
+	for host_leaves in [false, true]:
+		TrackData.layout = 7
+		TrackData.LAPS = 1
+		var bots := [false, true, false, true, false, true]
+		var ph := []
+		for me in range(3):
+			var lg := RaceLogic.new(Runner.new(TrackData.new()), me * 2, 77)
+			ph.append([lg, [], RacerAI.new(0.9, 0.6, 5 + me), []])
+		var clock := [0.0]
+		for me in range(3):
+			var lg: RaceLogic = ph[me][0]
+			lg.go_online(bots, me == 0, func(i: int, ev: Array, to: int):
+				for o in range(3):
+					if o != me and (to < 0 or to == o * 2 or o == 0 and bots[to]):
+						ph[o][1].append([clock[0] + 0.05 + 0.03 * o, 0, i, ev.duplicate(true)]))
+			lg.eliminated.connect(func(i: int, k: int): ph[me][3].append([i, k]))
+			lg.start()
+		var gone := false
+		var f := 0
+		while clock[0] < 140.0 and ph.slice(1 if gone else 0).any(func(p): return p[0].gate < p[0].gates.size()):
+			clock[0] += 1.0 / 45.0
+			f += 1
+			if host_leaves and not gone and ph[1][0].gate == 2:
+				gone = true
+				for me in [1, 2]:
+					for i in range(6):
+						ph[me][0].take_over(i)
+					ph[me][0].judge = true
+			for me in range(1 if gone else 0, 3):
+				var lg: RaceLogic = ph[me][0]
+				var keep := []
+				for m in ph[me][1]:
+					if m[0] > clock[0]:
+						keep.append(m)
+					elif gone:
+						pass
+					elif m[1] == 0:
+						lg.net_event(m[2], m[3])
+					else:
+						lg.net_state(m[2], m[3])
+				ph[me][1] = keep
+				if not lg.runners[me * 2].out:
+					ph[me][2].update(1.0 / 45.0, lg.runners[me * 2], lg.runners)
+				lg.step(1.0 / 45.0)
+				if f % 3 == 0 and not gone:
+					for e in lg.pack_states():
+						for o in range(3):
+							if o != me:
+								ph[o][1].append([clock[0] + 0.05 + 0.03 * o, 1, e[0], e[1]])
+		if host_leaves:
+			check(ph[1][3].slice(0, 2) == ph[2][3].slice(0, 2) and ph[1][3].size() == 5 and ph[2][3].size() == 5, "knockout net: the host left, each phone still finishes its race %s %s" % [ph[1][3], ph[2][3]])
+		else:
+			check(ph[0][3].size() == 5 and ph[0][3] == ph[1][3] and ph[0][3] == ph[2][3], "knockout net: same racers out in the same order on three phones %s" % [ph.map(func(p): return p[3])])
+			check(ph[0][0].standings() == ph[1][0].standings() and ph[0][0].standings() == ph[2][0].standings(), "knockout net: same final order")
+	RaceLogic.elim = false
+	RaceLogic.RACERS = RaceLogic.FULL
+	TrackData.LAPS = 1
+	TrackData.layout = 0
+
+
 ## غرفة الإنترنت: تغليف الرسائل ودمجها، وفك ما يصل، والتقاط الرمز من رسالة منسوخة.
 func test_web_room() -> void:
 	var a := RoomPeer.new()
@@ -2965,6 +3072,8 @@ func test_web_room() -> void:
 	a._control("not json")
 	a._control("{\"t\":\"end\"}")
 	check(seen == [2, 3, 4, -3, -2, -4] and a._get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED, "web room: friends leaving and the room closing %s" % [seen])
+	var sh = load("res://scripts/ui/Share.gd")
+	check(sh.code_of("crazyrush://room/48213") == "48213" and sh.code_of("crazyrush://room/4821") == "" and sh.code_of("crazyrush://room/48x13") == "" and sh.code_of("https://x/48213") == "", "invite link: only a real room code opens a room")
 	check(RoomPeer.code_in("رمز غرفتي: 48213") == "48213" and RoomPeer.code_in("0550123456") == "" and RoomPeer.code_in("12345") == "12345" and RoomPeer.code_in("") == "", "web room: code read from a copied message")
 
 

@@ -388,11 +388,12 @@ func _gift_button() -> void:
 	_root = keep
 
 
-func open_room(web := false) -> void:
+func open_room(web := false, code := "") -> void:
 	if _settings:
 		return
 	var rs := RoomScreen.new()
 	rs.web = web
+	rs.join_code = code
 	rs.closed.connect(func():
 		_focus = maxi(0, ORDER.find(Settings.selected_character))
 		_back())

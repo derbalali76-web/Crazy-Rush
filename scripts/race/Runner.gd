@@ -285,6 +285,9 @@ func punch_ready() -> bool:
 
 # ------------------------------------------------------------------ الخطوة
 func step(dt: float) -> void:
+	if out:
+		input.clear_events()
+		return
 	if state == State.WAIT:
 		input.clear_events()
 		return
@@ -2254,6 +2257,35 @@ func ducking() -> bool:
 
 ## إصابة من منافس: تعثّر قصير ثم حماية مؤقتة (لا تُصاب مرتين متتاليتين).
 var last_hit := -99.0
+var _hit_was := -99.0             # الضربة التي قبلها
+var out := false                  # خرج في سباق الإقصاء
+
+
+## ضُرب مرتين قبل قليل: يتركه الحاسوب وشأنه حتى يلتقط أنفاسه.
+func battered() -> bool:
+	return time - _hit_was < 11.0
+
+
+func got_hit() -> void:
+	_hit_was = last_hit
+	last_hit = time
+	t_item_safe = maxf(t_item_safe, 2.0)      # لا أداة فوق اللكمة مباشرة
+
+
+## أُقصي عند بوابة: يختفي من السباق.
+func eliminate() -> void:
+	out = true
+	state = State.FINISHED
+	finish_time = time
+	speed = 0.0
+	lat_v = 0.0
+	shove_v = 0.0
+	item = ""
+	t_roll = 0.0
+	t_dash = 0.0
+	t_boost = 0.0
+	t_bubble = 0.0
+	t_chili = 0.0
 
 func take_hit() -> bool:
 	if time < peace:
@@ -2273,7 +2305,7 @@ func take_hit() -> bool:
 		t_punch_cd = maxf(t_punch_cd, BLOCK_COOLDOWN)
 		return false
 	times_hit += 1
-	last_hit = time
+	got_hit()
 	t_punch_cd = maxf(t_punch_cd, HIT_COOLDOWN)
 	_stumble("hit")
 	stumbles -= 1   # لا تُحسب ضمن عثرات المسار
@@ -2388,6 +2420,8 @@ func net_pack(t: float) -> PackedFloat32Array:
 
 
 func net_apply(p: PackedFloat32Array, t_now: float) -> void:
+	if out:
+		return
 	if p.size() != 5 + NET_F.size() + NET_I.size() or not is_finite(p[4]) or not is_finite(p[5]) or not is_finite(p[6]):
 		return
 	var seen := Vector3(s, x, y)
@@ -2455,6 +2489,8 @@ func _net_show() -> void:
 
 
 func net_step(dt: float) -> void:
+	if out:
+		return
 	time += dt
 	track.now = time
 	for k in ["t_dash", "t_boost", "t_invuln", "t_slow", "t_slip", "t_bubble", "t_chili", "t_stumble", "t_surf", "t_hop"]:

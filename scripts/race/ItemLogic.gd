@@ -164,11 +164,19 @@ func _ai(i: int, r: Runner, dt: float) -> void:
 	match r.item:
 		"coconut", "twister", "melon", "tyre", "snowball", "lava":
 			var j := _ahead(i, 30.0)
+			if j >= 0 and logic.runners[j].battered() and th.y > -4.0:
+				return
 			go = go or (j >= 0 and absf(logic.runners[j].x - r.x) < 3.2)
 		"balloon", "ash":
-			go = go or _ahead(i, 34.0) >= 0
+			var j := _ahead(i, 34.0)
+			if j >= 0 and logic.runners[j].battered() and th.y > -4.0:
+				return
+			go = go or j >= 0
 		"bees", "cloud":
-			go = go or _ahead(i, 400.0, false) >= 0
+			var j := _ahead(i, 400.0, false)
+			if r.item == "bees" and j >= 0 and logic.runners[j].battered() and th.y > -4.0:
+				return
+			go = go or j >= 0
 		"mush", "gum", "ice":
 			for v in logic.runners:
 				if v != r and r.s - v.s > 3.0 and r.s - v.s < 16.0:
@@ -287,6 +295,8 @@ func _strike(j: int, by: int, k: String) -> void:
 	if v.t_item_safe > 0.0 or v.time < v.peace or v.state == Runner.State.FALLING:
 		return
 	v.t_item_safe = SAFE
+	if k == "cloud" or k == "ash":      # لا تمر بـ take_hit فتُحسب هنا
+		v.got_hit()
 	if k == "cloud":
 		v.t_slow = maxf(v.t_slow, 1.7)
 		hit.emit(j, by, k)

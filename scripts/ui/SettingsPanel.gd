@@ -312,6 +312,10 @@ func _build_advanced() -> void:
 			Settings.save_settings()
 			_refresh())
 		_p_buttons.append(pb)
+	var rep := _btn(_adv, Loc.t("أرسل تقرير الأداء"), Rect2(560, 622, 550, 66), Color("2a6af0"), Color("174ac0"), 30, Color("9ac8ff"))
+	rep.pressed.connect(func():
+		if not Share.text(Share.report()):
+			_toast(Loc.t("نُسخ التقرير: ألصقه في رسالة"), 2.4))
 	var back := _btn(_adv, Loc.t("رجوع"), Rect2(660, 712, 350, 76), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 40, Color.WHITE)
 	back.pressed.connect(func(): _adv.visible = false)
 

@@ -28,7 +28,7 @@ func _init() -> void:
 func _build() -> void:
 	var st: Array = data.get("standings", [])
 	var cup := int(data.get("cup", -1))
-	var ttl := Loc.t("نتيجة السباق")
+	var ttl := Loc.t("سباق الإقصاء" if data.get("elim", false) else "نتيجة السباق")
 	if cup >= 0:
 		ttl = "%s %s" % [Loc.t(BoardScreen.CUP_NAMES[cup]), Loc.digits("%d/%d" % [Ranking.cup_progress(cup), int(Ranking.CUPS[cup]["races"])])]
 		_cup_table(cup)

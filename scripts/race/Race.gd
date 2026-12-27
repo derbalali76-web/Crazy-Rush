@@ -179,6 +179,8 @@ func _load() -> void:
 	runner.peace = 10.0 if tutorial else 2.5
 	_connect_runner()
 	logic.racer_hit.connect(_on_racer_hit)
+	if RaceLogic.elim:
+		_setup_elim()
 	logic.ability_used.connect(_on_ability_used)
 	logic.racer_slowed.connect(func(v: int, _by: int):
 		if v == logic.player:
@@ -197,6 +199,8 @@ func _load() -> void:
 	_build_player()
 	_build_rivals()
 	_build_fx()
+	if RaceLogic.elim:
+		_build_gates()
 	hud.controls.input = runner.input
 	_apply_controls()
 	hud.settings_closed.connect(_apply_controls)
@@ -581,7 +585,7 @@ func _build_player() -> void:
 
 ## «سابق طيفك»: نموذج واحد شفاف يعيد أفضل سباق سابق على هذه الحلبة بعدد اللفات نفسه.
 func _build_best() -> void:
-	if tutorial or not net.is_empty() or not TrackData.is_kit():
+	if tutorial or RaceLogic.elim or not net.is_empty() or not TrackData.is_kit():
 		return
 	my_run = GhostRun.new()
 	my_run.id = player_id
@@ -951,7 +955,7 @@ func track_music() -> String:
 
 ## صوت متسابق: يخفت مع البعد، ولا يُسمع البعيد.
 func _voice(i: int, kind: String, db := 0.0) -> void:
-	var far := absf(logic.runners[i].s - runner.s)
+	var far := absf(logic.runners[i].s - eye().s)
 	if i == logic.player:
 		Snd.voice(char_of(i), kind, db)
 	elif far < 24.0:
@@ -970,7 +974,7 @@ func _on_racer_hit(victim: int, attacker: int) -> void:
 	var vf := _foxy_of(victim)
 	fx.impact(vf, (_foxy_of(attacker).global_position - vf.global_position) * 0.35 + Vector3(0, 1.15, 0), big, attacker == logic.player or victim == logic.player)
 	var mine := attacker == logic.player or victim == logic.player
-	var far := absf(vr.s - runner.s)
+	var far := absf(vr.s - eye().s)
 	if mine or far < 25.0:
 		Snd.sfx("punch", (0.0 if big else -2.0) if mine else -9.0 - far * 0.4)
 	if mine:
@@ -996,7 +1000,7 @@ const ABILITY_SFX := {"fox": "boost", "bombo": "swing", "ziko": "boost", "robo":
 
 func _on_ability_used(i: int) -> void:
 	var a := logic.runners[i]
-	var dist := absf(a.s - runner.s)
+	var dist := absf(a.s - eye().s)
 	if dist < 30.0:
 		Snd.sfx(ABILITY_SFX.get(a.ability, "boost"), -4.0 if i == logic.player else -11.0 - dist * 0.3)
 	var rad: float = {"dino": RaceLogic.STOMP_R, "arthur": RaceLogic.STORM_R}.get(a.ability, 2.6)
@@ -1004,7 +1008,7 @@ func _on_ability_used(i: int) -> void:
 	fx.ring(xf, RaceFx.COLORS.get(a.ability, Color.WHITE), minf(rad, TrackData.HALF_W * 1.1))
 	ab_fx.burst(i, a.ability)
 	if a.ability == "dino":
-		if i == logic.player or absf(a.s - runner.s) < RaceLogic.STOMP_R:
+		if i == logic.player or absf(a.s - eye().s) < RaceLogic.STOMP_R:
 			_shake = maxf(_shake, 0.35)
 		_foxy_of(i).notify_land(true)
 
@@ -1052,15 +1056,16 @@ func _settle() -> void:
 		coach = null
 	var rec := Settings.rec_id(track_id, TrackData.LAPS)      # لكل عدد لفات رقمه القياسي
 	var old := Settings.best_of(rec)
-	var new_best := not tutorial and (old <= 0.0 or t < old)
+	var new_best := not tutorial and not RaceLogic.elim and (old <= 0.0 or t < old)
 	if new_best:
 		Settings.set_best(rec, t)
-	if my_run != null and not tutorial and (new_best or not GhostRun.has(rec)):
+	if my_run != null and not tutorial and not RaceLogic.elim and (new_best or not GhostRun.has(rec)):
 		my_run.time = t
 		my_run.save(rec)
+	_log_perf()
 	Settings.save_settings()
 	set_meta("prize", Rewards.race(_final_rank, runner.coins_got, RaceLogic.level, new_best and old > 0.0, TrackData.LAPS))
-	Missions.report_race(_final_rank, t / TrackData.LAPS)
+	Missions.report_race(_final_rank, t / TrackData.LAPS if not RaceLogic.elim else INF)
 	Ranking.report_race(_final_rank, runner.coins_got)
 	if cup >= 0:
 		Ranking.report_cup(_standings_rows().map(func(e): return "me" if e.player else e.character))
@@ -1110,19 +1115,19 @@ func _process(delta: float) -> void:
 			_run_sim(delta)
 			_finish_t += delta
 			if _finish_t > 3.6 and hud.overlay == null:
-				if net.is_empty() or logic.humans_done() or _finish_t > NET_WAIT:
+				if net.is_empty() or logic.humans_done() or _finish_t > NET_WAIT and not RaceLogic.elim:
 					_settle()
 					_show_result()
-				elif _finish_t - delta <= 3.6:
+				elif _finish_t - delta <= 3.6 and not _spec:
 					hud.show_banner(Loc.t("بانتظار بقية الأصدقاء..."), Color("9df0ff"))
 	_sync_foxy(delta)
 	_update_camera(delta)
 	_update_fx(delta)
 	_vis_n -= 1
-	if _vis_n <= 0 or absf(runner.s - _vis_s) > 6.0:      # لا حاجة لحساب الرؤية كل إطار
+	if _vis_n <= 0 or absf(eye().s - _vis_s) > 6.0:      # لا حاجة لحساب الرؤية كل إطار
 		_vis_n = 8
-		_vis_s = runner.s
-		view.update_visibility(runner.s, float(Settings.profile().view))
+		_vis_s = eye().s
+		view.update_visibility(eye().s, float(Settings.profile().view))
 	view.update_hammers(runner.time if phase != Phase.COUNTDOWN else 0.0)
 	_update_hud()
 	_guide(delta)
@@ -1260,7 +1265,7 @@ func _on_item_picked(i: int, k: String) -> void:
 			hud.show_item_msg(k, Loc.t(ItemLogic.NAMES[k]), ITEM_COLORS[k])
 	if k == "":
 		var r := logic.runners[i]
-		if absf(r.s - runner.s) < 60.0:
+		if absf(r.s - eye().s) < 60.0:
 			item_fx.pop(data.world(r.s, r.x, r.y + 1.2), Color("ffd23a"))
 
 
@@ -1275,7 +1280,7 @@ func _on_item_used(i: int, k: String) -> void:
 
 func _on_item_hit(v: int, by: int, k: String) -> void:
 	var r := logic.runners[v]
-	if absf(r.s - runner.s) < 90.0:
+	if absf(r.s - eye().s) < 90.0:
 		item_fx.pop(data.world(r.s, r.x, r.y + 1.1), ITEM_COLORS[k])
 	if k == "cloud":
 		item_fx.strike(v)
@@ -1294,7 +1299,7 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 
 func _on_item_blocked(v: int, k: String) -> void:
 	var r := logic.runners[v]
-	if absf(r.s - runner.s) < 90.0:
+	if absf(r.s - eye().s) < 90.0:
 		item_fx.pop(data.world(r.s, r.x, r.y + 1.0), ITEM_COLORS["bubble"])
 	if v == logic.player:
 		hud.show_item_msg("bubble", Loc.t("صددتها!"), Color("a8f0ff"))
@@ -1305,7 +1310,7 @@ var _spin := {}                 # من لفّته الزوبعة: يدور حو�
 
 
 func _on_item_burst(k: String, s: float, x: float) -> void:
-	if absf(s - runner.s) < 90.0:
+	if absf(s - eye().s) < 90.0:
 		var p := data.world(s, x, data.deck_h(s, x) + 0.8)
 		item_fx.pop(p, ITEM_COLORS[k])
 		if k == "melon":
@@ -1316,7 +1321,7 @@ func _on_item_burst(k: String, s: float, x: float) -> void:
 
 
 func _on_item_splash(s: float, x: float) -> void:
-	if absf(s - runner.s) < 90.0:
+	if absf(s - eye().s) < 90.0:
 		_splash_at(data.world(s, x, data.deck_h(s, x) + 0.2))
 		Snd.sfx("splash", -8.0)
 
@@ -1709,7 +1714,7 @@ func _build_pro_fx() -> void:
 	for i in range(logic.runners.size()):
 		var r: Runner = logic.runners[i]
 		r.fell.connect(func():
-			if absf(r.s - runner.s) < 45.0 and TrackData.layout == 4 and not ValleyArt.gorge_at(r.s).is_empty():
+			if absf(r.s - eye().s) < 45.0 and TrackData.layout == 4 and not ValleyArt.gorge_at(r.s).is_empty():
 				var wy := data.world(r.s, r.x, 0.0)
 				var gg := ValleyArt.gorge_at(r.s)
 				wy.y = ValleyArt.gorge_ref(data, gg) + float(gg[2]) + 0.3
@@ -1775,19 +1780,21 @@ func _build_pro_fx() -> void:
 func _update_pro_fx(delta: float) -> void:
 	_rocket_wait = maxf(_rocket_wait - delta, 0.0)
 	if forest_fx:
-		forest_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
+		forest_fx.update(delta, logic, data, eye().s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
 	if desert_fx:
-		desert_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
+		desert_fx.update(delta, logic, data, eye().s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
 	if city_fx:
-		city_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
+		city_fx.update(delta, logic, data, eye().s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
 	if volc_fx:
-		volc_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
+		volc_fx.update(delta, logic, data, eye().s, phase != Phase.INTRO and phase != Phase.COUNTDOWN, self)
 		hud.controls.choosing = hud.controls.choosing or runner.carting
 	if snow_fx:
-		snow_fx.update(delta, logic, data, runner.s, phase != Phase.INTRO)
+		snow_fx.update(delta, logic, data, eye().s, phase != Phase.INTRO)
 		_ride_banner()
 	_countdown_t += delta if phase == Phase.RACING and _rocket_wait > 0.0 else 0.0
 	_track_rank(delta)
+	if RaceLogic.elim:
+		_tick_gates(delta)
 	if phase == Phase.RACING and not data.branches.is_empty():
 		_junction_hint()
 	var near := runner.lap_prog() > TrackData.FINISH_S - 120.0 or phase == Phase.FINISHED
@@ -1836,6 +1843,7 @@ func _show_result() -> void:
 		"emote": foxy.emote_id,
 		"prize": get_meta("prize", {}),
 		"online": not net.is_empty(),
+		"elim": RaceLogic.elim,
 	}
 	r.merge(_perf_summary())
 	hud.show_result(r)
@@ -1861,11 +1869,25 @@ func _standings_rows() -> Array:
 		var r := logic.runners[i]
 		tm[i] = r.finish_time if r.state == Runner.State.FINISHED else r.time + maxf(TrackData.race_len() - r.prog(), 0.0) / (maxf(r.prog(), 1.0) / maxf(r.time, 1.0))
 	var order: Array = _final_standings.duplicate()
-	order.sort_custom(func(a, b): return tm[a] < tm[b])
+	if not RaceLogic.elim:
+		order.sort_custom(func(a, b): return tm[a] < tm[b])
 	for i in order:
 		var tt := Hud._fmt(real_t(tm[i]))
+		if RaceLogic.elim and logic.out_at[i] >= 0:
+			tt = Loc.t("البوابة %d") % (logic.out_at[i] + 1)
+		elif RaceLogic.elim and logic.runners[i].state != Runner.State.FINISHED:
+			tt = Loc.t("لم يخرج")
 		rows.append({"name": names[i], "player": i == logic.player, "time_text": tt, "character": ids[i], "costume": int(costumes.get(ids[i], 0)), "emote": _foxy_of(i).emote_id})
 	return rows
+
+
+## آخر السباقات في الإعدادات: يقرؤها «تقرير الأداء».
+func _log_perf() -> void:
+	var p := _perf_summary()
+	if _frame_times.size() < 200:
+		return
+	Settings.perf_log.push_front([track_id, int(round(p.avg_fps)), int(round(p.p95_ms)), "q%d%s r%.2f cap%d n%d" % [Settings.quality, "s" if Settings.slow else "", Settings.profile().scale, Settings.fps_cap, RaceLogic.RACERS]])
+	Settings.perf_log = Settings.perf_log.slice(0, 8)
 
 
 func _perf_summary() -> Dictionary:
@@ -1944,12 +1966,16 @@ func _update_hud() -> void:
 		hud.set_rank(_final_rank, RaceLogic.RACERS)
 	var order := []
 	for i in logic.standings():
-		order.append({"name": _name_of(i), "id": char_of(i), "player": i == logic.player})
+		order.append({"name": _name_of(i), "id": char_of(i), "player": i == logic.player, "out": logic.runners[i].out})
 	hud.set_standings(order)
+	if RaceLogic.elim:
+		_elim_hud()
 	var vals := []
 	var cols := []
 	for rv in rivals:
 		var rr := logic.runners[rv.idx]
+		if rr.out:
+			continue
 		vals.append((rr.prog() - TrackData.START_S) / (TrackData.race_len() - TrackData.START_S))
 		cols.append(rv.color)
 	hud.set_rivals(vals, cols)
@@ -1966,7 +1992,10 @@ func _guide(delta: float) -> void:
 
 
 func _sync_foxy(delta: float) -> void:
-	_pose_foxy(foxy, runner)
+	if runner.out:
+		foxy.visible = false
+	else:
+		_pose_foxy(foxy, runner)
 	_tick_ghosts(delta)
 	_tick_best(delta)
 	if runner.t_dash > 0.0 and player_id in ["fox", "zain"]:   # أثر خلف قدرات الاندفاع
@@ -1977,7 +2006,7 @@ func _sync_foxy(delta: float) -> void:
 	for rv in rivals:
 		var rr := logic.runners[rv.idx]
 		var f: Foxy = rv.foxy
-		var near := absf(rr.s - runner.s) < 75.0
+		var near := absf(rr.s - eye().s) < 75.0 and not rr.out
 		f.set_process(near)
 		if not near:
 			f.visible = false
@@ -1987,7 +2016,7 @@ func _sync_foxy(delta: float) -> void:
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
 			# ومن هو خلف اللاعب وقريب من الكاميرا (يملأ الشاشة) يُخفى أيضًا
 			f.anim_every = 1 if phase == Phase.INTRO or d < 18.0 else (2 if d < 36.0 else 3) if Settings.quality == Settings.Quality.LOW else (1 if d < 30.0 else 2)
-			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or d > (3.5 if rv.idx == chaser else 3.7) and (rv.idx == chaser or not (rr.s < runner.s - 0.8 and d < 5.4))
+			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or d > (3.5 if rv.idx == chaser else 3.7) and (rv.idx == chaser or not (rr.s < eye().s - 0.8 and d < 5.4))
 			rv.label.visible = phase != Phase.INTRO and d > 7.0 and d < 38.0
 
 
@@ -2080,6 +2109,199 @@ func _tick_ghosts(delta: float) -> void:
 			e.m.albedo_color.a = 0.25 * (1.0 - clampf(e.t / 0.55, 0.0, 1.0))
 
 
+# ------------------------------------------------------------------ الإقصاء
+var _spec := false                # خرجت: أشاهد الباقين
+var _spec_i := -1
+var _spec_hold := 0.0
+var _gates_3d: Array = []         # {n, curtain, mat, prog, lap}
+var _warned := -1
+var _said_t := 0.0
+
+
+## من تتبعه الكاميرا.
+func eye() -> Runner:
+	return logic.runners[_spec_i] if _spec and _spec_i >= 0 else runner
+
+
+func _setup_elim() -> void:
+	logic.eliminated.connect(_on_eliminated)
+	logic.said.connect(func(i: int, k: int):
+		if k >= 0 and k < SAY.size():
+			hud.show_toast("%s: %s" % [_name_of(i), Loc.t(SAY[k])]))
+	logic.gate_passed.connect(func(i: int, k: int):
+		if i == logic.player and k < logic.gates.size() - 1:
+			Snd.sfx("coin", -3.0, 0.8)
+			hud.show_trick(Loc.t("نجوت!"), Color("8dffb0")))
+
+
+const SAY := ["أسرع!", "خلفك!", "هههه!", "أحسنت!"]
+
+
+## قوس كل بوابة: عمودان وعارضة وستارة ضوء حمراء تخفت حين تمر.
+func _build_gates() -> void:
+	hud.progress_view.gates = Array(logic.gates).slice(0, -1).map(func(g): return (g - TrackData.START_S) / (TrackData.race_len() - TrackData.START_S))
+	var post := _gate_mat(Color("ff3a4a"), 1.0)
+	for k in range(logic.gates.size() - 1):
+		var at := RaceLogic.spot_of(logic.gates[k])
+		var n := Node3D.new()
+		add_child(n)
+		n.global_transform = Transform3D(data.frame_at(at.y, 0.0).basis, data.world(at.y, 0.0, data.deck_h(at.y, 0.0)))
+		var w := TrackData.HALF_W + 0.5
+		for sd in [-1.0, 1.0]:
+			_gate_part(n, Vector3(0.5, 5.4, 0.5), Vector3(sd * w, 2.7, 0), post)
+			for q in range(3):
+				_gate_part(n, Vector3(0.56, 0.7, 0.56), Vector3(sd * w, 0.9 + q * 1.7, 0), _gate_mat(Color.WHITE, 1.0))
+		_gate_part(n, Vector3(w * 2.0 + 0.5, 1.5, 0.4), Vector3(0, 5.6, 0), _gate_mat(Color("5a0a1c"), 1.0))
+		_gate_part(n, Vector3(w * 2.0 + 0.8, 0.16, 0.5), Vector3(0, 6.4, 0), post)
+		_gate_part(n, Vector3(w * 2.0 + 0.8, 0.16, 0.5), Vector3(0, 4.8, 0), post)
+		for back in [false, true]:
+			var lb := Label3D.new()
+			lb.text = "%s %s" % [Loc.t("إقصاء"), Loc.digits(str(k + 1))]
+			lb.font = UiKit.font()
+			lb.font_size = 120
+			lb.pixel_size = 0.0092
+			lb.outline_size = 26
+			lb.outline_modulate = Color("2a0010")
+			lb.modulate = Color("ffe45a")
+			lb.position = Vector3(0, 5.6, -0.24 if back else 0.24)
+			lb.rotation.y = PI if back else 0.0
+			lb.double_sided = false
+			n.add_child(lb)
+		var m := _gate_mat(Color(1.0, 0.12, 0.2, 0.30), 0.3)
+		var cur := _gate_part(n, Vector3(w * 2.0, 4.6, 0.02), Vector3(0, 2.4, 0), m)
+		_gates_3d.append({"n": n, "cur": cur, "m": m, "prog": logic.gates[k], "k": k})
+
+
+static func _gate_mat(c: Color, a: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(c, a)
+	if a < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func _gate_part(n: Node3D, size: Vector3, pos: Vector3, m: Material) -> MeshInstance3D:
+	var b := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	b.mesh = bm
+	b.material_override = m
+	b.position = pos
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(b)
+	return b
+
+
+func _tick_gates(delta: float) -> void:
+	_said_t = maxf(_said_t - delta, 0.0)
+	var p := eye().prog()
+	for g in _gates_3d:
+		var ds: float = float(g.prog) - p
+		g.n.visible = ds > -25.0 and ds < 150.0
+		if g.n.visible:
+			var shut: bool = logic.gate > int(g.k)
+			g.m.albedo_color.a = move_toward(g.m.albedo_color.a, 0.62 if shut else 0.16 + 0.10 * sin(Time.get_ticks_msec() * 0.008), delta * 3.0)
+
+
+func _elim_hud() -> void:
+	var left := logic.alive()
+	if phase == Phase.COUNTDOWN or logic.gate >= logic.gates.size():
+		hud.set_gate(-1.0, left.size(), false)
+		return
+	var e := eye()
+	var nx: int = logic._nx[logic.runners.find(e)]
+	var d := logic.gates[mini(nx, logic.gates.size() - 1)] - e.prog()
+	var last: bool = not _spec and phase == Phase.RACING and left.size() > 1 and logic.rank_of(logic.player) == left.size()
+	var danger := last and nx == logic.gate and d < 85.0 * pace and d > 0.0
+	hud.set_gate(maxf(d, 0.0), left.size(), danger)
+	if danger and _warned != nx:
+		_warned = nx
+		Snd.sfx("count", -1.0, 1.4)
+		_buzz(60)
+
+
+func _on_eliminated(i: int, k: int) -> void:
+	var f := _foxy_of(i)
+	fx.impact(f, Vector3(0, 1.0, 0), true, true)
+	_spark(f.global_position + Vector3.UP)
+	f.visible = false
+	Snd.sfx("thunder", -8.0 if i == logic.player else -16.0)
+	if i == logic.player:
+		_out_me()
+	else:
+		for rv in rivals:
+			if rv.idx == i:
+				rv.label.visible = false
+		if phase == Phase.RACING or _spec:
+			hud.show_banner(Loc.t("خرج %s") % _name_of(i), Color("ffb0a0"))
+	if _spec and i == _spec_i:
+		_pick_spec()
+	if logic.gate >= logic.gates.size() and _spec and i != logic.player:      # انتهى: لحظة للفائز قبل النتائج
+		_finish_t = 1.0
+		_pick_spec()
+		if _spec_i >= 0:
+			hud.show_banner(Loc.t("فاز %s!") % _name_of(_spec_i), Color("ffe45a"))
+			Snd.sfx("cheer", -7.0)
+
+
+## خرجت: سباق فردي تظهر نتيجته بعد لحظات، ومع الأصدقاء تشاهد حتى النهاية.
+func _out_me() -> void:
+	phase = Phase.FINISHED
+	_spec = true
+	_finish_t = 0.0
+	_final_standings = logic.standings()
+	_final_rank = _final_standings.find(logic.player) + 1
+	hud.show_banner(Loc.t("خرجت من السباق!"), Color("ff7a6a"))
+	Haptics.play("heavy")
+	_voice(logic.player, "fall", -2.0)
+	hud.controls.enabled = false
+	runner.input.steer = 0.0
+	hud.controls.reset_fingers()
+	hud.controls.visible = false
+	hud.hide_route()
+	hud.swipe_hint(0, Vector2.ZERO, 1.0)
+	hud.set_chaser("", 0, 0.0, 0.0, 1.0)
+	_spec_hold = 1.1
+	if net.is_empty():
+		_settle()
+	else:
+		hud.show_spectate(SAY.map(func(t): return Loc.t(t)), func(k: int):
+			if _said_t <= 0.0 and Net.on():
+				_said_t = 2.0
+				Snd.sfx("click", -4.0)
+				Net.send_ev(logic.player, ["say", k])
+				hud.show_toast("%s: %s" % [Loc.t("أنت"), Loc.t(SAY[k])]))
+
+
+## نتبع صديقًا ما زال يركض، وإلا المتصدر.
+func _pick_spec() -> void:
+	var left := logic.standings().filter(func(i): return not logic.runners[i].out)
+	_spec_i = left[0] if not left.is_empty() else -1
+	for i in left:
+		if i < logic.human.size() and logic.human[i]:
+			_spec_i = i
+			break
+	rig.snap()
+
+
+func _spec_camera(delta: float) -> void:
+	_spec_hold -= delta
+	if _spec_hold > 0.0:
+		return
+	if _spec_i < 0:
+		_pick_spec()
+		if _spec_i < 0:
+			return
+	var r := eye()
+	cam.global_transform = rig.update(r, delta, 0.6 if r.t_boost > 0.0 else 0.0, 0.0, 0.0)
+	cam.fov = rig.fov
+	sun.global_position = data.world(r.s, r.x, r.y) + Vector3(0, 30, 0)
+	if _speed_mat:
+		_speed_mat.set_shader_parameter("intensity", 0.0)
+
+
 # ------------------------------------------------------------------ الكاميرا
 var rig := RaceCam.new()
 
@@ -2165,6 +2387,9 @@ func _finish_camera(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
+	if _spec:
+		_spec_camera(delta)
+		return
 	if phase == Phase.FINISHED and _finish_t > 0.45:
 		_finish_camera(delta)
 		return
@@ -2200,14 +2425,14 @@ func _update_fx(delta: float) -> void:
 	fx.update(delta, logic, data, cam)
 	_update_pro_fx(delta)
 	if item_fx:
-		item_fx.update(delta, logic, data, runner.s)
+		item_fx.update(delta, logic, data, eye().s)
 		hud.controls.item = runner.item
 		hud.controls.item_roll = runner.t_roll
 		_warn_bees()
 	ab_fx.showcase = intro.focus if intro != null else -1
-	ab_fx.update(delta, logic, data, runner.s)
+	ab_fx.update(delta, logic, data, eye().s)
 	var no_real_shadows := not bool(Settings.profile().shadows)
-	_place_blob(_blob, runner, no_real_shadows)
+	_place_blob(_blob, runner, no_real_shadows and not runner.out)
 	for i in range(rivals.size()):
 		var rv: Dictionary = rivals[i]
 		_place_blob(_rival_blobs[i], logic.runners[rv.idx], no_real_shadows and rv.foxy.visible)
@@ -2217,7 +2442,7 @@ func _update_fx(delta: float) -> void:
 		var rtv: Dictionary = rivals[rt[1]]
 		_tick_trail(rt[0], rtv.foxy, logic.runners[rtv.idx], delta)
 	_dust.global_position = foxy.global_position + Vector3(0, 0.1, 0)
-	_dust.emitting = phase != Phase.INTRO and (runner.state == Runner.State.RUN and not runner.riding) or runner.state == Runner.State.SLIDE
+	_dust.emitting = phase != Phase.INTRO and not runner.out and (runner.state == Runner.State.RUN and not runner.riding) or runner.state == Runner.State.SLIDE
 	_dust.speed_scale = 1.6 if runner.state == Runner.State.SLIDE else 1.0
 	for d in _debris:
 		if d.t <= 0.0:
@@ -2338,4 +2563,5 @@ func _on_host_lost() -> void:
 		_go_at = Net.clock() + Net.LEAD
 	for i in range(RaceLogic.RACERS):
 		logic.take_over(i)
+	logic.judge = true
 	hud.show_toast(Loc.t("انقطع الاتصال بالغرفة، تكمل السباق ضد الحاسوب"))

@@ -14,6 +14,8 @@ const MAX_RATE = 90;      // frames per second from one phone
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
+    const inv = path.match(/^\/r\/(\d{5})$/);
+    if (inv) return invite(inv[1], req.headers.get("Accept-Language") || "");
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Crazy Rush rooms", { status: path === "/" ? 200 : 404 });
     if (path === "/new") {
       for (let i = 0; i < 5; i++) {
@@ -28,6 +30,25 @@ export default {
     return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(new Request("https://room/join", req));
   },
 };
+
+// Invitation page: opens the game in the room, or Google Play if the game is missing.
+const TEXT = {
+  ar: ["غرفة سباق تنتظرك!", "افتح اللعبة وادخل", "رمز الغرفة", "ليست عندك اللعبة؟ حمّلها من Google Play"],
+  fr: ["Une course t'attend !", "Ouvrir le jeu et entrer", "Code de la salle", "Pas encore le jeu ? Télécharge-le sur Google Play"],
+  es: ["¡Una carrera te espera!", "Abrir el juego y entrar", "Código de la sala", "¿No tienes el juego? Descárgalo en Google Play"],
+  zh: ["好友在等你比赛!", "打开游戏并加入", "房间码", "还没有游戏?前往Google Play下载"],
+  en: ["A race is waiting for you!", "Open the game and join", "Room code", "Don't have the game? Get it on Google Play"],
+};
+function invite(code, lang) {
+  const l = Object.keys(TEXT).find((k) => lang.toLowerCase().startsWith(k)) || "en";
+  const t = TEXT[l];
+  const store = "https://play.google.com/store/apps/details?id=com.crazyrush.game";
+  const open = `intent://room/${code}#Intent;scheme=crazyrush;package=com.crazyrush.game;S.browser_fallback_url=${encodeURIComponent(store)};end`;
+  const html = `<!doctype html><html lang="${l}" dir="${l === "ar" ? "rtl" : "ltr"}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Crazy Rush</title><meta property="og:title" content="Crazy Rush - ${t[0]}"><meta property="og:description" content="${t[2]}: ${code}">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(#2f8cf0,#1a2f9c);color:#fff;font:700 20px system-ui,sans-serif;text-align:center}main{padding:24px;max-width:420px}h1{font-size:30px;margin:0 0 20px}b{display:block;font-size:64px;letter-spacing:8px;color:#ffd23a;margin:4px 0 24px}a{display:block;color:#fff}.go{background:#1fa83a;border:4px solid #c8ffb0;border-radius:40px;padding:18px;font-size:24px;text-decoration:none;margin-bottom:22px}.st{font-size:16px;font-weight:500}</style>
+<main><h1>${t[0]}</h1>${t[2]}<b dir="ltr">${code}</b><a class="go" href="${open}">${t[1]}</a><a class="st" href="${store}">${t[3]}</a></main></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
 
 export class Room extends DurableObject {
   constructor(ctx, env) {

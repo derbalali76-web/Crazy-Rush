@@ -10,6 +10,7 @@ const GREEN := Color("1f9a3a")
 const GRID := ["fox", "bombo", "ziko", "robo", "lulu", "dino", "bibo", "batboot", "kung", "sosu", "zain", "arthur"]
 
 var web := false                # من بطاقة «غرفة الأصدقاء»: عبر الإنترنت برمز، وإلا واي فاي
+var join_code := ""             # من رابط دعوة: يدخل مباشرة
 var view := "home"               # home | find | code | wait | room
 var _code := ""
 var _paste := ""
@@ -50,6 +51,9 @@ func _build() -> void:
 	if Net.on():
 		web = Net.web
 	_go("room" if Net.on() else "home")
+	if join_code != "" and not Net.on():
+		_code = join_code
+		_join_code()
 
 
 func _home() -> void:
@@ -174,7 +178,7 @@ func _draw_home() -> void:
 	txt(Loc.t("اكتب رمز غرفته" if web else "تظهر غرفته وحدها"), Rect2(b.position.x + 205, b.position.y + 146, 345, 56), 30, Color("dcecff"), NAVY, 5)
 	hit(a, _create)
 	hit(b, func(): _go("code" if web else "find"))
-	var steps := ["أنشئ غرفة وأرسل رمزها إلى أصدقائك", "يضغط صديقك «انضم إلى صديق» ويكتب الرمز", "حتى 4 لاعبين من أي مكان، بلا حساب"] if web else ["اتصلوا بالواي فاي نفسه، أو يشغّل أحدكم نقطة الاتصال ويتصل بها الباقون", "أحدكم ينشئ الغرفة، والباقون يضغطون «انضم إلى صديق»", "حتى 4 لاعبين، بلا إنترنت وبلا حساب"]
+	var steps := ["أنشئ غرفة وأرسل رمزها إلى أصدقائك", "يضغط صديقك «انضم إلى صديق» ويكتب الرمز", "حتى 6 لاعبين من أي مكان، بلا حساب"] if web else ["اتصلوا بالواي فاي نفسه، أو يشغّل أحدكم نقطة الاتصال ويتصل بها الباقون", "أحدكم ينشئ الغرفة، والباقون يضغطون «انضم إلى صديق»", "حتى 6 لاعبين، بلا إنترنت وبلا حساب"]
 	for i in range(3):
 		var y := 440.0 + i * 72.0
 		box(Rect2(600, y, 1167, 64), Color("123ab8"), Color("2f6af0"), 26, 2)
@@ -296,19 +300,8 @@ func _join_code() -> void:
 
 
 func _share_code() -> void:
-	var t: String = Loc.t("العب معي في Crazy Rush! رمز غرفتي: %s") % Net.code
-	DisplayServer.clipboard_set(t)
-	var rt: Object = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null
-	if rt:
-		var cls: Object = JavaClassWrapper.wrap("android.content.Intent")
-		var it: Object = cls.Intent()
-		it.setAction("android.intent.action.SEND")
-		it.setType("text/plain")
-		it.putExtra("android.intent.extra.TEXT", t)
-		rt.getActivity().startActivity(cls.createChooser(it, "Crazy Rush"))
-		if JavaClassWrapper.get_exception() == null:
-			return
-	_toast(Loc.t("نُسخ الرمز: ألصقه في رسالة لصديقك"), 2.4)
+	if not Share.text(Loc.t("العب معي في Crazy Rush! اضغط للدخول: %s\nأو اكتب رمز الغرفة: %s") % [Share.LINK % Net.code, Net.code]):
+		_toast(Loc.t("نُسخ الرمز: ألصقه في رسالة لصديقك"), 2.4)
 
 
 # ------------------------------------------------------------------ البحث
@@ -329,7 +322,7 @@ func _draw_find() -> void:
 		var y := 154.0 + i * 126.0
 		var r := Rect2(600, y, 1167, 116)
 		var old: bool = int(g.v) != Net.PROTO
-		var full: bool = int(g.n) >= Net.MAX
+		var full: bool = int(g.n) >= int(g.get("m", 4))
 		var ok: bool = not (old or full or bool(g.busy))
 		_card(r, Color("2f7af4") if ok else Color("33457e"), Color("1c55cf") if ok else Color("26345f"), Color("aee0ff") if ok else Color("6f80b8"), 32, 4)
 		var f := TextureRect.new()
@@ -342,7 +335,7 @@ func _draw_find() -> void:
 		_host.add_child(f)
 		txt(Loc.t("غرفة %s") % g.name, Rect2(1210, y + 8, 430, 58), 40, Color.WHITE, NAVY, 7, false, HORIZONTAL_ALIGNMENT_RIGHT)
 		txt(Loc.t(TrackSelect.TRACKS[TrackSelect._index_of(g.track)].name), Rect2(1210, y + 62, 430, 44), 28, Color("ffe45a"), NAVY, 5, false, HORIZONTAL_ALIGNMENT_RIGHT)
-		num("%d / %d" % [g.n, Net.MAX], Rect2(1000, y + 28, 170, 60), 42)
+		num("%d / %d" % [g.n, int(g.get("m", 4))], Rect2(1000, y + 28, 170, 60), 42)
 		var why := "حدّث اللعبة" if old else "ممتلئة" if full else "في سباق" if g.busy else "انضم"
 		box(Rect2(624, y + 20, 320, 76), GREEN if ok else Color("4a5688"), Color("c8ffb0") if ok else Color("8a96c8"), 36, 4)
 		txt(Loc.t(why), Rect2(624, y + 20, 320, 76), 40 if ok else 32, Color.WHITE, Color("06451a") if ok else NAVY, 7)
@@ -393,7 +386,10 @@ func _type_address() -> void:
 
 
 # ------------------------------------------------------------------ غرفة الانتظار
-const COL_W := 292.0
+func col_w() -> float:
+	return (1186.0 - 6.0 * (Net.seats() - 1)) / Net.seats()
+
+
 const HV := Rect2(585, 146, 1196, 268)
 
 
@@ -404,16 +400,18 @@ func _draw_room() -> void:
 	var key := ""
 	for q in ids:
 		key += "%s%d%d;" % [Net.players[q].char, Net.players[q].costume, Net.players[q].emote]
-	for i in range(4):
+	var COL_W := col_w()
+	key += str(Net.seats())
+	for i in range(Net.seats()):
 		var r := Rect2(592 + i * (COL_W + 6), 150, COL_W, 326)
 		var on := i < ids.size()
 		var me: bool = on and ids[i] == mine
 		var bot: bool = not on and bool(Net.opts.bots)
 		_card(r, Color("2c62e0") if on else Color("1b3f9e"), Color("16389e") if on else Color("132c78"), Color("ffd23a") if me else Color("7cc4ff") if on else Color("3a5cb8"), 28, 5 if me else 3)
 		if not on:
-			var ic := _icon("res://assets/ui/room/%s.webp" % ("bot" if bot else "join"), Rect2(r.position.x + 86, 212, 120, 120))
+			var ic := _icon("res://assets/ui/room/%s.webp" % ("bot" if bot else "join"), Rect2(r.position.x + COL_W * 0.5 - 60, 212, 120, 120))
 			ic.modulate = Color(1, 1, 1, 0.85 if bot else 0.4)
-			txt(Loc.t("الحاسوب") if bot else Loc.t("مكان فارغ"), Rect2(r.position.x + 10, 412, COL_W - 20, 54), 30, Color("c8d6ff"), NAVY, 5)
+			txt(Loc.t("الحاسوب") if bot else Loc.t("مكان فارغ"), Rect2(r.position.x + 10, 412, COL_W - 20, 54), 30 if COL_W > 250.0 else 26, Color("c8d6ff"), NAVY, 5)
 	# مجسمات اللاعبين: لا تُبنى من جديد إلا إن تغيّر أحدهم
 	if _heroes == null or key != _hero_key:
 		_hero_key = key
@@ -437,12 +435,12 @@ func _draw_room() -> void:
 		var p: Dictionary = Net.players[ids[i]]
 		var x := 592.0 + i * (COL_W + 6)
 		box(Rect2(x + 12, 414, COL_W - 24, 54), Color("0b1f6e"), Color("ffd23a") if ids[i] == mine else Color("7cc4ff"), 24, 3)
-		txt(p.name, Rect2(x + 52, 414, COL_W - 104, 52), 32, Color.WHITE, NAVY, 6)
+		txt(p.name, Rect2(x + (52 if COL_W > 250.0 else 34), 414, COL_W - (104 if COL_W > 250.0 else 46), 52), 32 if COL_W > 250.0 else 25, Color.WHITE, NAVY, 6)
 		if ids[i] == 1:
 			_icon("res://assets/ui/room/crown.webp", Rect2(x + 8, 408, 56, 60))
 		if p.at != "room":
 			box(Rect2(x + 22, 160, COL_W - 44, 44), Color(0.05, 0.08, 0.3, 0.9), Color("ffd23a"), 20, 2)
-			txt(Loc.t("يختار شخصيته" if p.at == "pick" else "يشاهد النتيجة"), Rect2(x + 26, 160, COL_W - 52, 42), 24, Color("ffe45a"), NAVY, 4)
+			txt(Loc.t("يختار شخصيته" if p.at == "pick" else "يشاهد النتيجة"), Rect2(x + 26, 160, COL_W - 52, 42), 24 if COL_W > 250.0 else 18, Color("ffe45a"), NAVY, 4)
 	_draw_options()
 	_side_character()
 	live_hero(Vector2(284, 590), 250 if web and Net.hosting else 460, 0.42, Net.me.get("char", ""))
@@ -508,39 +506,72 @@ func _draw_options() -> void:
 	var per := VolcTrack.LAPS if int(tr.layout) == 6 else 1
 	box(Rect2(662, 492, 420, 48), Color(0.02, 0.05, 0.25, 0.80), Color(0, 0, 0, 0), 14, 0)
 	txt(Loc.t("اللفات"), Rect2(950, 491, 124, 48), 27, Color.WHITE, NAVY, 5)
+	var el: bool = Net.opts.get("elim", false)
 	for k in range(3):
-		var lb := Rect2(858 - k * 94, 496, 88, 40)
-		var lon: bool = int(Net.opts.get("laps", 1)) == k + 1
+		var lb := Rect2(894 - k * 58, 496, 54, 40)
+		var lon: bool = int(Net.opts.get("laps", 1)) == k + 1 and not el
 		box(lb, Color("2a9ad8") if lon else Color("16308c"), Color.WHITE if lon else Color("3a5cb8"), 18, 3 if lon else 1)
 		num(str((k + 1) * per), lb, 26).modulate = Color.WHITE if lon else Color("a8b8ec")
 		if host:
-			hit(lb.grow(3), func():
+			hit(lb.grow(2), func():
 				Snd.sfx("click", -4.0)
+				Net.opts["elim"] = false
+				Settings.elim = false
 				Net.set_opt("laps", k + 1))
-	# المستوى والسرعة ومنافسو الحاسوب
+	var eb := Rect2(666, 496, 108, 40)
+	box(eb, Color("d8283c") if el else Color("16308c"), Color.WHITE if el else Color("ff7a8a"), 18, 3 if el else 1)
+	txt(Loc.t("إقصاء"), eb, 24, Color.WHITE if el else Color("ffc0c8"), Color("3a0010"), 5)
+	if host:
+		hit(eb.grow(3), func():
+			Snd.sfx("click", -4.0)
+			Settings.elim = not el
+			Net.set_opt("elim", not el)
+			if not el:
+				_toast(Loc.t("عند كل بوابة يخرج الأخير، والباقي الوحيد يفوز!"), 2.6))
+	# المستوى والسرعة وعدد اللاعبين ومنافسو الحاسوب
 	var rows := [["المنافسون", "level", TrackSelect.LEVELS, TrackSelect.LEVEL_COL], ["السرعة", "pace", ["هادئة", "متوسطة", "سريعة"], [Color("2a9ad8"), Color("2a9ad8"), Color("2a9ad8")]]]
 	for i in range(2):
-		var y := 484.0 + i * 58.0
-		box(Rect2(1162, y, 612, 54), Color("0b2478"), Color("5aa0ff"), 24, 2)
-		txt(Loc.t(rows[i][0]), Rect2(1612, y, 156, 52), 28, Color.WHITE, NAVY, 5)
+		var y := 482.0 + i * 44.0
+		box(Rect2(1162, y, 612, 41), Color("0b2478"), Color("5aa0ff"), 20, 2)
+		txt(Loc.t(rows[i][0]), Rect2(1612, y - 1, 156, 40), 26, Color.WHITE, NAVY, 5)
 		for k in range(3):
-			var b := Rect2(1462 - k * 146, y + 5, 140, 44)
+			var b := Rect2(1462 - k * 146, y + 4, 140, 33)
 			var on: bool = int(Net.opts[rows[i][1]]) == k
-			box(b, rows[i][3][k] if on else Color("16308c"), Color.WHITE if on else Color("3a5cb8"), 20, 3 if on else 1)
-			txt(Loc.t(rows[i][2][k]), b, 26, Color.WHITE if on else Color("a8b8ec"), NAVY, 5)
+			box(b, rows[i][3][k] if on else Color("16308c"), Color.WHITE if on else Color("3a5cb8"), 16, 3 if on else 1)
+			txt(Loc.t(rows[i][2][k]), b, 23, Color.WHITE if on else Color("a8b8ec"), NAVY, 5)
 			if host:
 				var kk: String = rows[i][1]
-				hit(b, func():
+				hit(b.grow(3), func():
 					Snd.sfx("click", -4.0)
 					Net.set_opt(kk, k))
-	var y3 := 600.0
-	box(Rect2(1162, y3, 612, 54), Color("0b2478"), Color("5aa0ff"), 24, 2)
-	txt(Loc.t("املأ الأماكن الفارغة بالحاسوب"), Rect2(1300, y3, 462, 52), 27, Color.WHITE, NAVY, 5)
+	var y2 := 570.0
+	box(Rect2(1162, y2, 612, 41), Color("0b2478"), Color("5aa0ff"), 20, 2)
+	txt(Loc.t("عدد المتسابقين"), Rect2(1470, y2 - 1, 298, 40), 26, Color.WHITE, NAVY, 5)
+	for k in range(2):
+		var nn := 4 + 2 * k
+		var b := Rect2(1316 - k * 146, y2 + 4, 140, 33)
+		var on: bool = Net.seats() == nn
+		box(b, Color("8a4ae0") if on else Color("16308c"), Color.WHITE if on else Color("3a5cb8"), 16, 3 if on else 1)
+		num(str(nn), b, 24).modulate = Color.WHITE if on else Color("a8b8ec")
+		if host and not on:
+			hit(b.grow(3), func():
+				if nn < Net.players.size():
+					_toast(Loc.t("في الغرفة أكثر من 4 لاعبين"), 2.0)
+					return
+				Snd.sfx("click", -4.0)
+				Settings.room_max = nn
+				Settings.save_settings()
+				Net.set_opt("max", nn)
+				if nn == 6 and Net.players.values().any(func(p): return p.get("slow", false)):
+					_toast(Loc.t("في الغرفة هاتف ضعيف: سباق من 4 أسرع له"), 2.8))
+	var y3 := 614.0
+	box(Rect2(1162, y3, 612, 41), Color("0b2478"), Color("5aa0ff"), 20, 2)
+	txt(Loc.t("املأ الأماكن الفارغة بالحاسوب"), Rect2(1300, y3 - 1, 462, 40), 25, Color.WHITE, NAVY, 5)
 	var bots: bool = Net.opts.bots
-	box(Rect2(1176, y3 + 8, 96, 38), Color("22b04a") if bots else Color("44558e"), Color.WHITE, 19, 2)
-	box(Rect2(1236 if bots else 1180, y3 + 11, 32, 32), Color.WHITE, Color("c8d6ff"), 16, 1)
+	box(Rect2(1176, y3 + 3, 88, 35), Color("22b04a") if bots else Color("44558e"), Color.WHITE, 17, 2)
+	box(Rect2(1232 if bots else 1180, y3 + 6, 28, 28), Color.WHITE, Color("c8d6ff"), 14, 1)
 	if host:
-		hit(Rect2(1162, y3, 612, 54), func():
+		hit(Rect2(1162, y3, 612, 41), func():
 			Snd.sfx("click", -4.0)
 			Net.set_opt("bots", not bots))
 		var n := Net.nets()

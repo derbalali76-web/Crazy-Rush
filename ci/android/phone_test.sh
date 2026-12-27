@@ -40,6 +40,9 @@ adb shell am force-stop $P; sleep 2
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 40; shot e_name
 tap 826 555; sleep 6; shot f_friends; tap 475 343; sleep 12; shot g_room
 tap 163 338; sleep 8; shot h_share; adb shell input keyevent 4; sleep 6; shot i_room; adb shell input keyevent 4; sleep 5; shot j_back; adb shell input keyevent 4; sleep 5; shot k_menu
+# رابط دعوة: واللعبة مفتوحة، ثم وهي مغلقة (الغرفة غير موجودة فتظهر رسالة)
+adb shell am start -a android.intent.action.VIEW -d crazyrush://room/12345 $P; sleep 5; shot l_invite
+adb shell am force-stop $P; sleep 2; adb shell am start -a android.intent.action.VIEW -d crazyrush://room/12345 $P; sleep 42; shot m_invite_cold
 adb logcat -b crash -d > shots/crash.txt
 adb logcat -d > shots/log_all.txt
 adb logcat -d | grep -E "ActivityManager: |ANR" | grep -v "Start proc\|Killing" | tail -120 > shots/anr.txt

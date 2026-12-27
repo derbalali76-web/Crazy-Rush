@@ -17,8 +17,8 @@ signal race_state(slot: int, st: PackedFloat32Array)
 
 const PORT := 42424
 const FIND_PORT := 42425
-const PROTO := 5                 # يزيد كلما تغيّر شكل الرسائل
-const MAX := 4
+const PROTO := 6                 # يزيد كلما تغيّر شكل الرسائل
+const MAX := 6                  # أكبر غرفة؛ صاحبها يختار 4 أو 6 (opts.max)
 const ROOM_TTL := 6.0
 const JOIN_WAIT := 6.0
 const WEB_WAIT := 14.0          # الدخول عبر الإنترنت أبطأ (أول اتصال آمن)
@@ -35,7 +35,7 @@ var hosting := false
 var web := false                # غرفة إنترنت
 var code := ""                  # رمزها
 var players := {}                # رقم الجهاز -> {name, char, costume, trail, emote, at}   at: room | pick | race
-var opts := {"track": "waterfalls", "level": 1, "bots": true, "pace": 2, "laps": 1}
+var opts := {"track": "waterfalls", "level": 1, "bots": true, "pace": 2, "laps": 1, "max": 4, "elim": false}
 var cfg := {}                    # السباق الجاري
 var rooms := {}                  # عنوان -> بيانات غرفة ظهرت في البحث
 var me := {}
@@ -127,7 +127,7 @@ func _open_host() -> void:
 	rtt = 0.0
 	_fill_me()
 	players = {1: me.duplicate()}
-	opts = {"track": Settings.track, "level": Settings.difficulty, "bots": true, "pace": Settings.pace, "laps": Settings.laps}
+	opts = {"track": Settings.track, "level": Settings.difficulty, "bots": true, "pace": Settings.pace, "laps": Settings.laps, "max": Settings.room_max, "elim": Settings.elim}
 
 
 # ------------------------------------------------------------------ غرفة عبر الإنترنت
@@ -188,7 +188,7 @@ func _watch_web() -> void:
 
 func _fill_me() -> void:
 	var c := Settings.selected_character
-	me = {"name": clean_name(Settings.player_name), "char": c, "costume": Rewards.worn(c), "trail": Rewards.equipped("trail"), "emote": Rewards.equipped("emote"), "at": "room"}
+	me = {"name": clean_name(Settings.player_name), "char": c, "costume": Rewards.worn(c), "trail": Rewards.equipped("trail"), "emote": Rewards.equipped("emote"), "at": "room", "slow": Settings.slow}
 
 
 static func clean_name(v: Variant) -> String:
@@ -254,7 +254,7 @@ func _tick_search(delta: float) -> void:
 			continue
 		var d: Variant = JSON.parse_string(raw.get_string_from_utf8())
 		if d is Dictionary and int(d.get("cr", 0)) == 1:
-			rooms[ip] = {"ip": ip, "v": int(d.get("v", 0)), "name": clean_name(d.get("name", "")), "n": clampi(int(d.get("n", 1)), 1, MAX), "busy": bool(d.get("busy", false)), "char": _good_char(str(d.get("char", ""))), "track": str(d.get("track", "")), "t": Time.get_ticks_msec()}
+			rooms[ip] = {"ip": ip, "v": int(d.get("v", 0)), "name": clean_name(d.get("name", "")), "n": clampi(int(d.get("n", 1)), 1, MAX), "m": clampi(int(d.get("m", 4)), 2, MAX), "busy": bool(d.get("busy", false)), "char": _good_char(str(d.get("char", ""))), "track": str(d.get("track", "")), "t": Time.get_ticks_msec()}
 			rooms_changed.emit()
 	for ip in rooms.keys():
 		if Time.get_ticks_msec() - int(rooms[ip].t) > ROOM_TTL * 1000.0:
@@ -271,7 +271,7 @@ func _answer() -> void:
 			continue
 		var h: Dictionary = players.get(1, me)
 		if _find.set_dest_address(ip, port) == OK:
-			_find.put_packet(JSON.stringify({"cr": 1, "v": PROTO, "name": h.name, "char": h.char, "n": players.size(), "busy": racing(), "track": opts.track}).to_utf8_buffer())
+			_find.put_packet(JSON.stringify({"cr": 1, "v": PROTO, "name": h.name, "char": h.char, "n": players.size(), "m": seats(), "busy": racing(), "track": opts.track}).to_utf8_buffer())
 
 
 # ------------------------------------------------------------------ الدخول والخروج
@@ -388,7 +388,7 @@ func _hello(v: int, d: Dictionary) -> void:
 		no = "حدّثا اللعبة إلى النسخة نفسها"
 	elif racing():
 		no = "الغرفة في سباق الآن، حاول بعد قليل"
-	elif players.size() >= MAX:
+	elif players.size() >= seats():
 		no = "الغرفة ممتلئة"
 	if no != "":
 		_sorry.rpc_id(id, no)
@@ -420,7 +420,7 @@ func _clean(d: Dictionary, id: int) -> Dictionary:
 			if Characters.is_playable(q) and owner_of(q, id) == 0:
 				c = q
 				break
-	return {"name": clean_name(d.get("name", "")), "char": c, "costume": k, "trail": clampi(int(d.get("trail", 0)), 0, Extras.TRAILS.size() - 1), "emote": clampi(int(d.get("emote", 0)), 0, Extras.EMOTES.size() - 1), "at": "pick" if d.get("at", "") == "pick" else "race" if d.get("at", "") == "race" else "room"}
+	return {"name": clean_name(d.get("name", "")), "char": c, "costume": k, "trail": clampi(int(d.get("trail", 0)), 0, Extras.TRAILS.size() - 1), "emote": clampi(int(d.get("emote", 0)), 0, Extras.EMOTES.size() - 1), "at": "pick" if d.get("at", "") == "pick" else "race" if d.get("at", "") == "race" else "room", "slow": bool(d.get("slow", false))}
 
 
 ## من اختار هذه الشخصية غير الجهاز id (0 = لا أحد).
@@ -480,7 +480,18 @@ func _me(d: Dictionary) -> void:
 		_share()
 
 
+func seats() -> int:
+	return clampi(int(opts.get("max", 4)), 2, MAX)
+
+
+## كم متسابقًا سيكون في السباق.
+func racers_n() -> int:
+	return seats() if opts.bots else players.size()
+
+
 func set_opt(k: String, v: Variant) -> void:
+	if hosting and k == "max" and int(v) < players.size():
+		return
 	if hosting:
 		opts[k] = v
 		_share()
@@ -505,7 +516,7 @@ func away() -> Array:
 
 
 func can_start() -> bool:
-	return hosting and phase == ROOM and away().is_empty() and (bool(opts.bots) or players.size() > 1)
+	return hosting and phase == ROOM and away().is_empty() and (bool(opts.bots) or players.size() > (2 if opts.get("elim", false) else 1))
 
 
 # ------------------------------------------------------------------ بدء السباق
@@ -522,7 +533,7 @@ func start() -> void:
 		used.append(p.char)
 	if opts.bots:
 		var pool: Array = Characters.ROSTER.filter(func(c): return Characters.is_playable(c) and not used.has(c))
-		while slots.size() < MAX:
+		while slots.size() < seats():
 			var c: String = pool.pop_at(rng.randi() % pool.size())
 			slots.append({"peer": 1, "bot": true, "name": "", "char": c, "costume": rng.randi_range(1, Rewards.COSTUMES_N) if rng.randf() < 0.35 else 0, "trail": 0, "emote": 0})
 	for i in range(slots.size() - 1, 0, -1):      # خانات الانطلاق عشوائية
@@ -536,7 +547,7 @@ func start() -> void:
 	_loaded.clear()
 	_load_t = LOAD_WAIT
 	_share()
-	_begin.rpc({"seed": rng.randi() & 0x7fffffff, "gold": rng.randi() & 0xffff, "track": opts.track, "level": opts.level, "pace": opts.pace, "laps": opts.laps, "slots": slots})
+	_begin.rpc({"seed": rng.randi() & 0x7fffffff, "gold": rng.randi() & 0xffff, "track": opts.track, "level": opts.level, "pace": opts.pace, "laps": opts.laps, "elim": bool(opts.get("elim", false)) and slots.size() > 2, "slots": slots})
 
 
 @rpc("authority", "call_local", "reliable")

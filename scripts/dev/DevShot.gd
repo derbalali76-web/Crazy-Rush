@@ -20,6 +20,7 @@ func _ready() -> void:
 	if args.has("trail"):
 		Race.forced_trail = int(args["trail"])
 	RaceLogic.RACERS = int(args.get("racers", str(RaceLogic.FULL)))
+	RaceLogic.elim = args.has("elim")
 	if args.has("rivals"):
 		Race.forced_rivals = Array(str(args["rivals"]).split(","))
 	if args.has("ql"):
@@ -161,6 +162,8 @@ func _ready() -> void:
 				Net.players[7] = {"name": "عمر", "char": "kung", "costume": 2, "trail": 0, "emote": 0, "at": "room"}
 				Net.players[9] = {"name": "SARA", "char": "lulu", "costume": 0, "trail": 0, "emote": 0, "at": "pick" if vw == "guest" else "room"}
 				Net.set_opt("track", args.get("track", "forest"))
+				Net.set_opt("max", int(args.get("max", "4")))
+				Net.set_opt("elim", args.has("elim"))
 				Net.hosting = vw != "guest"
 			if rm.web and vw in ["room", "guest", "pick"]:
 				Net.web = true
@@ -863,6 +866,8 @@ func _scene_race() -> void:
 	r.logic.start()
 	r.hud.controls.enabled = true
 	var target_s := float(args.get("s", "30"))
+	if args.has("elim"):      # --elim=0 (رقم البوابة) --before=40: على بعد أمتار منها، و--last=1 اللاعب آخرهم
+		target_s = RaceLogic.spot_of(r.logic.gates[int(args.elim)]).y - float(args.get("before", "40"))
 	var act: String = args.get("act", "")
 	var guard := 0
 	var pai := RacerAI.new(1.0, float(args.get("aggr", "0.0")), 11)
@@ -880,6 +885,19 @@ func _scene_race() -> void:
 		r.runner.input.steer = 0.0
 		r.runner.input.swipe = int(args.swipe)
 		pai = null
+	if args.has("last"):
+		var q2 := 0
+		for v in r.logic.runners:
+			if v != r.runner:
+				v.s = r.runner.s + 7.0 + q2 * 3.0
+				v.x = -4.0 + q2 * 1.8
+				v.y = v.track.deck_h(v.s, v.x)
+				q2 += 1
+		if args.has("words"):
+			r.logic.eliminated.connect(func(i: int, _k: int):
+				if i == r.logic.player:
+					r.hud.show_spectate(Race.SAY.map(func(t): return Loc.t(t)), func(_q): pass)
+					r.net = {"slots": r.logic.runners.map(func(v): return {"name": "", "char": v.ability, "bot": true, "peer": 1})})
 	r.autopilot = pai
 	if pai != null and r.logic.items:
 		r.logic.items.auto_player = true
@@ -1566,6 +1584,8 @@ func _scene_net_app() -> void:
 			cw.close()
 		Net.set_opt("track", args.get("track", "waterfalls"))
 		Net.set_opt("bots", args.get("bots", "1") == "1")
+		Net.set_opt("max", int(args.get("max", "4")))
+		Net.set_opt("elim", args.has("elim"))
 		Net.set_opt("pace", 2)
 		if not await until.call(func(): return Net.players.size() == n, "%d players in the room" % n, 60.0):
 			get_tree().quit()
@@ -1601,6 +1621,12 @@ func _scene_net_app() -> void:
 		r.autopilot = RacerAI.new(0.85, 0.5, 3 + k)
 		if r.logic.items:
 			r.logic.items.auto_player = true
+		if RaceLogic.elim:
+			r.logic.eliminated.connect(func(i: int, k: int):
+				said.call("OUT gate %d %s" % [k + 1, r._name_of(i)])
+				if i == r.logic.player:
+					Net.send_ev(i, ["say", 2]))
+			r.logic.said.connect(func(i: int, k: int): said.call("SAID %s %s" % [r._name_of(i), Race.SAY[k]]))
 		if int(args.get("jump_s", "0")) > 0:      # اختبار سريع: كل لاعب ينقل متسابقه إلى آخر الحلبة
 			await get_tree().create_timer(float(args.get("show", "2"))).timeout
 			r.runner.s = TrackData.FINISH_S - float(args.jump_s)

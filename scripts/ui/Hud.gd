@@ -20,6 +20,7 @@ class ProgressView extends Control:
 	var value := 0.0
 	var rivals: Array = []
 	var rival_colors: Array = []
+	var gates: Array = []               # مواضع بوابات الإقصاء 0..1
 	var player_icon: Texture2D = null   # وجه شخصية اللاعب (فارغ = فوكسي المرسوم)
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -29,6 +30,10 @@ class ProgressView extends Control:
 		var w := (X1 - X0) * clampf(value, 0.0, 1.0)
 		if w > 1.0:
 			draw_texture_rect(FILL, Rect2(X0, 11, w, 20), false)
+		for g in gates:
+			var gx := X0 + (X1 - X0) * float(g)
+			draw_rect(Rect2(gx - 5.0, 1, 10, 40), Color("2a0010"))
+			draw_rect(Rect2(gx - 3.0, 3, 6, 36), Color("8a93b8") if value > float(g) else Color("ff3a4a"))
 		draw_texture(FLAG, Vector2(1092 - 524, 14 - 40))
 		var px := X0 + w
 		if player_icon != null:
@@ -350,7 +355,7 @@ func _make_row(p: int) -> void:
 func set_standings(order: Array) -> void:
 	var key := ""
 	for o in order:
-		key += "%s|%s|%s;" % [o.name, o.get("id", ""), o.player]
+		key += "%s|%s|%s|%s;" % [o.name, o.get("id", ""), o.player, o.get("out", false)]
 	if key == _order_key:
 		return
 	_order_key = key
@@ -374,7 +379,9 @@ func set_standings(order: Array) -> void:
 		row.face.position = Vector2(62 if me else 66, ROW0 + ROW_DY * float(p) - (36 if me else 29))
 		row.hi.visible = me
 		row.bg.visible = not me
-		row.face.modulate = Color.WHITE if me else Color(1, 1, 1, 0.95)
+		var gone: bool = o.get("out", false)
+		row.name.modulate = Color(1, 1, 1, 0.45) if gone else Color.WHITE
+		row.face.modulate = Color(0.45, 0.45, 0.55, 0.8) if gone else Color.WHITE if me else Color(1, 1, 1, 0.95)
 		# رقم المركز: ميدالية للثلاثة الأولى (إلا اللاعب فيُعرض رقمه على الأزرق)، ودائرة رمادية لغيرهم
 		var medal_ok := p < 3 and not me
 		row.medal.visible = medal_ok
@@ -462,6 +469,68 @@ func set_gap(g: float) -> void:
 	if _gap.visible:
 		_gap.text = "%s%.1f" % ["+" if g > 0.0 else "−", absf(g)]
 		_gap.modulate = Color("ff9a8a") if g > 0.05 else Color("8dffb0")
+
+
+# ------------------------------------------------------------------ الإقصاء
+var _gp: Control                  # «البوابة 120 م · يبقى 5»
+var _gp_l: Label
+var _gp_box: StyleBoxFlat
+var _edge: Panel                  # حافة حمراء حين تكون الأخير قرب البوابة
+var _danger := false
+
+
+func set_gate(d: float, left: int, danger: bool) -> void:
+	if _gp == null:
+		if d < 0.0:
+			return
+		_gp = Control.new()
+		_gp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		live_root.add_child(_gp)
+		var p := _panel(_gp, Rect2(1150, 212, 308, 50), Color(0.28, 0.02, 0.10, 0.92), Color("ff5a6a"), 25, 3)
+		_gp_box = p.get_theme_stylebox("panel")
+		_gp_l = _b(UiKit.label("", 28, Color.WHITE, 6))
+		_gp.add_child(_gp_l)
+		_seat(_gp_l, 1156, 296, 237, _word_up())
+		_edge = Panel.new()
+		_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.border_color = Color(1, 0.08, 0.12, 0.8)
+		sb.set_border_width_all(26)
+		sb.border_blend = true
+		_edge.add_theme_stylebox_override("panel", sb)
+		_edge.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_edge.visible = false
+		root.add_child(_edge)
+		root.move_child(_edge, 0)
+	_gp.visible = d >= 0.0
+	_gp_l.text = Loc.t("البوابة %d م  •  يبقى %d") % [int(d), left]
+	if danger != _danger:
+		_danger = danger
+		_gp_box.bg_color = Color("e01828") if danger else Color(0.28, 0.02, 0.10, 0.92)
+		_edge.visible = danger
+		if danger:
+			show_banner(Loc.t("أنت الأخير! تجاوز أحدًا"), Color("ff6a5a"))
+
+
+## شريط المشاهدة بعد الخروج: عبارات ترسلها إلى من ما زال يركض.
+func show_spectate(words: Array, cb: Callable) -> void:
+	controls.visible = false
+	var vp := get_viewport().get_visible_rect().size
+	var u := vp.y / 720.0
+	var bar := Control.new()
+	bar.scale = Vector2(u, u)
+	bar.position = Vector2(vp.x * 0.5 - 430.0 * u, vp.y - 92.0 * u)
+	root.add_child(bar)
+	_panel(bar, Rect2(0, 0, 860, 80), Color(0.03, 0.07, 0.30, 0.86), Color("5aa0ff"), 34, 3)
+	var t := UiKit.label(Loc.t("تشاهد السباق"), 26, Color("ffe45a"), 6)
+	bar.add_child(t)
+	UiKit.mid(t, Rect2(10, 0, 190, 80))
+	for k in range(words.size()):
+		var b := UiKit.button(words[k], UiKit.C_GOLD_TOP, UiKit.C_GOLD_BOT, Vector2(152, 60), 26)
+		b.position = Vector2(208 + k * 161, 10)
+		b.pressed.connect(cb.bind(k))
+		bar.add_child(b)
 
 
 func set_coins(n: int) -> void:

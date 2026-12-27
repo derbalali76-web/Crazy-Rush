@@ -338,7 +338,7 @@ func _drive(dt: float, r: Runner, others: Array) -> void:
 	# قتال: اضرب منافسًا أمامك مباشرة
 	if r.punch_ready() and r.state != Runner.State.STUMBLE:
 		for other in others:
-			if other == r or other.t_invuln > 0.0 or other.t_won > 0.0 or other.time - other.last_hit < MERCY:
+			if other == r or other.t_invuln > 0.0 or other.t_won > 0.0 or other.time - other.last_hit < MERCY or other.battered():
 				continue
 			var ds: float = other.s - r.s
 			if ds > -0.2 and ds < Runner.PUNCH_RANGE - 0.2 and absf(other.x - r.x) < 1.5:
@@ -351,10 +351,10 @@ func _drive(dt: float, r: Runner, others: Array) -> void:
 		var prey: Runner = null      # الأقرب، لا أول القائمة: كانوا يتجمعون كلهم خلف متسابق واحد
 		for other in others:
 			var ds2: float = other.s - r.s
-			if other != r and ds2 > 0.6 and ds2 < 14.0 and other.state != Runner.State.FALLING and (prey == null or other.s < prey.s):
+			if other != r and not other.out and ds2 > 0.6 and ds2 < 14.0 and other.state != Runner.State.FALLING and (prey == null or other.s < prey.s):
 				prey = other
 		if prey != null:
-			if prey.s - r.s < 9.0 and prey.time - prey.last_hit > MERCY:
+			if prey.s - r.s < 9.0 and prey.time - prey.last_hit > MERCY and not prey.battered():
 				lane_x = lerpf(lane_x, prey.x, 0.8)
 			chasing = true
 	# قدرة خاصة: عند الجاهزية في مقطع مستقيم

@@ -8,6 +8,7 @@ var _greeted := false
 func _ready() -> void:
 	Net.race_starting.connect(_start_net_race)
 	Engine.max_fps = Settings.fps_cap
+	_invite.call_deferred()
 	get_tree().root.size_changed.connect(_on_resize)
 	Ads.closed.connect(func(_ok): _on_resize())
 	_show_menu()
@@ -31,6 +32,21 @@ func _on_resize() -> void:
 
 func typing() -> bool:
 	return get_viewport().gui_get_focus_owner() is LineEdit or DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) and DisplayServer.virtual_keyboard_get_height() > 0
+
+
+## رابط دعوة فتح اللعبة: إلى غرفة الصديق مباشرة. أثناء سباق لا نقاطعه.
+func _invite() -> void:
+	if current is Race:
+		return
+	var c := Share.invite()
+	if c != "" and not (Net.on() and Net.code == c):
+		join_invite(c)
+
+
+func join_invite(c: String) -> void:
+	Net.leave()
+	_show_menu("menu")
+	(current as Menu).open_room(true, c)
 
 
 ## زر الرجوع في أندرويد: يغلق الشاشة المفتوحة أو يوقف السباق، ولا يخرج من اللعبة إلا من القائمة الرئيسية.
@@ -62,6 +78,8 @@ func go_back() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():
 		go_back()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and is_inside_tree() and current != null:
+		_invite.call_deferred()
 
 
 func _clear() -> void:
@@ -123,7 +141,8 @@ func _start_race(again := false) -> void:
 		r.tutorial = true
 		Ranking.in_cup = false
 		RaceLogic.level = 0
-	TrackData.LAPS = 1 if r.tutorial or r.cup >= 0 else Settings.laps
+	RaceLogic.elim = Settings.elim and not r.tutorial and r.cup < 0
+	TrackData.LAPS = 1 if r.tutorial or r.cup >= 0 else RaceLogic.elim_laps(TrackData.layout, RaceLogic.RACERS) if RaceLogic.elim else Settings.laps
 	r.tutorial_skipped.connect(func(): _start_race())
 	r.short_intro = again
 	r.exit_to_menu.connect(func(): _show_menu())
@@ -154,13 +173,14 @@ func _start_net_race(cfg: Dictionary) -> void:
 	Ranking.in_cup = false
 	Toon.premium_enabled = false
 	Toon.use_normal_maps = Settings.quality == Settings.Quality.HIGH
-	RaceLogic.RACERS = clampi(cfg.slots.size(), 2, 4)
+	RaceLogic.RACERS = clampi(cfg.slots.size(), 2, Net.MAX)
+	RaceLogic.elim = bool(cfg.get("elim", false)) and RaceLogic.RACERS > 2
 	RaceLogic.level = clampi(int(cfg.level), 0, 2)
 	var r := Race.new()
 	r.net = cfg
 	r.track_id = TrackSelect.TRACKS[TrackSelect._index_of(str(cfg.track))].id
 	TrackData.layout = TrackSelect.layout_of(r.track_id)
-	TrackData.LAPS = clampi(int(cfg.get("laps", 1)), 1, 3)
+	TrackData.LAPS = RaceLogic.elim_laps(TrackData.layout, RaceLogic.RACERS) if RaceLogic.elim else clampi(int(cfg.get("laps", 1)), 1, 3)
 	r.short_intro = true
 	r.exit_to_menu.connect(func():
 		Net.leave()

@@ -39,4 +39,14 @@ sub("config.gradle", "targetSdk          : 35", "targetSdk          : 36")
 (b / "gradle.properties").open("a").write("\nandroid.suppressUnsupportedCompileSdk=36\n")
 # مع أندرويد 16 يتغير زر الرجوع ولا يصل إلى المحرك، فنبقي السلوك المعروف
 sub("AndroidManifest.xml", '        android:allowBackup="false"', '        android:enableOnBackInvokedCallback="false"\n        android:allowBackup="false"')
+# رابط الدعوة إلى غرفة: crazyrush://room/12345
+sub("AndroidManifest.xml", """                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>""", """                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="crazyrush" android:host="room" />
+            </intent-filter>""")
 print("patched", b)

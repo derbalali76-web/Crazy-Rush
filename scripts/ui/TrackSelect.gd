@@ -80,14 +80,25 @@ func _laps() -> void:
 	box(Rect2(486, 298, 770, 78), Color(0.03, 0.07, 0.30, 0.86), Color("5aa0ff"), 34, 3)
 	txt(Loc.t("اللفات"), Rect2(1040, 298, 200, 78), 34, Color.WHITE, Color("0a1a5a"), 6)
 	for k in range(3):
-		var r := Rect2(860 - k * 182, 305, 172, 64)
-		var on := Settings.laps == k + 1
+		var r := Rect2(948 - k * 92, 305, 84, 64)
+		var on := Settings.laps == k + 1 and not Settings.elim
 		box(r, Color("2a9ad8") if on else Color(0.10, 0.16, 0.42, 0.95), Color.WHITE if on else Color(0.5, 0.6, 0.9, 0.5), 30, 4 if on else 2)
 		num(str((k + 1) * per), r, 38).modulate = Color.WHITE if on else Color(0.8, 0.86, 1.0)
 		hit(r, func():
 			Settings.laps = k + 1
+			Settings.elim = false
 			Settings.save_settings()
 			_select(_sel))
+	# أو سباق إقصاء: عدد لفاته محسوب
+	var e := Rect2(496, 305, 260, 64)
+	box(e, Color("d8283c") if Settings.elim else Color(0.10, 0.16, 0.42, 0.95), Color.WHITE if Settings.elim else Color("ff7a8a"), 30, 4 if Settings.elim else 2)
+	txt(Loc.t("إقصاء"), e, 34, Color.WHITE if Settings.elim else Color("ffc0c8"), Color("3a0010"), 6)
+	hit(e, func():
+		Settings.elim = not Settings.elim
+		Settings.save_settings()
+		if Settings.elim:
+			_toast(Loc.t("عند كل بوابة يخرج الأخير، والباقي الوحيد يفوز!"), 2.6)
+		_select(_sel))
 
 
 ## وقت الحلبة: أول اختيار هو وقتها الأصلي.
