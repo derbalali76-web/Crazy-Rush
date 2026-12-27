@@ -133,8 +133,10 @@ func _build() -> void:
 		var tb: int = q[0]
 		if tb == tab and tab != 0:
 			box((q[1] as Rect2).grow(3), Color(1, 0.85, 0.2, 0.30), Color("ffe45a"), 42, 7)
+			txt(Loc.t("الآثار" if tb == 1 else "التعابير"), Rect2(1100, 122, 170, 62) if tb == 1 else Rect2(1385, 122, 165, 62), 34, Color.WHITE, Color("6a3a00"), 7)
 		elif tb == 0 and tab != 0:
-			box((q[1] as Rect2), Color(0.05, 0.12, 0.5, 0.42), Color(0, 0, 0, 0), 40, 0)
+			box((q[1] as Rect2), Color("1d5ae0"), Color("8ac4ff"), 40, 4)
+			txt(Loc.t("الأزياء"), Rect2(1600, 122, 210, 62), 34, Color.WHITE, Color("0a1a5a"), 6)
 		hit(q[1], func(): _go_tab(tb))
 	_showcase()
 	if tab > 0:
@@ -291,12 +293,16 @@ func _refresh_x(new_model := true) -> void:
 		var on := k == _pickx
 		box(r, Color("7a35e0") if on else Color("2458d8"), Color("ffe45a") if on else Color("7ab4ff"), 28, 8 if on else 4)
 		var ic := TextureRect.new()
-		ic.texture = Extras.icon(kind, k)
+		if kind == "trail":
+			ic.texture = Extras.icon(kind, k)
+		else:
+			ic.texture = _shots.get(_shot_key(k))
+			_pics[k] = ic
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		ic.position = r.position + Vector2(44, 8)
-		ic.size = Vector2(180, 150)
+		ic.position = r.position + (Vector2(44, 8) if kind == "trail" else Vector2(14, 12))
+		ic.size = Vector2(180, 150) if kind == "trail" else Vector2(240, 146)
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_host.add_child(ic)
 		txt(Extras.label(kind, k), Rect2(r.position.x + 10, r.position.y + 154, r.size.x - 20, 40), 28, Color.WHITE, Color("0a1a5a"), 6)
@@ -318,6 +324,76 @@ func _refresh_x(new_model := true) -> void:
 		txt(Characters.short_name("fox"), Rect2(28, 312, 128, 36), 24, Color.WHITE, Color("0a1a5a"), 5)
 	_buy_x(kind, cur)
 	_host = _root
+	if tab == 2:
+		_shoot()
+
+
+# ------------------------------------------------------------------ صور التعابير بالشخصية المعروضة نفسها
+static var _shots := {}          # "kung/0/3" -> صورة: تُلتقط مرة واحدة
+var _pics := {}
+var _studio: HeroView
+var _studio_key := ""
+const SHOT_T := [1.2, 0.87, 1.27, 0.67, 0.57, 1.6, 0.8, 0.5]
+const SHOT_YAW := [0.2, 0.1, 0.35, 0.5, 0.1, 0.15, 0.0, 1.25]
+
+
+func _shot_key(k: int) -> String:
+	return "%s/%d/%d" % [char_id, Rewards.worn(char_id), k]
+
+
+## يقف المجسم خلف الستار في كل حركة لحظة واحدة وتُلتقط صورته لبطاقتها.
+func _shoot() -> void:
+	var key := _shot_key(0)
+	if _studio_key == key or _shots.has(_shot_key(7)):
+		return
+	_studio_key = key
+	if _studio:
+		_studio.queue_free()
+	var st := HeroView.new()
+	_studio = st
+	add_child(st)
+	move_child(st, 0)
+	st.setup(Rect2(0, 0, 640, 640), 3.2)
+	st.modulate.a = 0.0
+	st.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var f := st.add_hero(char_id, Rewards.worn(char_id), 0.0, 0.0, 1.0, 0.2)
+	var g := f as FoxyGLB
+	if g == null:
+		return
+	if g.face != null:
+		g.face.voiced = false
+	g.set_process(false)
+	for k in range(Extras.EMOTES.size()):
+		if not _shots.has(_shot_key(k)):
+			g.emote_id = k
+			g.start_emote()
+			g._em_w = 1.0
+			g.emote_t = SHOT_T[k]
+			g.gtree.advance(0.3)
+			g._apply_emote(0.001)
+			st.heroes[0].rotation.y = SHOT_YAW[k]
+			st.cam.position.y = 1.1
+			for w in range(2):
+				await get_tree().process_frame
+				if not is_instance_valid(st) or _studio != st:
+					return
+			var im := st.vp.get_texture().get_image()
+			if im == null or im.is_empty():
+				break
+			var ur := im.get_used_rect()      # تُقص على قدر المجسم: كل شخصية تملأ بطاقتها طويلة كانت أو قصيرة
+			if ur.has_area():
+				im = im.get_region(ur.grow(4).intersection(Rect2i(Vector2i.ZERO, im.get_size())))
+			im.resize(maxi(int(im.get_width() * 300.0 / im.get_height()), 1), 300, Image.INTERPOLATE_LANCZOS)
+			im.generate_mipmaps()
+			_shots[key.trim_suffix("0") + str(k)] = ImageTexture.create_from_image(im)
+		var t: TextureRect = _pics[k] if is_instance_valid(_pics.get(k)) else null
+		if t:
+			t.texture = _shots.get(key.trim_suffix("0") + str(k))
+			t.modulate.a = 0.0
+			t.create_tween().tween_property(t, "modulate:a", 1.0, 0.12)
+	st.queue_free()
+	_studio = null
+	_studio_key = ""
 
 
 func _buy_x(kind: String, cur: int) -> void:

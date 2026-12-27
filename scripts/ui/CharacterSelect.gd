@@ -80,31 +80,29 @@ func _refresh() -> void:
 	var keep := _host
 	_host = _dyn
 	var kw := Rewards.worn(id)
-	if id != "fox" or kw > 0:
-		box(Rect2(34, 128, 372, 420), Color(0.05, 0.08, 0.26, 0.97), Color("f3b63a"), 28, 4)
-		var tr := TextureRect.new()
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.texture = Characters.portrait(id)
-		tr.position = Vector2(54, 140)
-		tr.size = Vector2(332, 392)
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_dyn.add_child(tr)
-		if kw > 0:      # بزيّه الذي سيتسابق به
-			tr.visible = false
-			var hv := HeroView.new()
-			_dyn.add_child(hv)
-			hv.setup(Rect2(44, 138, 352, 400), 2.15)
-			hv.run(hv.add_hero(id, kw, 0.0, 0.03, 1.0, 0.55))
-		if not playable:
-			unavailable(Rect2(34, 128, 372, 420), 22, true, 0.2)
-		for a in [[Rect2(38, 412, 64, 76), "‹"], [Rect2(328, 412, 64, 76), "›"]]:
-			var ar: Rect2 = a[0]
-			var bx := box(ar, Color(0.15, 0.12, 0.05, 0.85), Color("f3b63a"), 18, 3)
-			var gl := UiKit.label(a[1], 54, Color("ffd54a"), 4)
-			gl.size = bx.size
-			bx.add_child(gl)
+	var tr := TextureRect.new()
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture = Characters.portrait(id)
+	tr.position = Vector2(54, 140)
+	tr.size = Vector2(332, 392)
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dyn.add_child(tr)
+	if kw > 0:      # بزيّه الذي سيتسابق به
+		tr.visible = false
+		var hv := HeroView.new()
+		_dyn.add_child(hv)
+		hv.setup(Rect2(44, 138, 352, 400), 2.15)
+		hv.run(hv.add_hero(id, kw, 0.0, 0.03, 1.0, 0.55))
+	if not playable:
+		unavailable(Rect2(34, 128, 372, 420), 22, true, 0.2)
+	for a in [[Rect2(38, 412, 64, 76), "‹"], [Rect2(328, 412, 64, 76), "›"]]:
+		var ar: Rect2 = a[0]
+		var bx := box(ar, Color(0.15, 0.12, 0.05, 0.85), Color("f3b63a"), 18, 3)
+		var gl := UiKit.label(a[1], 54, Color("ffd54a"), 4)
+		gl.size = bx.size
+		bx.add_child(gl)
 	txt(Characters.character_name(id), Rect2(100, 558, 250, 58), 36, Color.WHITE, Color("2a0a40"), 6)
 	# أشرطة الإحصاءات (تغطي الأشرطة المرسومة وتُرسم بقيم الشخصية)
 	var cols: Array = [Color("5cf514"), Color("fae601"), Color("3cc8ff"), Color("fa4efd")]
@@ -120,13 +118,13 @@ func _refresh() -> void:
 			poly.color = cols[row] if on else Color(0.25, 0.28, 0.4, 0.9)
 			_dyn.add_child(poly)
 	# القدرة (بالزر) والميزة الدائمة التي تعوّض ضعف الشخصية
-	var pn := box(Rect2(1222, 772, 432, 156), Color(0.02, 0.06, 0.32, 0.94), Color("f3b63a"), 22, 4)
+	var pn := box(Rect2(1214, 762, 446, 174), Color(0.02, 0.06, 0.32, 0.94), Color("f3b63a"), 22, 4)
 	pn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ab := Characters.ability(id)
 	var tv := Characters.trait_of(id)
 	for q in [[ab, 0.0, Color("ffe45a"), "⚡"], [tv, 74.0, Color("7dffb0"), "★"]]:
-		txt("%s: %s" % [Loc.t("القدرة") if q[1] == 0.0 else Loc.t("الميزة"), q[0][0]], Rect2(1236, 778 + q[1], 404, 36), 25, q[2], Color("0a1a4a"), 5)
-		txt(q[0][1], Rect2(1236, 812 + q[1], 404, 34), 20, Color.WHITE, Color("0a1a4a"), 4)
+		txt("%s: %s" % [Loc.t("القدرة") if q[1] == 0.0 else Loc.t("الميزة"), q[0][0]], Rect2(1224, 773 + q[1], 426, 42), 30, q[2], Color("0a1a4a"), 5)
+		txt(q[0][1], Rect2(1224, 811 + q[1], 426, 40), 25, Color.WHITE, Color("0a1a4a"), 4)
 	var fr := _card_rect(_focus)
 	# بطاقة فوكسي مرسومة «مختارة» في الخلفية: نغطيها حين يُختار غيره، ونضع العلامة على المختار فعلًا
 	var fi := ORDER.find("fox")

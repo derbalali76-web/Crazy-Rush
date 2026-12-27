@@ -164,3 +164,55 @@ func _toast(text: String, sec := 2.2) -> void:
 	tw.tween_interval(sec)
 	tw.tween_property(b, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(b.queue_free)
+
+
+## الشخصية المختارة نفسها حيّةً بزيّها على المنصة المرسومة. feet: موضع قدميها، h: ارتفاع يعادل مترين تقريبًا.
+var hero: HeroView
+
+
+func live_hero(feet: Vector2, h: float, yaw := 0.42, id := "") -> HeroView:
+	if hero:
+		hero.queue_free()
+	if id == "":
+		id = Settings.selected_character
+	hero = HeroView.new()
+	_host.add_child(hero)
+	const U := 2.7
+	var px := h / 2.0                      # بكسل لكل متر
+	hero.setup(Rect2(feet.x - px * U * 0.5, feet.y - px * (U - 0.35), px * U, px * U), U)
+	hero.cam.position.y = U * 0.5 - 0.35 + 1.3
+	hero.cam.look_at(Vector3(0, U * 0.5 - 0.35, 0))
+	var f := hero.add_hero(id, Rewards.worn(id), 0.0, 0.0, 1.0, yaw)
+	if f is FoxyGLB and (f as FoxyGLB).face != null:
+		(f as FoxyGLB).face.voiced = false
+	f.emote_id = 0
+	var hv := hero
+	var tw := hero.create_tween().set_loops()      # يحيّي عند الدخول ثم كل حين
+	tw.tween_interval(0.35)
+	tw.tween_callback(func():
+		if is_instance_valid(f) and hv.is_visible_in_tree() and f.anim == Foxy.Anim.IDLE:
+			f.emote_id = [0, 1, 4][randi() % 3]
+			f.start_emote())
+	tw.tween_interval(2.4)
+	tw.tween_callback(func():
+		if is_instance_valid(f):
+			f.stop_emote())
+	tw.tween_interval(4.5)
+	return hero
+
+
+## وجه الشخصية المختارة داخل دائرة فوق أيقونة مرسومة.
+func face_badge(c: Vector2, d: float, edge := Color("ffd54a"), id := "") -> Panel:
+	if id == "":
+		id = Settings.selected_character
+	var p := box(Rect2(c - Vector2.ONE * d * 0.5, Vector2.ONE * d), Color("1f63d8"), edge, int(d * 0.5), 4)
+	var t := TextureRect.new()
+	t.texture = Characters.face(id, Rewards.worn(id))
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.position = Vector2.ONE * d * 0.08
+	t.size = Vector2.ONE * d * 0.84
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(t)
+	return p

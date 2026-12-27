@@ -20,6 +20,19 @@ static func _fmt_time(t: float) -> String:
 func _build() -> void:
 	topbar(Rect2(1421, 27, 55, 37), Rect2(1668, 28, 56, 36), Rect2(1745, 0, 118, 100))
 	txt(Loc.t("حسابي"), Rect2(640, 20, 520, 70), 52, Color.WHITE, Color("5a2a00"), 8)
+	# صورته: الشخصية المختارة داخل الإطار الذهبي
+	var pc := Settings.selected_character
+	var disc := box(Rect2(357 - 212, 362 - 212, 424, 304), Color(0, 0, 0, 0))
+	disc.clip_contents = true
+	var im := TextureRect.new()
+	im.texture = Characters.look(pc, Rewards.worn(pc))
+	im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	im.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	im.position = Vector2(-18, 0)
+	im.size = Vector2(460, 460)
+	im.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disc.add_child(im)
 	# الاسم والمستوى
 	_name_label = txt(Settings.player_name, Rect2(200, 470, 340, 62), 46, Color("dfe9ff"), Color("0a1a5a"), 6)
 	var xp: int = Settings.xp

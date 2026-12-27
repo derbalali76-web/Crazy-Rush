@@ -63,6 +63,7 @@ func _init() -> void:
 	test_day_time()
 	test_faces()
 	test_camera()
+	test_chaser()
 	test_smooth_forks()
 	test_endless_tweens()
 	await test_legends()
@@ -1863,7 +1864,7 @@ func test_rewards_and_costumes() -> void:
 		var lst := Extras.list(kind)
 		check(lst.size() == 8 and int(lst[0].price) == 0, "%s list has eight entries, first one free" % kind)
 		for k in range(lst.size()):
-			check(ResourceLoader.exists("res://assets/ui/%ss/%d.webp" % [kind, k]) and str(lst[k].name) != "", "%s %d has an icon and a name" % [kind, k])
+			check((k < CostumeStoreScreen.SHOT_T.size() and k < CostumeStoreScreen.SHOT_YAW.size() if kind == "emote" else Extras.icon(kind, k) != null) and str(lst[k].name) != "", "%s %d has an icon and a name" % [kind, k])
 		st.total_coins = 100
 		check(Rewards.buy_extra(kind, 3) == int(lst[3].price) - 100 and not Rewards.has_extra(kind, 3), "%s refused without enough coins" % kind)
 		st.total_coins = 9000
@@ -2696,6 +2697,36 @@ func test_no_clipping() -> void:
 
 
 ## الكاميرا: المتسابق داخل وسط الشاشة دائمًا، والحركة ناعمة، والنتيجة نفسها عند 30 و60 إطارًا.
+## من يقترب من الخلف: تبتعد الكاميرا وترتفع فيظهر فوق الحافة السفلى، ثم تعود بنعومة بعد زواله.
+func test_chaser() -> void:
+	TrackData.layout = 4
+	var r := Runner.new(TrackData.new())
+	r.start_race()
+	r.s = 60.0
+	var c := RaceCam.new()
+	c.d = r.track
+	c.snap()
+	for i in range(60):
+		c.update(r, 1.0 / 60.0)
+	var see := func(back: float) -> float:      # زاوية رأس من خلفه تحت محور الكاميرا، بالدرجات
+		var xf := c.update(r, 1.0 / 60.0)
+		var q := xf.affine_inverse() * r.track.world(r.s - back, r.x, r.track.deck_h(r.s - back, r.x) + 1.5)
+		return rad_to_deg(atan2(-q.y, -q.z))
+	var p0 := c.pos
+	c.chase = 1.0
+	var jump := 0.0
+	for i in range(120):
+		var was := c.pos
+		c.update(r, 1.0 / 60.0)
+		jump = maxf(jump, (c.pos - was).length())
+	check(see.call(3.0) < c.fov * 0.5, "chaser 3 m behind is on screen (%.0f deg)" % see.call(3.0))
+	check(jump < 0.09, "camera moves back smoothly (%.3f m a frame)" % jump)
+	c.chase = 0.0
+	for i in range(180):
+		c.update(r, 1.0 / 60.0)
+	check((c.pos - p0).length() < 0.05, "camera returns after the chase")
+
+
 func test_camera() -> void:
 	for lay in [4, 5, 6, 7, 8, 9]:
 		TrackData.layout = lay

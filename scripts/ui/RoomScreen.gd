@@ -159,7 +159,7 @@ func _draw_home() -> void:
 	txt(Loc.t("تظهر غرفته وحدها"), Rect2(b.position.x + 205, b.position.y + 146, 345, 56), 30, Color("dcecff"), NAVY, 5)
 	hit(a, _create)
 	hit(b, func(): _go("find"))
-	var steps := ["اتصلوا بالواي فاي نفسه، أو يشغّل أحدكم نقطة الاتصال ويتصل بها الباقون", "أحدكم ينشئ الغرفة، والباقون يضغطون «انضم إلى صديق»", "حتى ٤ لاعبين، بلا إنترنت وبلا حساب"]
+	var steps := ["اتصلوا بالواي فاي نفسه، أو يشغّل أحدكم نقطة الاتصال ويتصل بها الباقون", "أحدكم ينشئ الغرفة، والباقون يضغطون «انضم إلى صديق»", "حتى 4 لاعبين، بلا إنترنت وبلا حساب"]
 	for i in range(3):
 		var y := 440.0 + i * 72.0
 		box(Rect2(600, y, 1167, 64), Color("123ab8"), Color("2f6af0"), 26, 2)
@@ -169,6 +169,7 @@ func _draw_home() -> void:
 		txt(Loc.digits(str(i + 1)), Rect2(nx, y + 3, 52, 52), 32, Color("5a2300"), Color("ffe9a0"), 0)
 		txt(Loc.t(steps[i]), Rect2(620 if right else 680, y, 1068, 64), 32, Color.WHITE, NAVY, 5, false, HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT)
 	_side_character()
+	live_hero(Vector2(284, 590), 460)
 	_status(Loc.t("الشبكة جاهزة: يمكنكم اللعب الآن") if _net_ok else Loc.t("لست على شبكة: افتح الواي فاي أو نقطة الاتصال أولًا"), _net_ok)
 
 

@@ -55,6 +55,8 @@ func _switch(id: String) -> void:
 func _build() -> void:
 	var p: Array = PLUS[char_id]
 	topbar(p[0], p[1], Rect2(1700, 0, 126, 96))
+	var at: Array = {"m_day": [322, 660, 390], "chal": [322, 660, 390], "m_week": [304, 660, 390], "r_week": [304, 655, 400], "r_all": [304, 655, 400], "tour": [284, 590, 460]}[char_id]
+	live_hero(Vector2(at[0], at[1]), at[2])
 	if char_id.begins_with("m_"):
 		_missions()
 	elif char_id.begins_with("r_"):
@@ -66,7 +68,7 @@ func _build() -> void:
 
 
 func _fox_pill(r: Rect2) -> void:
-	txt(Loc.t("فوكسي الثعلب"), r, 40, Color.WHITE, Color("2a0a60"), 6)
+	txt(Characters.character_name(Settings.selected_character), r, 40, Color.WHITE, Color("2a0a60"), 6)
 
 
 func _bar(r: Rect2, prog: int, goal: int, size := 26) -> void:
@@ -104,7 +106,7 @@ func _missions() -> void:
 		var done := Missions.is_done(scope, i)
 		var claimed := Missions.is_claimed(scope, i)
 		var goal := int(ds[i]["goal"])
-		txt(_mission_text(ds[i]), Rect2(1335, y - 30, 345, 60), 26, Color.WHITE, Color("0a1a5a"), 5, true)
+		txt(_mission_text(ds[i]), Rect2(1322, y - 30, 338, 60), 26, Color.WHITE, Color("0a1a5a"), 5, true)
 		num(UiKit.fmt_int(int(ds[i]["reward"])), Rect2(902, y - 27, 104, 44), 30)
 		_bar(Rect2(1034, y - 22, 280, 44), prog, goal)
 		var label := Loc.t("جاري")
@@ -183,6 +185,7 @@ func _ranking() -> void:
 	var y7: float = R_ROWS[6]
 	num(UiKit.fmt_int(pts), Rect2(722, y7 - 27, 160, 44), 30)
 	txt(Loc.t("أنت"), Rect2(1000, y7 - 28, 480, 56), 38, Color.WHITE, Color("7a4a00"), 6, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	face_badge(Vector2(1541, y7) if weekly else Vector2(1540, y7), 72)
 	num(str(rk), Rect2(1650, y7 - 27, 80, 44), 28)
 	txt(Loc.t("المركز %s · %s نقطة") % [Loc.digits(str(rk)), Loc.digits(UiKit.fmt_int(pts))], Rect2(80, 738, 440, 62), 36, Color.WHITE, Color("1b0a50"), 6)
 	var bar := Loc.t("الترتيب بين كل اللاعبين")
@@ -266,7 +269,7 @@ func _challenges() -> void:
 		var fin := Challenges.finished(i)
 		var done := Challenges.done(i)
 		var goal := Challenges.goal(i)
-		txt(Loc.t(d.text) % goal, Rect2(1335, y - 34, 345, 44), 25, Color.WHITE, Color("0a1a5a"), 5)
+		txt(Loc.t(d.text) % goal, Rect2(1322, y - 34, 338, 44), 25, Color.WHITE, Color("0a1a5a"), 5)
 		var ss := ""
 		for k in range(3):
 			ss += "★" if k < int(Challenges.tier[i]) else "☆"

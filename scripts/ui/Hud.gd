@@ -942,7 +942,7 @@ func show_pause(online := false) -> void:
 		lt.position = lock.position
 		lt.size = lock.size
 		panel.add_child(lt)
-	var title := UiKit.label(Loc.t("متوقف مؤقتًا" if not online else "سباق الأصدقاء"), 52, Color.WHITE, 8)
+	var title := UiKit.bold_label(Loc.t("متوقف مؤقتًا" if not online else "سباق الأصدقاء"), 50, Color.WHITE, Color("7a3000"), 9)
 	title.position = Vector2(300, 84)
 	title.size = Vector2(380, 90)
 	panel.add_child(title)
@@ -967,7 +967,7 @@ func show_pause(online := false) -> void:
 		b.button_up.connect(func(): hl.visible = false)
 		b.pressed.connect(it[1])
 		panel.add_child(b)
-		var lb := UiKit.label(Loc.t(it[2]), 46, Color.WHITE, 8)
+		var lb := UiKit.bold_label(Loc.t(it[2]), 45, Color.WHITE, Color("12205a"), 9)
 		lb.position = Vector2(r.position.x + 140, r.position.y)
 		lb.size = Vector2(300, r.size.y)
 		panel.add_child(lb)
@@ -1050,3 +1050,74 @@ func swipe_hint(dir: int, at: Vector2, delta: float) -> void:
 		var c := _swipe.get_child(k) as Node2D
 		c.position.y = 20.0 - ph * 58.0 - 34.0 * k * 0.0
 		c.modulate.a = sin(ph * PI)
+
+
+# ------------------------------------------------------------------ إنذار المطارد
+var _chs: Control
+var _chs_face: TextureRect
+var _chs_ring: Panel
+var _chs_glow: TextureRect
+var _chs_id := ""
+var _chs_t := 0.0
+var _chs_x := 0.0
+
+
+## وجه من يطاردك أسفل الشاشة داخل حلقة حمراء تنبض أسرع كلما اقترب. lv: 0..1 القرب، 2 لكمته بدأت. side: جهته.
+func set_chaser(id: String, costume: int, lv: float, side: float, delta: float) -> void:
+	if _chs == null:
+		if id == "":
+			return
+		_chs = Control.new()
+		_chs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(_chs)
+		root.move_child(_chs, 0)
+		_chs.modulate.a = 0.0
+		_chs_glow = TextureRect.new()
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(1, 0.1, 0.1, 0.62), Color(1, 0.1, 0.1, 0.0)])
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.width = 128
+		gt.height = 64
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 1.0)
+		gt.fill_to = Vector2(1.0, 1.0)
+		_chs_glow.texture = gt
+		_chs_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_chs_glow.position = Vector2(-330, -110)
+		_chs_glow.size = Vector2(660, 172)
+		_chs_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_chs.add_child(_chs_glow)
+		var hold := Control.new()
+		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_chs.add_child(hold)
+		_chs_ring = _panel(hold, Rect2(-46, -46, 92, 92), Color("3a0a1a"), Color("ff3a2a"), 46, 7)
+		_chs_face = TextureRect.new()
+		_chs_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_chs_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_chs_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_chs_face.position = Vector2(-37, -37)
+		_chs_face.size = Vector2(74, 74)
+		_chs_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hold.add_child(_chs_face)
+		var ex := _panel(hold, Rect2(22, -56, 40, 40), Color("ff2a1a"), Color.WHITE, 20, 4)
+		var l := UiKit.bold_label("!", 32, Color.WHITE, Color("7a0a00"), 4)
+		ex.add_child(l)
+		UiKit.mid(l, Rect2(0, 0, 40, 40))
+	if id != "" and id != _chs_id:
+		_chs_id = id
+		_chs_face.texture = Characters.face(id, costume)
+	_chs.modulate.a = move_toward(_chs.modulate.a, 1.0 if id != "" else 0.0, delta * 6.0)
+	_chs.visible = _chs.modulate.a > 0.01
+	if not _chs.visible:
+		_chs_x = 0.0
+		return
+	_chs_t += delta * lerpf(5.0, 13.0, clampf(lv, 0.0, 1.0))
+	_chs_x = lerpf(_chs_x, side, 1.0 - exp(-6.0 * delta))
+	var vp := get_viewport().get_visible_rect().size
+	var u := vp.y / 720.0
+	_chs.scale = Vector2(u, u)
+	_chs.position = Vector2(vp.x * 0.5 + _chs_x * 120.0 * u, vp.y - 62.0 * u)
+	var beat := 0.5 + 0.5 * sin(_chs_t)
+	_chs.get_child(1).scale = Vector2.ONE * (0.92 + 0.10 * beat + (0.22 if lv > 1.5 else 0.0))
+	_chs_glow.modulate.a = (0.35 + 0.35 * beat) * (1.4 if lv > 1.5 else 1.0)

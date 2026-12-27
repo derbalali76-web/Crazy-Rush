@@ -34,7 +34,7 @@ static func label(kind: String, k: int) -> String:
 
 
 static func icon(kind: String, k: int) -> Texture2D:
-	return load("res://assets/ui/%ss/%d.webp" % [kind, k])
+	return load("res://assets/ui/trails/%d.webp" % k) if kind == "trail" else null      # صور التعابير تُلتقط من الشخصية نفسها في المتجر
 
 
 static func emote_len(k: int) -> float:

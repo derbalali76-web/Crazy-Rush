@@ -120,7 +120,7 @@ func _ready() -> void:
 				for i in range(6):
 					Missions.claim("day", i)
 			var cid := str(args.get("char", "fox"))
-			if cid.begins_with("m_") or cid.begins_with("r_") or cid == "tour":
+			if cid.begins_with("m_") or cid.begins_with("r_") or cid in ["tour", "chal"]:
 				var bz := BoardScreen.new()
 				bz.char_id = cid
 				add_child(bz)

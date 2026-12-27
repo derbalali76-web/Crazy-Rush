@@ -54,6 +54,8 @@ static func layout_of(id: String) -> int:
 
 
 func _build() -> void:
+	var hv := live_hero(Vector2(205, 484), 400, -0.9)      # يركض نحو الحلبة
+	hv.run(hv.foxy())
 	_select(_sel)
 
 
@@ -218,6 +220,7 @@ func _select(i: int) -> void:
 	hit(Rect2(45, 700, 290, 95), func(): _board("tour"))
 	hit(Rect2(350, 700, 305, 95), func(): _board("chal"))
 	txt(Loc.t("ابدأ السباق"), Rect2(790, 700, 390, 100), 58, Color.WHITE, Color("0b4a12"), 9)
+	face_badge(Vector2(1430, 728), 104)
 	txt(Loc.t("اختر الشخصية"), Rect2(1500, 705, 300, 85), 34, Color.WHITE, Color("0a2a6a"), 6)
 	hit(Rect2(1330, 700, 485, 95), func(): choose_character_pressed.emit())
 	if playable:

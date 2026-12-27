@@ -242,22 +242,21 @@ func _refresh_char() -> void:
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var ptex := "res://assets/characters/%s_ability.png" % id
 	ic.texture = load(ptex) as Texture2D
-	ic.position = Vector2(311, 414)
-	ic.size = Vector2(108, 108)
+	ic.position = Vector2(308, 403)
+	ic.size = Vector2(82, 82)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dyn.add_child(ic)
-	var at := UiKit.bold_label(ab[0], 27 if ab[0].length() < 11 else 22 if ab[0].length() < 16 else 19, Color("ffe400"), Color("3a2a00"), 7)
-	at.position = Vector2(428, 405)
-	at.size = Vector2(168, 44)
+	var at := UiKit.bold_label(ab[0], 32 if ab[0].length() < 12 else 26 if ab[0].length() < 16 else 22, Color("ffe400"), Color("3a2a00"), 7)
+	UiKit.mid(at, Rect2(394, 410, 204, 62))
 	at.clip_text = true
 	_dyn.add_child(at)
-	var ln := _box(Rect2(440, 452, 148, 2), Color("5ac8ff"), Color(0, 0, 0, 0), 1, 0)
-	var ad := UiKit.bold_label(ab[1], 20 if ab[1].length() < 38 else 17, Color.WHITE, Color("0a1a4a"), 5)
+	var ln := _box(Rect2(400, 480, 190, 2), Color("5ac8ff"), Color(0, 0, 0, 0), 1, 0)
+	var ad := UiKit.bold_label(ab[1], 25 if ab[1].length() < 38 else 21, Color.WHITE, Color("0a1a4a"), 5)
 	ad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ad.custom_minimum_size = Vector2(168, 0)
-	ad.position = Vector2(428, 456)
-	ad.size = Vector2(172, 110)
-	ad.add_theme_constant_override("line_spacing", -6)
+	ad.custom_minimum_size = Vector2(290, 0)
+	ad.position = Vector2(305, 476)
+	ad.size = Vector2(290, 92)
+	ad.add_theme_constant_override("line_spacing", -13)
 	ad.clip_text = true
 	_dyn.add_child(ad)
 	if not Characters.is_playable(id):

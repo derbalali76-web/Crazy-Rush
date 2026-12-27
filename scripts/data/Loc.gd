@@ -50,12 +50,7 @@ static func has_ref(path: String) -> bool:
 
 ## أرقام عربية-هندية في العربية فقط
 static func digits(s: String) -> String:
-	if lang != "ar":
-		return s
-	var out := ""
-	for ch in s:
-		out += "٠١٢٣٤٥٦٧٨٩"[int(ch)] if ch >= "0" and ch <= "9" else ch
-	return out
+	return s      # رقم واحد الشكل في كل اللعبة: كانت شاشة تخلط ٣ و3
 
 
 const T := {
@@ -72,7 +67,7 @@ const T := {
 	"تظهر غرفته وحدها": ["Rooms appear by themselves", "Sa salle apparaît seule", "Su sala aparece sola", "房间会自动出现"],
 	"اتصلوا بالواي فاي نفسه، أو يشغّل أحدكم نقطة الاتصال ويتصل بها الباقون": ["Use the same Wi-Fi, or one of you turns on a hotspot and the others join it", "Même Wi-Fi, ou l'un de vous active son point d'accès et les autres s'y connectent", "El mismo Wi-Fi, o uno activa su punto de acceso y los demás se conectan", "连接同一Wi-Fi,或由一人开启热点,其他人连接"],
 	"أحدكم ينشئ الغرفة، والباقون يضغطون «انضم إلى صديق»": ["One creates the room, the others tap “Join a friend”", "L'un crée la salle, les autres touchent « Rejoindre un ami »", "Uno crea la sala y los demás tocan «Unirse a un amigo»", "一人创建房间,其他人点“加入好友”"],
-	"حتى ٤ لاعبين، بلا إنترنت وبلا حساب": ["Up to 4 players, no internet, no account", "Jusqu'à 4 joueurs, sans internet ni compte", "Hasta 4 jugadores, sin internet ni cuenta", "最多4人,无需互联网或账号"],
+	"حتى 4 لاعبين، بلا إنترنت وبلا حساب": ["Up to 4 players, no internet, no account", "Jusqu'à 4 joueurs, sans internet ni compte", "Hasta 4 jugadores, sin internet ni cuenta", "最多4人,无需互联网或账号"],
 	"الشبكة جاهزة: يمكنكم اللعب الآن": ["Network ready: you can play now", "Réseau prêt : vous pouvez jouer", "Red lista: ya podéis jugar", "网络就绪,可以开始"],
 	"لست على شبكة: افتح الواي فاي أو نقطة الاتصال أولًا": ["No network: turn on Wi-Fi or a hotspot first", "Pas de réseau : active le Wi-Fi ou le point d'accès", "Sin red: activa el Wi-Fi o el punto de acceso", "无网络:请先打开Wi-Fi或热点"],
 	"لست على شبكة الآن، فلن يرى أصدقاؤك غرفتك": ["You are not on a network: friends cannot see your room", "Pas de réseau : tes amis ne voient pas ta salle", "Sin red: tus amigos no ven tu sala", "未连接网络,好友看不到你的房间"],

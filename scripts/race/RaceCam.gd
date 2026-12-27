@@ -119,6 +119,7 @@ func _aside(r: Runner) -> float:
 	return out
 
 
+var chase := 0.0                 # 0..1 خلفه من سيلكمه: تبتعد وترتفع ليظهر المطارد على الشاشة
 var calm := false                # للقياس
 
 
@@ -197,6 +198,9 @@ func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Tra
 	var spd := clampf((r.speed - Runner.BASE_SPEED) * 0.09, -0.35, 0.7)
 	var dist := _sp("dist", DIST + spd + boost * 0.55 + air * 0.7 + ride * 0.5 + pull, 5.0, dt, 0.0)
 	var high := _sp("high", HEIGHT + air * 0.5 + ride * 0.7 + (0.18 if r.state == Runner.State.SLIDE else 0.0), 5.0, dt, 0.0)
+	var ch := _sp("chase", chase, 3.6, dt, 0.0)
+	dist += ch * 2.0
+	high += ch * 1.9      # من فوق رأس المطارد: لا يحجب اللاعب ولا الطريق
 	var p := an - fwd * dist + over * high
 	# لا تحت سطح الطريق خلفه، ولا فوق سقف النفق
 	var need := 0.0
@@ -208,7 +212,7 @@ func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Tra
 		if cl < INF:
 			p.y = minf(p.y, d.center(s).y + cl - 0.8)
 	# ينظر أمامه بزاوية ثابتة عن الطريق: لا تتأرجح مع القفزات
-	var gaze := fwd.rotated(rt, -PITCH)
+	var gaze := fwd.rotated(rt, -PITCH - ch * 0.125)
 	# في القفزات الكبيرة ترفع رأسها كي لا يخرج المتسابق من أعلى الشاشة
 	var seen := (d.world(s, r.x, r.y + 1.0) - p).normalized()
 	var high_up := asin(clampf(seen.dot(gaze.cross(-rt).normalized()), -1.0, 1.0))

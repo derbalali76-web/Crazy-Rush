@@ -1969,7 +1969,7 @@ func _sync_foxy(delta: float) -> void:
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
 			# ومن هو خلف اللاعب وقريب من الكاميرا (يملأ الشاشة) يُخفى أيضًا
 			f.anim_every = 1 if phase == Phase.INTRO or d < 18.0 else (2 if d < 36.0 else 3) if Settings.quality == Settings.Quality.LOW else (1 if d < 30.0 else 2)
-			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or d > 3.7 and not (rr.s < runner.s - 0.8 and d < 5.4)
+			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or d > (3.5 if rv.idx == chaser else 3.7) and (rv.idx == chaser or not (rr.s < runner.s - 0.8 and d < 5.4))
 			rv.label.visible = phase != Phase.INTRO and d > 7.0 and d < 38.0
 
 
@@ -2065,7 +2065,49 @@ func _reset_camera() -> void:
 	_place_camera(0.0)
 
 
+## من خلف اللاعب وعلى وشك لكمه (رقم المتسابق أو -1). يبقى لحظة بعد زوال الخطر كي لا تهتز الكاميرا ذهابًا وإيابًا.
+var chaser := -1
+var _chase_hold := 0.0
+var _taunt_cd := 0.0
+
+
+func _find_chaser(delta: float) -> void:
+	_taunt_cd = maxf(_taunt_cd - delta, 0.0)
+	var best := 1e9
+	var who := -1
+	if phase == Phase.RACING and runner.time > runner.peace and runner.state != Runner.State.FALLING:
+		for i in range(logic.runners.size()):
+			var v: Runner = logic.runners[i]
+			if i == logic.player or v.state in [Runner.State.FALLING, Runner.State.FINISHED]:
+				continue
+			var ds := runner.s - v.s
+			var keep := i == chaser
+			if ds > 0.5 and ds < (7.0 if keep else 6.0) and absf(v.x - runner.x) < (2.6 if keep else 1.9) and absf(v.y - runner.y) < 1.6:
+				var w := ds - (0.8 if keep else 0.0)
+				if w < best:
+					best = w
+					who = i
+	if who >= 0:
+		if chaser < 0 and _taunt_cd <= 0.0:      # يضحك خلفك وهو يقترب
+			_taunt_cd = 9.0
+			_voice(who, "laugh", -2.0)
+		chaser = who
+		_chase_hold = 0.5
+	else:
+		_chase_hold -= delta
+		if _chase_hold <= 0.0:
+			chaser = -1
+	rig.chase = 1.0 if chaser >= 0 else 0.0
+	var lv := 0.0
+	if who >= 0:
+		lv = clampf(1.0 - (runner.s - logic.runners[who].s - Runner.PUNCH_RANGE) / 2.4, 0.25, 1.0)
+		if logic.runners[who].punching():
+			lv = 2.0      # قبضته في الطريق
+	hud.set_chaser(char_of(chaser) if chaser >= 0 else "", int(hud.costumes.get(char_of(chaser), 0)) if chaser >= 0 else 0, lv, signf(logic.runners[chaser].x - runner.x) if chaser >= 0 and absf(logic.runners[chaser].x - runner.x) > 0.7 else 0.0, delta)
+
+
 func _place_camera(delta: float) -> void:
+	_find_chaser(delta)
 	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
 	if _shake > 0.0:
 		rig.shake(_shake)

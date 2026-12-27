@@ -2,7 +2,7 @@ class_name RewardsScreen
 extends ScreenBase
 ## شاشة المكافآت: الهدية اليومية (٧ أيام)، صندوق النجوم، جائزة المستوى، وصندوق بالجواهر.
 
-const PNL := Rect2(632, 98, 1130, 612)
+const PNL := Rect2(622, 98, 1202, 618)
 
 
 func _init() -> void:
@@ -46,9 +46,16 @@ func _pop(loot: Array, title: String, chest: bool) -> void:
 func _build() -> void:
 	topbar(Rect2(1325, 23, 63, 49), Rect2(1613, 29, 62, 43), Rect2(1700, 0, 126, 96))
 	txt(Loc.t("المكافآت"), Rect2(748, 14, 250, 72), 42, Color.WHITE, Color("3a0a70"), 7)
+	live_hero(Vector2(322, 660), 390)
 	box(PNL, Color("10267e"), Color("4fa8ff"), 34, 6)
+	var mid_ := Control.new()      # المحتوى في وسط اللوحة
+	mid_.position.x = 26
+	mid_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(mid_)
+	_host = mid_
 	_daily()
 	_level()
+	_host = _root
 	_stars()
 
 

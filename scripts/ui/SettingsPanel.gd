@@ -30,6 +30,7 @@ func _build() -> void:
 	var rows := [["الصوت", 210.0], ["الموسيقى", 292.0], ["جودة الرسوم", 378.0], ["اللغة", 466.0], ["حساسية التوجيه", 540.0], ["الاهتزاز", 622.0], ["طريقة التحكم", 722.0]]
 	for r in rows:
 		txt(Loc.t(r[0]), Rect2(685, r[1] - 30, 190, 60), 30, Color.WHITE, Color("0a1a5a"), 5, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	live_hero(Vector2(416, 836), 470, 0.35)
 	_build_controls()
 	_build_nav()
 	_build_advanced()
@@ -224,7 +225,7 @@ func _btn(parent: Control, text: String, r: Rect2, top: Color, bottom: Color, fs
 	b.text = text
 	b.position = r.position
 	b.size = r.size
-	b.add_theme_font_override("font", UiKit.font())
+	b.add_theme_font_override("font", UiKit.bold_font(1.0))
 	b.add_theme_font_size_override("font_size", fsize)
 	b.add_theme_color_override("font_color", Color.WHITE)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -251,6 +252,7 @@ func _style_btn(b: Button, top: Color, bottom: Color, edge: Color) -> void:
 		sb.content_margin_left = 26
 		sb.content_margin_right = 26
 		return sb
+	b.add_theme_color_override("font_outline_color", Color("6a3a00") if top == UiKit.C_GOLD_TOP else Color("0a4a1a") if top == UiKit.C_GREEN_TOP else Color("0a1a5a"))
 	b.add_theme_stylebox_override("normal", mk.call(top, bottom))
 	b.add_theme_stylebox_override("hover", mk.call(top.lightened(0.1), bottom.lightened(0.1)))
 	b.add_theme_stylebox_override("pressed", mk.call(top.darkened(0.12), bottom.darkened(0.12)))
