@@ -59,6 +59,10 @@ func _ready() -> void:
 	_fill()
 
 
+func _enter_tree() -> void:
+	add_to_group("legend_panel")
+
+
 func _close() -> void:
 	if _busy:
 		return

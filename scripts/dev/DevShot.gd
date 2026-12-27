@@ -249,6 +249,15 @@ func _ready() -> void:
 			check.call(Settings.player_name == "NOUR" and acc._dialog == null, "rename: the keyboard's Done key saves the name")
 			await get_tree().create_timer(1.2).timeout
 			check.call(mn2.current is Menu and mn2.current != menu0, "rename: a real size change is still applied afterwards")
+			var m3: Menu = mn2.current      # زر الرجوع: يغلق الشاشات ولا يخرج من اللعبة
+			m3.open_room(true)
+			await get_tree().process_frame
+			m3._settings._go("code")
+			mn2.go_back()
+			check.call(is_instance_valid(m3._settings) and m3._settings.view == "home", "back button: code screen goes to the room screen")
+			mn2.go_back()
+			await get_tree().process_frame
+			check.call(m3._settings == null and mn2.current == m3, "back button: the room screen goes to the menu")
 			mn2.queue_free()
 			Settings.player_name = was_name
 			Settings.tutorial_done = was_done

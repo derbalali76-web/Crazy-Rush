@@ -28,7 +28,7 @@ adb shell input keyevent 4; sleep 8; shot 6_after; tap 910 80; sleep 4; shot 6a_
 adb shell am force-stop $P; sleep 2
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 40; shot 6b_menu
 tap 830 875; sleep 15; shot 7_play
-tap 820 500; sleep 60; tap 500 500; sleep 20; shot 8_race; sleep 15; shot 9_race
+tap 820 500; sleep 60; tap 500 500; sleep 20; shot 8_race; sleep 45; shot 9_race
 # تغيير الاسم بلوحة مفاتيح حقيقية، ثم غرفة الأصدقاء عبر الإنترنت على الخادم الحقيقي
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell am force-stop $P; sleep 2
@@ -39,7 +39,7 @@ adb shell input keyevent 66; sleep 6; shot d_saved
 adb shell am force-stop $P; sleep 2
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 40; shot e_name
 tap 826 555; sleep 6; shot f_friends; tap 475 343; sleep 12; shot g_room
-tap 160 566; sleep 6; shot h_share; adb shell input keyevent 4; sleep 4; shot i_room
+tap 163 338; sleep 8; shot h_share; adb shell input keyevent 4; sleep 6; shot i_room; adb shell input keyevent 4; sleep 5; shot j_back; adb shell input keyevent 4; sleep 5; shot k_menu
 adb logcat -b crash -d > shots/crash.txt
 adb logcat -d > shots/log_all.txt
 adb logcat -d | grep -E "ActivityManager: |ANR" | grep -v "Start proc\|Killing" | tail -120 > shots/anr.txt

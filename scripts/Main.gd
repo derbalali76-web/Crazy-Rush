@@ -33,6 +33,37 @@ func typing() -> bool:
 	return get_viewport().gui_get_focus_owner() is LineEdit or DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) and DisplayServer.virtual_keyboard_get_height() > 0
 
 
+## زر الرجوع في أندرويد: يغلق الشاشة المفتوحة أو يوقف السباق، ولا يخرج من اللعبة إلا من القائمة الرئيسية.
+func go_back() -> void:
+	if Ads.busy or typing() or not get_tree().get_nodes_in_group("legend_panel").is_empty():      # لوحة الأسطورية تغلق نفسها
+		return
+	if current is Race:
+		var r: Race = current
+		var sp := r.find_children("*", "SettingsPanel", true, false)
+		if not sp.is_empty():
+			sp[0]._close()
+		elif r.paused:
+			r._on_resume()
+		else:
+			r._on_pause()
+	elif current is Menu:
+		var top: Control = (current as Menu)._settings
+		if top == null:
+			get_tree().quit()
+		elif top is RoomScreen:
+			if top._pick:
+				top._close_pick()
+			else:
+				top._home()
+		else:
+			top._close()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():
+		go_back()
+
+
 func _clear() -> void:
 	if current:
 		current.queue_free()

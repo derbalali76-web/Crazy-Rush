@@ -1883,18 +1883,21 @@ func _perf_summary() -> Dictionary:
 
 
 func _track_perf(delta: float) -> void:
-	if phase != Phase.RACING:
+	if phase == Phase.LOADING or phase == Phase.FINISHED:
 		return
-	_frame_times.append(delta)
-	if _frame_times.size() > 6000:
-		_frame_times.pop_front()
+	if phase == Phase.RACING:
+		_frame_times.append(delta)
+		if _frame_times.size() > 6000:
+			_frame_times.pop_front()
 	_perf_window += delta
 	_auto_cooldown -= delta
 	if delta < 0.2:      # تجمّد عابر (تحميل صوت أو نافذة) ليس بطء رسم
 		_perf_sum += delta
 		_perf_n += 1
-	if _perf_window >= 1.2 and _perf_n >= 10:
-		var fps := float(_perf_n) / _perf_sum
+	else:
+		_perf_slow += 1
+	if _perf_window >= 1.2 and (_perf_n >= 10 or _perf_slow >= 4):      # يبدأ القياس من المشهد الافتتاحي: يستقر الهاتف قبل الانطلاق
+		var fps := float(_perf_n) / _perf_sum if _perf_slow < 4 else 5.0
 		if Settings.auto_quality and _auto_cooldown <= 0.0:
 			var step := Settings.step_down(fps)
 			if step != "":
@@ -1909,6 +1912,7 @@ func _track_perf(delta: float) -> void:
 		_perf_window = 0.0
 		_perf_sum = 0.0
 		_perf_n = 0
+		_perf_slow = 0
 	if Settings.show_fps:
 		var info := Loc.t("FPS %d   %.1f ms\nمكالمات الرسم %d   مثلثات %dk\nالذاكرة %.0f MB   الجودة %s  دقة %.0f%%") % [
 			Engine.get_frames_per_second(), delta * 1000.0,
@@ -1919,6 +1923,7 @@ func _track_perf(delta: float) -> void:
 		hud.fps_label.text = info
 
 
+var _perf_slow := 0
 var _vis_n := 0
 var _vis_s := -99.0
 var _hud_n := 0
