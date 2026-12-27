@@ -107,6 +107,7 @@ func _show_menu(open := "") -> void:
 	Snd.duck(false)
 	Snd.music("menu", 0.8)
 	current = m
+	_invite.call_deferred()      # رابط دعوة ضُغط أثناء سباق: الآن وقته
 
 
 func _start_race(again := false) -> void:

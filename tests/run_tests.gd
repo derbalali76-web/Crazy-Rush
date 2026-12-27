@@ -3072,8 +3072,6 @@ func test_web_room() -> void:
 	a._control("not json")
 	a._control("{\"t\":\"end\"}")
 	check(seen == [2, 3, 4, -3, -2, -4] and a._get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED, "web room: friends leaving and the room closing %s" % [seen])
-	var sh = load("res://scripts/ui/Share.gd")
-	check(sh.code_of("crazyrush://room/48213") == "48213" and sh.code_of("crazyrush://room/4821") == "" and sh.code_of("crazyrush://room/48x13") == "" and sh.code_of("https://x/48213") == "", "invite link: only a real room code opens a room")
 	check(RoomPeer.code_in("رمز غرفتي: 48213") == "48213" and RoomPeer.code_in("0550123456") == "" and RoomPeer.code_in("12345") == "12345" and RoomPeer.code_in("") == "", "web room: code read from a copied message")
 
 

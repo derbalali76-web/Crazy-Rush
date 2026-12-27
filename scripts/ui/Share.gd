@@ -24,31 +24,19 @@ static func _runtime() -> Object:
 	return Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null
 
 
-## رمز الغرفة إن فُتحت اللعبة من رابط دعوة. يُقرأ مرة واحدة.
+const INVITE := "user://invite.txt"
+const INVITE_LIFE := 600.0      # ثوانٍ: دعوة أقدم من ذلك انتهت غرفتها غالبًا
+
+
+## رمز الغرفة إن ضغط اللاعب رابط دعوة (تكتبه ci/android/InviteActivity.java). يُقرأ مرة واحدة.
 static func invite() -> String:
-	var rt := _runtime()
-	if rt == null:
+	if not FileAccess.file_exists(INVITE):
 		return ""
-	var act: Object = rt.getActivity()
-	var it: Object = act.getIntent() if act else null
-	if it == null:
+	var t := FileAccess.get_file_as_string(INVITE).strip_edges().split(" ")
+	DirAccess.remove_absolute(INVITE)
+	if t.size() != 2 or absf(Time.get_unix_time_from_system() - float(t[1])) > INVITE_LIFE:
 		return ""
-	var d: Variant = it.getDataString()
-	if JavaClassWrapper.get_exception() != null or d == null or str(d) == "":
-		return ""
-	var c := code_of(str(d))
-	it.setAction("android.intent.action.MAIN")      # حتى لا يعود إلى الغرفة كلما رجع إلى اللعبة
-	it.setData(null)
-	JavaClassWrapper.get_exception()
-	return c
-
-
-## crazyrush://room/12345
-static func code_of(url: String) -> String:
-	if not url.begins_with("crazyrush://room/"):
-		return ""
-	var c := url.trim_prefix("crazyrush://room/").left(5)
-	return c if c.length() == 5 and c.is_valid_int() and int(c) >= 10000 else ""
+	return t[0] if t[0].length() == 5 and t[0].is_valid_int() and int(t[0]) >= 10000 else ""
 
 
 static func report() -> String:

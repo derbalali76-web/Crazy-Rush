@@ -8,6 +8,7 @@ here = pathlib.Path(__file__).parent
 d = b / "src/com/crazyrush/ads"
 d.mkdir(parents=True, exist_ok=True)
 shutil.copy(here / "CrazyAds.java", d)
+shutil.copy(here / "InviteActivity.java", d)
 shutil.copy(here / "crazy.pro", b)
 
 
@@ -39,18 +40,23 @@ sub("config.gradle", "targetSdk          : 35", "targetSdk          : 36")
 (b / "gradle.properties").open("a").write("\nandroid.suppressUnsupportedCompileSdk=36\n")
 # مع أندرويد 16 يتغير زر الرجوع ولا يصل إلى المحرك، فنبقي السلوك المعروف
 sub("AndroidManifest.xml", '        android:allowBackup="false"', '        android:enableOnBackInvokedCallback="false"\n        android:allowBackup="false"')
-# رابط الدعوة إلى غرفة: crazyrush://room/12345. باسم مستعار لأن التصدير يستبدل محتوى GodotApp نفسه
+# رابط الدعوة إلى غرفة: crazyrush://room/12345 (InviteActivity تترك الرمز للعبة ثم تعيدها إلى الواجهة)
 sub("AndroidManifest.xml", """        </activity>
 
     </application>""", """        </activity>
-        <activity-alias android:name=".InviteLink" android:targetActivity=".GodotApp" android:exported="true">
+        <activity
+            android:name="com.crazyrush.ads.InviteActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="crazyrush" android:host="room" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
     </application>""")
 print("patched", b)

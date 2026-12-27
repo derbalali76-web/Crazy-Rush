@@ -269,6 +269,18 @@ func _ready() -> void:
 			mn2.go_back()
 			await get_tree().process_frame
 			check.call(m3._settings == null and mn2.current == m3, "back button: the room screen goes to the menu")
+			var put := func(t: String):
+				var fw := FileAccess.open(Share.INVITE, FileAccess.WRITE)
+				fw.store_string(t)
+				fw.close()
+			var now_s := int(Time.get_unix_time_from_system())
+			put.call("48213 %d" % now_s)
+			check.call(Share.invite() == "48213" and Share.invite() == "", "invite link: the code is read once")
+			var none := []
+			for bad in ["48213 %d" % (now_s - 4000), "4821 %d" % now_s, "48x13 %d" % now_s, "", "48213"]:
+				put.call(bad)
+				none.append(Share.invite())
+			check.call(none.all(func(v): return v == ""), "invite link: old or broken invitations are ignored")
 			mn2.queue_free()
 			Settings.player_name = was_name
 			Settings.tutorial_done = was_done
