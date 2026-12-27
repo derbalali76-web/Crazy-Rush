@@ -784,12 +784,20 @@ func _scene_race() -> void:
 	r.autopilot = pai
 	if pai != null and r.logic.items:
 		r.logic.items.auto_player = true
+	if args.has("splat"):      # --splat=ash: لطخة الأداة على الشاشة
+		get_tree().create_timer(1.2).timeout.connect(func(): r.hud.splat(args.splat))
 	if args.has("item"):        # --item=coconut: أداة في يد اللاعب، و--use=1 يطلقها فورًا، و--foe=1 يطلقها عليه خصم
 		var who: int = r.logic.player
 		if args.has("foe"):
 			who = r.logic.standings().filter(func(q): return q != r.logic.player)[-1]
 			if args.item in ["cloud", "bees"]:
 				r.logic.runners[who].s = r.runner.s - 9.0
+			elif args.item in ItemLogic.TRAPS:      # يتركها أمام اللاعب مباشرة
+				r.logic.runners[who].s = r.runner.s + 16.0
+				r.logic.runners[who].x = r.runner.x + 1.5
+			else:
+				r.logic.runners[who].s = r.runner.s - 7.0
+				r.logic.runners[who].x = r.runner.x
 		r.logic.runners[who].item = args.item
 		if args.has("use"):
 			r.logic.items.use(who)

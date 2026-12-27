@@ -690,6 +690,7 @@ func _build_fx() -> void:
 		logic.items.hit.connect(_on_item_hit)
 		logic.items.blocked.connect(_on_item_blocked)
 		logic.items.splashed.connect(_on_item_splash)
+		logic.items.burst.connect(_on_item_burst)
 		hud.controls.items_on = true
 	if TrackData.is_forest():
 		forest_fx = ForestFx.new()
@@ -1216,8 +1217,8 @@ func _try_rocket() -> void:
 	runner.rocket_start()
 
 
-const ITEM_COLORS := {"coconut": Color("c98a50"), "bees": Color("ffd23a"), "balloon": Color("5ab8ff"), "slime": Color("8cf04a"), "chili": Color("ff6a3a"), "bubble": Color("a8f0ff"), "cloud": Color("b0c0ff")}
-const ITEM_SFX := {"coconut": "throw", "bees": "bees", "balloon": "throw", "slime": "splash", "chili": "fire", "bubble": "shield", "cloud": "thunder"}
+const ITEM_COLORS := {"coconut": Color("c98a50"), "bees": Color("ffd23a"), "balloon": Color("5ab8ff"), "mush": Color("ff6a90"), "twister": Color("f0c878"), "melon": Color("ff5a5a"), "tyre": Color("ffc83a"), "gum": Color("ff7ac0"), "snowball": Color("e8f6ff"), "ice": Color("8fe0ff"), "lava": Color("ff8a2a"), "ash": Color("c8b8b4"), "chili": Color("ff6a3a"), "bubble": Color("a8f0ff"), "cloud": Color("b0c0ff")}
+const ITEM_SFX := {"coconut": "throw", "bees": "bees", "balloon": "throw", "chili": "fire", "bubble": "shield", "cloud": "thunder"}
 var _bee_warn := false
 
 
@@ -1261,9 +1262,9 @@ func _on_item_picked(i: int, k: String) -> void:
 
 
 func _on_item_used(i: int, k: String) -> void:
-	Snd.sfx(ITEM_SFX[k], _near_db(i, -3.0))
+	Snd.sfx(ITEM_SFX.get(k, "throw"), _near_db(i, -3.0))
 	var f := _foxy_of(i)
-	if k in ["coconut", "balloon", "bees"]:
+	if k in ItemLogic.THROWN:
 		f.start_punch(1.0)
 	if k == "cloud" and i != logic.player and runner.prog() > logic.runners[i].prog():
 		hud.show_banner(Loc.t("سحابة رعد فوقك!"), ITEM_COLORS[k])
@@ -1275,6 +1276,8 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 		item_fx.pop(data.world(r.s, r.x, r.y + 1.1), ITEM_COLORS[k])
 	if k == "cloud":
 		item_fx.strike(v)
+	elif k == "twister":
+		_spin[v] = 1.0
 	Snd.sfx("hurt", _near_db(v, -3.0) if by != logic.player else -6.0)
 	if v == logic.player:
 		hud.show_item_msg(k, "%s %s" % [_racer_name(by), Loc.t("أصابك!")], Color("ff8a7a"))
@@ -1293,6 +1296,20 @@ func _on_item_blocked(v: int, k: String) -> void:
 	if v == logic.player:
 		hud.show_item_msg("bubble", Loc.t("صددتها!"), Color("a8f0ff"))
 		Snd.sfx("shield", -2.0)
+
+
+var _spin := {}                 # من لفّته الزوبعة: يدور حول نفسه لحظة (للعرض)
+
+
+func _on_item_burst(k: String, s: float, x: float) -> void:
+	if absf(s - runner.s) < 90.0:
+		var p := data.world(s, x, data.deck_h(s, x) + 0.8)
+		item_fx.pop(p, ITEM_COLORS[k])
+		if k == "melon":
+			item_fx.pop(p, Color("6ad04a"))
+		elif k == "ash":
+			item_fx.pop(p + Vector3.UP * 0.5, Color("6a5e62"))
+		Snd.sfx("crate", -9.0)
 
 
 func _on_item_splash(s: float, x: float) -> void:
@@ -1981,7 +1998,14 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	if not (r.carting or r.winging or r.boating or r.riding or r.swing >= 0 or r.grind >= 0 or r.state in [Runner.State.FINISHED, Runner.State.WAIT, Runner.State.FALLING]):
 		turn = clampf(-atan2(r.side_v(), maxf(r.speed, 7.0)) * 1.05, -0.52, 0.52)
 	f.heading = lerp_angle(f.heading, turn, 1.0 - exp(-get_process_delta_time() * 16.0))
-	f.global_transform = Transform3D(fr.basis * Basis(Vector3.UP, f.heading), origin)
+	var tw := 0.0
+	var ri := logic.runners.find(r)
+	if _spin.has(ri):
+		_spin[ri] = float(_spin[ri]) - get_process_delta_time()
+		tw = TAU * 3.0 * smoothstep(0.0, 1.0, float(_spin[ri]))
+		if float(_spin[ri]) <= 0.0:
+			_spin.erase(ri)
+	f.global_transform = Transform3D(fr.basis * Basis(Vector3.UP, f.heading + tw), origin)
 	f.run_speed = r.speed * pace
 	f.lean = clampf(r.lat_v / Runner.MAX_LAT, -1.0, 1.0)
 	f.vy = r.vy

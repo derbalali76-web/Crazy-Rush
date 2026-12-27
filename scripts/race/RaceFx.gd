@@ -164,7 +164,7 @@ func update(delta: float, logic: RaceLogic, data: TrackData, cam: Camera3D) -> v
 		_shields[i].visible = a.guarding()
 		if a.guarding():
 			_shields[i].global_position = data.world(a.s, a.x, a.y + 0.9)
-	var tl := logic.traps.filter(func(q): return q.get("k", "") != "slime")
+	var tl := logic.traps.filter(func(q): return not q.has("k"))
 	for i in range(_traps.size()):
 		var tn: Node3D = _traps[i]
 		tn.visible = i < tl.size()

@@ -628,7 +628,7 @@ func _tex(path: String) -> Texture2D:
 	return _tex_cache[path]
 
 
-const ITEM_KEYS := ["coconut", "bees", "balloon", "slime", "chili", "bubble", "cloud"]
+var ITEM_KEYS := ItemLogic.all_items()      # أدوات هذه الحلبة
 
 
 func _draw_icon(name: String, c: Vector2, r: float, a: float) -> void:

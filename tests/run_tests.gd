@@ -74,6 +74,7 @@ func _init() -> void:
 	test_cups_and_challenges()
 	test_difficulty()
 	_test_items()
+	test_item_balance()
 	test_abilities()
 	test_prop_clearance()
 	await test_foxy_clips()
@@ -885,7 +886,8 @@ func _test_items() -> void:
 	lg.start()
 	var a := lg.runners[0]
 	var b := lg.runners[1]
-	for q in ["coconut", "bees", "balloon"]:
+	for q in ItemLogic.THROWN:
+		lg.items.shots.clear()
 		for r in lg.runners:
 			r.s = 20.0
 			r.x = 0.0
@@ -903,7 +905,7 @@ func _test_items() -> void:
 		var cb := func(v, _by, _k): hits[0] += 1 if v == 1 else 0
 		lg.items.hit.connect(cb)
 		lg.items.use(0)
-		for i in range(90):
+		for i in range(150):
 			lg.items.step(1.0 / 60.0)
 		check(hits[0] == 1 and a.item == "", "%s hits the racer ahead" % q)
 		b.t_invuln = 0.0
@@ -914,10 +916,76 @@ func _test_items() -> void:
 		check(hits[0] == 1 and b.t_bubble == 0.0, "bubble blocks %s" % q)
 		lg.items.hit.disconnect(cb)
 	var rng := RandomNumberGenerator.new()
-	for rk in range(4):
-		for i in range(40):
-			check(ItemLogic.NAMES.has(ItemLogic.pick(rk, rng)), "valid item")
+	for lay in ItemLogic.KITS:
+		TrackData.layout = lay
+		var kit := ItemLogic.kit()
+		var seen := {}
+		for rk in range(4):
+			var tot := 0
+			for v in ItemLogic.odds(rk).values():
+				tot += v
+			check(tot > 50 and tot < 110, "odds of rank %d on layout %d are balanced (%d)" % [rk, lay, tot])
+			for i in range(60):
+				seen[ItemLogic.pick(rk, rng)] = true
+		check(seen.size() == 5 and seen.has_all(kit) and seen.has_all(ItemLogic.SHARED), "layout %d gives its own two items and the shared three" % lay)
+		for k in kit:
+			check(ResourceLoader.exists("res://assets/ui/items/%s.webp" % k) and ItemFx.MODEL.has(k) or k == "bees", "%s has an icon and a model" % k)
+	TrackData.layout = 4
+	for q in ItemLogic.TRAPS:      # الفخاخ: تصيب من يدوسها خلف صاحبها مرة واحدة
+		lg.traps.clear()
+		for r in lg.runners:
+			r.s = 300.0
+			r.state = Runner.State.RUN
+			r.t_item_safe = 0.0
+			r.t_slip = 0.0
+			r.t_slow = 0.0
+			r.t_bubble = 0.0
+			r._grounded = true
+		a.s = 42.0
+		a.x = 0.0
+		a.item = q
+		lg.items.use(0)
+		check(lg.traps.size() == 2, "%s leaves two on the road" % q)
+		b.s = float(lg.traps[0].s)
+		b.x = float(lg.traps[0].x)
+		b.y = b.track.deck_h(b.s, b.x)
+		var hits := [0]
+		var cb := func(v, _by, k): hits[0] += 1 if v == 1 and k == q else 0
+		lg.items.hit.connect(cb)
+		lg._update_traps(0.016)
+		lg._update_traps(0.016)
+		lg.items.hit.disconnect(cb)
+		check(hits[0] == 1, "%s catches the racer once (%d)" % [q, hits[0]])
+		check(b.vy > 8.0 if q == "mush" else b.t_slow > 1.5 if q == "gum" else b.t_slip > 1.0, "%s has its own effect" % q)
 	TrackData.gold = -1
+	TrackData.layout = 0
+
+
+## سباق كامل على كل حلبة: أداتاها تُستعملان وتصيبان، ولا حلبة تمطر الإصابات أكثر من غيرها بكثير.
+func test_item_balance() -> void:
+	for lay in ItemLogic.KITS:
+		TrackData.layout = lay
+		TrackData.gold = -1
+		var hits := {}
+		var used := {}
+		var secs := 0.0
+		for sd in range(2):
+			var lg := RaceLogic.new(Runner.new(TrackData.new()), 0, 40 + sd)
+			lg.ais[0] = RacerAI.new(0.85, 0.3, sd)
+			lg.items.hit.connect(func(_v, _b, k): hits[k] = int(hits.get(k, 0)) + 1)
+			lg.items.used.connect(func(_i, k): used[k] = int(used.get(k, 0)) + 1)
+			lg.start()
+			for q in range(60 * 150):
+				lg.step(1.0 / 60.0)
+				if lg.runners.all(func(r): return r.state == Runner.State.FINISHED):
+					break
+			secs += lg.runners[0].time
+		var own := 0
+		for k in ItemLogic.kit():
+			own += int(hits.get(k, 0))
+			check(int(used.get(k, 0)) > 0 and int(hits.get(k, 0)) > 0, "layout %d: %s used %d, hit %d" % [lay, k, used.get(k, 0), hits.get(k, 0)])
+		var per := own / maxf(secs, 1.0) * 60.0 / RaceLogic.RACERS
+		check(per > 0.2 and per < 4.0, "layout %d: %.1f own-item hits a minute per racer (%s) in %.0f s" % [lay, per, str(hits), secs / 2.0])
 	TrackData.layout = 0
 
 

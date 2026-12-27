@@ -68,7 +68,7 @@ func _ready() -> void:
 	# صور العدّ والأدوات تبقى في الذاكرة: تحميلها من القرص عند أول ظهور كان يوقف العدّ التنازلي 25 مللي ثانية لكل رقم
 	for k in FX:
 		_keep.append(Loc.tex(FX[k]) if k == "انطلق!" else load(FX[k]))
-	for k in ["coconut", "bees", "balloon", "slime", "chili", "bubble", "cloud"]:
+	for k in ItemLogic.all_items():
 		_keep.append(load("res://assets/ui/items/%s.webp" % k))
 	_build()
 	get_viewport().size_changed.connect(_layout)
@@ -627,30 +627,40 @@ func show_item_msg(k: String, text: String, color: Color) -> void:
 	_imsg_tw.tween_callback(_imsg.hide)
 
 
-## لطخات على الشاشة حين يصاب اللاعب (ماء أو نحل).
+## لطخات على الشاشة حين يصاب اللاعب: [العدد، اللون، البقاء، التلاشي، الحجم].
+const SPLATS := {
+	"balloon": [11, Color(0.75, 0.92, 1.0, 0.75), 0.7, 0.8, 1.0], "bees": [4, Color(1, 1, 1, 0.9), 0.7, 0.8, 1.0],
+	"melon": [12, Color(1.0, 0.22, 0.25, 0.80), 0.7, 0.9, 0.9], "snowball": [10, Color(1, 1, 1, 0.85), 0.6, 0.8, 0.9],
+	"ash": [15, Color(0.30, 0.26, 0.28, 0.93), 1.7, 0.8, 1.75],
+}
+
+
 func splat(k: String) -> void:
-	if k != "balloon" and k != "bees":
+	if not SPLATS.has(k):
 		return
+	var c: Array = SPLATS[k]
 	var vp := get_viewport().get_visible_rect().size
 	var g := Control.new()
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(g)
 	root.move_child(g, 0)
-	for i in range(11 if k == "balloon" else 4):
+	for i in range(c[0]):
 		var t := TextureRect.new()
-		t.texture = AbilityFx.texture("soft") if k == "balloon" else load("res://assets/ui/items/bees.webp")
+		t.texture = AbilityFx.texture("soft") if k != "bees" else load("res://assets/ui/items/bees.webp")
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var s := vp.y * randf_range(0.16, 0.42)
+		var s := vp.y * randf_range(0.16, 0.42) * float(c[4])
 		t.size = Vector2(s, s * randf_range(0.8, 1.2))
 		t.position = Vector2(randf_range(0.05, 0.85) * vp.x, randf_range(0.0, 0.75) * vp.y)
-		t.modulate = Color(0.75, 0.92, 1.0, 0.75) if k == "balloon" else Color(1, 1, 1, 0.9)
+		if k == "ash":      # يغطي وسط الطريق أمامه، وتبقى الشخصية والأزرار ظاهرة
+			t.position = Vector2((0.12 + 0.76 * (i % 5) / 4.0) * vp.x, (0.12 + 0.16 * (i / 5) + randf_range(-0.05, 0.05)) * vp.y) - t.size * 0.5
+		t.modulate = c[1]
 		g.add_child(t)
 		var tw := t.create_tween()
-		tw.tween_property(t, "position", t.position + (Vector2(0, vp.y * 0.22) if k == "balloon" else Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.2)) * vp), 1.5)
+		tw.tween_property(t, "position", t.position + (Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.2)) * vp if k == "bees" else Vector2(randf_range(-0.05, 0.05) * vp.x, 0.0) if k == "ash" else Vector2(0, vp.y * 0.22)), float(c[2]) + float(c[3]))
 	var tg := g.create_tween()
-	tg.tween_interval(0.7)
-	tg.tween_property(g, "modulate:a", 0.0, 0.8)
+	tg.tween_interval(c[2])
+	tg.tween_property(g, "modulate:a", 0.0, c[3])
 	tg.tween_callback(g.queue_free)
 
 

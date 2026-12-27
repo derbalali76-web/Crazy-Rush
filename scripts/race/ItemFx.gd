@@ -7,10 +7,7 @@ static var _bm: ShaderMaterial
 var _boxes: MultiMesh
 var _box_p: Array = []
 var _halo: MultiMesh
-var _coco: Array = []
-var _bees: Array = []
-var _balloon: Array = []
-var _slime: Array = []
+var _pools := {}               # الأداة -> عقدها: أدوات هذه الحلبة وحدها
 var _bubble: Array = []
 var _cloud: Array = []
 var _flash: Array = []
@@ -57,18 +54,12 @@ func setup(logic: RaceLogic) -> void:
 	hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hi.custom_aabb = bi.custom_aabb
 	add_child(hi)
+	for k in ItemLogic.kit():
+		_pools[k] = []
+		for i in range(8 if k in ItemLogic.TRAPS else POOL):
+			_pools[k].append(_make(k))
 	for i in range(POOL):
-		_coco.append(_kit("coconut", 1.15))
-		_balloon.append(_kit("wballoon", 1.1))
-		var g := Node3D.new()
-		g.visible = false
-		add_child(g)
-		for k in range(6):
-			ValleyKit.node("bee", Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 0.62), Vector3.ZERO), g, "clean", false)
-		_bees.append(g)
 		_pops.append(_particles("soft", 26, 0.6, 6.0))
-	for i in range(8):
-		_slime.append(_kit("slime", 1.45))
 	var sp := SphereMesh.new()
 	sp.radius = 1.15
 	sp.height = 2.3
@@ -93,11 +84,39 @@ func setup(logic: RaceLogic) -> void:
 		_chili.append(f)
 
 
-func _kit(n: String, scl: float) -> Node3D:
+## مجسم كل أداة: [الاسم، الحجم، المادة]. ما يبدأ بنجمة كرة تُبنى بالكود بلا ملف.
+const MODEL := {
+	"coconut": ["coconut", 1.15, "clean"], "balloon": ["wballoon", 1.1, "clean"], "mush": ["bmush", 1.05, "clean"], "twister": ["twister", 1.6, "clean"],
+	"melon": ["melon", 1.15, "clean"], "tyre": ["tyre", 1.05, "clean"], "gum": ["gum", 1.4, "clean"], "ice": ["icepatch", 1.4, "clean"],
+	"snowball": ["*snow", 1.0, "clean"], "lava": ["*lava", 0.95, "clean"], "ash": ["ashpuff", 1.15, "clean"],
+}
+
+
+func _make(k: String) -> Node3D:
+	if k == "bees":
+		var g := Node3D.new()
+		g.visible = false
+		add_child(g)
+		for i in range(6):
+			ValleyKit.node("bee", Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 0.62), Vector3.ZERO), g, "clean", false)
+		return g
+	return _kit(MODEL[k][0], MODEL[k][1], MODEL[k][2])
+
+
+static func model(n: String, scl: float, kind: String) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = ValleyKit.boulder(1.0, Color("dcecff"), Color.WHITE) if n == "*snow" else ValleyKit.boulder(1.0, Color("8a3a26"), Color("ffa024"), Color(1.0, 0.86, 0.25, 1.0)) if n == "*lava" else ValleyKit.mesh(n)
+	m.material_override = ValleyKit.mat(kind)
+	m.scale = Vector3.ONE * scl
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n in ["gum", "icepatch"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return m
+
+
+func _kit(n: String, scl: float, kind := "clean") -> Node3D:
 	var h := Node3D.new()
 	h.visible = false
 	add_child(h)
-	ValleyKit.node(n, Transform3D(Basis.from_scale(Vector3.ONE * scl), Vector3.ZERO), h, "clean", n != "slime")
+	h.add_child(model(n, scl, kind))
 	return h
 
 
@@ -171,13 +190,14 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 		nb += 1
 	_boxes.visible_instance_count = nb
 	_halo.visible_instance_count = nb
-	var n := {"coconut": 0, "bees": 0, "balloon": 0}
-	var pools := {"coconut": _coco, "bees": _bees, "balloon": _balloon}
+	var n := {}
+	for k in _pools:
+		n[k] = 0
 	for q in it.shots:
 		var k: String = q.k
-		if n[k] >= POOL:
+		if not _pools.has(k) or n[k] >= _pools[k].size():
 			continue
-		var nd: Node3D = pools[k][n[k]]
+		var nd: Node3D = _pools[k][n[k]]
 		n[k] += 1
 		nd.visible = true
 		var pos := data.world(q.s, q.x, data.deck_h(q.s, q.x) + float(q.h))
@@ -185,6 +205,17 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 		match k:
 			"coconut":
 				nd.global_transform = Transform3D(fr * Basis(Vector3.RIGHT, -_t * 22.0), pos + Vector3.UP * (0.12 + absf(sin(_t * 9.0)) * 0.35))
+			"melon", "lava":
+				nd.global_transform = Transform3D(fr * Basis(Vector3.RIGHT, -_t * (18.0 if k == "melon" else 9.0)), pos + Vector3.UP * 0.25)
+			"tyre":
+				nd.global_transform = Transform3D(fr * Basis(Vector3.UP, -signf(float(q.get("vx", 1.0))) * 0.30) * Basis(Vector3.RIGHT, -_t * 20.0), pos + Vector3.UP * (0.38 + absf(sin(_t * 11.0)) * 0.22))
+			"snowball":
+				var br := ItemLogic.ball_r(q)
+				nd.global_transform = Transform3D((fr * Basis(Vector3.RIGHT, -_t * 13.0)).scaled(Vector3.ONE * br), pos + Vector3.UP * (br - 0.5))
+			"twister":
+				nd.global_transform = Transform3D((fr * Basis(Vector3.FORWARD, sin(_t * 8.0) * 0.12) * Basis(Vector3.UP, _t * 15.0)).scaled(Vector3.ONE * clampf(float(q.get("age", 1.0)) * 5.0, 0.1, 1.0)), pos - Vector3.UP * 0.45)
+			"ash":
+				nd.global_transform = Transform3D((fr * Basis(Vector3.UP, _t * 2.0)).scaled(Vector3.ONE * (1.0 + 0.10 * sin(_t * 14.0))), pos)
 			"balloon":
 				nd.global_transform = Transform3D(fr * Basis(Vector3.RIGHT, -_t * 7.0), pos)
 			"bees":
@@ -192,19 +223,24 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 				for c in range(nd.get_child_count()):
 					var a := _t * (5.0 + c * 0.7) + c * 1.05
 					(nd.get_child(c) as Node3D).position = Vector3(cos(a) * (0.5 + 0.1 * c), sin(a * 1.3 + c) * 0.4, sin(a) * 0.7)
-	for k in pools:
-		for i in range(n[k], POOL):
-			(pools[k][i] as Node3D).visible = false
-	var m := 0
 	for tr in logic.traps:
-		if tr.get("k", "") == "slime" and m < _slime.size():
-			var sn: Node3D = _slime[m]
-			m += 1
-			sn.visible = true
-			var grow := clampf((14.0 - float(tr.t)) * 5.0, 0.05, 1.0) * clampf(float(tr.t) * 2.0, 0.05, 1.0)
-			sn.global_transform = Transform3D(data.frame(tr.s).basis.scaled(Vector3.ONE * grow), data.world(tr.s, tr.x, data.deck_h(tr.s, tr.x) + 0.05))
-	for i in range(m, _slime.size()):
-		(_slime[i] as Node3D).visible = false
+		var k := str(tr.get("k", ""))
+		if not _pools.has(k) or n[k] >= _pools[k].size():
+			continue
+		var sn: Node3D = _pools[k][n[k]]
+		n[k] += 1
+		sn.visible = true
+		var grow := clampf((ItemLogic.TRAP_T - float(tr.t)) * 5.0, 0.05, 1.0) * clampf(float(tr.t) * 2.0, 0.05, 1.0)
+		var sq := 1.0
+		if k == "mush":      # يتنفس كأنه نابض، وينضغط حين يُداس
+			sq = 1.0 + 0.07 * sin(_t * 5.0 + float(tr.s))
+			for v in logic.runners:
+				if absf(v.s - float(tr.s)) < 2.0 and absf(v.x - float(tr.x)) < 1.5 and v.vy > 3.0:
+					sq = 1.35
+		sn.global_transform = Transform3D(data.frame(tr.s).basis.scaled_local(Vector3(grow / sqrt(sq), grow * sq, grow / sqrt(sq))), data.world(tr.s, tr.x, data.deck_h(tr.s, tr.x) + 0.05))
+	for k in _pools:
+		for i in range(n[k], _pools[k].size()):
+			(_pools[k][i] as Node3D).visible = false
 	for i in range(RaceLogic.RACERS):
 		var a := logic.runners[i]
 		var ap := data.world(a.s, a.x, a.y)

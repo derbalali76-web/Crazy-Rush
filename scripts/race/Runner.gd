@@ -1641,6 +1641,17 @@ func _volcano_step(_dt: float) -> void:
 				burn()
 
 
+## فطر نطّاط: يُقذف إلى أعلى. من يركب عربة أو قاربًا يهتز فقط.
+func bounce(v: float) -> void:
+	if carting or boating or riding or winging or not state in [State.RUN, State.SLIDE]:
+		return
+	vy = v
+	y = maxf(y, track.deck_h(s, x) + 0.02)
+	_grounded = false
+	state = State.AIR
+	speed *= 0.8
+
+
 ## لسعة حمم: قفزة مضحكة وبطء قصير، بلا سقوط.
 func burn() -> void:
 	vy = 9.0

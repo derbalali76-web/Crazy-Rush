@@ -245,6 +245,9 @@ func _update_traps(dt: float) -> void:
 			if v.t_bubble > 0.0 or is_remote(j):
 				continue
 			if j != int(tr.owner) and v.is_grounded() and v.t_slip <= 0.0 and absf(v.s - float(tr.s)) < 1.0 and absf(v.x - float(tr.x)) < TRAP_X:
+				if tr.has("k"):      # من أدوات الحلبة
+					items.trap_hit(j, tr)
+					continue
 				v.t_slip = 1.3
 				v.shove(1.0 if (j + int(tr.s)) % 2 == 0 else -1.0, 5.0)
 				trap_sprung.emit(j)

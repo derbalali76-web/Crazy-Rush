@@ -1,7 +1,8 @@
 extends Node3D
 ## يرسم أيقونات الأدوات من مجسماتها. xvfb-run godot --path . res://tools/item_icons.tscn
-const V := {"coconut": [2.0, 0.4], "bees": [1.5, 0.6], "balloon": [2.1, 0.2], "slime": [2.7, 0.9], "chili": [2.0, 0.15], "bubble": [2.2, 0.3], "cloud": [2.8, 0.0]}
-const MESH := {"coconut": "coconut", "bees": "bee", "balloon": "wballoon", "slime": "slime", "chili": "chili", "cloud": "stormcloud"}
+const V := {"mush": [2.5, 0.35], "twister": [2.7, 0.25], "melon": [1.9, 0.35], "tyre": [2.0, 0.2], "gum": [2.7, 0.9], "snowball": [2.3, 0.3], "ice": [2.8, 1.0], "lava": [2.3, 0.3], "ash": [2.0, 0.1]}
+const YAW := {"tyre": 0.7, "melon": -0.5}
+const UP := {"mush": 0.5, "twister": 1.05}
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://assets/ui/items")
 	for k in V:
@@ -28,19 +29,12 @@ func _ready() -> void:
 		c.projection = Camera3D.PROJECTION_ORTHOGONAL
 		c.size = V[k][0]
 		vp.add_child(c)
-		c.position = Vector3(0, V[k][1] * 4.0, 4.0)
-		c.look_at(Vector3(0, -0.35 if k == "cloud" else 0.0, 0), Vector3.UP)
-		if k == "bubble":
-			var s := MeshInstance3D.new()
-			var sm := SphereMesh.new()
-			sm.radius = 0.9
-			sm.height = 1.8
-			s.mesh = sm
-			s.material_override = ItemFx.bubble_mat()
-			vp.add_child(s)
-		else:
-			for q in ([[Vector3(-0.32, 0.36, 0), 0.75], [Vector3(0.34, 0.12, 0.3), 0.85], [Vector3(-0.1, -0.26, 0.5), 0.7]] if k == "bees" else [[Vector3.ZERO, 1.0]]):
-				ValleyKit.node(MESH[k], Transform3D(Basis(Vector3.UP, (PI + 0.6) if k == "bees" else 0.0).scaled(Vector3.ONE * float(q[1])), q[0]), root, "clean", false)
+		c.position = Vector3(0, V[k][1] * 20.0, 20.0)
+		c.position.y += UP.get(k, 0.0)
+		c.look_at(Vector3(0, UP.get(k, 0.0), 0), Vector3.UP)
+		var mo := ItemFx.model(ItemFx.MODEL[k][0], 1.0, ItemFx.MODEL[k][2])
+		mo.rotation.y = YAW.get(k, 0.0)
+		root.add_child(mo)
 		for f in range(4):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

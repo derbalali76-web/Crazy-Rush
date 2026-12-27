@@ -122,6 +122,25 @@ func _ghost() -> void:
 		_select(_sel))
 
 
+## أداتا الحلبة الخاصتان: لمسة تعرض اسميهما.
+func _items(layout: int) -> void:
+	var r := Rect2(838, 126, 424, 80)
+	box(r, Color(0.03, 0.10, 0.42, 0.88), Color("ffd54a"), 40, 4)
+	var lb := txt(Loc.t("أدوات الحلبة"), Rect2(1030, 126, 218, 80), 30, Color.WHITE, Color("0a1a5a"), 6)
+	var ks := ItemLogic.kit(layout)
+	for q in range(2):
+		box(Rect2(856 + q * 86, 128, 76, 76), Color("3f8af0"), Color("bfe4ff"), 38, 3)
+		var t := TextureRect.new()
+		t.texture = load("res://assets/ui/items/%s.webp" % ks[q])
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.position = Vector2(861 + q * 86, 133)
+		t.size = Vector2(66, 66)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_host.add_child(t)
+	hit(r, func(): _toast("%s + %s" % [Loc.t(ItemLogic.NAMES[ks[0]]), Loc.t(ItemLogic.NAMES[ks[1]])]))
+
+
 const VID := Rect2(370, 121, 912, 353)       # الصورة الكبيرة
 var _vp: VideoStreamPlayer
 
@@ -200,6 +219,7 @@ func _select(i: int) -> void:
 	txt(tname, Rect2(1440, 112, 300, 70), 42, Color.WHITE, Color("0a1a5a"), 7)
 	num(_fmt(Settings.best_of(Settings.rec_id(TRACKS[i].id, Settings.laps))) if playable else "--:--.--", Rect2(1390, 298, 140, 46), 30)
 	num(UiKit.fmt_int(Settings.total_coins) if playable else "--", Rect2(1385, 400, 215, 50), 32)
+	_items(TRACKS[i].layout)
 	_video(TRACKS[i].id)
 	if playable:
 		_times()

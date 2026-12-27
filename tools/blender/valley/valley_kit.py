@@ -155,9 +155,47 @@ def stormcloud():
     return m
 def chili():
     m = M(); r = hx("e8261c"); g = hx("3f9a35"); tube(m, [[.34, 0, .62], [.30, 0, .30], [.16, 0, -.05], [-.10, 0, -.36], [-.42, 0, -.55], [-.66, 0, -.55]], [.20, .27, .26, .20, .11, .02], 12, (r * .8, r, r * 1.35), rough=0); ball_(m, [.35, 0, .64], .22, (g * .8, g, g * 1.2), 2, (1, 1, .5)); tube(m, [[.35, 0, .68], [.38, 0, .86], [.52, 0, .98]], [.07, .06, .05], 6, (g, g, g), rough=0); return m
-def slime():
-    m = M(); g = hx("6fe03a"); prof = [(1.0, 0), (.92, .10), (.6, .17), (.01, .20)]; lathe(m, prof, 18, [g * .6, g * .9, g, g * 1.15]); v = np.array(m.v); t = np.arctan2(v[:, 1], v[:, 0]); k = 1 + .16 * np.sin(t * 5) + .10 * np.sin(t * 3 + 1); v[:, 0] *= k; v[:, 1] *= k; m.v = v.tolist()
-    for x, y, r in ((.4, .2, .16), (-.35, -.3, .20), (-.1, .45, .12)): ball_(m, [x, y, .18], r, (g * .9, g * 1.2, g * 1.5), 1, (1, 1, .7))
+def gum():
+    m = M(); g = hx("ff6fb4"); lathe(m, [(1.0, 0), (.94, .10), (.62, .17), (.01, .20)], 20, [g * .62, g * .95, g, g * 1.1]); v = np.array(m.v); t = np.arctan2(v[:, 1], v[:, 0]); k = 1 + .17 * np.sin(t * 5) + .09 * np.sin(t * 3 + 1); v[:, 0] *= k; v[:, 1] *= k; m.v = v.tolist()
+    for x, y, r in ((.15, .10, .40), (-.42, -.30, .22), (.45, -.38, .15)): ball_(m, [x, y, .16], r, (g * .85, g * 1.1, np.minimum(g * 1.5 + .12, 1)), 2, (1, 1, .85))
+    for a, h in ((.6, .5), (2.7, .42), (4.4, .46)): d = np.array([math.cos(a), math.sin(a), 0]); tube(m, [d * .80 + [0, 0, .06], d * .62 + [0, 0, h * .6], d * .34 + [0, 0, h]], [.09, .045, .08], 7, (g * .9, g, g * 1.15), rough=0)
+    return m
+def bmush():
+    m = M(); w, c = hx("fff0d8"), hx("ff3f6e"); lathe(m, [(.01, 0), (.40, 0), (.36, .16), (.33, .34)], 14, [w * .7, w * .75, w * .95, w])
+    lathe(m, [(.30, .34), (.86, .30), (1.0, .40), (.97, .56), (.74, .80), (.38, .95), (.01, .99)], 20, [w * .6, w * .85, c * .75, c, c * 1.1, c * 1.2, c * 1.25])
+    for a, e, r in ((0, .0, .20), (.5, .62, .17), (1.7, .60, .20), (2.9, .64, .16), (4.1, .60, .19), (5.3, .63, .15)): z = .97 if e == 0 else .74; ball_(m, [e * 1.12 * math.cos(a), e * 1.12 * math.sin(a), z], r, (w, w, np.ones(3)), 1, (1, 1, .45))
+    return m
+def melon():
+    m = M(); n = 24; a, b = hx("2f9a35"), hx("9be04a"); K = 13; V = []; C = []
+    for i in range(K):
+        t = math.pi * i / (K - 1); r = .64 * max(math.sin(t), .01); x = -.74 * math.cos(t)
+        for k in range(n): q = 2 * math.pi * k / n; V.append([x, r * math.cos(q), r * math.sin(q)]); C.append(a * .8 if (k + (i % 2) * .5) % 4 < 2 else b)
+    m.add(np.array(V), [[i * n + k, (i + 1) * n + k, (i + 1) * n + (k + 1) % n, i * n + (k + 1) % n][::-1] for i in range(K - 1) for k in range(n)], np.array(C))
+    g = hx("5a8a30"); tube(m, [[.70, 0, 0], [.86, 0, .06], [.93, 0, .20]], [.06, .045, .04], 6, (g, g, g), rough=0); return m
+def tyre():
+    m = M(); n = 28; k, h = hx("3a3f52"), hx("ffc428"); prof = [(.40, -.20), (.60, -.25), (.76, -.17), (.80, 0), (.76, .17), (.60, .25), (.40, .20), (.40, -.20)]
+    lathe(m, prof, n, [h, k * 1.5, k, k * .7, k, k * 1.5, h, h])
+    for i in range(14): t = 2 * math.pi * i / 14; box(m, [.79 * math.cos(t), .79 * math.sin(t), 0], [.10, .13, .34], k * 1.2, yaw=t, bev=.05, grain=False)
+    v = np.array(m.v); m.v = np.stack([v[:, 2], v[:, 1], -v[:, 0]], 1).tolist(); return m      # المحور أفقي: يتدحرج إلى الأمام
+def twister():
+    m = M(); a, b = hx("c8762a"), hx("fff6dc"); n = 13
+    for k in range(7):      # حلقات متراصة تتسع إلى أعلى وكل واحدة مائلة ومنزاحة
+        u = k / 6; r = .17 + .78 * u ** 1.25; w = .10 + .10 * u; z = .10 + 1.75 * u; V = []; C = []; ox, oy = .10 * math.sin(k * 1.9), .10 * math.cos(k * 1.9)
+        for i in range(n):
+            t = 2 * math.pi * i / n
+            for q in range(6): e = 2 * math.pi * q / 6; R_ = r + w * .9 * math.cos(e); zz = w * 1.15 * math.sin(e) + r * .22 * math.cos(t + k * 1.3); V.append([ox + R_ * math.cos(t), oy + R_ * math.sin(t), z + zz]); C.append(mix(a, b, .5 + .5 * math.sin(t * 2 + k * 1.1)) * (.92 + .16 * u))
+        m.add(np.array(V), [[i * 6 + q, ((i + 1) % n) * 6 + q, ((i + 1) % n) * 6 + (q + 1) % 6, i * 6 + (q + 1) % 6] for i in range(n) for q in range(6)], np.array(C))
+    lathe(m, [(.08, 0), (.26, .55), (.50, 1.15), (.86, 1.82), (.01, 1.72)], 14, [a * .6, a * .7, a * .8, a * .9, a * .55])
+    for k in range(7): t = k * .9; ball_(m, [.46 * math.cos(t), .46 * math.sin(t), .08], .19, (a * .9, b, b), 2, (1, 1, .6))
+    return m
+def ashpuff():
+    m = M(); c = (hx("4a4048"), hx("8a7c80"), hx("c8bcb8")); e = hx("ff7a2a")
+    for p, r in (([0, 0, 0], .55), ([-.48, .05, -.05], .38), ([.48, 0, .02], .40), ([-.18, .1, .40], .38), ([.26, -.05, .36], .34), ([0, -.1, -.36], .36)): ball_(m, p, r, c, 2, (1, .9, .9))
+    for x, y, z in ((-.3, -.46, .1), (.32, -.42, -.12), (.05, -.55, .28), (.55, -.3, .22), (-.55, -.25, -.16)): ball_(m, [x, y, z], .07, (e, e, e * 1.3), 1)
+    return m
+def icepatch():
+    m = M(); a, w = hx("8fdcff"), np.ones(3); lathe(m, [(1.12, 0), (1.0, .07), (.80, .09), (.01, .09)], 22, [a * .75, w, a * 1.05, a * 1.25]); v = np.array(m.v); t = np.arctan2(v[:, 1], v[:, 0]); k = 1 + .10 * np.sin(t * 3 + .5) + .07 * np.sin(t * 7); v[:, 0] *= k; v[:, 1] *= k; m.v = v.tolist()
+    for x, y, L, r in ((-.3, .1, .8, .7), (.15, -.25, .55, .7), (.42, .28, .40, .7)): box(m, [x, y, .10], [.07, L, .02], w, yaw=-r, bev=.02, grain=False)
     return m
 def pine(seed, H=11., tiers=6, rb=2.9):
     global R; R = np.random.default_rng(seed); m = M(); tube(m, [[0, 0, -.3], [0, 0, H * .4], [0, 0, H * .8]], [.42, .30, .12], 7)
@@ -423,7 +461,7 @@ KIT = {"tree_a": lambda: (tree(1), 70), "tree_b": lambda: (tree(2, 15, 1.15, 1.2
        "cliff_a": lambda: (cliff(1), 34), "cliff_b": lambda: (cliff(2, 8, 12.5, 4.8, 4), 34), "cliff_c": lambda: (cliff(3, 8, 6.0, 4.4, 3), 34), "cliff_d": lambda: (cliff_ivy(11, 8, 9.2, 4.6, 3), 34), "cliff_e": lambda: (cliff_ivy(12, 8, 11.0, 4.4, 4), 34), "wall_b": lambda: (cliff(17, 8, 5.4, 3.4, 5, False), 34), "rock_e": lambda: (boulder(21, (3.0, 2.0, 1.4), .8, 4), 34), "rock_f": lambda: (boulder(23, (2.0, 2.2, 2.9), .6, 2), 34),
        "tree_d": lambda: (tree(8, 14, 1.05, 2.0, 9, 5.0, 1.0, 58), 70), "balloon_a": lambda: (balloon(hx("e8402f"), hx("ffd23a")), 60), "balloon_b": lambda: (balloon(hx("2f8fe8"), hx("ffffff")), 60),
        "giant_tree": lambda: (giant_tree(), 60), "pole": lambda: (pole(), 60),
-       "giftbox": lambda: (giftbox(), 40), "coconut": lambda: (coconut(), 60), "bee": lambda: (bee(), 60), "wballoon": lambda: (wballoon(), 60), "stormcloud": lambda: (stormcloud(), 60), "chili": lambda: (chili(), 60), "slime": lambda: (slime(), 60),
+       "giftbox": lambda: (giftbox(), 40), "coconut": lambda: (coconut(), 60), "bee": lambda: (bee(), 60), "wballoon": lambda: (wballoon(), 60), "stormcloud": lambda: (stormcloud(), 60), "chili": lambda: (chili(), 60), "gum": lambda: (gum(), 60), "bmush": lambda: (bmush(), 50), "melon": lambda: (melon(), 60), "tyre": lambda: (tyre(), 40), "twister": lambda: (twister(), 60), "ashpuff": lambda: (ashpuff(), 60), "icepatch": lambda: (icepatch(), 40),
        "wall_a": lambda: (cliff(7, 8, 5.4, 3.4, 4, False), 34),
        "crate": lambda: (crate(), 30), "log": lambda: (logob(), 45), "barrel": lambda: (barrel(), 40), "ball": lambda: (ball(), 34), "gate": lambda: (gate(), 45), "lowbeam": lambda: (lowbeam(), 45), "gantry": lambda: (gantry(), 45), "lamp": lambda: (lamp(), 40), "fence": lambda: (fence(), 45), "ropeside": lambda: (ropeside(), 45), "plank": lambda: (plank(), 30), "pad": lambda: (pad(), 30),
        "disc": lambda: (disc(), 40), "lily": lambda: (lily(), 60), "ruin_col": lambda: (ruin_col(1), 40), "ruin_colb": lambda: (ruin_col(2, 3.0, True), 40), "ruin_arch": lambda: (ruin_arch(), 34), "banner": lambda: (banner(), 40), "tent": lambda: (tent(), 30), "arrow_r": lambda: (arrow(1), 30), "arrow_l": lambda: (arrow(-1), 30), "mesa_a": lambda: (mesa(1), 40), "mesa_b": lambda: (mesa(2, 60, 26), 40), "castle": lambda: (castle(), 40), "cloud_a": lambda: (cloud(1), 180), "cloud_b": lambda: (cloud(2), 180), "foam": lambda: (foam(), 180)}

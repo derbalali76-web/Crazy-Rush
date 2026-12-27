@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c5lxmlyemtbh5"
-path="res://.godot/imported/slime.glb-10e989939acb19ebdaf8a74c438e867b.scn"
+uid="uid://do3iskijqb612"
+path="res://.godot/imported/twister.glb-e947e5aa1baf071a2feb5fb1c046cef0.scn"
 
 [deps]
 
-source_file="res://assets/valley/slime.glb"
-dest_files=["res://.godot/imported/slime.glb-10e989939acb19ebdaf8a74c438e867b.scn"]
+source_file="res://assets/valley/twister.glb"
+dest_files=["res://.godot/imported/twister.glb-e947e5aa1baf071a2feb5fb1c046cef0.scn"]
 
 [params]
 
