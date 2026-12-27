@@ -611,6 +611,8 @@ func now_bot(i: int) -> void:
 
 
 func humans_done() -> bool:
+	if elim:      # حتى يُعلن الخارج الأخير، أو لا يبقى إلا الحاسوب
+		return gate >= gates.size() or range(human.size()).all(func(i): return not human[i] or runners[i].out)
 	for i in range(human.size()):
 		if human[i] and runners[i].state != Runner.State.FINISHED:
 			return false
