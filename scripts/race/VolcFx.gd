@@ -7,7 +7,6 @@ var _sparks: Array = []
 var _burn: Array = []
 var _boom: Array = []
 var _bi := 0
-var _roll: AudioStreamPlayer
 var _quake := 6.0
 var lap := 0
 
@@ -24,13 +23,6 @@ func setup(logic: RaceLogic, view: TrackView) -> void:
 		b.one_shot = true
 		b.explosiveness = 0.95
 		_boom.append(b)
-	_roll = AudioStreamPlayer.new()
-	_roll.bus = "SFX"
-	_roll.stream = load("res://assets/audio/s_cart.ogg")
-	if _roll.stream is AudioStreamOggVorbis:
-		_roll.stream.loop = true
-	_roll.volume_db = -60.0
-	add_child(_roll)
 	view.meteor_hit.connect(_on_meteor)
 
 
@@ -104,12 +96,6 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 	var v := -60.0
 	if playing and pl.carting and pl.is_grounded() and pl.state != Runner.State.FALLING:
 		v = -13.0 + clampf(pl.speed - 14.0, 0.0, 8.0) * 0.5
-	_roll.volume_db = lerpf(_roll.volume_db, v, 1.0 - exp(-delta * 12.0))
-	_roll.pitch_scale = clampf(0.55 + pl.speed / 38.0, 0.6, 1.5)
-	if _roll.volume_db > -46.0 and not _roll.playing:
-		_roll.play()
-	elif _roll.volume_db < -52.0 and _roll.playing:
-		_roll.stop()
 	if not playing:
 		return
 	# لفة جديدة: البركان يغضب أكثر

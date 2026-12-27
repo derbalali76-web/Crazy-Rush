@@ -71,7 +71,7 @@ func talk(sec := 1.4) -> void:
 	_talk_t = 0.0
 
 
-const VOICE_LEN := {"laugh": 0.8, "hi": 0.4, "win": 0.95, "punch": 0.4, "hurt": 0.4, "fall": 1.2, "jump": 0.2}
+const VOICE_LEN := {"laugh": 1.8, "hi": 0.4, "win": 0.95, "punch": 0.4, "hurt": 0.4, "fall": 1.2, "jump": 0.2}
 
 
 ## (عبر الشجرة لا بالاسم: اختبارات الوجه تعمل بلا أصوات)

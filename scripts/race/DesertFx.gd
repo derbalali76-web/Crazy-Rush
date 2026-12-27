@@ -6,7 +6,6 @@ var _os: Array = []
 var _dust: Array = []
 var _ph: Array = []
 var _k: Array = []
-var _run: AudioStreamPlayer
 
 
 func setup(logic: RaceLogic) -> void:
@@ -46,13 +45,6 @@ func setup(logic: RaceLogic) -> void:
 		p.color_ramp = g
 		add_child(p)
 		_dust.append(p)
-	_run = AudioStreamPlayer.new()
-	_run.bus = "SFX"
-	_run.stream = load("res://assets/audio/s_hoof.ogg")
-	if _run.stream is AudioStreamOggVorbis:
-		_run.stream.loop = true
-	_run.volume_db = -60.0
-	add_child(_run)
 
 
 func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bool, race: Race) -> void:
@@ -94,9 +86,3 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 				sn.rotation.x = 0.25 + 1.25 * maxf(0.0, cos(a))
 	var pl := logic.runners[logic.player]
 	var v := -9.0 if playing and pl.mounted and pl.is_grounded() and pl.state != Runner.State.STUMBLE else -60.0
-	_run.volume_db = lerpf(_run.volume_db, v, 1.0 - exp(-delta * 12.0))
-	_run.pitch_scale = clampf(pl.speed / 17.0, 0.6, 1.4)
-	if _run.volume_db > -46.0 and not _run.playing:
-		_run.play()
-	elif _run.volume_db < -52.0 and _run.playing:
-		_run.stop()

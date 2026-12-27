@@ -1,9 +1,18 @@
 extends Node
-## الصوت: موسيقى بتلاشٍ متقاطع + مؤثرات. الموسيقى من tools/audio/make_audio.py، والمؤثرات والأصوات تسجيلات حقيقية حرة (assets/audio/LICENSES.md).
+## الصوت: موسيقى بتلاشٍ متقاطع + مؤثرات. كل صوت هنا اختاره علي بأذنه (tools/audio/build_picked.py)، وما لم يختره لا صوت له.
 
 const DIR := "res://assets/audio/"
-const LOOPS := ["menu", "race", "snow", "volcano", "city", "desert", "forest"]
+const LOOPS := ["race", "quest", "go"]
+## الموسيقى الثلاث المختارة موزعة على القائمة والمسارات.
+const MUSIC := {"menu": "quest", "race": "race", "snow": "quest", "volcano": "go", "city": "go", "desert": "race", "forest": "quest"}
+## حدث ← الصوت المختار له. الحدث غير المذكور صامت عمدًا.
+const SFX := {"click": "click", "card": "click", "beep": "click", "coin": "coin", "count": "coin", "gift": "gift", "go": "gift", "magic": "gift", "rankup": "gift", "shield": "gift",
+	"punch": "punch", "crate": "punch", "stomp": "punch", "meteor": "punch", "hurt": "hit", "boing": "hit", "rail": "hit", "jump": "jump", "swing": "jump", "throw": "jump",
+	"fall": "fall", "boost": "boost", "rocket": "boost", "warp": "boost", "cheer": "cheer"}
+## ضحكة كل شخصية وصوت ألمها.
+const VOICE := {"fox": [4, 1], "zain": [1, 1], "ziko": [5, 2], "bombo": [4, 2], "robo": [6, 3], "lulu": [1, 1], "sosu": [3, 1], "dino": [6, 3], "bibo": [2, 1], "batboot": [2, 2], "kung": [5, 3], "arthur": [6, 2]}
 const MUSIC_DB := -7.0
+const MUSIC_TRIM := {"quest": -5.5, "go": -2.6}      # حتى تتساوى الثلاث في الجهارة
 const POOL := 10
 
 var _music: Array[AudioStreamPlayer] = []
@@ -63,7 +72,7 @@ func duck(on: bool) -> void:
 
 ## كل المؤثرات تُحمَّل أثناء شاشة التحميل، فلا يتوقف إطار عند أول استعمال لأي صوت.
 func preload_sfx() -> void:
-	for n in ["beep", "bees", "boing", "boost", "cheer", "coin", "crate", "fall", "fire", "firework", "go", "hurt", "ice", "jump", "land", "magic", "meteor", "near", "punch", "rail", "rankdown", "rankup", "rocket", "rumble", "shield", "splash", "squawk", "stomp", "swing", "throw", "thunder", "warp", "zap"]:
+	for n in SFX.values():
 		_stream("s_" + n)
 
 
@@ -77,6 +86,7 @@ func _stream(n: String) -> AudioStream:
 
 
 func music(n: String, fade := 0.6, from := 0.0) -> void:
+	n = MUSIC.get(n, n)
 	if n == _track and _music[_cur].playing and from <= 0.0:
 		return
 	_track = n
@@ -93,10 +103,11 @@ func music(n: String, fade := 0.6, from := 0.0) -> void:
 	if p.stream == null:
 		return
 	p.pitch_scale = 1.0
-	p.volume_db = MUSIC_DB if fade < 0.2 or n not in LOOPS else -30.0
+	var full: float = MUSIC_DB + float(MUSIC_TRIM.get(n, 0.0))
+	p.volume_db = full if fade < 0.2 or n not in LOOPS else -30.0
 	p.play(from)
-	if p.volume_db < MUSIC_DB:
-		create_tween().tween_property(p, "volume_db", MUSIC_DB, fade)
+	if p.volume_db < full:
+		create_tween().tween_property(p, "volume_db", full, fade)
 
 
 func stop_music(fade := 0.5) -> void:
@@ -111,13 +122,13 @@ func music_pitch(v: float) -> void:
 var _voices: Array[AudioStreamPlayer] = []
 var _vi := 0
 var _v_last := {}
-const VOICE_KINDS := ["laugh", "punch", "hurt", "fall", "win", "hi", "jump"]
+const VOICE_KINDS := ["laugh", "hurt", "win"]
 
 
-## صوت الشخصية (tools/audio/build_real.py): هتاف قصير بلا كلمات. لا تتكلم الشخصية فوق نفسها إلا إن سقطت.
+## صوت الشخصية: ضحك وألم وفرح فقط. لا تتكلم الشخصية فوق نفسها.
 func voice(id: String, kind: String, db := 0.0, gap := 450) -> bool:
 	var now := Time.get_ticks_msec()
-	if now - int(_v_last.get(id, -9999)) < gap and kind != "fall":
+	if now - int(_v_last.get(id, -9999)) < gap:
 		return false
 	var s := _voice_stream(id, kind)
 	if s == null:
@@ -127,13 +138,16 @@ func voice(id: String, kind: String, db := 0.0, gap := 450) -> bool:
 	_vi = (_vi + 1) % _voices.size()
 	p.stream = s
 	p.volume_db = db
-	p.pitch_scale = randf_range(0.96, 1.05)
+	p.pitch_scale = 1.0
 	p.play()
 	return true
 
 
 func _voice_stream(id: String, kind: String) -> AudioStream:
-	var k := "voice/%s_%s" % [id, kind]
+	var v: Array = VOICE.get(id, [4, 1])
+	var k := "voice/win" if kind == "win" else "voice/laugh%d" % v[0] if kind == "laugh" else "voice/ow%d" % v[1] if kind == "hurt" else ""
+	if k == "":
+		return null
 	if not _cache.has(k):
 		_cache[k] = load(DIR + k + ".ogg") if ResourceLoader.exists(DIR + k + ".ogg") else null
 	return _cache[k]
@@ -145,7 +159,10 @@ func preload_voices(ids: Array) -> void:
 			_voice_stream(id, k)
 
 
-func sfx(n: String, db := 0.0, pitch := 1.0, vary := 0.05) -> void:
+func sfx(e: String, db := 0.0, pitch := 1.0, _vary := 0.0) -> void:
+	if not SFX.has(e):
+		return
+	var n: String = SFX[e]
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(n, -1000)) < 40:   # لا تتراكم النسخ نفسها في اللحظة ذاتها
 		return
@@ -156,6 +173,6 @@ func sfx(n: String, db := 0.0, pitch := 1.0, vary := 0.05) -> void:
 	var p := _pool[_pi]
 	_pi = (_pi + 1) % POOL
 	p.stream = s
-	p.volume_db = minf(db + 3.0, maxf(db, -1.0))      # التسجيلات الحقيقية أهدأ من المولّدة، والقوي يبقى كما هو
-	p.pitch_scale = pitch * randf_range(1.0 - vary, 1.0 + vary)
+	p.volume_db = minf(db + 3.0, maxf(db, -1.0))
+	p.pitch_scale = clampf(pitch, 0.94, 1.08)      # يبقى الصوت كما اختير
 	p.play()

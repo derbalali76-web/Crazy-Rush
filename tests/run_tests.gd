@@ -2495,16 +2495,21 @@ func test_faces() -> void:
 
 
 ## محرك APK مخفف: كل صنف حُذفت وحدته يوقف السباق على الهاتف مع أنه يعمل هنا.
-## لكل شخصية أصواتها السبعة، قصيرة وخفيفة.
+## الأصوات المختارة كلها موجودة، ولا ملف صوت غيرها.
 func test_voices() -> void:
-	var bad := []
+	var want := ["race", "quest", "go", "voice/win"]
+	var src := FileAccess.get_file_as_string("res://scripts/autoload/Snd.gd")
+	for n in ["click", "coin", "gift", "punch", "hit", "jump", "fall", "boost", "cheer"]:
+		want.append("s_" + n)
+	for i in range(1, 7):
+		want.append("voice/laugh%d" % i)
+	for i in range(1, 4):
+		want.append("voice/ow%d" % i)
+	var bad := want.filter(func(n): return not ResourceLoader.exists("res://assets/audio/%s.ogg" % n))
 	for id in Characters.ROSTER:
-		for k in ["laugh", "punch", "hurt", "fall", "win", "hi", "jump"]:
-			var p := "res://assets/audio/voice/%s_%s.ogg" % [id, k]
-			var s: AudioStream = load(p) if ResourceLoader.exists(p) else null
-			if s == null or s.get_length() < 0.08 or s.get_length() > 2.0:
-				bad.append("%s_%s" % [id, k])
-	check(bad.is_empty(), "voices: every racer has seven short sounds %s" % [bad])
+		if not src.contains('"%s": [' % id):
+			bad.append(id)
+	check(bad.is_empty(), "voices: every picked sound exists and every racer has a voice %s" % [bad])
 
 
 ## الطيف: يُحفظ ويُقرأ، ويعود إلى المكان نفسه في الزمن نفسه، والفرق صحيح.

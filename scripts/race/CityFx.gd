@@ -5,7 +5,6 @@ extends Node3D
 var _packs: Array = []
 var _jets: Array = []
 var _k: Array = []
-var _wind: AudioStreamPlayer
 var _view: TrackView
 
 
@@ -38,13 +37,6 @@ func setup(logic: RaceLogic, view: TrackView, race: Race) -> void:
 		p.color_ramp = g
 		add_child(p)
 		_jets.append(p)
-	_wind = AudioStreamPlayer.new()
-	_wind.bus = "SFX"
-	_wind.stream = load("res://assets/audio/s_jet.ogg")
-	if _wind.stream is AudioStreamOggVorbis:
-		_wind.stream.loop = true
-	_wind.volume_db = -60.0
-	add_child(_wind)
 
 
 func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bool, race: Race) -> void:
@@ -75,9 +67,3 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 		v = -11.0
 	elif playing and pl.s < TrackData.BR and d.curl(pl.s) > 0.05:
 		v = -19.0
-	_wind.volume_db = lerpf(_wind.volume_db, v, 1.0 - exp(-delta * 9.0))
-	_wind.pitch_scale = clampf(0.8 + pl.speed / 60.0 + clampf(pl.vy * 0.02, -0.15, 0.2), 0.7, 1.5)
-	if _wind.volume_db > -46.0 and not _wind.playing:
-		_wind.play()
-	elif _wind.volume_db < -52.0 and _wind.playing:
-		_wind.stop()

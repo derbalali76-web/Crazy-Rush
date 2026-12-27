@@ -79,7 +79,7 @@ func setup(p_race: Race, short := false) -> void:
 
 ## تبدأ الموسيقى مع أول إطار ظاهر (لا أثناء التحميل).
 func play_music() -> void:
-	Snd.music("intro", 0.05, SWING_AT if shots.size() < 2 else 0.0)
+	Snd.music(race.track_music(), 0.05)
 
 
 func _begin() -> void:
@@ -100,7 +100,7 @@ func _begin() -> void:
 		_sub.text = ("%s: %s" % [Loc.t("أنت"), Characters.ability(id)[0]]) if focus == race.logic.player else str(Characters.ability(id)[0])
 		_stripe.color = RaceFx.COLORS.get(id, Color.WHITE)
 		race._foxy_of(focus).start_emote()
-		Snd.voice(id, ["win", "laugh", "hi", "punch"][(focus + id.length()) % 4], -3.0)
+		Snd.voice(id, ["win", "laugh"][(focus + id.length()) % 2], -3.0)
 		if id == "arthur":
 			race.ab_fx.burst(focus, "arthur")
 
@@ -113,7 +113,6 @@ func _input(ev: InputEvent) -> void:
 			cur = shots.size() - 1
 			_begin()
 			_skip.visible = false
-			Snd.music("intro", 0.12, SWING_AT)
 		get_viewport().set_input_as_handled()
 
 

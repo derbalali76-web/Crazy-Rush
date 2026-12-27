@@ -11,7 +11,6 @@ var _k: Array = []
 var _yaw: Array = []
 var _trail: MultiMeshInstance3D
 var _air: CPUParticles3D
-var _river: AudioStreamPlayer
 var _spark: CPUParticles3D
 
 
@@ -62,13 +61,6 @@ func setup(logic: RaceLogic) -> void:
 	_air.spread = 180.0
 	_air.emitting = true
 	_spark = _parts(20, 0.5, Color(1.0, 0.95, 0.4, 0.95), 0.3)
-	_river = AudioStreamPlayer.new()
-	_river.bus = "SFX"
-	_river.stream = load("res://assets/audio/s_river.ogg")
-	if _river.stream is AudioStreamOggVorbis:
-		_river.stream.loop = true
-	_river.volume_db = -60.0
-	add_child(_river)
 
 
 func _parts(n: int, life: float, c: Color, size: float) -> CPUParticles3D:
@@ -151,11 +143,6 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 	if _spark.emitting != on:
 		_spark.emitting = on
 	var v := -13.0 if playing and pl.boating else -60.0
-	_river.volume_db = lerpf(_river.volume_db, v, 1.0 - exp(-delta * 7.0))
-	if _river.volume_db > -46.0 and not _river.playing:
-		_river.play()
-	elif _river.volume_db < -54.0 and _river.playing:
-		_river.stop()
 
 
 ## نبضة القبعة التي داسها المتسابق.

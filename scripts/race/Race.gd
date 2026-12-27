@@ -941,6 +941,10 @@ func _spawn_debris(pos: Vector3) -> void:
 			break
 
 
+func track_music() -> String:
+	return "forest" if TrackData.is_forest() else "desert" if TrackData.is_desert() else "city" if TrackData.is_city() else "volcano" if TrackData.is_volcano() else "snow" if TrackData.is_snow() else "race"
+
+
 ## صوت متسابق: يخفت مع البعد، ولا يُسمع البعيد.
 func _voice(i: int, kind: String, db := 0.0) -> void:
 	var far := absf(logic.runners[i].s - runner.s)
@@ -1016,8 +1020,8 @@ func _on_finished(t: float) -> void:
 	Snd.sfx("cheer", -5.0, 1.0, 0.0)
 	if _final_rank <= 3:
 		_voice(logic.player, "win", -2.0)
-	Snd.music("finish", 0.2)
-	get_tree().create_timer(7.5).timeout.connect(func():
+	Snd.stop_music(0.4)
+	get_tree().create_timer(3.5).timeout.connect(func():
 		if is_instance_valid(self) and is_inside_tree() and phase == Phase.FINISHED:
 			Snd.music("menu", 1.5))
 	hud.controls.enabled = false
@@ -1178,7 +1182,7 @@ func _update_countdown(delta: float) -> void:
 			hud.show_countdown(str(stage))
 			if stage == 2 and Settings.races_played < 6:
 				hud.show_trick(Loc.t("المس لحظة «انطلق!»"), Color("fff2b0"))
-			Snd.sfx("beep", -4.0, 1.0, 0.0)
+			Snd.sfx("count", -4.0)
 			Haptics.play("soft")
 		elif stage == 0:
 			hud.show_countdown("انطلق!", Color("7dffb0"))      # الصورة تُختار بلغة اللعبة داخل Hud
@@ -1188,7 +1192,7 @@ func _update_countdown(delta: float) -> void:
 			_try_rocket()
 			Snd.sfx("go", -3.0, 1.0, 0.0)
 			Haptics.play("firm")
-			Snd.music("forest" if TrackData.is_forest() else "desert" if TrackData.is_desert() else "city" if TrackData.is_city() else "volcano" if TrackData.is_volcano() else "snow" if TrackData.is_snow() else "race", 0.15)
+			Snd.music(track_music(), 0.15)
 			hud.controls.enabled = true
 
 
@@ -1271,7 +1275,7 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 		item_fx.pop(data.world(r.s, r.x, r.y + 1.1), ITEM_COLORS[k])
 	if k == "cloud":
 		item_fx.strike(v)
-	Snd.sfx({"coconut": "hurt", "bees": "bees", "balloon": "splash", "cloud": "zap"}.get(k, "hurt"), _near_db(v, -3.0) if by != logic.player else -6.0)
+	Snd.sfx("hurt", _near_db(v, -3.0) if by != logic.player else -6.0)
 	if v == logic.player:
 		hud.show_item_msg(k, "%s %s" % [_racer_name(by), Loc.t("أصابك!")], Color("ff8a7a"))
 		hud.splat(k)
@@ -1644,7 +1648,6 @@ func _track_rank(delta: float) -> void:
 	if rk != _last_rank and _rank_cd <= 0.0:
 		var up := rk < _last_rank
 		hud.pulse_rank(up)
-		Snd.sfx("rankup" if up else "rankdown", -9.0 if up else -13.0, 1.0, 0.0)
 		if up and rk == 1:
 			hud.show_banner(Loc.t("أنت في الصدارة!"), Color("ffd54a"))
 		_last_rank = rk

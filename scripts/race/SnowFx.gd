@@ -12,7 +12,6 @@ var _ks: Array = []
 var _spray: Array = []          # لكل متسابق
 var _trails: Array = []         # {mesh, pts, s}
 var _trail_mat: StandardMaterial3D
-var _carve: AudioStreamPlayer
 var _frost: ShaderMaterial
 var _frost_rect: ColorRect
 var _fire: Array = []
@@ -45,13 +44,6 @@ func setup(logic: RaceLogic) -> void:
 		mi.extra_cull_margin = 60.0
 		add_child(mi)
 		_trails.append({"m": mi, "pts": []})
-	_carve = AudioStreamPlayer.new()
-	_carve.bus = "SFX"
-	_carve.stream = load("res://assets/audio/s_carve.ogg")
-	if _carve.stream is AudioStreamOggVorbis:
-		_carve.stream.loop = true
-	_carve.volume_db = -60.0
-	add_child(_carve)
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	add_child(layer)
@@ -146,12 +138,6 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 	var vol := -60.0
 	if ride:
 		vol = -19.0 + clampf(pl.speed / 22.0, 0.0, 1.0) * 5.0 + absf(pl.lat_v) * 0.9
-	_carve.volume_db = lerpf(_carve.volume_db, vol, 1.0 - exp(-delta * 10.0))
-	_carve.pitch_scale = clampf(0.75 + pl.speed / 50.0 + (0.45 if pl.grind >= 0 else 0.0), 0.6, 1.8)
-	if _carve.volume_db > -48.0 and not _carve.playing:
-		_carve.play()
-	elif _carve.volume_db < -52.0 and _carve.playing:
-		_carve.stop()
 	_avalanche(logic, d, ps)
 	# صقيع الشاشة
 	var ava_near := clampf(1.0 - absf(logic.ava_s - pl.lap_prog()) / 16.0, 0.0, 1.0) if pl.lap == logic.ava_lap and logic.ava_s > 0.0 and logic.ava_s < float(SnowTrack.AVA[1]) else 0.0

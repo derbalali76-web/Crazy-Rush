@@ -343,4 +343,4 @@ def sfx():
     for k, y in fx.items(): n = min(len(y)//2, 220); y = np.array(y, float); y[-n:] *= np.linspace(1, 0, n); y[:40] *= np.linspace(0, 1, 40); save("s_" + k, y / np.abs(y).max() * .85, 3)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for k in sys.argv[1:] or ["menu", "race", "snow", "volcano", "city", "desert", "forest", "intro", "finish"]          # المؤثرات والأصوات من build_real.py: globals()[k]()
+    for k in sys.argv[1:] or ["race"]          # المستعمل منها الآن: موسيقى السباق وحدها
