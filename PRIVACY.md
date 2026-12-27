@@ -13,9 +13,12 @@
 
 ### اللعب مع الأصدقاء عبر الإنترنت
 - إن أنشأت «غرفة أصدقاء» أو دخلتها برمزها، يمر الاسم الذي اخترته وشخصيتك وزيّك وحركة السباق عبر خادم وسيط (Cloudflare) إلى اللاعبين الموجودين في غرفتك وحدهم. الخادم ينقلها لحظتها **ولا يحفظها**.
-- لا يدخل الغرفة إلا من يعرف رمزها. لا دردشة، ولا صور، ولا بحث عن غرباء.
+- لا يدخل الغرفة إلا من يعرف رمزها. لا دردشة مفتوحة (عبارات جاهزة فقط)، ولا صور، ولا بحث عن غرباء.
 - لإتمام الاتصال تعالج Cloudflare عنوان IP: https://www.cloudflare.com/privacypolicy/
 - إن لم تستعمل هذه الميزة فلا يحدث أي من ذلك.
+
+### تقرير الأداء
+زر «أرسل تقرير الأداء» في الإعدادات يكتب نوع الهاتف وسرعة اللعبة في رسالة **ترسلها أنت بنفسك** إن شئت. لا تُرسل اللعبة شيئًا وحدها.
 
 ### الإعلانات
 - الإعلانات **اختيارية**: لا يظهر أي إعلان إلا إذا ضغطت أنت زر «شاهد إعلانًا» لتحصل على مكافأة.
@@ -50,9 +53,12 @@ When you open or join a room, the phones on the same network exchange directly t
 
 ### Playing with friends over the internet
 - If you create a "friends room" or join one with its code, the player name you chose, your character and costume, and the movement of the race pass through a relay server (Cloudflare) to the players in your room only. The server forwards this data instantly and **does not store it**.
-- Only people who know the code can enter. There is no chat, no pictures and no search for strangers.
+- Only people who know the code can enter. There is no free chat (only a few preset phrases), no pictures and no search for strangers.
 - To make the connection, Cloudflare processes your IP address: https://www.cloudflare.com/privacypolicy/
 - If you do not use this feature, none of this happens.
+
+### Performance report
+The "Send performance report" button in the settings writes your phone model and the game's speed into a message that **you** choose to send. The game never sends it by itself.
 
 ### Ads
 - Ads are **optional**: an ad is shown only when you press a "watch an ad" button to get a reward.
