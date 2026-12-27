@@ -64,7 +64,7 @@ func _poll() -> void:
 		if _status == CONNECTION_DISCONNECTED:
 			return
 	if _ws.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-		_lost("net")
+		_lost(_ws.get_close_reason() if _ws.get_close_code() == 4000 else "net")      # الرسالة الأخيرة قد تضيع مع الإغلاق، وسببه لا يضيع
 
 
 func _lost(why: String) -> void:

@@ -75,7 +75,7 @@ export class Room extends DurableObject {
     if (why) {
       ws.accept();
       ws.send(JSON.stringify({ t: "no", why }));
-      ws.close(4000, why);
+      setTimeout(() => { try { ws.close(4000, why); } catch (e) { /* closed */ } }, 1500);      // let the phone read the reason first
       return new Response(null, { status: 101, webSocket: client });
     }
     let id = 1;
