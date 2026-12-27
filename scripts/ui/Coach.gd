@@ -112,9 +112,9 @@ func step(delta: float) -> void:
 		elif not done.has("route") and ch >= 0 and runner.s < float(data.choices[ch].s0) - 6.0:
 			_side = float(data.choices[ch].sg)
 			_start("route")
-		elif not done.has("jump") and _ahead(["log", "crate"], 9.0):
+		elif not done.has("jump") and _ahead(["log", "crate"], 13.0):
 			_start("jump")
-		elif not done.has("slide") and _ahead(["vine"], 9.5):
+		elif not done.has("slide") and _ahead(["vine"], 13.0):
 			_start("slide")
 		elif not done.has("item") and runner.item != "":
 			_start("item")
@@ -124,7 +124,7 @@ func step(delta: float) -> void:
 			_start("punch")
 	match cur:
 		"steer":
-			want = 0.75
+			want = 1.0
 			if runner.lanes and absf(runner.x - _x0) > 1.6:
 				_finish("steer")
 			elif absf(runner.input.steer) > 0.35:
@@ -132,27 +132,27 @@ func step(delta: float) -> void:
 			if _wait > 0.35 or _t > 7.0:
 				_finish("steer")
 		"route":
-			want = 0.35
+			want = 0.75
 			if runner.s >= float(data.branches[0].s0) + 24.0 and runner.s < TrackData.BR:
 				_finish("route")
 		"jump":
-			want = 0.12
-			if not _ahead(["log", "crate"], 11.0):      # تفاداه جانبيًا أو اصطدم: نعيد الدرس عند التالي
+			want = 0.40
+			if not _ahead(["log", "crate"], 14.5):      # تفاداه جانبيًا أو اصطدم: نعيد الدرس عند التالي
 				cur = ""
 		"slide":
-			want = 0.12
-			if not _ahead(["vine"], 11.0):
+			want = 0.40
+			if not _ahead(["vine"], 14.5):
 				cur = ""
 		"item":
-			want = 0.30
+			want = 0.75
 			if runner.item == "":
 				_finish("item")
 		"special":
-			want = 0.35
+			want = 0.75
 			if _t > 5.0:
 				_finish("special")
 		"punch":
-			want = 0.35
+			want = 0.75
 			if _t > 3.0 or logic.punch_target(logic.player) == Vector2.ZERO:
 				cur = ""
 				done["punch"] = true

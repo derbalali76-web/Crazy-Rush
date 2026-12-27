@@ -174,7 +174,7 @@ func _load() -> void:
 	for k in range(TrackData.br_names().size()):
 		nm.append(Loc.t(TrackData.br_name(k)))
 	loading.warm(WARM.map(func(x): return Loc.t(x)) + ([player_id] + rival_ids).map(func(x): return Characters.short_name(x)), nm)
-	curve = Pace.new(Settings.pace if net.is_empty() else int(net.pace))
+	curve = Pace.new(2 if tutorial else Settings.pace if net.is_empty() else int(net.pace))      # التدريب سريع دائمًا
 	pace = curve.a
 	runner.peace = 10.0 if tutorial else 2.5
 	_connect_runner()

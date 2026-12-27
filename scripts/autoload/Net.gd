@@ -29,7 +29,7 @@ enum { OFF, JOINING, ROOM, LOADING, RACE }
 var phase := OFF
 var hosting := false
 var players := {}                # رقم الجهاز -> {name, char, costume, trail, emote, at}   at: room | pick | race
-var opts := {"track": "waterfalls", "level": 1, "bots": true, "pace": 1, "laps": 1}
+var opts := {"track": "waterfalls", "level": 1, "bots": true, "pace": 2, "laps": 1}
 var cfg := {}                    # السباق الجاري
 var rooms := {}                  # عنوان -> بيانات غرفة ظهرت في البحث
 var me := {}

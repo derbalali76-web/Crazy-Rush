@@ -9,7 +9,7 @@ const PATH := "user://settings.cfg"
 
 var quality: int = Quality.MEDIUM
 var steer_sensitivity: float = 1.0      # 0.5 .. 1.5
-var pace: int = 1                    # سرعة السباق: 0 هادئة، 1 متوسطة، 2 سريعة
+var pace: int = 2                    # سرعة السباق: 0 هادئة، 1 متوسطة، 2 سريعة
 const PACE := [0.76, 0.86, 1.0]      # السرعات الثابتة في النسخ السابقة (لتحويل الأزمنة القديمة)؛ الحالية في Pace.gd
 var control: int = 0               # القيادة: 0 لمس الجانبين، 1 إبهام واحد، 2 إمالة الهاتف
 var control_set: bool = false      # اختارها اللاعب بنفسه (شاشة الاختيار قبل أول سباق)
@@ -64,7 +64,10 @@ func load_settings() -> void:
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
 	control = clampi(int(cf.get_value("controls", "scheme", 0)), 0, 2)
 	control_set = bool(cf.get_value("controls", "scheme_set", false))
-	pace = clampi(int(cf.get_value("controls", "pace", 1)), 0, 2)
+	pace = clampi(int(cf.get_value("controls", "pace", 2)), 0, 2)
+	if not cf.has_section_key("controls", "pace_v"):      # من 1.0.2 «سريعة» هي الافتراضية: من حُفظت له السرعة الافتراضية السابقة ينتقل إليها مرة واحدة
+		if pace == 1:
+			pace = 2
 	vibration = bool(cf.get_value("controls", "vibration", true))
 	haptic_state = int(cf.get_value("controls", "haptic_state", 0))
 	premium_track = bool(cf.get_value("gfx", "premium_track", false))
@@ -108,6 +111,7 @@ func save_settings() -> void:
 	cf.set_value("controls", "scheme", control)
 	cf.set_value("controls", "scheme_set", control_set)
 	cf.set_value("controls", "pace", pace)
+	cf.set_value("controls", "pace_v", 2)
 	cf.set_value("controls", "vibration", vibration)
 	cf.set_value("controls", "haptic_state", haptic_state)
 	cf.set_value("gfx", "premium_track", premium_track)
@@ -141,7 +145,7 @@ func reset_defaults() -> void:
 	steer_sensitivity = 1.0
 	lane_mode = true
 	control = 0
-	pace = 1
+	pace = 2
 	sfx_volume = 0.8
 	music_volume = 0.7
 	show_fps = false
