@@ -3,9 +3,11 @@ extends RefCounted
 ## اللغات: المفتاح هو النص العربي نفسه، والقيمة [الإنجليزية، الفرنسية، الإسبانية، الصينية]. ما لا ترجمة له يبقى عربيًا.
 ## الصور المرجعية: لكل لغة نسخة اختيارية باللاحقة _en / _fr / _es / _zh (مثال menu_ref_en.png)؛ وإن لم توجد تُستعمل العربية.
 
-const LANGS := ["ar", "en", "fr", "es", "zh"]
-const NAMES := {"ar": "العربية", "en": "English", "fr": "Français", "es": "Español", "zh": "中文"}
+const LANGS := ["ar", "en", "fr", "es", "pt", "tr", "id", "hi", "zh"]
+const NAMES := {"ar": "العربية", "en": "English", "fr": "Français", "es": "Español", "zh": "中文", "pt": "Português", "tr": "Türkçe", "id": "Indonesia", "hi": "हिन्दी"}
 const IDX := {"en": 0, "fr": 1, "es": 2, "zh": 3}
+const IDX2 := {"pt": 0, "tr": 1, "id": 2, "hi": 3}      # نصوصها في Loc2
+const COL := {"ar": 0, "en": 1, "fr": 2, "es": 3, "zh": 4, "pt": 5, "tr": 6, "id": 7, "hi": 8}      # ترتيب الجداول الأخرى (البلدان، أسماء الصدارة)
 
 static var lang := "ar"
 
@@ -17,6 +19,8 @@ static func set_lang(l: String) -> void:
 ## لغة الجهاز عند أول تشغيل
 static func guess() -> String:
 	var l := OS.get_locale_language()
+	if l == "in":      # رمز قديم للإندونيسية في أندرويد
+		l = "id"
 	return l if LANGS.has(l) else "en"
 
 
@@ -27,6 +31,10 @@ static func rtl() -> bool:
 static func t(ar: String) -> String:
 	if lang == "ar":
 		return ar
+	if IDX2.has(lang):
+		var e2: Array = Loc2.T.get(ar, [])
+		if not e2.is_empty():
+			return e2[IDX2[lang]]
 	var e: Array = T.get(ar, [])
 	if e.is_empty():
 		return ar
@@ -786,4 +794,78 @@ const T := {
 	"سباق اليوم": ["Today's race", "Course du jour", "Carrera de hoy", "今日比赛"],
 	"شخصية": ["Character", "Personnage", "Personaje", "角色"],
 	"تحدي اليوم يبدأ قريبًا": ["The daily challenge starts soon", "Le défi du jour arrive bientôt", "El reto diario empieza pronto", "每日挑战即将开始"],
+	"حفظ التقدم": ["Saved progress", "Sauvegarde", "Progreso guardado", "保存进度"],
+	"غير محفوظ": ["Not saved", "Non sauvegardé", "Sin guardar", "未保存"],
+	"محفوظ": ["Saved", "Sauvegardé", "Guardado", "已保存"],
+	"وصلت جواهرك!": ["Your gems are here!", "Tes gemmes sont là !", "¡Llegaron tus gemas!", "你的宝石到了!"],
+	"إشعار واحد في اليوم على الأكثر، وتوقفه متى شئت من الإعدادات": ["One notification a day at most. Turn it off anytime in Settings", "Une notification par jour au plus, à désactiver quand tu veux", "Una notificación al día como máximo; desactívala cuando quieras", "每天最多一条通知,可随时在设置中关闭"],
+	"لا، شكرًا": ["No, thanks", "Non merci", "No, gracias", "不用了"],
+	"نذكّرك بهديتك اليومية؟": ["Remind you of your daily gift?", "Te rappeler ton cadeau du jour ?", "¿Te recordamos tu regalo diario?", "提醒你领取每日礼物?"],
+	"نعم، ذكّرني": ["Yes, remind me", "Oui, rappelle-moi", "Sí, recuérdame", "好,提醒我"],
+	"اشتقنا إليك 🦊": ["We miss you 🦊", "Tu nous manques 🦊", "Te echamos de menos 🦊", "我们想你了 🦊"],
+	"افتح اللعبة وخذها قبل أن ينتهي اليوم": ["Open the game and take it before the day ends", "Ouvre le jeu et prends-le avant la fin du jour", "Abre el juego y recógelo antes de que acabe el día", "打开游戏,今天之内领取"],
+	"الحلبة خالية من دونك": ["The track is empty without you", "La piste est vide sans toi", "La pista está vacía sin ti", "没有你,赛道好空"],
+	"تحدي اليوم بدأ 🏁": ["Today's challenge is on 🏁", "Le défi du jour a commencé 🏁", "El reto de hoy ha empezado 🏁", "今日挑战开始了 🏁"],
+	"حلبة واحدة للعالم كله: أين ستكون في الترتيب؟": ["One track for the whole world: where will you rank?", "Une piste pour le monde entier : quel sera ton rang ?", "Una pista para todo el mundo: ¿en qué puesto quedarás?", "全世界同一条赛道:你能排第几?"],
+	"سباق قصير يكفي لتبقى في المقدمة": ["One short race keeps you ahead", "Une petite course suffit pour rester devant", "Una carrera corta basta para seguir delante", "跑一场短赛就能保持领先"],
+	"كل يوم تلعب فيه تكبر الهدية": ["The gift grows every day you play", "Le cadeau grandit chaque jour où tu joues", "El regalo crece cada día que juegas", "每天玩,礼物越来越大"],
+	"منافسوك يتدربون 💨": ["Your rivals are training 💨", "Tes rivaux s'entraînent 💨", "Tus rivales están entrenando 💨", "对手们正在训练 💨"],
+	"هديتك اليومية جاهزة 🎁": ["Your daily gift is ready 🎁", "Ton cadeau du jour est prêt 🎁", "Tu regalo diario está listo 🎁", "每日礼物准备好了 🎁"],
+	"هديتك ما زالت تنتظرك 🎁": ["Your gift is still waiting 🎁", "Ton cadeau t'attend toujours 🎁", "Tu regalo sigue esperándote 🎁", "你的礼物还在等你 🎁"],
+	"إصابة مباشرة!": ["Direct hit!", "En plein dans le mille !", "¡Impacto directo!", "正中目标!"],
+	"تجاوز إلى الصدارة!": ["Into the lead!", "En tête !", "¡A la cabeza!", "超越领先!"],
+	"شارك المقطع": ["Share the clip", "Partager le clip", "Compartir el clip", "分享视频"],
+	"شاهد أجمل لقطة لي في Crazy Rush! هل تسبقني؟": ["Watch my best moment in Crazy Rush! Can you beat me?", "Regarde ma plus belle action dans Crazy Rush ! Tu peux me battre ?", "¡Mira mi mejor jugada en Crazy Rush! ¿Puedes ganarme?", "看看我在 Crazy Rush 的精彩瞬间!你能赢我吗?"],
+	"شقلبة في الهواء!": ["Flip in the air!", "Salto en l'air !", "¡Voltereta en el aire!", "空中翻转!"],
+	"صدة بطولية!": ["Heroic block!", "Parade héroïque !", "¡Bloqueo heroico!", "英勇格挡!"],
+	"ضربة في مكانها!": ["What a hit!", "Quel coup !", "¡Qué golpe!", "漂亮一击!"],
+	"فوز بفارق خطوة!": ["Won by a step!", "Gagné d'un pas !", "¡Ganaste por un paso!", "一步之差获胜!"],
+	"لحظة الفوز!": ["The winning moment!", "L'instant de la victoire !", "¡El momento de la victoria!", "胜利瞬间!"],
+	"أجمل لقطة": ["Best moment", "Meilleur moment", "Mejor jugada", "精彩瞬间"],
+	"عملات دائمًا · جواهر 70% · أثر أو تعبير 17% · زي 12% ومضمون كل 8 صناديق": ["Coins always · gems 70% · trail or emote 17% · costume 12%, sure every 8 chests", "Pièces toujours · gemmes 70 % · traînée ou emote 17 % · costume 12 %, garanti tous les 8 coffres", "Monedas siempre · gemas 70 % · estela o gesto 17 % · traje 12 %, seguro cada 8 cofres", "金币必得·宝石70%·轨迹或表情17%·服装12%,每8箱必出"],
+	"آخر حفظ": ["Last saved", "Dernière sauvegarde", "Último guardado", "上次保存"],
+	"أكمل على هذا الهاتف": ["Continue on this phone", "Continuer sur ce téléphone", "Seguir en este teléfono", "在此手机上继续"],
+	"ابحث": ["Find", "Chercher", "Buscar", "查找"],
+	"ابدأ من جديد": ["Start fresh", "Repartir de zéro", "Empezar de cero", "重新开始"],
+	"احذف النسخة من الخادم": ["Delete the copy from the server", "Supprimer la copie du serveur", "Borrar la copia del servidor", "删除服务器副本"],
+	"احفظ الآن": ["Save now", "Sauvegarder", "Guardar ahora", "立即保存"],
+	"استعد تقدمي": ["Restore my progress", "Récupérer ma partie", "Recuperar mi progreso", "恢复我的进度"],
+	"اضغط مرة أخرى للحذف": ["Press again to delete", "Appuie encore pour supprimer", "Pulsa otra vez para borrar", "再按一次删除"],
+	"اكتب رمز الحفظ": ["Enter your save code", "Écris ton code de sauvegarde", "Escribe tu código de guardado", "输入存档码"],
+	"الآن": ["now", "à l'instant", "ahora", "刚刚"],
+	"الحفظ متوقف: تقدمك على هذا الهاتف فقط": ["Saving is off: your progress is only on this phone", "Sauvegarde arrêtée : ta partie est seulement ici", "Guardado desactivado: solo está en este teléfono", "保存已关闭:进度仅在此手机"],
+	"النسخة بلا اسمك وبلا أي معلومة عنك": ["The copy has no name and nothing about you", "La copie ne contient ni ton nom ni rien sur toi", "La copia no lleva tu nombre ni nada sobre ti", "副本不含你的名字或任何个人信息"],
+	"تجده في هاتفك السابق: حسابي ← حفظ التقدم": ["On your old phone: My account → Saved progress", "Sur ton ancien téléphone : Mon compte → Sauvegarde", "En tu otro teléfono: Mi cuenta → Progreso guardado", "在旧手机上:我的账户 → 保存进度"],
+	"تقدمك مفتوح الآن على هاتف آخر": ["Your progress is now open on another phone", "Ta partie est ouverte sur un autre téléphone", "Tu progreso está abierto en otro teléfono", "你的进度正在另一部手机上使用"],
+	"جواهر": ["Gems", "Gemmes", "Gemas", "宝石"],
+	"حُذفت النسخة وتوقف الحفظ": ["Copy deleted, saving is off", "Copie supprimée, sauvegarde arrêtée", "Copia borrada, guardado desactivado", "副本已删除,保存已关闭"],
+	"حُفظ تقدمك": ["Progress saved", "Partie sauvegardée", "Progreso guardado", "进度已保存"],
+	"رمزك السري": ["Your secret code", "Ton code secret", "Tu código secreto", "你的秘密代码"],
+	"سيحل محل تقدمك الحالي على هذا الهاتف، ويتوقف الحفظ على الهاتف الآخر": ["It replaces the progress on this phone, and the other phone stops saving", "Elle remplace la partie de ce téléphone, et l'autre téléphone n'est plus sauvegardé", "Sustituye el progreso de este teléfono y el otro deja de guardar", "将替换此手机上的进度,另一部手机停止保存"],
+	"سيُحفظ تقدمك وحده بعد أول سباق": ["Saved by itself after your first race", "Sauvegarde automatique après ta première course", "Se guardará solo tras tu primera carrera", "第一场比赛后自动保存"],
+	"شغّل الحفظ": ["Turn saving on", "Activer la sauvegarde", "Activar guardado", "开启保存"],
+	"صوّر الشاشة واحتفظ بالرمز: يعيد تقدمك وجواهرك على أي هاتف. ولا تعطه لأحد.": ["Take a screenshot and keep the code: it brings your progress and gems back on any phone. Never share it.", "Fais une capture et garde le code : il ramène ta partie et tes gemmes sur tout téléphone. Ne le donne à personne.", "Haz una captura y guarda el código: recupera tu progreso y tus gemas en cualquier teléfono. No se lo des a nadie.", "截图并保管好代码:可在任何手机恢复进度和宝石。不要告诉别人。"],
+	"عملات": ["Coins", "Pièces", "Monedas", "金币"],
+	"قبل %d د": ["%d min ago", "il y a %d min", "hace %d min", "%d分钟前"],
+	"قبل %d س": ["%d h ago", "il y a %d h", "hace %d h", "%d小时前"],
+	"قبل %d يوم": ["%d days ago", "il y a %d jours", "hace %d días", "%d天前"],
+	"لا اتصال بالإنترنت: سنحفظ حين يعود": ["No internet: saving when it is back", "Pas d'internet : sauvegarde dès son retour", "Sin internet: se guardará cuando vuelva", "没有网络:恢复后自动保存"],
+	"لا يوجد تقدم بهذا الرمز: راجع حروفه": ["No progress with this code: check the letters", "Aucune partie avec ce code : vérifie les lettres", "No hay progreso con este código: revisa las letras", "此代码没有进度:请检查字母"],
+	"لديّ رمز": ["I have a code", "J'ai un code", "Tengo un código", "我有代码"],
+	"لم ينجح ذلك، حاول لاحقًا": ["That did not work, try later", "Ça n'a pas marché, réessaie plus tard", "No funcionó, inténtalo luego", "未成功,请稍后再试"],
+	"مع الحفظ يعود تقدمك وجواهرك إن غيّرت هاتفك أو حذفت اللعبة": ["Saving brings back your progress and gems if you change phones or delete the game", "La sauvegarde ramène ta partie et tes gemmes si tu changes de téléphone ou supprimes le jeu", "Al guardar, recuperas tu progreso y tus gemas si cambias de teléfono o borras el juego", "保存后,换手机或删除游戏都能找回进度和宝石"],
+	"نجوم المغامرة": ["Adventure stars", "Étoiles d'aventure", "Estrellas de aventura", "冒险星星"],
+	"نسخ الرمز": ["Copy the code", "Copier le code", "Copiar el código", "复制代码"],
+	"نُسخ الرمز": ["Code copied", "Code copié", "Código copiado", "代码已复制"],
+	"هذا هو التقدم المحفوظ": ["This is the saved progress", "Voici la partie sauvegardée", "Este es el progreso guardado", "这是已保存的进度"],
+	"هل تكمل من حيث توقفت؟": ["Continue where you left off?", "Reprendre où tu t'étais arrêté ?", "¿Seguir donde lo dejaste?", "从上次的地方继续?"],
+	"وجدنا تقدمك السابق!": ["We found your progress!", "On a retrouvé ta partie !", "¡Encontramos tu progreso!", "找到你之前的进度了!"],
+	"تذكير يومي واحد": ["One daily reminder", "Un rappel par jour", "Un recordatorio al día", "每日一次提醒"],
+	"الشراء غير متاح الآن، حاول لاحقًا": ["Purchases are not available now, try later", "Achats indisponibles, réessaie plus tard", "Compras no disponibles ahora, inténtalo luego", "暂时无法购买,请稍后再试"],
+	"تعذّر التحقق من الشراء. جرّب من جديد بعد قليل": ["The purchase could not be checked. Try again soon", "Achat impossible à vérifier. Réessaie bientôt", "No se pudo verificar la compra. Inténtalo en un rato", "无法验证购买,请稍后再试"],
+	"شكرًا لك!": ["Thank you!", "Merci !", "¡Gracias!", "谢谢你!"],
+	"لحظة من فضلك...": ["One moment...", "Un instant...", "Un momento...", "请稍候..."],
+	"لم يتم الشراء": ["Purchase not completed", "Achat non effectué", "Compra no realizada", "购买未完成"],
+	"نسلّمك شراءً سابقًا، لحظة...": ["Delivering an earlier purchase...", "Livraison d'un achat précédent...", "Entregando una compra anterior...", "正在发放之前的购买..."],
+	"ننتظر تأكيد الدفع، وستصلك جواهرك وحدها": ["Waiting for payment. Your gems will arrive by themselves", "Paiement en attente. Tes gemmes arriveront toutes seules", "Esperando el pago. Tus gemas llegarán solas", "等待付款确认,宝石会自动到账"],
 }

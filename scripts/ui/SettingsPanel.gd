@@ -115,24 +115,13 @@ func _build_controls() -> void:
 	_patch(Rect2(1000, 428, 460, 78))
 	var lbx := _box(_root, Rect2(1018, 436, 420, 62), Color("0d1f66"), Color("4f78ff"), 24, 3)
 	var lname := _lbl(lbx, Loc.NAMES[Loc.lang], Rect2(60, 0, 298, 62), 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 5)
-	for d in [[-1, Rect2(0, 0, 80, 62), "‹"], [1, Rect2(338, 0, 80, 62), "›"]]:
-		var step: int = d[0]
-		var ab := Button.new()
-		ab.text = d[2]
-		ab.flat = true
-		ab.text_direction = Control.TEXT_DIRECTION_LTR
-		ab.position = d[1].position
-		ab.size = d[1].size
-		ab.focus_mode = Control.FOCUS_NONE
-		ab.add_theme_font_size_override("font_size", 46)
-		ab.add_theme_color_override("font_color", Color("ffd54a"))
-		ab.pressed.connect(func():
-			var i := Loc.LANGS.find(Loc.lang)
-			Settings.language = Loc.LANGS[posmod(i + step, Loc.LANGS.size())]
-			Loc.set_lang(Settings.language)
-			Settings.save_settings()
-			get_tree().reload_current_scene())
-		lbx.add_child(ab)
+	var ab := Button.new()
+	ab.flat = true
+	ab.size = lbx.size
+	ab.focus_mode = Control.FOCUS_NONE
+	ab.pressed.connect(_languages)
+	lbx.add_child(ab)
+	_lbl(lbx, "▾", Rect2(352, -4, 60, 62), 34, Color("ffd54a"), HORIZONTAL_ALIGNMENT_CENTER, 5)
 	lname.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	# الاهتزاز: مفتاح حقيقي
@@ -179,6 +168,36 @@ func _build_nav() -> void:
 		Settings.reset_defaults()
 		Snd.apply_volumes()
 		_refresh())
+
+
+## كل اللغات في نافذة واحدة، كل لغة باسمها.
+func _languages() -> void:
+	var o := Control.new()
+	o.size = Vector2(W, H)
+	o.z_index = 10
+	_root.add_child(o)
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.03, 0.15, 0.75)
+	shade.size = Vector2(W, H)
+	shade.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed:
+			o.queue_free())
+	o.add_child(shade)
+	var r := Rect2(W * 0.5 - 480, H * 0.5 - 260, 960, 520)
+	_box(o, r, Color("0f2f82"), Color("f3b21c"), 44, 8)
+	_lbl(o, Loc.t("اللغة"), Rect2(r.position.x, r.position.y + 14, 960, 80), 52, Color("ffd23a"))
+	for i in range(Loc.LANGS.size()):
+		var l: String = Loc.LANGS[i]
+		var on := l == Loc.lang
+		var b := _btn(o, Loc.NAMES[l], Rect2(r.position.x + 36 + (i % 3) * 300, r.position.y + 112 + i / 3 * 126, 288, 108), UiKit.C_GOLD_TOP if on else Color("0a3a9a"), UiKit.C_GOLD_BOT if on else Color("062a7a"), 38, Color("fff0a0") if on else Color("2f8cff"))
+		b.pressed.connect(func():
+			if on:
+				o.queue_free()
+				return
+			Settings.language = l
+			Loc.set_lang(l)
+			Settings.save_settings()
+			get_tree().reload_current_scene())
 
 
 func _hit_nav(r: Rect2, cb: Callable) -> void:

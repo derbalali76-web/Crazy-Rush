@@ -893,20 +893,24 @@ func _ready() -> void:
 				await get_tree().process_frame
 			var dr: Array = []
 			var pr3: Array = []
+			var cv: Array = []
 			var cpu := 0.0
 			var cn := 0
 			if args.has("nolite"):
 				Lite.refresh(false)
 			var w0 := Time.get_ticks_usec()
-			while lr.phase == Race.Phase.RACING:
+			while lr.phase == Race.Phase.RACING and cn < int(args.get("n", "99999")):
 				await get_tree().process_frame
 				cpu += Performance.get_monitor(Performance.TIME_PROCESS)
 				cn += 1
 				if cn % 20 == 0:
 					dr.append(int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)))
+					cv.append(RenderingServer.viewport_get_render_info(get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 					pr3.append(int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0))
 			print("LOADWALL %.2f ms/frame lite=%s slow=%s" % [(Time.get_ticks_usec() - w0) / 1000.0 / cn, Lite.on, Settings.slow])
 			dr.sort()
+			cv.sort()
+			print("LOADCANVAS med=%d max=%d" % [cv[cv.size() / 2], cv[-1]])
 			pr3.sort()
 			print("LOAD layout=%d q=%d draws med=%d p95=%d max=%d | ktris med=%d p95=%d max=%d | script %.2f ms | tex %.0f MB buf %.0f MB" % [TrackData.layout, Settings.quality, dr[dr.size() / 2], dr[int(dr.size() * 0.95)], dr[-1], pr3[pr3.size() / 2], pr3[int(pr3.size() * 0.95)], pr3[-1], cpu / cn * 1000.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 			get_tree().quit()
@@ -918,6 +922,9 @@ func _ready() -> void:
 		"settings":
 			var sp := SettingsPanel.new()
 			add_child(sp)
+			if args.has("langs"):
+				await get_tree().process_frame
+				sp._languages()
 			if str(args.get("adv", "0")) == "1":
 				await get_tree().process_frame
 				sp._adv.visible = true

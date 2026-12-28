@@ -20,7 +20,7 @@ func setup(r: Rect2, units_ := 2.3) -> HeroView:
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.size = Vector2i(r.size)
-	vp.msaa_3d = Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_2X if not Settings.slow else Viewport.MSAA_DISABLED
 	vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(vp)
 	var we := WorldEnvironment.new()

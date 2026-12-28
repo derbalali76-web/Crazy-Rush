@@ -108,7 +108,7 @@ const NET_WAIT := 14.0            # أقصى انتظار لبقية الأصد�
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	Engine.max_fps = Settings.fps_cap      # يبقى من سباق إلى سباق
+	Engine.max_fps = Settings.fps()      # يبقى من سباق إلى سباق
 	_setup_environment()
 	hud = Hud.new()
 	add_child(hud)
@@ -2095,7 +2095,7 @@ func _track_perf(delta: float) -> void:
 				if step in ["quality", "slow"]:
 					Settings.quality_changed.emit()
 				Settings.apply_to_viewport(get_viewport(), sun)
-				Engine.max_fps = Settings.fps_cap
+				Engine.max_fps = Settings.fps()
 				_auto_cooldown = 1.2
 				if step == "hd":
 					hud.show_toast(Loc.t("أُوقفت دقة HD لأن الجهاز لا يلحق بها"))
@@ -2185,9 +2185,9 @@ func _sync_foxy(delta: float) -> void:
 			var d := f.global_position.distance_to(cam.global_position)
 			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
 			# ومن هو خلف اللاعب وقريب من الكاميرا (يملأ الشاشة) يُخفى أيضًا
-			f.anim_every = 1 if phase == Phase.INTRO or d < 18.0 else (2 if d < 36.0 else 3) if Settings.quality == Settings.Quality.LOW else (1 if d < 30.0 else 2)
+			f.anim_every = 1 if phase == Phase.INTRO or d < 18.0 else (2 if d < 36.0 and not (Settings.slow and d > 26.0) else 4 if Settings.slow and d > 42.0 else 3) if Settings.quality == Settings.Quality.LOW else (1 if d < 30.0 else 2)
 			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or d > (3.5 if rv.idx == chaser else 3.7) and (rv.idx == chaser or not (rr.s < eye().s - 0.8 and d < 5.4))
-			rv.label.visible = phase != Phase.INTRO and d > 7.0 and d < 38.0
+			rv.label.visible = phase != Phase.INTRO and d > 7.0 and d < (26.0 if Settings.slow else 38.0)
 
 
 func _pose_foxy(f: Foxy, r: Runner) -> void:
@@ -2656,7 +2656,6 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
-	Engine.max_fps = Settings.fps_cap
 	Missions.flush()
 	Engine.time_scale = 1.0
 	get_tree().paused = false

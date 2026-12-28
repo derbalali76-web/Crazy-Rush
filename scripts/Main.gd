@@ -7,7 +7,6 @@ var _greeted := false
 
 func _ready() -> void:
 	Net.race_starting.connect(_start_net_race)
-	Engine.max_fps = Settings.fps_cap
 	_invite.call_deferred()
 	get_tree().root.size_changed.connect(_on_resize)
 	Ads.closed.connect(func(_ok): _on_resize())
@@ -106,6 +105,7 @@ func _clear() -> void:
 
 func _show_menu(open := "") -> void:
 	Cloud.racing = false
+	Engine.max_fps = Settings.fps(true)
 	_clear()
 	Ranking.in_cup = false
 	var shut := Legends.check_selected()

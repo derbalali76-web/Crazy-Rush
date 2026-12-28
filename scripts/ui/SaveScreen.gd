@@ -19,7 +19,7 @@ func _init() -> void:
 
 func _build() -> void:
 	topbar(Rect2(1326, 20, 62, 51), Rect2(1605, 20, 61, 52), Rect2(1700, 0, 126, 96), back)
-	txt(Loc.t("حفظ التقدم"), Rect2(660, 14, 320, 72), 44, Color.WHITE, Color("3a0a70"), 7)
+	txt(Loc.t("حفظ التقدم"), Rect2(700, 14, 290, 72), 42, Color.WHITE, Color("3a0a70"), 7)
 	live_hero(Vector2(304, 655), 400)
 	txt(Characters.character_name(Settings.selected_character), Rect2(86, 734, 440, 66), 34, Color.WHITE, Color("1b0a50"), 6)
 	txt(Loc.t("النسخة بلا اسمك وبلا أي معلومة عنك"), Rect2(620, 762, 820, 56), 28, Color("ffe84a"), Color("2a0a60"), 6)

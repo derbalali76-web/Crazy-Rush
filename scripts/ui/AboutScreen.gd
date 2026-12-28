@@ -1,7 +1,7 @@
 class_name AboutScreen
 extends ScreenBase
 
-const PRIVACY := "https://github.com/derbalali76-web/Crazy-Rush/blob/main/PRIVACY.md"
+const PRIVACY := "https://crazy-rush-rooms.derbalali76.workers.dev/privacy"
 ## شاشة «حول اللعبة».
 
 

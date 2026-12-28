@@ -23,7 +23,7 @@ static func font() -> Font:
 		var base: FontFile = load("res://assets/fonts/Cairo.ttf")
 		var sys := SystemFont.new()
 		sys.font_names = PackedStringArray(["Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Droid Sans Fallback", "Microsoft YaHei", "sans-serif"])
-		base.fallbacks = [sys]
+		base.fallbacks = [load("res://assets/fonts/Baloo2-Deva.ttf"), sys]      # الهندية بخط Baloo 2
 		_font = base
 	return _font
 

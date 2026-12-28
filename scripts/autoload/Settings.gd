@@ -73,7 +73,7 @@ func load_settings() -> void:
 	var cf := ConfigFile.new()
 	if Safe.read(cf, PATH) != OK:
 		_guess()
-		language = "ar"
+		language = Loc.guess()      # أول تشغيل: لغة الهاتف
 		Loc.set_lang(language)
 		return
 	quality = clampi(int(cf.get_value("gfx", "quality", Quality.MEDIUM)), 0, 2)
@@ -206,6 +206,13 @@ func reset_defaults() -> void:
 
 
 const RES_MIN := 0.7
+
+
+## سقف الإطارات: شاشات 90 و120 هرتز ترسم ضعف العمل بلا داعٍ فتسخن وتفرغ البطارية. القوائم أهدأ من السباق.
+func fps(menu := false) -> int:
+	if fps_cap == 30 or menu and slow:
+		return 30
+	return 0 if quality == Quality.HIGH and not menu else 60
 
 
 ## الجودة الأولى حسب الهاتف، والتخفيف التلقائي يتكفل بالباقي.
