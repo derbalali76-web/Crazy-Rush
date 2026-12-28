@@ -505,6 +505,14 @@ func ability_def() -> Dictionary:
 	return ABILITIES.get(ability, ABILITIES["fox"])
 
 
+var up := 1.0                    # ترقية القدرة (Upgrades): شحن أسرع، للاعب وحده
+
+
+## ثوانٍ حتى تعود القدرة.
+func ability_cd() -> float:
+	return float(ability_def().cd) / k_power / up
+
+
 func _use_ability() -> void:
 	# القفزة تحتاج أرضًا، واللكمة لا تبدأ أثناء التعثر: لا نستهلك الانتظار هباءً
 	if ability == "robo" and not (_grounded or t_coyote > 0.0):
@@ -515,7 +523,7 @@ func _use_ability() -> void:
 		return
 	var d := ability_def()
 	t_dash = float(d.time)
-	t_dash_cd = float(d.cd) / k_power
+	t_dash_cd = ability_cd()
 	if ability == "robo":
 		vy = ROCKET_V
 		_snap = false

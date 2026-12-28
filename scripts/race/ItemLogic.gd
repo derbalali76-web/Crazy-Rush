@@ -198,6 +198,11 @@ func use(i: int) -> void:
 	used.emit(i, k)
 
 
+## أداة رقّاها اللاعب: أثرها أطول. المنافسون بلا ترقية، وفي غرفة الأصدقاء والصدارة لا أثر لها.
+func pw(i: int, k: String) -> float:
+	return Upgrades.mul(k) if i == logic.player else 1.0
+
+
 func _launch(i: int, r: Runner, k: String) -> void:
 	match k:
 		"coconut", "twister", "melon", "tyre", "snowball", "lava":
@@ -219,10 +224,10 @@ func _launch(i: int, r: Runner, k: String) -> void:
 				if r.track.solid_at(ts, clampf(r.x + q, -5.0, 5.0)):
 					logic.traps.append({"s": ts, "x": r.x + q, "owner": i, "t": TRAP_T, "k": k})
 		"chili":
-			r.t_boost = maxf(r.t_boost, 2.3)
-			r.t_chili = 2.3
+			r.t_boost = maxf(r.t_boost, 2.3 * pw(i, k))
+			r.t_chili = 2.3 * pw(i, k)
 		"bubble":
-			r.t_bubble = 7.0
+			r.t_bubble = 7.0 * pw(i, k)
 		"cloud":
 			for j in range(RaceLogic.RACERS):
 				if j != i and logic.runners[j].prog() > r.prog() and logic.runners[j].state != Runner.State.FINISHED:
@@ -295,25 +300,27 @@ func _strike(j: int, by: int, k: String) -> void:
 	if v.t_item_safe > 0.0 or v.time < v.peace or v.state == Runner.State.FALLING:
 		return
 	v.t_item_safe = SAFE
+	var m := pw(by, k)
 	if k == "cloud" or k == "ash":      # لا تمر بـ take_hit فتُحسب هنا
 		v.got_hit()
 	if k == "cloud":
-		v.t_slow = maxf(v.t_slow, 1.7)
+		v.t_slow = maxf(v.t_slow, 1.7 * m)
 		hit.emit(j, by, k)
 	elif k == "ash":      # اللاعب لا يرى الطريق لحظات (Hud.splat)، والآلي يبطئ كأنه لا يرى
-		v.t_slow = maxf(v.t_slow, 1.5 if logic.ais[j] != null else 0.5)
+		v.t_slow = maxf(v.t_slow, (1.5 if logic.ais[j] != null else 0.5) * m)
 		hit.emit(j, by, k)
 	elif v.take_hit():
+		v.t_stumble *= m
 		if k == "balloon":
-			v.t_slip = 1.0
+			v.t_slip = 1.0 * m
 		elif k == "melon":
-			v.t_slip = 0.7
+			v.t_slip = 0.7 * m
 		elif k == "snowball" or k == "lava":
-			v.t_slow = maxf(v.t_slow, 0.9)
+			v.t_slow = maxf(v.t_slow, 0.9 * m)
 		elif k == "twister" or k == "tyre":
 			v.shove(1.0 if _rng.randf() < 0.5 else -1.0, 6.5 if k == "twister" else 5.0)
 		elif k == "bees":
-			v.t_slow = maxf(v.t_slow, 1.2)
+			v.t_slow = maxf(v.t_slow, 1.2 * m)
 		hit.emit(j, by, k)
 	else:
 		blocked.emit(j, k)
@@ -326,14 +333,15 @@ func trap_hit(j: int, tr: Dictionary) -> void:
 		return
 	var k := str(tr.k)
 	v.t_item_safe = SAFE
+	var m := pw(int(tr.owner), k)
 	match k:
 		"mush":
-			v.t_slow = maxf(v.t_slow, 0.9)
+			v.t_slow = maxf(v.t_slow, 0.9 * m)
 			v.bounce(11.5)
 		"gum":
-			v.t_slow = maxf(v.t_slow, 2.0)
+			v.t_slow = maxf(v.t_slow, 2.0 * m)
 		"ice":
-			v.t_slip = 1.7
+			v.t_slip = 1.7 * m
 			v.shove(1.0 if (j + int(tr.s)) % 2 == 0 else -1.0, 5.5)
 	hit.emit(j, int(tr.owner), k)
 

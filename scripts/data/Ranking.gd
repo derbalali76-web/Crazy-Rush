@@ -3,9 +3,6 @@ extends RefCounted
 ## التصنيفات (نقاط أسبوعية ودائمة) والبطولات (كؤوس بعدد سباقات). تُحفظ في user://compete.cfg
 
 const PATH := "user://compete.cfg"
-## منافسون ثابتون كما في التصميم (أسبوعي / دائم)
-const RIVALS_WEEK := [12850, 11420, 10980, 8750, 6390, 4120]
-const RIVALS_ALL := [98450, 91200, 85730, 70120, 64880, 52310]
 ## البطولات: سلسلة حلبات بالمنافسين أنفسهم ونقاط متراكمة. الجائزة كاملة للأول، وأقل لمن بعده
 const CUPS := [
 	{"races": 3, "reward": 500, "level": 0, "tracks": ["waterfalls", "forest", "snow"]},
@@ -100,20 +97,6 @@ static func report_race(rank: int, coins: int) -> void:
 static func score(weekly: bool) -> int:
 	_load()
 	return week_pts if weekly else all_pts
-
-
-## ترتيب اللاعب بين المنافسين الستة (وما بعدهم يُقدَّر بالنقاط المتبقية)
-static func rank_of(weekly: bool) -> int:
-	var s := score(weekly)
-	var rv: Array = RIVALS_WEEK if weekly else RIVALS_ALL
-	var above := 0
-	for r in rv:
-		if r > s:
-			above += 1
-	if above < rv.size():
-		return above + 1
-	var gap := float(rv[rv.size() - 1] - s)
-	return rv.size() + 1 + int(gap / (300.0 if weekly else 1000.0))
 
 
 static func cup_progress(i: int) -> int:

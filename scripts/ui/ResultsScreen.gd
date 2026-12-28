@@ -29,6 +29,8 @@ func _build() -> void:
 	var st: Array = data.get("standings", [])
 	var cup := int(data.get("cup", -1))
 	var ttl := Loc.t("سباق الإقصاء" if data.get("elim", false) else "نتيجة السباق")
+	if data.get("board", false):
+		ttl = Loc.t("سباق الصدارة")
 	if cup >= 0:
 		ttl = "%s %s" % [Loc.t(BoardScreen.CUP_NAMES[cup]), Loc.digits("%d/%d" % [Ranking.cup_progress(cup), int(Ranking.CUPS[cup]["races"])])]
 		_cup_table(cup)
@@ -60,11 +62,13 @@ func _build() -> void:
 	# جدول الترتيب
 	for k in range(mini(st.size(), ROWS.size())):
 		_row(k, st[k])
-	if cup < 0 and data.has("rival_hits"):
+	if data.get("board", false):
+		_board_box()
+	elif cup < 0 and data.has("rival_hits"):
 		_my_race()
 	# الأزرار
 	var online: bool = data.get("online", false)
-	txt(Loc.t("الغرفة" if online else "التالي"), Rect2(1080, 715, 160, 80), 40, Color.WHITE, Color("0b4a12"), 7)
+	txt(Loc.t("الغرفة" if online else "الصدارة" if data.get("board", false) else "التالي"), Rect2(1080, 715, 160, 80), 40, Color.WHITE, Color("0b4a12"), 7)
 	hit(Rect2(375, 705, 240, 105), func(): home_pressed.emit())
 	if cup >= 0 or online:      # نتيجة البطولة لا تُعاد، وسباق الأصدقاء يعيده صاحب الغرفة
 		unavailable(Rect2(680, 705, 300, 105), 20, false, 0.6, 50)
@@ -130,6 +134,49 @@ func _my_race() -> void:
 		box(Rect2(b.position.x + 12, y, b.size.x - 24, 38), Color(0.02, 0.07, 0.33, 0.75), Color(0, 0, 0, 0), 14, 0)
 		txt(rows[k][0], Rect2(b.position.x + 160, y, 238, 38), 24, Color.WHITE, Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT)
 		num(rows[k][1], Rect2(b.position.x + 22, y, 140, 38), 24)
+
+
+## سباق الصدارة: مركزي بين كل اللاعبين هذا الأسبوع، بعد جواب الخادم.
+var _bb: Control
+
+
+func _board_box() -> void:
+	var small: bool = (data.get("standings", []) as Array).size() > 4
+	var b := Rect2(113, 556, 436, 120) if small else Rect2(118, 442, 428, 232)
+	if _bb:
+		_bb.queue_free()
+	_bb = Control.new()
+	_bb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_bb)
+	_host = _bb
+	var r: Dictionary = Leader.last
+	var lines := []
+	if r.is_empty() or r.get("wait", false):
+		lines = [[Loc.t("نرسل زمنك إلى الصدارة..."), Color.WHITE]]
+		if not Leader.run_done.is_connected(_on_sent):
+			Leader.run_done.connect(_on_sent)
+	elif r.has("e"):
+		lines = [[Loc.t("لم يصل زمنك إلى الصدارة"), Color("ffb0a0")], [Loc.t("تأكد من الإنترنت") if r.e == "net" else Loc.t("أعد السباق من شاشة الصدارة"), Color.WHITE]]
+	elif r.get("me") is Dictionary:
+		lines = [[Loc.t("المركز %d من %d") % [int(r.me.r), int(r.total)], Color("ffe45a")]]
+		if r.get("better", false):
+			lines.append([Loc.t("أفضل زمن لك هذا الأسبوع!"), Color("9dffb0")])
+		else:
+			lines.append([Loc.t("أفضلك هذا الأسبوع: %s") % Leader.clock(int(r.best)), Color.WHITE])
+		if r.get("up") is Dictionary:
+			lines.append([Loc.t("%s ث لتتجاوز %s") % ["%.2f" % ((absi(int(r.me.v) - int(r.up.v)) + 10) / 1000.0), Leader.name_of(r.up)], Color("dfe9ff")])
+		else:
+			lines.append([Loc.t("أنت في الصدارة!"), Color("ffe45a")])
+	box(b, Color("4a1a9a"), Color("ffd54a"), 24, 4)
+	var h := (b.size.y - 10.0) / lines.size()
+	for k in range(lines.size()):
+		txt(lines[k][0], Rect2(b.position.x + 12, b.position.y + 5 + k * h, b.size.x - 24, h), 30 if k == 0 else 24, lines[k][1], Color("2a0a60"), 5)
+	_host = _root
+
+
+func _on_sent(_r: Dictionary) -> void:
+	if is_inside_tree():
+		_board_box()
 
 
 ## مع ستة متسابقين: الأرقام نفسها في أربع خانات صغيرة تحت الترتيب.

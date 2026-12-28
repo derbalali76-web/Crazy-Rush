@@ -1,11 +1,11 @@
 # سياسة الخصوصية — Crazy Rush
 
-آخر تحديث: 27 ديسمبر 2026
+آخر تحديث: 28 ديسمبر 2026
 
 **Crazy Rush** لعبة سباق مجانية يطوّرها Ali Derbal. وُضعت هذه السياسة لتشرح ببساطة ما الذي يحدث لبياناتك.
 
 ### ما تحفظه اللعبة
-- تقدّمك (العملات، الأزياء، الشخصيات، أفضل الأزمنة وتسجيل أفضل سباق) والإعدادات والاسم الذي تختاره: **كلها على هاتفك فقط**. لا حسابات، ولا نستلم شيئًا منها.
+- تقدّمك (العملات، الأزياء، الشخصيات، أفضل الأزمنة وتسجيل أفضل سباق) والإعدادات والاسم الذي تختاره: **كلها على هاتفك فقط**. لا حسابات، ولا نستلم شيئًا منها، إلا إذا انضممت أنت إلى الصدارة (أدناه).
 - حذف اللعبة أو مسح بياناتها يحذف كل ذلك.
 
 ### اللعب مع الأصدقاء عبر الواي فاي
@@ -16,6 +16,14 @@
 - لا يدخل الغرفة إلا من يعرف رمزها. لا دردشة مفتوحة (عبارات جاهزة فقط)، ولا صور، ولا بحث عن غرباء.
 - لإتمام الاتصال تعالج Cloudflare عنوان IP: https://www.cloudflare.com/privacypolicy/
 - إن لم تستعمل هذه الميزة فلا يحدث أي من ذلك.
+
+### الصدارة (اختيارية)
+- لا يبدأ شيء من هذا إلا إذا ضغطت «انضم» في شاشة الصدارة.
+- نحفظ على خادمنا (Cloudflare): رقمًا عشوائيًا أنشأناه لك، واسمًا **جاهزًا** تختاره اللعبة (مثل «الثعلب السريع 482») لا اسمك، والبلد **الذي تختاره أنت** من قائمة، وشخصيتك في اللعبة، وأفضل زمن لك هذا الأسبوع في كل حلبة. يرى اللاعبون الآخرون الاسم الجاهز والبلد والشخصية والزمن.
+- يُرسل تسجيل مختصر لتقدمك في السباق للتحقق من الزمن، ثم **لا يُحفظ**.
+- لا نأخذ موقعك، ولا معرّف جهازك، ولا نحفظ عنوان IP (تعالجه Cloudflare لإتمام الاتصال، ونعدّ به مؤقتًا في الذاكرة لمنع التسجيل الآلي).
+- إن دخلت غرفة أصدقاء، يتبادل هاتفك مع هواتفهم رقم الصدارة العشوائي ليظهروا في لوحة «أصدقائي». تبقى هذه القائمة على هاتفك، ويُرسل ما فيها من أرقام لعرض اللوحة دون أن يُحفظ.
+- الأزمنة تُمحى بعد أسبوعين على الأكثر، والسجل كله بعد 90 يومًا بلا لعب. ولمحوه فورًا: الصدارة ← ملفي ← «احذف بياناتي من الصدارة». امحه قبل حذف اللعبة، أو اتركه يُمحى بعد 90 يومًا.
 
 ### تقرير الأداء
 زر «أرسل تقرير الأداء» في الإعدادات يكتب نوع الهاتف وسرعة اللعبة في رسالة **ترسلها أنت بنفسك** إن شئت. لا تُرسل اللعبة شيئًا وحدها.
@@ -29,7 +37,7 @@
 اللعبة مناسبة لكل الأعمار. لا نطلب من الأطفال ولا من غيرهم أي معلومات شخصية. ننصح الطفل ألا يكتب اسمه الحقيقي الكامل كاسم لاعب.
 
 ### الأذونات
-الإنترنت وحالة الشبكة والواي فاي (للإعلانات ولغرفة الأصدقاء) والاهتزاز. لا كاميرا، ولا ميكروفون، ولا موقع، ولا جهات اتصال، ولا ملفات.
+الإنترنت وحالة الشبكة والواي فاي (للإعلانات ولغرفة الأصدقاء وللصدارة) والاهتزاز. لا كاميرا، ولا ميكروفون، ولا موقع، ولا جهات اتصال، ولا ملفات.
 
 ### التواصل
 لأي سؤال: derbalali.bjtr@gmail.com
@@ -40,12 +48,12 @@
 
 # Privacy Policy — Crazy Rush
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 **Crazy Rush** is a free racing game developed by Ali Derbal. This policy explains what happens to your data.
 
 ### What the game stores
-- Your progress (coins, costumes, characters, best times and the recording of your best run), your settings and the player name you choose are kept **on your phone only**. There are no accounts, and we receive none of it.
+- Your progress (coins, costumes, characters, best times and the recording of your best run), your settings and the player name you choose are kept **on your phone only**. There are no accounts, and we receive none of it unless you choose to join the leaderboard (below).
 - Uninstalling the game or clearing its data deletes all of it.
 
 ### Playing with friends over Wi-Fi
@@ -56,6 +64,14 @@ When you open or join a room, the phones on the same network exchange directly t
 - Only people who know the code can enter. There is no free chat (only a few preset phrases), no pictures and no search for strangers.
 - To make the connection, Cloudflare processes your IP address: https://www.cloudflare.com/privacypolicy/
 - If you do not use this feature, none of this happens.
+
+### Leaderboard (optional)
+- None of this starts unless you press "Join" on the leaderboard screen.
+- We keep on our server (Cloudflare): a random number we create for you, a **ready-made** name chosen by the game (such as "Swift Fox 482"), not your name, the country **you pick** from a list, your game character, and your best time of the week on each track. Other players see the ready-made name, country, character and time.
+- A short recording of your progress in the race is sent to check the time and is **not stored**.
+- We do not take your location or any device identifier, and we do not store your IP address (Cloudflare processes it to make the connection, and we count it briefly in memory to stop automatic sign-ups).
+- In a friends room, phones exchange this random leaderboard number so friends appear on the "Friends" board. That list stays on your phone; its numbers are sent to show the board and are not stored.
+- Times are erased after two weeks at most, and the whole record after 90 days without playing. To erase it at once: Leaderboard → My profile → "Delete my leaderboard data". Do this before uninstalling, or let it expire after 90 days.
 
 ### Performance report
 The "Send performance report" button in the settings writes your phone model and the game's speed into a message that **you** choose to send. The game never sends it by itself.
@@ -69,7 +85,7 @@ The "Send performance report" button in the settings writes your phone model and
 The game is suitable for all ages. We do not ask children, or anyone else, for personal information. We advise children not to use their full real name as a player name.
 
 ### Permissions
-Internet, network and Wi-Fi state (for ads and the friends room) and vibration. No camera, microphone, location, contacts or files.
+Internet, network and Wi-Fi state (for ads, the friends room and the leaderboard) and vibration. No camera, microphone, location, contacts or files.
 
 ### Contact
 Any question: derbalali.bjtr@gmail.com

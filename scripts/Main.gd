@@ -66,6 +66,8 @@ func go_back() -> void:
 		var top: Control = (current as Menu)._settings
 		if top == null:
 			get_tree().quit()
+		elif top is LeaderScreen:
+			top.back()
 		elif top is RoomScreen:
 			if top._pick:
 				top._close_pick()
@@ -94,9 +96,12 @@ func _show_menu(open := "") -> void:
 	var shut := Legends.check_selected()
 	var m := Menu.new()
 	m.play_pressed.connect(func(): _start_race())
+	m.board_race.connect(func(t: String): _start_race(false, t))
 	add_child(m)
 	if open == "room":
 		m.open_room()
+	elif open == "leader":
+		m.open_leader()
 	elif open != "" and open != "menu":
 		m._open_screen(open)
 	elif open == "" and not _greeted and Settings.tutorial_done and Rewards.daily_ready():      # الهدية اليومية تُعرض مرة عند فتح اللعبة
@@ -110,8 +115,15 @@ func _show_menu(open := "") -> void:
 	_invite.call_deferred()      # رابط دعوة ضُغط أثناء سباق: الآن وقته
 
 
-func _start_race(again := false) -> void:
+## board: سباق الصدارة على هذه الحلبة، بشروط واحدة للجميع (لفة، منافسون متوسطون، الإيقاع السريع، بلا ترقية).
+func _start_race(again := false, board := "") -> void:
 	Net.leave()
+	if board != "":
+		Ranking.in_cup = false
+		if not Settings.tutorial_done:
+			board = ""
+	Leader.racing = board
+	Upgrades.on = board == ""
 	Legends.check_selected()
 	RaceLogic.RACERS = RaceLogic.FULL if Settings.tutorial_done and not Settings.slow else 4      # أول سباق أهدأ، والهاتف الضعيف يكفيه أربعة
 	_clear()
@@ -119,7 +131,7 @@ func _start_race(again := false) -> void:
 		var cp := ControlPick.new()
 		add_child(cp)
 		current = cp
-		cp.chosen.connect(func(): _start_race())
+		cp.chosen.connect(func(): _start_race(false, board))
 		return
 	Snd.duck(false)
 	Snd.stop_music(0.6)
@@ -142,13 +154,26 @@ func _start_race(again := false) -> void:
 		r.tutorial = true
 		Ranking.in_cup = false
 		RaceLogic.level = 0
-	RaceLogic.elim = Settings.elim and not r.tutorial and r.cup < 0
-	TrackData.LAPS = 1 if r.tutorial or r.cup >= 0 else RaceLogic.elim_laps(TrackData.layout, RaceLogic.RACERS) if RaceLogic.elim else Settings.laps
+	if board != "":
+		r.track_id = board
+		r.board = true
+		TrackData.layout = TrackSelect.layout_of(board)
+		RaceLogic.level = 1
+	RaceLogic.elim = Settings.elim and not r.tutorial and r.cup < 0 and board == ""
+	TrackData.LAPS = 1 if r.tutorial or r.cup >= 0 or board != "" else RaceLogic.elim_laps(TrackData.layout, RaceLogic.RACERS) if RaceLogic.elim else Settings.laps
 	r.tutorial_skipped.connect(func(): _start_race())
 	r.short_intro = again
 	r.exit_to_menu.connect(func(): _show_menu())
-	r.next_requested.connect(_next_race)
-	r.restart_requested.connect(func(): _start_race(true))
+	r.next_requested.connect(func():
+		if board != "":
+			LeaderScreen.track = board
+			_show_menu("leader")
+		else:
+			_next_race())
+	r.restart_requested.connect(func():
+		if board != "":
+			await Leader.ticket(board)      # التذكرة القديمة تكفي غالبًا؛ وإلا تُطلب واحدة جديدة
+		_start_race(true, board))
 	add_child(r)
 	current = r
 
@@ -175,6 +200,8 @@ func _start_net_race(cfg: Dictionary) -> void:
 	Toon.premium_enabled = false
 	Toon.use_normal_maps = Settings.quality == Settings.Quality.HIGH
 	RaceLogic.RACERS = clampi(cfg.slots.size(), 2, Net.MAX)
+	Upgrades.on = false
+	Leader.racing = ""
 	RaceLogic.elim = bool(cfg.get("elim", false)) and RaceLogic.RACERS > 2
 	RaceLogic.level = clampi(int(cfg.level), 0, 2)
 	var r := Race.new()

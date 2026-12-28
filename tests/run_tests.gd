@@ -84,6 +84,7 @@ func _init() -> void:
 	await test_foxy_clips()
 	await test_foxy_glb()
 	await test_rewards_and_costumes()
+	test_upgrades()
 	print("RESULT fails=", fails)
 	quit(1 if fails > 0 else 0)
 
@@ -1696,7 +1697,6 @@ func test_missions() -> void:
 
 func test_ranking() -> void:
 	Ranking.reset_for_tests()
-	check(Ranking.rank_of(true) >= 7, "ranking: new player is below the six rivals")
 	Ranking.start_cup(0)
 	for i in range(3):
 		Ranking.report_race(1, 10)
@@ -3254,3 +3254,32 @@ func test_smooth_forks() -> void:
 		check(n > 0 and missed.is_empty(), "forks %d: the chosen road is kept, and can be given up (%d tries) %s" % [lay, n, missed])
 		check(jump < 0.25 and side < 0.30 and rad_to_deg(swing) < 14.0, "forks %d: no jump at the join (racer %.2f m, camera %.2f m, turn %.0f deg/s)" % [lay, jump, side, rad_to_deg(swing)])
 	TrackData.layout = 0
+
+
+func test_upgrades() -> void:
+	Upgrades.reset_for_tests()
+	check(Upgrades.mul("fox") == 1.0 and Upgrades.cost("fox") == 400 and Upgrades.cost("bees") == 300, "upgrades: level 1 changes nothing")
+	Upgrades._d = {"fox": 5, "coconut": 5, "bubble": 3}
+	check(is_equal_approx(Upgrades.mul("fox"), 1.2) and Upgrades.cost("fox") == 0 and is_equal_approx(Upgrades.mul("bubble"), 1.1), "upgrades: +20%% at the top level")
+	TrackData.layout = 4
+	var times := []
+	for lv in [1, 5]:
+		Upgrades._d = {"fox": lv, "coconut": lv, "bubble": lv}
+		var r := Runner.new(TrackData.new())
+		r.set_character("fox")
+		r.up = Upgrades.mul("fox")
+		var lg := RaceLogic.new(r, 1, 5)
+		var j := 2
+		var v := lg.runners[j]
+		lg.start()
+		v.time = 50.0
+		r.time = 50.0
+		lg.items._strike(j, lg.player, "coconut")
+		lg.items._launch(lg.player, r, "bubble")
+		lg.items._launch(0, lg.runners[0], "bubble")
+		times.append([r.ability_cd(), v.t_stumble, r.t_bubble, lg.runners[0].t_bubble, r.k_speed])
+	check(is_equal_approx(times[0][0] / times[1][0], 1.2) and is_equal_approx(times[1][1] / times[0][1], 1.2) and is_equal_approx(times[1][2], 8.4), "upgrades: faster recharge, longer effects %s" % [times])
+	check(times[0][3] == times[1][3] and times[0][4] == times[1][4], "upgrades: rivals and running speed stay the same")
+	Upgrades.on = false
+	check(Upgrades.mul("fox") == 1.0 and Upgrades.level("fox") == 5, "upgrades: switched off for friends and the leaderboard")
+	Upgrades.reset_for_tests()

@@ -188,7 +188,7 @@ func _watch_web() -> void:
 
 func _fill_me() -> void:
 	var c := Settings.selected_character
-	me = {"name": clean_name(Settings.player_name), "char": c, "costume": Rewards.worn(c), "trail": Rewards.equipped("trail"), "emote": Rewards.equipped("emote"), "at": "room", "slow": Settings.slow}
+	me = {"name": clean_name(Settings.player_name), "char": c, "costume": Rewards.worn(c), "trail": Rewards.equipped("trail"), "emote": Rewards.equipped("emote"), "at": "room", "slow": Settings.slow, "lb": Leader.id}
 
 
 static func clean_name(v: Variant) -> String:
@@ -420,7 +420,7 @@ func _clean(d: Dictionary, id: int) -> Dictionary:
 			if Characters.is_playable(q) and owner_of(q, id) == 0:
 				c = q
 				break
-	return {"name": clean_name(d.get("name", "")), "char": c, "costume": k, "trail": clampi(int(d.get("trail", 0)), 0, Extras.TRAILS.size() - 1), "emote": clampi(int(d.get("emote", 0)), 0, Extras.EMOTES.size() - 1), "at": "pick" if d.get("at", "") == "pick" else "race" if d.get("at", "") == "race" else "room", "slow": bool(d.get("slow", false))}
+	return {"name": clean_name(d.get("name", "")), "char": c, "costume": k, "trail": clampi(int(d.get("trail", 0)), 0, Extras.TRAILS.size() - 1), "emote": clampi(int(d.get("emote", 0)), 0, Extras.EMOTES.size() - 1), "at": "pick" if d.get("at", "") == "pick" else "race" if d.get("at", "") == "race" else "room", "slow": bool(d.get("slow", false)), "lb": Leader.good_id(str(d.get("lb", "")))}
 
 
 ## من اختار هذه الشخصية غير الجهاز id (0 = لا أحد).
@@ -559,6 +559,7 @@ func _begin(c: Dictionary) -> void:
 	if not hosting:      # رسالة «أنا في الغرفة» قد تصل المضيف بعد بدء السباق
 		_me.rpc_id(1, me)
 	_steady_all()
+	Leader.meet(players)
 	race_starting.emit(cfg)
 
 

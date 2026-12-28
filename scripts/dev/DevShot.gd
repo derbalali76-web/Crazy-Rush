@@ -108,6 +108,71 @@ func _ready() -> void:
 				var rs := ResultsScreen.new()
 				rs.data = {"cup": 1, "coins": 31, "standings": [cr[1], "fox", cr[0], cr[2], cr[3], cr[4]].map(func(id): return {"name": Characters.short_name(id), "player": id == "fox", "time_text": "01:31.20", "character": id})}
 				add_child(rs)
+		"upgrade":      # --tab=1 --sel=coconut --lv=3 --coins=5000
+			Upgrades.reset_for_tests()
+			Settings.total_coins = int(args.get("coins", "5000"))
+			for k in (str(args.get("lv", "")) + ",").split(",", false):
+				Upgrades._d[k.get_slice(":", 0)] = int(k.get_slice(":", 1))
+			var us := UpgradeScreen.new()
+			us.tab = int(args.get("tab", "0"))
+			us.sel = args.get("sel", "fox")
+			add_child(us)
+		"boardrace":      # سباق صدارة كامل بلاعب آلي ضد خادم محلي: القائمة، الصدارة، السباق، النتيجة، ثم الصدارة. --track=forest --out=/tmp/br
+			Settings.tutorial_done = true
+			Settings.control_set = true
+			Upgrades.reset_for_tests()
+			Upgrades._d = {"fox": 5, "coconut": 5}
+			Leader.id = ""
+			Leader.cc = "DZ"
+			print("JOIN '", await Leader.join(), "'")
+			var mb: Node = load("res://scenes/Main.tscn").instantiate()
+			add_child(mb)
+			await get_tree().create_timer(1.0).timeout
+			LeaderScreen.track = args.get("track", "forest")
+			mb._show_menu("leader")
+			await get_tree().create_timer(1.0).timeout
+			(mb.current as Menu)._settings._race()
+			while not mb.current is Race or mb.current.runner == null:
+				await get_tree().process_frame
+			var br: Race = mb.current
+			while br.phase != Race.Phase.RACING:
+				if br.intro:
+					br.intro.done = true
+				br.autopilot = RacerAI.new(1.0, 0.7, 5)
+				await get_tree().process_frame
+			print("RACE board=", br.board, " up=", br.runner.up, " item=", br.logic.items.pw(br.logic.player, "coconut"), " laps=", TrackData.LAPS, " level=", RaceLogic.level)
+			var res_: Dictionary = await Leader.run_done
+			print("SENT ", res_)
+			await get_tree().create_timer(5.0).timeout
+			print("RESULT SCREEN ", br.find_children("*", "ResultsScreen", true, false).size())
+			br.next_requested.emit()
+			await get_tree().create_timer(2.0).timeout
+			print("AFTER ", (mb.current as Menu)._settings.get_script().get_global_name(), " me=", (mb.current as Menu)._settings._d.get("me"), " upgrades back on: ", Upgrades.on)
+			get_tree().quit()
+			return
+		"boardres":      # نتيجة سباق الصدارة: --view=ok|net|wait|first --n=6
+			var up_ := {"id": "x", "r": 41, "v": 91200, "a": 3, "b": 4, "n": 482}
+			Leader.last = {"ok": {"better": true, "best": 91980, "total": 340, "me": {"r": 42, "v": 91980}, "up": up_}, "net": {"e": "net"}, "wait": {"wait": true}, "first": {"better": false, "best": 90000, "total": 3, "me": {"r": 1, "v": 90000}, "up": null}}[args.get("view", "ok")]
+			var bres := ResultsScreen.new()
+			bres.data = {"board": true, "coins": 31, "rival_hits": 2, "prize": {"bonus": 120, "gems": 1, "xp": 80, "stars": 3}, "standings": ["fox", "robo", "ziko", "lulu", "dino", "kung"].slice(0, int(args.get("n", "6"))).map(func(q): return {"name": Characters.short_name(q), "player": q == "fox", "time_text": "01:31.98", "character": q})}
+			add_child(bres)
+		"leader":      # --view=join|board|profile|land --track=all --scope=world (خادم محلي: CR_BOARD=http://127.0.0.1:8787/b/)
+			var v := str(args.get("view", "join"))
+			if args.has("lang"):
+				Loc.set_lang(args.lang)
+			Leader.id = ""
+			Leader.cc = str(args.get("cc", "DZ"))
+			if v != "join" and v != "land":
+				print("JOIN '", await Leader.join(), "' ", Leader.id)
+			LeaderScreen.track = args.get("track", "all")
+			LeaderScreen.scope = args.get("scope", "world")
+			var ls := LeaderScreen.new()
+			add_child(ls)
+			await get_tree().create_timer(1.6).timeout
+			if v == "profile":
+				ls._profile()
+			elif v == "land":
+				ls._countries()
 		"about":
 			add_child(AboutScreen.new())
 		"help":
@@ -331,6 +396,23 @@ func _ready() -> void:
 					rp._process(1.0 / 60.0)
 				check.call(rp._phase == 3, "chest with a trail and an emote")
 				ct.queue_free()
+			_test_leader(check)
+			Upgrades.reset_for_tests()
+			Settings.total_coins = 1000
+			var us2 := UpgradeScreen.new()
+			add_child(us2)
+			us2.sel = "ziko"
+			us2._buy()
+			us2._buy()
+			await get_tree().process_frame
+			check.call(Upgrades.level("ziko") == 2 and Settings.total_coins == 600, "upgrade screen: buys one level, then says what is missing (%d left)" % Settings.total_coins)
+			us2.tab = 1
+			for ik in Upgrades.ITEMS:
+				us2.sel = ik
+				us2._draw()
+			us2.queue_free()
+			Upgrades.reset_for_tests()
+			Upgrades.save()
 			for id in Characters.LIST:
 				for k in range(7):
 					check.call(CostumeStoreScreen.costume_name(id, k) != "", "name")
@@ -2135,3 +2217,28 @@ func _hud_cost(r: Race) -> void:
 			c.visible = true
 			if base - n > 1:
 				print("HUDCOST %3d %s %s" % [base - n, c.name, c.get_class()])
+
+
+func _test_leader(check: Callable) -> void:
+	var L := Leader
+	check.call(L.good_id("0123456789abcdef") != "" and L.good_id("0123456789abcdeg") == "" and L.good_id("12") == "", "leaderboard: only real ids are kept")
+	var was := Loc.lang
+	var ok := true
+	for l in Loc.LANGS:
+		Loc.set_lang(l)
+		var seen := {}
+		for i in range(20):
+			for j in range(20):
+				seen[L.name_of({"a": i, "b": j, "n": 7})] = 1
+		ok = ok and seen.size() == 400 and Countries.name_of("DZ") != ""
+	Loc.set_lang(was)
+	check.call(ok and L.NOUNS.size() == 20 and L.ADJ.size() == 20, "leaderboard: 400 different ready-made names in every language")
+	check.call(Countries.sorted().all(func(c): return Countries.flag(c) != null) and Countries.flag("DZ").region.position == Vector2(13 * 60, 3 * 40) , "leaderboard: every country has its flag %s" % [Countries.flag("DZ").region])
+	var g := GhostRun.new()
+	for k in range(1000):
+		g.record(k * 0.1001, k * 1.5, Transform3D.IDENTITY, 0, 0.0)
+	var rec: Array = L.pack(g, 100.2, 1510.0)
+	var up := true
+	for k in range(2, rec.size(), 2):
+		up = up and rec[k] > rec[k - 2] and rec[k] - rec[k - 2] < 120
+	check.call(up and rec[-2] == 10020 and rec[-1] == 15100 and rec.size() > 300 and rec.size() < 500, "leaderboard: the recording is short and complete (%d)" % rec.size())

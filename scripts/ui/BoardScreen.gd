@@ -1,27 +1,22 @@
 class_name BoardScreen
 extends ScreenBase
-## المهام (يومية/أسبوعية) والتصنيفات (أسبوعي/عام) والبطولات على صور بلا نصوص.
-## char_id: m_day | m_week | r_week | r_all | tour
+## المهام (يومية/أسبوعية) والبطولات على صور بلا نصوص.
+## char_id: m_day | m_week | tour
 
 signal start_pressed
 
 const PATHS := {
 	"m_day": "res://assets/ui/c_m_day.webp", "m_week": "res://assets/ui/c_m_week.webp",
-	"r_week": "res://assets/ui/c_r_week.webp", "r_all": "res://assets/ui/c_r_all.webp",
 	"tour": "res://assets/ui/c_tour.webp", "chal": "res://assets/ui/c_m_day.webp",
 }
 const PLUS := {
 	"m_day": [Rect2(1325, 23, 63, 49), Rect2(1613, 29, 62, 43)],
 	"m_week": [Rect2(1327, 22, 61, 49), Rect2(1603, 22, 61, 49)],
-	"r_week": [Rect2(1326, 20, 62, 51), Rect2(1605, 20, 61, 52)],
-	"r_all": [Rect2(1320, 20, 62, 50), Rect2(1612, 20, 62, 50)],
 	"chal": [Rect2(1325, 23, 63, 49), Rect2(1613, 29, 62, 43)],
 	"tour": [Rect2(1327, 16, 62, 52), Rect2(1599, 16, 62, 52)],
 }
 const M_ROWS := [236.0, 320.0, 402.0, 486.0, 568.0, 652.0]
-const R_ROWS := [230.0, 300.0, 370.0, 438.0, 506.0, 566.0, 640.0]
 const T_ROWS := [214.0, 340.0, 466.0, 594.0]
-const RIVALS := ["bombo", "lulu", "ziko", "zain", "robo", "dino"]
 const CUP_NAMES := ["الكأس البرونزية", "الكأس الفضية", "الكأس الذهبية", "كأس الأبطال"]
 
 var char_id := "m_day"
@@ -55,12 +50,10 @@ func _switch(id: String) -> void:
 func _build() -> void:
 	var p: Array = PLUS[char_id]
 	topbar(p[0], p[1], Rect2(1700, 0, 126, 96))
-	var at: Array = {"m_day": [322, 660, 390], "chal": [322, 660, 390], "m_week": [304, 660, 390], "r_week": [304, 655, 400], "r_all": [304, 655, 400], "tour": [284, 590, 460]}[char_id]
+	var at: Array = {"m_day": [322, 660, 390], "chal": [322, 660, 390], "m_week": [304, 660, 390], "tour": [284, 590, 460]}[char_id]
 	live_hero(Vector2(at[0], at[1]), at[2])
 	if char_id.begins_with("m_"):
 		_missions()
-	elif char_id.begins_with("r_"):
-		_ranking()
 	elif char_id == "chal":
 		_challenges()
 	else:
@@ -159,40 +152,6 @@ func _process(delta: float) -> void:
 		_tick = 0.0
 		if char_id.begins_with("m_"):
 			_update_timer()
-
-
-func _ranking() -> void:
-	var weekly := char_id == "r_week"
-	txt(Loc.t("التصنيف"), Rect2(640, 14, 340, 72), 46, Color.WHITE, Color("3a0a70"), 7)
-	if weekly:
-		txt(Loc.t("العام"), Rect2(950, 112, 290, 60), 36)
-		txt(Loc.t("الأسبوعي"), Rect2(1370, 112, 310, 60), 36, Color.WHITE, Color("7a4a00"))
-		hit(Rect2(826, 104, 418, 76), func(): _switch("r_all"))
-	else:
-		txt(Loc.t("العام"), Rect2(930, 112, 280, 60), 36, Color.WHITE, Color("7a4a00"))
-		txt(Loc.t("الأسبوعي"), Rect2(1330, 112, 330, 60), 36)
-		hit(Rect2(1234, 104, 440, 76), func(): _switch("r_week"))
-	txt(Loc.t("الأسبوعي") if weekly else Loc.t("العام"), Rect2(170, 196, 290, 50), 36, Color.WHITE, Color("3a0a70"), 6)
-	var pts := Ranking.score(weekly)
-	var rk := Ranking.rank_of(weekly)
-	var rv: Array = Ranking.RIVALS_WEEK if weekly else Ranking.RIVALS_ALL
-	for i in range(6):
-		var y: float = R_ROWS[i]
-		num(UiKit.fmt_int(int(rv[i])), Rect2(722, y - 27, 160, 44), 30)
-		txt(Characters.short_name(RIVALS[i]), Rect2(1000, y - 28, 480, 56), 36, Color.WHITE, Color("0a1a5a"), 5, false, HORIZONTAL_ALIGNMENT_RIGHT)
-		if i >= 3:
-			num(str(i + 1), Rect2(1650, y - 27, 80, 44), 28)
-	var y7: float = R_ROWS[6]
-	num(UiKit.fmt_int(pts), Rect2(722, y7 - 27, 160, 44), 30)
-	txt(Loc.t("أنت"), Rect2(1000, y7 - 28, 480, 56), 38, Color.WHITE, Color("7a4a00"), 6, false, HORIZONTAL_ALIGNMENT_RIGHT)
-	face_badge(Vector2(1541, y7) if weekly else Vector2(1540, y7), 72)
-	num(str(rk), Rect2(1650, y7 - 27, 80, 44), 28)
-	txt(Loc.t("المركز %s · %s نقطة") % [Loc.digits(str(rk)), Loc.digits(UiKit.fmt_int(pts))], Rect2(80, 738, 440, 62), 36, Color.WHITE, Color("1b0a50"), 6)
-	var bar := Loc.t("الترتيب بين كل اللاعبين")
-	if weekly:
-		var d := ceili(Missions.seconds_left("week") / 86400.0)
-		bar = Loc.t("يُعاد التصنيف بعد %s") % (Loc.digits(str(d)) + " " + (Loc.t("يوم") if d == 1 else Loc.t("أيام")))
-	txt(bar, Rect2(640, 738, 800, 62), 40, Color("ffe84a"), Color("4a1a00"), 6)
 
 
 func _tour() -> void:

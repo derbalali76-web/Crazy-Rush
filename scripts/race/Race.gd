@@ -70,6 +70,7 @@ var ab_fx: AbilityFx
 var item_fx: ItemFx
 var track_id := "waterfalls"
 var tutorial := false            # السباق التدريبي القصير
+var board := false                    # سباق الصدارة: شروط واحدة وزمن يُرسل إلى الخادم
 var coach: Coach
 var snow_fx: SnowFx
 var volc_fx: VolcFx
@@ -138,6 +139,7 @@ func _load() -> void:
 	if not net.is_empty():
 		player_id = net.slots[logic.player].char
 	runner.set_character(player_id)
+	runner.up = Upgrades.mul(player_id)
 	costumes.merge(forced_costumes)
 	if not costumes.has(player_id):
 		costumes[player_id] = Rewards.worn(player_id)
@@ -174,7 +176,7 @@ func _load() -> void:
 	for k in range(TrackData.br_names().size()):
 		nm.append(Loc.t(TrackData.br_name(k)))
 	loading.warm(WARM.map(func(x): return Loc.t(x)) + ([player_id] + rival_ids).map(func(x): return Characters.short_name(x)), nm)
-	curve = Pace.new(2 if tutorial else Settings.pace if net.is_empty() else int(net.pace))      # التدريب سريع دائمًا
+	curve = Pace.new(2 if tutorial or board else Settings.pace if net.is_empty() else int(net.pace))      # التدريب سريع دائمًا
 	pace = curve.a
 	runner.peace = 10.0 if tutorial else 2.5
 	_connect_runner()
@@ -1084,6 +1086,8 @@ func _settle() -> void:
 	if my_run != null and not tutorial and not RaceLogic.elim and (new_best or not GhostRun.has(rec)):
 		my_run.time = t
 		my_run.save(rec)
+	if board and my_run != null:
+		Leader.send_run(track_id, t, my_run, TrackData.FINISH_S)
 	_log_perf()
 	Settings.save_settings()
 	set_meta("prize", Rewards.race(_final_rank, runner.coins_got, RaceLogic.level, new_best and old > 0.0, TrackData.LAPS))
@@ -1191,7 +1195,7 @@ func _run_sim(delta: float) -> void:
 	var cd_total := Runner.RIVAL_COOLDOWN if runner.t_punch_cd > Runner.PUNCH_COOLDOWN + 0.01 else Runner.PUNCH_COOLDOWN
 	hud.controls.punch_cd = clampf(runner.t_punch_cd / cd_total, 0.0, 1.0)
 	hud.controls.punch_total = cd_total
-	var ab_cd := float(runner.ability_def().cd)
+	var ab_cd := runner.ability_cd()
 	hud.controls.special_total = ab_cd
 	hud.controls.special_cd = runner.t_dash_cd / ab_cd
 	if phase == Phase.RACING and not _last_leg and runner.lap >= TrackData.LAPS - 1 and runner.lap_prog() > TrackData.FINISH_S * 0.86:
@@ -1868,6 +1872,7 @@ func _show_result() -> void:
 		"prize": get_meta("prize", {}),
 		"online": not net.is_empty(),
 		"elim": RaceLogic.elim,
+		"board": board,
 	}
 	r.merge(_perf_summary())
 	hud.show_result(r)
