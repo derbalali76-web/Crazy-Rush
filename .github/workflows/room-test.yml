@@ -1,0 +1,14 @@
+name: Internet board test
+on: {push: {branches: [room-test]}}
+jobs:
+  t:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL -o g.zip https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip
+          unzip -q g.zip -d /tmp/g; G=$(ls /tmp/g/*64); $G --headless --import > /dev/null 2>&1 || true
+          run() { mkdir -p /tmp/h_$1; HOME=/tmp/h_$1 timeout 400 $G --headless --path . --max-fps 60 res://scenes/DevShot.tscn -- --mode=boardrace --track=$2 --out=/tmp/x > $1.log 2>&1; }
+          run a day & sleep 150; run b day & wait
+          grep -hE "JOIN|BOARD|GHOST|SENT|AFTER|SCRIPT ERROR" a.log b.log

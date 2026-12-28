@@ -146,10 +146,11 @@ func _ready() -> void:
 			var res_: Dictionary = await Leader.run_done
 			print("SENT ", res_)
 			await get_tree().create_timer(5.0).timeout
+			await get_tree().create_timer(170.0).timeout
 			print("RESULT SCREEN ", br.find_children("*", "ResultsScreen", true, false).size())
 			br.next_requested.emit()
 			await get_tree().create_timer(2.0).timeout
-			print("AFTER ", (mb.current as Menu)._settings.get_script().get_global_name(), " me=", (mb.current as Menu)._settings._d.get("me"), " upgrades back on: ", Upgrades.on)
+			print("AFTER ", (mb.current as Menu)._settings.get_script().get_global_name(), " me=", (mb.current as Menu)._settings._d.get("me"), " forgot=", await Leader.forget(), " id=", Leader.id)
 			get_tree().quit()
 			return
 		"adventure":      # --w=0 --sheet=6 --lang=en
