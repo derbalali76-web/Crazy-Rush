@@ -2002,14 +2002,29 @@ func test_rewards_and_costumes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var c0: int = st.total_coins
-	var loot := Rewards.open_chest(false, rng)
+	var loot := Rewards.open_chest(rng)
 	check(not loot.is_empty() and st.total_coins > c0 and Rewards.chests() == 0, "the chest pays %s" % str(loot))
 	st.gems = Rewards.CHEST_GEMS - 1
-	check(Rewards.open_chest(true, rng).is_empty() and st.gems == Rewards.CHEST_GEMS - 1, "gem chest refused without enough gems")
+	check(Rewards.buy_box().is_empty() and st.gems == Rewards.CHEST_GEMS - 1, "box of the day refused without enough gems")
+	var honest := true
+	var suits := 0
+	for d in range(400):      # ما يُعرض هو ما يُسلَّم، مرة في اليوم، حتى بعد نفاد الأزياء
+		Rewards.now_override = 86400.0 * (30000 + d) + 40000.0
+		st.gems = 25
+		var shown := Rewards.box()
+		var same := shown.hash() == Rewards.box().hash()
+		var cb: int = st.total_coins
+		var paid := Rewards.buy_box()
+		honest = honest and same and paid.hash() == shown.hash() and st.gems == 25 - Rewards.CHEST_GEMS and st.total_coins == cb + int(shown[-1].n) and Rewards.buy_box().is_empty() and st.gems == 15 and Rewards.box().hash() == shown.hash()
+		for it in shown:
+			suits += int(it.t == "costume")
+	Rewards.now_override = -1.0
+	check(honest and suits >= 40, "box of the day: shows exactly what it gives, once a day (%d costumes)" % suits)
+	Rewards._d.owned = {}
 	var got := 0
 	for i in range(80):      # لا يتكرر زي، وتنفد الأزياء دون خطأ
-		st.gems = 100
-		for it in Rewards.open_chest(true, rng):
+		Rewards._d.chests = 1
+		for it in Rewards.open_chest(rng):
 			got += int(it.t == "costume")
 	check(got >= 10 and got <= 72, "80 chests gave %d costumes" % got)
 	for id in Characters.LIST:

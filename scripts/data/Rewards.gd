@@ -10,7 +10,9 @@ const RANK_STARS := [3, 2, 1, 1, 1, 1]
 const RANK_XP := [60, 40, 25, 10, 10, 10]
 const LEVEL_MUL := [1.0, 1.25, 1.5]          # صعوبة المنافسين
 const STARS_PER_CHEST := 10
-const CHEST_GEMS := 10                       # فتح صندوق إضافي بالجواهر
+const CHEST_GEMS := 10                       # صندوق اليوم: مكشوف المحتوى، مرة في اليوم
+const BOX := ["trail", "", "costume", "emote", "", "trail", "costume"]      # ما يرافق العملات في كل يوم
+const BOX_COINS := [200, 350, 200, 200, 400, 200, 250]
 const XP_PER_LEVEL := 500
 const DAILY := [{"coins": 100}, {"coins": 150}, {"gems": 2}, {"coins": 250}, {"gems": 4}, {"coins": 400}, {"chest": 1, "gems": 5}]
 
@@ -36,7 +38,7 @@ static func _load() -> void:
 
 
 static func _fresh() -> Dictionary:
-	return {"owned": {}, "worn": {}, "stars": 0, "chests": 0, "day": -1, "streak": 0, "level": 1, "opened": 0, "trails": [], "emotes": [], "trail": 0, "emote": 0}
+	return {"owned": {}, "worn": {}, "stars": 0, "chests": 0, "day": -1, "streak": 0, "level": 1, "opened": 0, "trails": [], "emotes": [], "trail": 0, "emote": 0, "box": {}, "box_got": -1}
 
 
 static func reset_for_tests() -> void:
@@ -189,19 +191,65 @@ static func chests() -> int:
 
 
 # ------------------------------------------------------------------ الصندوق
-## يفتح صندوقًا (أو يشتريه بالجواهر) ويسلّم ما فيه: [{"t": "coins"/"gems"/"costume", ...}]
-static func open_chest(with_gems := false, rng: RandomNumberGenerator = null) -> Array:
+## يفتح صندوق النجوم (يُكسب باللعب فقط) ويسلّم ما فيه: [{"t": "coins"/"gems"/"costume", ...}]
+static func open_chest(rng: RandomNumberGenerator = null) -> Array:
 	_load()
-	var st = _st()
-	if with_gems:
-		if st == null or st.gems < CHEST_GEMS:
-			return []
-		st.gems -= CHEST_GEMS
-	elif int(_d.chests) <= 0:
+	if int(_d.chests) <= 0:
 		return []
-	else:
-		_d.chests = int(_d.chests) - 1
+	_d.chests = int(_d.chests) - 1
 	return _loot(rng, false)
+
+
+## صندوق اليوم: يرى اللاعب ما فيه قبل أن يدفع. الجواهر تُشترى بالمال، فلا شيء عشوائي يُباع بها أبدًا (تصنيف العمر).
+static func box() -> Array:
+	_load()
+	var d := today()
+	var b: Dictionary = _d.box
+	var i := posmod(d, BOX.size())
+	if int(b.get("day", -1)) != d or not box_done() and _have(b.get("it", {})):      # يوم جديد، أو حصل على ما فيه بطريق آخر
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var it := {}
+		if BOX[i] == "costume":
+			it = random_costume(rng)
+			if not it.is_empty():
+				it["t"] = "costume"
+		if it.is_empty() and BOX[i] != "":
+			it = random_extra(rng)
+		_d.box = {"day": d, "it": it, "n": BOX_COINS[i] if BOX[i] == "" or not it.is_empty() else 400}
+		save()
+	var out := []
+	if not (_d.box.it as Dictionary).is_empty():
+		out.append((_d.box.it as Dictionary).duplicate())
+	out.append({"t": "coins", "n": int(_d.box.n)})
+	return out
+
+
+static func _have(it: Dictionary) -> bool:
+	return not it.is_empty() and (owns(it.id, it.k) if it.t == "costume" else has_extra(it.t, it.k))
+
+
+static func box_done() -> bool:
+	_load()
+	return int(_d.box_got) >= today()
+
+
+## يسلّم المعروض نفسه بالضبط.
+static func buy_box() -> Array:
+	var st = _st()
+	if st == null or box_done() or st.gems < CHEST_GEMS:
+		return []
+	var out := box()
+	st.gems -= CHEST_GEMS
+	_d.box_got = today()
+	for it in out:
+		if it.t == "costume":
+			unlock(it.id, it.k)
+		elif it.t in ["trail", "emote"]:
+			unlock_extra(it.t, it.k)
+	give(int(_d.box.n))
+	save()
+	return out
 
 
 static func _loot(rng: RandomNumberGenerator, sure_costume: bool) -> Array:

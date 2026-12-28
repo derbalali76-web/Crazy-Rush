@@ -121,17 +121,48 @@ func _level() -> void:
 		icon(items[i][0], Rect2(x, a.position.y + 122, 78, 74))
 		num(items[i][1], Rect2(x - 6, a.position.y + 198, 90, 40), 28)
 	_green(Rect2(a.position.x + 28, a.position.y + 150, 200, 74), Loc.t("استلام") if ready else Loc.t("واصل اللعب"), func(): _pop(Rewards.claim_level(), Loc.t("المستوى %d!") % lv, false), 32 if ready else 26, ready)
-	# صندوق بالجواهر
+	# صندوق اليوم: محتواه ظاهر قبل الدفع
 	var b := Rect2(650, 424, 540, 268)
+	var got := Rewards.box_done()
 	box(b, Color("4a1a9a"), Color("c08aff"), 28, 3)
-	txt(Loc.t("صندوق المفاجآت"), Rect2(b.position.x + 20, b.position.y + 12, 500, 50), 32, Color("ffe45a"), Color("2a0a60"), 6)
-	icon("chest", Rect2(b.position.x + 322, b.position.y + 66, 204, 180))
-	txt(Loc.t("عملات دائمًا · جواهر 70% · أثر أو تعبير 17% · زي 12% ومضمون كل 8 صناديق"), Rect2(b.position.x + 16, b.position.y + 58, 304, 98), 21, Color("ecdcff"), Color("2a0a60"), 4, true)
-	var ok: bool = Settings.gems >= Rewards.CHEST_GEMS
-	_green(Rect2(b.position.x + 28, b.position.y + 158, 250, 78), "", func(): _pop(Rewards.open_chest(true), Loc.t("صندوق المفاجآت"), true), 32, ok)
-	txt(Loc.t("افتح"), Rect2(b.position.x + 150, b.position.y + 158, 116, 78), 34, Color.WHITE, Color("0e5a1c") if ok else Color("1b2350"), 7)
-	icon("gem", Rect2(b.position.x + 44, b.position.y + 171, 52, 52))
-	num(str(Rewards.CHEST_GEMS), Rect2(b.position.x + 94, b.position.y + 172, 56, 50), 34)
+	txt(Loc.t("صندوق اليوم"), Rect2(b.position.x + 20, b.position.y + 10, 500, 50), 32, Color("ffe45a"), Color("2a0a60"), 6)
+	var inside := Rewards.box()
+	for i in range(inside.size()):
+		var it: Dictionary = inside[i]
+		var r := Rect2(b.position.x + 290 + (i if inside.size() > 1 else 0.5) * 122.0, b.position.y + 68, 114, 172)
+		box(r, Color("2a0f6a"), Color("ffd54a") if it.t != "coins" else Color("8a6ae0"), 18, 3)
+		var ic := icon("coin", Rect2(r.position + Vector2(6, 8), Vector2(102, 116)))
+		if it.t == "costume":
+			ic.texture = Characters.look(it.id, it.k)
+		elif it.t == "trail":
+			ic.texture = Extras.icon("trail", it.k)
+		elif it.t == "emote":      # شخصيته تؤديه أمامه
+			ic.visible = false
+			var hv := HeroView.new()
+			_host.add_child(hv)
+			hv.setup(Rect2(r.position + Vector2(5, 6), Vector2(104, 122)), 2.7)
+			hv.cam.position.y = 1.15
+			var me := Settings.selected_character
+			var f := hv.add_hero(me, Rewards.worn(me), 0.0, 0.0, 1.0, 0.35)
+			if f is FoxyGLB and (f as FoxyGLB).face != null:
+				(f as FoxyGLB).face.voiced = false
+			f.emote_id = it.k
+			var tw := f.create_tween().set_loops()
+			tw.tween_callback(f.start_emote)
+			tw.tween_interval(Extras.emote_len(it.k) + 1.2)
+		if it.t == "coins":
+			num(str(int(it.n)), Rect2(r.position.x, r.position.y + 126, 114, 40), 30)
+		else:
+			txt(Loc.t("زي") if it.t == "costume" else Extras.label(it.t, it.k), Rect2(r.position.x + 4, r.position.y + 128, 106, 38), 24, Color.WHITE, Color("2a0a60"), 4)
+	txt(Loc.t("ترى ما فيه قبل أن تفتحه، ويتغير كل يوم"), Rect2(b.position.x + 16, b.position.y + 66, 264, 96), 23, Color("ecdcff"), Color("2a0a60"), 4, true)
+	if got:
+		txt(Loc.t("عد غدًا"), Rect2(b.position.x + 28, b.position.y + 172, 250, 70), 34, Color("9dff8a"), Color("0a3a14"), 6)
+	else:
+		var ok: bool = Settings.gems >= Rewards.CHEST_GEMS
+		_green(Rect2(b.position.x + 28, b.position.y + 170, 250, 78), "", func(): _pop(Rewards.buy_box(), Loc.t("صندوق اليوم"), true), 32, ok)
+		txt(Loc.t("افتح"), Rect2(b.position.x + 150, b.position.y + 170, 116, 78), 34, Color.WHITE, Color("0e5a1c") if ok else Color("1b2350"), 7)
+		icon("gem", Rect2(b.position.x + 44, b.position.y + 183, 52, 52))
+		num(str(Rewards.CHEST_GEMS), Rect2(b.position.x + 94, b.position.y + 184, 56, 50), 34)
 
 
 ## الصندوق المرسوم أعلى فوكسي = صندوق النجوم

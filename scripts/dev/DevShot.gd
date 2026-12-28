@@ -535,6 +535,9 @@ func _ready() -> void:
 			add_child(rz)
 		"rewards":     # --day=3 --stars=7 --chests=1 --lvl=4 --pop=daily|chest|level|costume
 			Rewards.reset_for_tests()
+			if args.has("box"):      # يوم من دورة صندوق اليوم: 0..6
+				Rewards.now_override = 86400.0 * (21000 - 21000 % 7 + int(args.box)) + 40000.0
+			Rewards._d.box_got = Rewards.today() if args.has("boxgot") else -1
 			Rewards._d.streak = int(args.get("day", "2"))
 			Rewards._d.day = Rewards.today() - (0 if args.has("claimed") else 1)
 			Rewards._d.stars = int(args.get("stars", "6"))
