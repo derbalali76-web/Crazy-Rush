@@ -19,6 +19,8 @@ var music_volume: float = 0.7
 var show_fps: bool = false
 var auto_quality: bool = true
 var res_k: float = 1.0            # تخفيض تلقائي لدقة المشهد على هذا الهاتف
+var chosen: bool = false          # اختارها اللاعب بنفسه: لا نرفعها
+var ups: int = 4                  # محاولات استعادة الجودة الباقية
 var slow: bool = false            # هاتف ضعيف جدًا: دقة أقل، مسافة أقصر، أربعة متسابقين
 var fps_cap: int = 0               # 30 على هاتف لا يلحق بستين: ثابتة أنعم من متأرجحة
 var hd: bool = false              # دقة الشاشة الكاملة وحواف أنعم (للأجهزة القوية)
@@ -82,9 +84,14 @@ func load_settings() -> void:
 	res_k = clampf(float(cf.get_value("gfx", "res_k", 1.0)), RES_MIN, 1.0)
 	slow = bool(cf.get_value("gfx", "slow", false))
 	fps_cap = 30 if int(cf.get_value("gfx", "fps_cap", 0)) == 30 else 0
-	if int(cf.get_value("gfx", "perf_v", 0)) < 2 and auto_quality:      # 1.0.5: كشف أوسع للهواتف الضعيفة، مرة واحدة لمن حدّث اللعبة
-		if weak_phone():
+	if int(cf.get_value("gfx", "perf_v", 0)) < 3:      # 1.1.0 أخف كثيرًا: ما خُفّض من قبل يُقاس من جديد، مرة واحدة
+		if auto_quality:
 			_guess()
+		slow = slow and quality == Quality.LOW
+		fps_cap = 0
+		res_k = 1.0
+	chosen = bool(cf.get_value("gfx", "chosen", false))
+	ups = int(cf.get_value("gfx", "ups", 4))
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
 	control = clampi(int(cf.get_value("controls", "scheme", 0)), 0, 2)
@@ -142,7 +149,9 @@ func save_settings() -> void:
 	cf.set_value("gfx", "res_k", res_k)
 	cf.set_value("gfx", "slow", slow)
 	cf.set_value("gfx", "fps_cap", fps_cap)
-	cf.set_value("gfx", "perf_v", 2)
+	cf.set_value("gfx", "perf_v", 3)
+	cf.set_value("gfx", "chosen", chosen)
+	cf.set_value("gfx", "ups", ups)
 	cf.set_value("gfx", "show_fps", show_fps)
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
 	cf.set_value("controls", "scheme", control)
@@ -212,7 +221,10 @@ const RES_MIN := 0.7
 func fps(menu := false) -> int:
 	if fps_cap == 30 or menu and slow:
 		return 30
-	return 0 if quality == Quality.HIGH and not menu else 60
+	# نطلب من الشاشة نفسها 60 (سقف 60 على شاشة 90 يعطي إطارات متفاوتة 11 ثم 22 مللي ثانية)
+	if Engine.has_singleton("CrazyPlay"):
+		Engine.get_singleton("CrazyPlay").screenRate(0.0 if quality == Quality.HIGH and not menu else 60.0)
+	return 0
 
 
 ## الجودة الأولى حسب الهاتف، والتخفيف التلقائي يتكفل بالباقي.
@@ -258,16 +270,50 @@ func step_down(fps: float) -> String:
 		slow = true
 		res_k = 1.0
 		return "slow"
-	if fps < 50.0 and fps_cap != 30:
+	if fps < 42.0 and fps_cap != 30:
 		fps_cap = 30
 		return "cap"
 	return ""
 
 
+## الجودة التي اختارها اللاعب تبقى بظلالها وألوانها، والدقة وحدها تنزل قليلًا حتى يرتاح الهاتف.
+func step_res(fps: float) -> String:
+	if fps >= 53.0 or res_k <= 0.56:
+		return ""
+	res_k = maxf(res_k - (0.15 if fps < 45.0 else 0.08), 0.55)
+	return "res"
+
+
+## بعد سباق مرتاح تمامًا: هاتف نزل بسبب بطء عابر يستعيد جودته خطوة خطوة، ومحاولات قليلة حتى لا يتأرجح.
+func step_up(fps: float, p95_ms: float) -> bool:
+	if ups <= 0 or fps_cap == 30 or fps < 58.0 or p95_ms > 18.5:
+		return false
+	if not auto_quality:
+		if res_k >= 1.0:
+			return false
+		res_k = minf(res_k + 0.08, 1.0)
+	elif slow:
+		slow = false
+	elif res_k < 1.0:
+		res_k = 1.0
+	elif quality == Quality.LOW and not chosen and not weak_phone():
+		quality = Quality.MEDIUM
+	else:
+		return false
+	ups -= 1
+	return true
+
+
+static func ram_gb() -> float:
+	if Engine.has_singleton("CrazyPlay"):      # جودو لا يعرف ذاكرة الهاتف على أندرويد
+		return float(Engine.get_singleton("CrazyPlay").ramMb()) / 1024.0
+	return float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
+
+
 static func very_weak() -> bool:
 	if OS.get_name() != "Android":
 		return false
-	var ram := float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
+	var ram := ram_gb()
 	return ram > 0.0 and ram < 2.3 or OS.get_processor_count() <= 4 or feeble_gpu(RenderingServer.get_video_adapter_name())
 
 
@@ -291,7 +337,7 @@ static func _digits(n: String) -> int:
 static func weak_phone() -> bool:
 	if OS.get_name() != "Android":
 		return false
-	var ram := float(OS.get_memory_info().get("physical", -1)) / 1073741824.0
+	var ram := ram_gb()
 	return ram > 0.0 and ram < 3.9 or OS.get_processor_count() <= 4 or weak_gpu(RenderingServer.get_video_adapter_name())
 
 
@@ -323,6 +369,8 @@ func set_best(id: String, t: float) -> void:
 
 func set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
+	chosen = true
+	ups = 4
 	res_k = 1.0
 	slow = false      # اختيار اللاعب: نبدأ القياس من جديد
 	fps_cap = 0
@@ -334,23 +382,26 @@ func set_quality(q: int) -> void:
 func profile() -> Dictionary:
 	var p := _profile()
 	p.scale *= res_k
-	if hd:
-		p.scale = 1.0
-		p.msaa = 4
 	return p
+
+
+## دقة رسم المشهد: عدد أسطر يكفي العين مع مرشّح الحدّة (Sharp)، لا كل نقاط الشاشة. شاشة 1224 سطرًا كانت ترسم ضعف العمل بلا فرق يُرى.
+static func lines(k: float, n: float) -> float:
+	var h := float(DisplayServer.window_get_size().y)
+	return minf(k, n / maxf(h, 1.0))
 
 
 func _profile() -> Dictionary:
 	match quality:
 		Quality.LOW:
 			if slow:
-				return {"scale": 0.52, "msaa": 0, "shadows": false, "density": 0.2, "view": 150.0, "outline": false, "fog": true}
-			return {"scale": 0.62, "msaa": 0, "shadows": false, "density": 0.3, "view": 150.0, "outline": false, "fog": true}
+				return {"scale": lines(0.80, 720.0) if hd else 0.52, "msaa": 0, "shadows": false, "density": 0.2, "view": 150.0, "outline": false, "fog": true}
+			return {"scale": lines(1.0, 900.0) if hd else 0.62, "msaa": 0, "shadows": false, "density": 0.3, "view": 150.0, "outline": false, "fog": true}
 		Quality.HIGH:
-			return {"scale": 1.0, "msaa": 2, "shadows": true, "density": 1.0, "view": 260.0, "outline": true, "fog": true}
+			return {"scale": lines(1.0, 1080.0) if hd else lines(0.86, 864.0), "msaa": 2, "shadows": true, "density": 1.0, "view": 260.0, "outline": true, "fog": true}
 		_:
 			# الوضع المميز أثقل على البكسل (خامات PBR): دقة أقل على الشاشات عالية الدقة
-			return {"scale": 0.70 if premium_track else 0.85, "msaa": 0, "shadows": true, "density": 0.65, "view": 200.0, "outline": true, "fog": true}
+			return {"scale": lines(1.0, 1080.0) if hd else 0.70 if premium_track else lines(0.80, 756.0), "msaa": 2 if hd else 0, "shadows": true, "density": 0.65, "view": 200.0, "outline": true, "fog": true}
 
 
 func quality_name() -> String:
@@ -362,7 +413,7 @@ func apply_to_viewport(vp: Viewport, light: DirectionalLight3D = null) -> void:
 	var p := profile()
 	vp.scaling_3d_scale = p.scale
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.mesh_lod_threshold = 6.0 if quality == Quality.LOW else 3.0 if quality != Quality.HIGH else 1.0      # تبسيط المجسمات البعيدة بالبكسل
+	vp.mesh_lod_threshold = 6.0 if quality == Quality.LOW else 3.0 if quality != Quality.HIGH else 2.0      # تبسيط المجسمات البعيدة بالبكسل
 	match int(p.msaa):
 		2: vp.msaa_3d = Viewport.MSAA_2X
 		4: vp.msaa_3d = Viewport.MSAA_4X

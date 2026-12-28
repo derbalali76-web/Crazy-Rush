@@ -36,6 +36,8 @@ var _frame_times: Array[float] = []
 var _perf_window := 0.0
 var _perf_sum := 0.0
 var _perf_n := 0
+var _perf_bad := 0
+var _cpu_sum := [0.0, 0.0, 0.0]
 var _auto_cooldown := 3.0
 var _dust: CPUParticles3D
 var _debris: Array = []
@@ -51,7 +53,7 @@ var _head_rig: Node3D
 var _total_coins := 0
 var _sky_node: WorldEnvironment
 var autopilot: RacerAI          # للاختبار/اللقطات فقط
-var _speed_rect: ColorRect
+var _speed_rect: MeshInstance2D
 var _speed_mat: ShaderMaterial
 var _speed_i := 0.0
 var _blob: MeshInstance3D
@@ -358,9 +360,9 @@ func _setup_environment() -> void:
 	sun.light_energy = 0.82
 	sun.light_color = Color("fff0d6")
 	sun.shadow_enabled = bool(prof.shadows)
-	if (Toon.premium_enabled or NatureKit.enabled) and Settings.quality != Settings.Quality.HIGH:
+	if Toon.premium_enabled or NatureKit.enabled:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL   # مرور واحد بدل اثنين
-		sun.directional_shadow_max_distance = 42.0
+		sun.directional_shadow_max_distance = 48.0 if Settings.quality == Settings.Quality.HIGH else 42.0
 	else:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = 55.0
@@ -768,16 +770,14 @@ func _build_fx() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	add_child(layer)
-	_speed_rect = ColorRect.new()
-	_speed_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_speed_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_rect = MeshInstance2D.new()
+	_speed_rect.mesh = _speed_mesh()
 	_speed_mat = ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = FileAccess.get_file_as_string("res://shaders/speed_lines.gdshader")
-	_speed_mat.shader = sh
+	_speed_mat.shader = load("res://shaders/speed_lines.gdshader")
 	_speed_rect.material = _speed_mat
-	_speed_rect.visible = Settings.quality != Settings.Quality.LOW
+	_speed_rect.visible = false
 	layer.add_child(_speed_rect)
+	Sharp.add(self)
 	# ظل دائري تحت القدمين: يوضّح الارتفاع عند القفز حين تُغلق الظلال الحقيقية (جودة منخفضة)
 	var blob_mb := MeshBuilder.new()
 	blob_mb.add_cylinder(0.55, 0.55, 0.01, Color(0, 0, 0, 1), Transform3D.IDENTITY, 14)
@@ -2055,7 +2055,9 @@ func _log_perf() -> void:
 	if _frame_times.size() < 200:
 		return
 	Settings.perf_log.push_front([track_id, int(round(p.avg_fps)), int(round(p.p95_ms)), "q%d%s r%.2f cap%d n%d" % [Settings.quality, "s" if Settings.slow else "", Settings.profile().scale, Settings.fps_cap, RaceLogic.RACERS]])
+	Settings.perf_log[0][3] += " cpu %.0f+%.0f" % [_cpu_sum[0] / maxf(_cpu_sum[2], 1.0), _cpu_sum[1] / maxf(_cpu_sum[2], 1.0)]      # منطق + تحضير الرسم: يكشف هل المعالج هو العائق أم الرسوم
 	Settings.perf_log = Settings.perf_log.slice(0, 8)
+	Settings.step_up(p.avg_fps, p.p95_ms)
 
 
 func _perf_summary() -> Dictionary:
@@ -2073,6 +2075,13 @@ func _perf_summary() -> Dictionary:
 
 
 func _track_perf(delta: float) -> void:
+	if phase == Phase.RACING and Engine.get_process_frames() % 30 == 0:
+		var vr := get_viewport().get_viewport_rid()
+		if _cpu_sum[2] == 0.0:
+			RenderingServer.viewport_set_measure_render_time(vr, true)
+		_cpu_sum[0] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		_cpu_sum[1] += RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu()
+		_cpu_sum[2] += 1.0
 	if phase == Phase.LOADING or phase == Phase.FINISHED:
 		return
 	if phase == Phase.RACING:
@@ -2088,8 +2097,9 @@ func _track_perf(delta: float) -> void:
 		_perf_slow += 1
 	if _perf_window >= 1.2 and (_perf_n >= 10 or _perf_slow >= 4):      # يبدأ القياس من المشهد الافتتاحي: يستقر الهاتف قبل الانطلاق
 		var fps := float(_perf_n) / _perf_sum if _perf_slow < 4 else 5.0
-		if Settings.auto_quality and _auto_cooldown <= 0.0:
-			var step := Settings.step_down(fps)
+		_perf_bad = _perf_bad + 1 if fps < (26.0 if Settings.fps_cap == 30 else 53.0) else 0
+		if _auto_cooldown <= 0.0 and _perf_bad >= 2:      # بطء مستمر لا لحظة تحميل
+			var step := Settings.step_down(fps) if Settings.auto_quality else Settings.step_res(fps)      # ما اختاره اللاعب يبقى: تنزل الدقة وحدها
 			if step != "":
 				Settings.save_settings()
 				if step in ["quality", "slow"]:
@@ -2097,7 +2107,7 @@ func _track_perf(delta: float) -> void:
 				Settings.apply_to_viewport(get_viewport(), sun)
 				Engine.max_fps = Settings.fps()
 				_auto_cooldown = 1.2
-				if step == "hd":
+				if step == "hd" and Settings.quality < Settings.Quality.HIGH:
 					hud.show_toast(Loc.t("أُوقفت دقة HD لأن الجهاز لا يلحق بها"))
 		_perf_window = 0.0
 		_perf_sum = 0.0
@@ -2468,8 +2478,7 @@ func _spec_camera(delta: float) -> void:
 	cam.global_transform = rig.update(r, delta, 0.6 if r.t_boost > 0.0 else 0.0, 0.0, 0.0)
 	cam.fov = rig.fov
 	sun.global_position = data.world(r.s, r.x, r.y) + Vector3(0, 30, 0)
-	if _speed_mat:
-		_speed_mat.set_shader_parameter("intensity", 0.0)
+	_speed_show(0.0)
 
 
 # ------------------------------------------------------------------ الكاميرا
@@ -2546,9 +2555,41 @@ func _finish_camera(delta: float) -> void:
 	cam.look_at(_cam_look, Vector3.UP)
 	cam.fov = lerpf(cam.fov, 50.0, 1.0 - exp(-delta * 3.0))
 	sun.global_position = p + Vector3(0, 30, 0)
-	if _speed_mat:
-		_speed_i = lerpf(_speed_i, 0.0, 1.0 - exp(-delta * 5.0))
-		_speed_mat.set_shader_parameter("intensity", _speed_i)
+	_speed_i = lerpf(_speed_i, 0.0, 1.0 - exp(-delta * 5.0))
+	_speed_show(_speed_i)
+
+
+## أوتاد رفيعة عند الحواف فقط (وحدة القياس ارتفاع الشاشة).
+static func _speed_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var n := 238
+	for i in range(n):
+		var h := rng.randf()
+		if h < 0.62:
+			continue
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var q := []
+		for v in [[a0, 0.30], [a0, 1.35], [a1, 1.35], [a1, 0.30]]:
+			q.append([Vector3(cos(v[0]) * v[1], sin(v[0]) * v[1], 0), Vector2(v[1], h)])
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_uv(q[k][1])
+			st.add_vertex(q[k][0])
+	return st.commit()
+
+
+func _speed_show(k: float) -> void:
+	if _speed_mat == null:
+		return
+	_speed_rect.visible = k > 0.02 and Settings.quality != Settings.Quality.LOW
+	if _speed_rect.visible:
+		var vs := get_viewport().get_visible_rect().size
+		_speed_rect.position = vs * 0.5
+		_speed_rect.scale = Vector2.ONE * vs.y
+		_speed_mat.set_shader_parameter("intensity", k)
 
 
 func _update_camera(delta: float) -> void:
@@ -2564,8 +2605,7 @@ func _update_camera(delta: float) -> void:
 	# خطوط السرعة: خفيفة دائمًا وأقوى مع التيربو
 	var boost_k := 1.0 if runner.t_dash > 0.0 else (0.6 if runner.t_boost > 0.0 else 0.0)
 	_speed_i = lerpf(_speed_i, clampf((runner.speed - 14.0) / 18.0, 0.0, 0.25) + boost_k * 0.45, 1.0 - exp(-delta * 5.0))
-	if _speed_mat:
-		_speed_mat.set_shader_parameter("intensity", _speed_i)
+	_speed_show(_speed_i)
 
 
 func _tick_trail(t: TrailFx, f: Foxy, r: Runner, delta: float) -> void:

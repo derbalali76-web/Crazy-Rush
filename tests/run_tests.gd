@@ -3102,6 +3102,19 @@ func test_web_room() -> void:
 ## التخفيف التلقائي: كل هاتف يستقر بسرعة على إعداد يلحق به ولا يهتز بعدها.
 func test_step_down() -> void:
 	var S = load("res://scripts/autoload/Settings.gd")
+	var up = S.new()
+	up.quality = 0
+	up.slow = true
+	var ok: bool = up.step_up(60.0, 17.0) and not up.slow and up.step_up(60.0, 17.0) and up.quality == 1 and not up.step_up(60.0, 17.0)
+	up.set_quality(0)
+	ok = ok and not up.step_up(60.0, 17.0) and up.quality == 0
+	up.free()
+	var hi = S.new()
+	hi.set_quality(2)
+	hi.step_res(40.0)
+	ok = ok and hi.quality == 2 and is_equal_approx(hi.res_k, 0.85) and hi.step_up(60.0, 17.0) and is_equal_approx(hi.res_k, 0.93)
+	hi.free()
+	check(ok, "auto quality comes back after a calm race, never over the player's choice")
 	for load_ms in [12.0, 19.0, 26.0, 40.0, 70.0]:      # زمن رسم الإطار على الجودة المتوسطة كاملة
 		var st = S.new()
 		st.quality = 1

@@ -726,6 +726,41 @@ func _ready() -> void:
 			lc.rotation = Vector3(0, PI, 0)
 		"drawlog":      # حمل الرسم أثناء سباق: --layout=4 --every=25
 			await _scene_drawlog()
+		"sharp":      # مقارنة الجودة: المشهد نفسه بإعدادات مختلفة --layout=4 --s=120 → /tmp/sh_*.png
+			var sr := Race.new()
+			sr.skip_intro = true
+			get_viewport().disable_3d = true
+			add_child(sr)
+			while sr.phase == Race.Phase.LOADING:
+				await get_tree().process_frame
+			sr.set_process(false)
+			sr._countdown_t = 99.0
+			sr.phase = Race.Phase.RACING
+			sr.logic.start()
+			var sa := RacerAI.new(1.0, 0.0, 11)
+			_warp_routes(sa, sr)
+			sr.autopilot = sa
+			while sr.runner.s < float(args.get("s", "120")):
+				sr._process(1.0 / 60.0)
+			get_viewport().disable_3d = false
+			var shp: Sharp = sr.find_children("*", "Sharp", true, false)[0]
+			shp.set_process(false)
+			var gv := get_viewport()
+			for c in [["full", 1.0, 2, 0.0, false], ["high", 0.705, 2, 0.17, false], ["hd", 0.88, 2, 0.17, false], ["low", 0.6, 2, 0.17, true]]:
+				Lite.refresh(c[4])
+				gv.scaling_3d_scale = c[1]
+				gv.msaa_3d = Viewport.MSAA_2X
+				shp.visible = c[3] > 0.0
+				(shp.material as ShaderMaterial).set_shader_parameter("amount", c[3])
+				(shp.material as ShaderMaterial).set_shader_parameter("reach", clampf(0.80 / c[1], 1.0, 1.7))
+				var tt := 0
+				for k in range(3):
+					tt = Time.get_ticks_msec()
+					await RenderingServer.frame_post_draw
+				print("SHARP %s %d ms" % [c[0], Time.get_ticks_msec() - tt])
+				gv.get_texture().get_image().save_png("/tmp/sh_%s.png" % c[0])
+			get_tree().quit()
+			return
 		"race":
 			await _scene_race()
 		"replay":      # --layout=4 --s=200 --do=parry|photo --n=8: أجمل لقطة بعد سباق حقيقي
@@ -898,6 +933,22 @@ func _ready() -> void:
 			var cn := 0
 			if args.has("nolite"):
 				Lite.refresh(false)
+			if args.has("lite"):
+				Lite.refresh(true)
+			var lvp := get_viewport()
+			if args.has("sc"):
+				lvp.scaling_3d_scale = float(args.sc)
+			if args.has("msaa"):
+				lvp.msaa_3d = {"0": Viewport.MSAA_DISABLED, "2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}[args.msaa]
+			if args.has("nosharp"):
+				lr.find_children("*", "Sharp", true, false).map(func(q): q.set_process(false); q.visible = false)
+			if args.has("lod"):
+				lvp.mesh_lod_threshold = float(args.lod)
+			if args.has("noshadow"):
+				lr.sun.shadow_enabled = false
+			if args.has("noglow"):
+				(lr.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment.glow_enabled = false
+			print("LOADCFG sc=%.2f msaa=%d lod=%.1f" % [lvp.scaling_3d_scale, lvp.msaa_3d, lvp.mesh_lod_threshold])
 			var w0 := Time.get_ticks_usec()
 			while lr.phase == Race.Phase.RACING and cn < int(args.get("n", "99999")):
 				await get_tree().process_frame

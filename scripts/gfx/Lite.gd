@@ -1,6 +1,7 @@
 class_name Lite
 extends RefCounted
-## نسخة خفيفة من شيدرات الأرض والعناصر للجودة المنخفضة: قراءات نسيج أقل لكل بكسل (‎#ifdef LITE داخل الشيدر).
+## نسخة خفيفة من شيدرات الأرض والعناصر: قراءات نسيج أقل لكل بكسل (‎#ifdef LITE داخل الشيدر). قورنت بالكاملة على 2700×1224 فلم يظهر فرق، فصارت لكل الجودات.
+## المنخفضة تترك أيضًا الترشيح المتباين (anisotropic).
 ## الخامة نفسها تبقى، ويتبدّل شيدرها حين تتبدّل الجودة.
 
 static var on := false
@@ -14,15 +15,15 @@ static func use(m: ShaderMaterial, path: String) -> void:
 
 
 static func _pick(path: String) -> Shader:
-	if not on:
-		return load(path)
-	if not _shaders.has(path):
+	var key := path + ("|low" if on else "")
+	if not _shaders.has(key):
 		var s := Shader.new()
 		var code: String = (load(path) as Shader).code
 		var at := code.find("shader_type spatial;") + 20
-		s.code = (code.left(at) + "\n#define LITE\n" + code.substr(at)).replace("filter_linear_mipmap_anisotropic", "filter_linear_mipmap")
-		_shaders[path] = s
-	return _shaders[path]
+		code = code.left(at) + "\n#define LITE\n" + code.substr(at)
+		s.code = code.replace("filter_linear_mipmap_anisotropic", "filter_linear_mipmap") if on else code
+		_shaders[key] = s
+	return _shaders[key]
 
 
 ## قبل بناء كل سباق.

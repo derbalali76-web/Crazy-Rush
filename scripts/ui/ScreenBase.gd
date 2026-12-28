@@ -89,16 +89,27 @@ func txt(text: String, r: Rect2, size := 34, color := Color.WHITE, outline_color
 	if not wrap:
 		while sz > 14 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x * 1.1 > r.size.x:
 			sz -= 2
+	else:      # أسطر داخل الإطار: لغة أطول تصغّر الخط بدل أن تفيض فوق الجيران
+		while sz > 14:
+			var ms := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x / 1.08, sz)
+			var lh := f.get_height(sz)
+			var n := roundi(ms.y / lh)
+			if n * lh - (n - 1) * 0.34 * sz <= r.size.y + 0.5 * sz:
+				break
+			sz -= 1
 	var l := UiKit.bold_label(text, sz, color, outline_color, outline)
 	l.position = r.position + Vector2(0, -0.2 * float(sz))
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size = r.size
 	l.horizontal_alignment = align
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if wrap:
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_theme_constant_override("line_spacing", int(-0.34 * float(sz)))
 		l.position.y += 0.1 * float(sz)
 	_host.add_child(l)
+	if wrap:
+		l.set_deferred("size", r.size)      # العرض الأدنى قبل اللف كان يوسّع الإطار
 	return l
 
 

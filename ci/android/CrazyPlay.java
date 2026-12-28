@@ -206,6 +206,28 @@ public class CrazyPlay extends GodotPlugin {
 	}
 
 	// ------------------------------------------------------------------ one reminder a day
+	/** Asks the screen for a refresh rate (0: the phone's own choice). */
+	@UsedByGodot
+	public void screenRate(float hz) {
+		final Activity a = getActivity();
+		if (a == null) return;
+		a.runOnUiThread(() -> {
+			android.view.WindowManager.LayoutParams p = a.getWindow().getAttributes();
+			if (p.preferredRefreshRate == hz) return;
+			p.preferredRefreshRate = hz;
+			a.getWindow().setAttributes(p);
+		});
+	}
+
+	@UsedByGodot
+	public int ramMb() {
+		android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+		Activity a = getActivity();
+		if (a == null) return -1;
+		((android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
+		return (int) (m.totalMem >> 20);
+	}
+
 	/** 1 allowed, 0 not asked or refused. */
 	@UsedByGodot
 	public int bellState() {

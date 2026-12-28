@@ -46,6 +46,10 @@ tap 328 914; sleep 6; shot n_map; tap 580 765; sleep 4; tap 435 915; sleep 4; sh
 tap 78 914; sleep 7; shot n_daily; adb shell input keyevent 4; sleep 5
 tap 837 422; sleep 7; shot o_leader; tap 641 737; sleep 10; shot p_joined
 tap 166 912; sleep 5; shot q_profile; tap 483 646; sleep 2; tap 483 646; sleep 8; shot r_deleted; adb shell input keyevent 4; sleep 5
+# حفظ التقدم على الخادم الحقيقي، ثم متجر الجواهر (بلا حساب بلاي: لا أسعار)، ثم اللغات
+tap 160 90; sleep 6; tap 903 883; sleep 12; shot s_save; adb shell input keyevent 4; sleep 4; shot s_back; adb shell input keyevent 4; sleep 5
+tap 922 53; sleep 8; shot s_gems; adb shell input keyevent 4; sleep 5
+tap 987 62; sleep 7; shot s_settings; adb shell input keyevent 4; sleep 5; shot s_menu
 # رابط دعوة: واللعبة مفتوحة، ثم وهي مغلقة (الغرفة غير موجودة فتظهر رسالة)
 adb shell am start -a android.intent.action.VIEW -d crazyrush://room/12345 -p $P; sleep 9; shot l_invite
 adb shell am force-stop $P; sleep 2; adb shell am start -a android.intent.action.VIEW -d crazyrush://room/12345 -p $P; sleep 42; shot m_invite_cold

@@ -40,10 +40,9 @@ static func invite() -> String:
 
 
 static func report() -> String:
-	var mem := OS.get_memory_info()
 	var out := ["Crazy Rush %s" % ProjectSettings.get_setting("application/config/version"),
 		"%s | %s %s" % [OS.get_model_name(), OS.get_name(), OS.get_version()],
-		"%s | %d cores | RAM %.1f GB" % [RenderingServer.get_video_adapter_name(), OS.get_processor_count(), float(mem.get("physical", 0)) / 1073741824.0],
+		"%s | %d cores | RAM %.1f GB" % [RenderingServer.get_video_adapter_name(), OS.get_processor_count(), Settings.ram_gb()],
 		"%dx%d @%.0f Hz | q%d%s res %.2f cap%d" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y, DisplayServer.screen_get_refresh_rate(), Settings.quality, " slow" if Settings.slow else "", Settings.res_k, Settings.fps_cap]]
 	for r in Settings.perf_log:
 		out.append("%s: %d fps, p95 %d ms (%s)" % r)
