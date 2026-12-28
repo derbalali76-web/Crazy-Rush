@@ -6,6 +6,7 @@ on:
     inputs:
       build_run: {required: true}
       old_run: {default: ''}
+      part: {default: ''}
       gpu: {default: swangle_indirect}
 
 permissions:
@@ -32,6 +33,7 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
         run: gh run download ${{ inputs.old_run }} -R ${{ github.repository }} -n CrazyRush-debug-apk -D old && mv old/CrazyRush.apk old.apk
       - uses: reactivecircus/android-emulator-runner@v2
+        env: {PART: "${{ inputs.part }}"}
         with:
           api-level: 30
           target: google_apis
