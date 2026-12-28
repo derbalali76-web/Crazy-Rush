@@ -1,5 +1,8 @@
-extends SceneTree
-## اختبارات بلا رسوميات: godot --headless -s tests/run_tests.gd
+extends Node
+## اختبارات بلا رسوميات: godot --headless --path . res://tests/run_tests.tscn
+
+var root: Window:
+	get: return get_tree().root
 
 var fails := 0
 
@@ -12,7 +15,16 @@ func check(cond: bool, msg: String) -> void:
 		fails += 1
 
 
-func _init() -> void:
+func get_root() -> Window:
+	return get_tree().root
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	Loc.set_lang("ar")
 	test_meshes()
 	test_missions()
 	test_ranking()
@@ -87,7 +99,7 @@ func _init() -> void:
 	test_upgrades()
 	test_adventure()
 	print("RESULT fails=", fails)
-	quit(1 if fails > 0 else 0)
+	get_tree().quit(1 if fails > 0 else 0)
 
 
 func test_meshes() -> void:
@@ -245,7 +257,7 @@ func test_foxy_clips() -> void:
 	var f := Foxy.new()
 	f.build(true)
 	root.add_child(f)
-	await process_frame
+	await get_tree().process_frame
 	check(f.player != null and f.player.get_animation_list().size() == 9, "9 baked clips in AnimationPlayer")
 	check(f.tree != null and f.tree.tree_root is AnimationNodeStateMachine, "AnimationTree state machine exists")
 	# جري: يجب أن تتحرك الساق وتنتقل الحالة إلى run
@@ -312,7 +324,7 @@ func test_foxy_glb() -> void:
 	check(f is FoxyGLB, "Foxy.create returns the GLB-rigged Foxy")
 	var g := f as FoxyGLB
 	root.add_child(f)
-	await process_frame
+	await get_tree().process_frame
 	check(g.skeleton != null and g.skeleton.get_bone_count() >= 19, "GLB skeleton has %d bones" % g.skeleton.get_bone_count())
 	var names: Array = Array(g.gplayer.get_animation_list())
 	var need := ["idle", "run", "dash", "jump", "fall", "land", "slide", "stumble", "pit_fall", "victory", "turn_l", "turn_r", "punch", "punch_l"]
@@ -1928,7 +1940,7 @@ func test_rewards_and_costumes() -> void:
 		st = load("res://scripts/autoload/Settings.gd").new()
 		st.name = "Settings"
 		root.add_child(st)
-		await process_frame
+		await get_tree().process_frame
 	Rewards.reset_for_tests()
 	st.total_coins = 1000
 	st.gems = 0
@@ -2903,8 +2915,8 @@ func test_legends() -> void:
 	Legends.reset_for_tests()
 	Legends.now_override = 1000000.0
 	Settings_reset_coins(0)
-	await process_frame
-	await process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 	check(Legends.open("fox") and Legends.open("bibo") and not Legends.open("kung") and Legends.PRICES.size() == 4, "legends: basic characters are free, the four legends are locked")
 	var ads := 0
 	var days := []

@@ -473,6 +473,8 @@ export class Board extends DurableObject {
 // One object per save code ("p:" + id). The phone derives id and key from the code; only a hash of the key is kept.
 // Holds the last progress sent by the phone (no name, no device identifier, no address) and the gem packs paid for it.
 // One object per receipt ("t:" + hash) remembers which save it was used for: a receipt pays once, for one save.
+// مفتاح ترخيص التطبيق في بلاي كونسول: عام، يتحقق من توقيع الإيصال ولا يستطيع صنع واحد.
+const PLAY_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzPYIqyRspRBqhJZ0gvJURfOKOB9HQ+1DpiRh85D5SdLoiuIEJYbaeN0L7Q2fyqM3DuebQyCnBO1uoEHjbAmxB2vZDlpsQeVNqkFKWO3dFDDkf2Tck8aqvhTstHNFs0Ci9LzITsm7loOsEYXaUzAd/oSQ6tzVeankeuPrWpLfL/uIMw0320QZg++iidT0aiu7Nvls4Jer+3dQ/jAvNjl+ZhY2ENOr89YqUpPHCCpSXBbF6PL3jmh36zYY5vGaUUchiFpcqCONcujaazD87ikilrUuYpBj26LB5ukcG2Vdo4S4TNvlfnigAwemgbPtzrrxoFa9P9RD2CgTGLykwG4v4QIDAQAB";
 const PACKS = { gems_50: 50, gems_140: 140, gems_300: 300, gems_650: 650, gems_1400: 1400, gems_3000: 3000 };
 const PACKAGE = "com.crazyrush.game";
 const IDLE_DAYS = 400;
@@ -550,11 +552,11 @@ export class Vault extends DurableObject {
       for (const k of ["coins", "gems", "races", "wins", "xp", "stars"]) sum[k] = int(d.sum[k], 0, 1e9);
       this.sql.exec("UPDATE me SET rev = ?, at = ?, sum = ?, data = ?", m.rev + 1, now, JSON.stringify(sum), d.data);
       for (const t of Array.isArray(d.got) ? d.got.slice(0, 50) : []) this.sql.exec("UPDATE buys SET got = 1 WHERE tok = ?", String(t));
-      return out({ ok: 1, rev: m.rev + 1, at: now, owed: this.owed(), shop: this.env.GP_KEY ? 1 : 0 });
+      return out({ ok: 1, rev: m.rev + 1, at: now, owed: this.owed(), shop: (this.env.GP_KEY || PLAY_KEY) ? 1 : 0 });
     }
     if (act === "buy") {
-      if (!this.env.GP_KEY) return out({ e: "setup" }, 503);
-      if (typeof d.json !== "string" || typeof d.sig !== "string" || !(await genuine(d.json, d.sig, this.env.GP_KEY))) return out({ e: "fake" }, 403);
+      if (!(this.env.GP_KEY || PLAY_KEY)) return out({ e: "setup" }, 503);
+      if (typeof d.json !== "string" || typeof d.sig !== "string" || !(await genuine(d.json, d.sig, (this.env.GP_KEY || PLAY_KEY)))) return out({ e: "fake" }, 403);
       let b;
       try { b = JSON.parse(d.json); } catch (e) { return out({ e: "json" }, 400); }
       const n = PACKS[b.productId];

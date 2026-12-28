@@ -1,0 +1,46 @@
+name: Film encoder test
+
+# مُرمِّز مقطع «أجمل لقطة» وحده على محاكي أندرويد
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: ci, sparse-checkout-cone-mode: true}
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Build
+        run: |
+          set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); J=$(ls -d $ANDROID_HOME/platforms/android-3[0-9] | sort -V | tail -1)/android.jar
+          mkdir -p o d
+          javac -source 11 -target 11 -cp $J -d o ci/android/Film.java ci/android/filmtest/FilmTest.java
+          $BT/d8 --min-api 24 --lib $J --output d $(find o -name "*.class")
+          $BT/aapt2 link -I $J --manifest ci/android/filmtest/AndroidManifest.xml -o u.apk
+          (cd d && zip -q ../u.apk classes.dex)
+          $BT/zipalign -f 4 u.apk al.apk
+          keytool -genkeypair -keystore t.ks -storepass android -keypass android -alias t -keyalg RSA -dname CN=t
+          $BT/apksigner sign --ks t.ks --ks-pass pass:android --out ft.apk al.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash ci/android/filmtest/run.sh
+      - name: Publish
+        if: always()
+        run: |
+          mkdir -p shots && cd shots && git init -q && git checkout -q -b film-test
+          git config user.email ci@users.noreply.github.com; git config user.name ci
+          git add . && git commit -q --allow-empty -m "film test"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" film-test

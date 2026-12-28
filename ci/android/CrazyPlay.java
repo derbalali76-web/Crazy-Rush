@@ -8,12 +8,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
-import android.graphics.Rect;
-import android.media.Image;
-import android.media.MediaCodec;
-import android.media.MediaCodecInfo;
-import android.media.MediaFormat;
-import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.Build;
 import androidx.annotation.NonNull;
@@ -35,7 +29,6 @@ import com.google.android.gms.auth.blockstore.StoreBytesData;
 import com.google.android.play.core.review.ReviewManager;
 import com.google.android.play.core.review.ReviewManagerFactory;
 import java.io.File;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -268,126 +261,16 @@ public class CrazyPlay extends GodotPlugin {
 	}
 
 	// ------------------------------------------------------------------ video of the best moment
-	private MediaCodec enc;
-	private MediaMuxer mux;
-	private int track = -1, w, h, fps, fed;
-	private boolean muxing;
-	private String filmPath;
+	private final Film film = new Film();
 
 	@UsedByGodot
-	public boolean filmStart(String path, int width, int height, int rate) {
-		filmStop();
-		try {
-			w = width; h = height; fps = rate; fed = 0; track = -1; muxing = false; filmPath = path;
-			MediaFormat f = MediaFormat.createVideoFormat("video/avc", w, h);
-			f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
-			f.setInteger(MediaFormat.KEY_BIT_RATE, w * h * 6);
-			f.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
-			f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
-			enc = MediaCodec.createEncoderByType("video/avc");
-			enc.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-			enc.start();
-			mux = new MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-			return true;
-		} catch (Throwable e) {
-			filmStop();
-			return false;
-		}
-	}
-
-	/** rgb: w * h * 3 bytes, top row first. */
-	@UsedByGodot
-	public boolean filmFrame(byte[] rgb) {
-		if (enc == null || rgb.length < w * h * 3) return false;
-		try {
-			int i = -1;
-			for (int n = 0; n < 100 && i < 0; n++) {
-				i = enc.dequeueInputBuffer(10000);
-				drain(false);
-			}
-			if (i < 0) return false;
-			Image im = enc.getInputImage(i);
-			if (im == null) return false;
-			fill(im, rgb);
-			enc.queueInputBuffer(i, 0, w * h * 3 / 2, fed * 1000000L / fps, 0);
-			fed++;
-			drain(false);
-			return true;
-		} catch (Throwable e) {
-			return false;
-		}
-	}
-
-	private void fill(Image im, byte[] rgb) {
-		Image.Plane[] p = im.getPlanes();
-		ByteBuffer y = p[0].getBuffer(), u = p[1].getBuffer(), v = p[2].getBuffer();
-		int ys = p[0].getRowStride(), yp = p[0].getPixelStride();
-		int us = p[1].getRowStride(), up = p[1].getPixelStride();
-		int vs = p[2].getRowStride(), vp = p[2].getPixelStride();
-		Rect c = im.getCropRect();
-		int ox = c.left, oy = c.top;
-		for (int r = 0; r < h; r++) {
-			int q = r * w * 3;
-			int yo = (r + oy) * ys + ox * yp;
-			for (int x = 0; x < w; x++, q += 3) {
-				int R = rgb[q] & 255, G = rgb[q + 1] & 255, B = rgb[q + 2] & 255;
-				y.put(yo + x * yp, (byte) (((66 * R + 129 * G + 25 * B + 128) >> 8) + 16));
-				if ((r & 1) == 0 && (x & 1) == 0) {
-					int uo = ((r + oy) / 2) * us + (x + ox) / 2 * up;
-					int vo = ((r + oy) / 2) * vs + (x + ox) / 2 * vp;
-					u.put(uo, (byte) (((-38 * R - 74 * G + 112 * B + 128) >> 8) + 128));
-					v.put(vo, (byte) (((112 * R - 94 * G - 18 * B + 128) >> 8) + 128));
-				}
-			}
-		}
-	}
-
-	private void drain(boolean end) {
-		MediaCodec.BufferInfo b = new MediaCodec.BufferInfo();
-		for (int idle = 0; idle < (end ? 200 : 1); ) {
-			int o = enc.dequeueOutputBuffer(b, end ? 10000 : 0);
-			if (o == MediaCodec.INFO_TRY_AGAIN_LATER) { idle++; continue; }
-			if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-				track = mux.addTrack(enc.getOutputFormat());
-				mux.start();
-				muxing = true;
-				continue;
-			}
-			if (o < 0) continue;
-			ByteBuffer d = enc.getOutputBuffer(o);
-			if ((b.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) b.size = 0;
-			if (b.size > 0 && muxing && d != null) {
-				d.position(b.offset);
-				d.limit(b.offset + b.size);
-				mux.writeSampleData(track, d, b);
-			}
-			enc.releaseOutputBuffer(o, false);
-			if ((b.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return;
-		}
-	}
+	public boolean filmStart(String path, int width, int height, int rate) { return film.start(path, width, height, rate); }
 
 	@UsedByGodot
-	public boolean filmEnd() {
-		if (enc == null) return false;
-		boolean ok = false;
-		try {
-			int i = -1;
-			for (int n = 0; n < 100 && i < 0; n++) i = enc.dequeueInputBuffer(10000);
-			enc.queueInputBuffer(i, 0, 0, fed * 1000000L / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-			drain(true);
-			ok = muxing && fed > 0;
-			if (muxing) mux.stop();
-		} catch (Throwable e) { ok = false; }
-		filmStop();
-		return ok && new File(filmPath).length() > 1000;
-	}
+	public boolean filmFrame(byte[] rgb) { return film.frame(rgb); }
 
-	private void filmStop() {
-		try { if (enc != null) { enc.stop(); enc.release(); } } catch (Throwable e) { /* already gone */ }
-		try { if (mux != null) mux.release(); } catch (Throwable e) { /* already gone */ }
-		enc = null;
-		mux = null;
-	}
+	@UsedByGodot
+	public boolean filmEnd() { return film.end(); }
 
 	/** Opens the share sheet with a file from the game's own folder. */
 	@UsedByGodot

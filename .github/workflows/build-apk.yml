@@ -79,7 +79,7 @@ jobs:
       - name: Run headless tests
         run: |
           mkdir -p logs
-          godot --headless -s tests/run_tests.gd 2>&1 | tee logs/tests.log
+          godot --headless --path . res://tests/run_tests.tscn 2>&1 | tee logs/tests.log
           test "${PIPESTATUS[0]}" -eq 0
 
       - name: Export release APKs

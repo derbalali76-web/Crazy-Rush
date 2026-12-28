@@ -8,7 +8,7 @@ here = pathlib.Path(__file__).parent
 d = b / "src/com/crazyrush/ads"
 d.mkdir(parents=True, exist_ok=True)
 shutil.copy(here / "CrazyAds.java", d)
-for j in ["InviteActivity", "CrazyPlay", "ShareProvider", "DailyReceiver"]:
+for j in ["InviteActivity", "CrazyPlay", "Film", "ShareProvider", "DailyReceiver"]:
     shutil.copy(here / f"{j}.java", d)
 (b / "res/xml").mkdir(parents=True, exist_ok=True)
 (b / "res/xml/share_paths.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n<paths><files-path name="clips" path="clips/" /></paths>\n')
