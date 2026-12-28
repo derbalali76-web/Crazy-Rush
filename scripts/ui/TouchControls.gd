@@ -5,6 +5,8 @@ extends Control
 
 var input: RunnerInput
 var punch_cd := 0.0          # 0..1 المتبقي
+var shield := 0              # 1 = زر اللكم صار درعًا، 2 = الضربة قادمة الآن
+var shield_cd := 0.0         # 0..1 حتى يعود الدرع
 var special_cd := 0.0        # 0..1 المتبقي
 var punch_total := 0.5       # مدة انتظار اللكمة الكاملة بالثواني (لعرض الثواني المتبقية)
 var special_total := 7.0     # مدة انتظار القدرة الخاصة بالثواني
@@ -475,9 +477,9 @@ func _process(delta: float) -> void:
 		_flick = move_toward(_flick, 0.0, delta * 2.2)
 		_update_steer()
 	_rd -= delta      # الرسم 15 مرة في الثانية، وفورًا عند الضغط أو تغيّر الأداة
-	var key := "%s%s%d%d" % [item, str(_pressed), int(punch_cd > 0.0), int(special_cd > 0.0)]
+	var key := "%s%s%d%d%d" % [item, str(_pressed), shield if shield_cd <= 0.0 else 0, int(punch_cd > 0.0), int(special_cd > 0.0)]
 	if _rd <= 0.0 or key != _rk:
-		_rd = 0.066
+		_rd = 0.066 if shield < 2 else 0.0
 		_rk = key
 		queue_redraw()
 	if lanes and scheme != FOLLOW:
@@ -576,6 +578,9 @@ func _draw_button(name: String, d: Dictionary) -> void:
 	var c: Vector2 = d.c
 	var r: float = d.r
 	var down := int(_pressed.get(name, 0)) > 0
+	var guard := name == "punch" and shield > 0 and shield_cd <= 0.0
+	if guard and shield > 1:      # الضربة قادمة: الدرع يكبر وينبض
+		r *= 1.16 + 0.07 * sin(Time.get_ticks_msec() * 0.03)
 	if down:
 		r *= 0.94
 	var accent := Color("5ab0ff")
@@ -590,7 +595,9 @@ func _draw_button(name: String, d: Dictionary) -> void:
 			accent = Color("ffd23a")
 	var cd := 0.0
 	var usable := true
-	if name == "punch":
+	if guard:
+		accent = Color("3ae0ff")
+	elif name == "punch":
 		cd = punch_cd
 	elif name == "special":
 		cd = special_cd
@@ -611,7 +618,7 @@ func _draw_button(name: String, d: Dictionary) -> void:
 		# حلقة تقدّم الشحن: ما انقضى من الانتظار
 		var done := 1.0 - cd
 		draw_arc(c, r - 1.5, -PI * 0.5, -PI * 0.5 + TAU * done, 64, Color(accent.r, accent.g, accent.b, 0.9), 3.5, true)
-	_draw_icon(name, c, r, alpha * (0.45 if cd > 0.0 else 1.0))
+	_draw_icon("shield" if guard else name, c, r, alpha * (0.45 if cd > 0.0 else 1.0))
 	if cd > 0.0:
 		var f := ThemeDB.fallback_font
 		var secs := cd * (punch_total if name == "punch" else special_total)
@@ -643,6 +650,16 @@ func _draw_icon(name: String, c: Vector2, r: float, a: float) -> void:
 		if it != null:
 			var sd := r * 1.75 * pop
 			draw_texture_rect(it, Rect2(c - Vector2(sd, sd) * 0.5, Vector2(sd, sd)), false, Color(1, 1, 1, 0.75 if item_roll > 0.0 else 1.0))
+		return
+	if name == "shield":
+		var sh := PackedVector2Array()
+		for p in [Vector2(0, -46), Vector2(20, -36), Vector2(38, -32), Vector2(37, 2), Vector2(28, 24), Vector2(0, 46), Vector2(-28, 24), Vector2(-37, 2), Vector2(-38, -32), Vector2(-20, -36)]:
+			sh.append(c + p * r / 62.0 * 0.86)
+		draw_colored_polygon(sh, Color("22b8f0"))
+		var hf := PackedVector2Array([sh[0], sh[1], sh[2], sh[3], sh[4], sh[5]])
+		draw_colored_polygon(hf, Color("7fe6ff"))
+		sh.append(sh[0])
+		draw_polyline(sh, Color.WHITE, r * 0.08, true)
 		return
 	# أيقونات مصوّرة (assets/ui) للّكمة والقدرة الخاصة؛ الرسم بالكود احتياطي إن غابت.
 	if name == "punch" or name == "special":

@@ -11,6 +11,16 @@ func _ready() -> void:
 	_invite.call_deferred()
 	get_tree().root.size_changed.connect(_on_resize)
 	Ads.closed.connect(func(_ok): _on_resize())
+	Cloud.found.connect(func(sum: Dictionary):
+		if current is Menu and (current as Menu)._settings == null:
+			(current as Menu).open_save(sum))
+	Cloud.paid.connect(func(n: int):      # جواهر وصلت متأخرة (أُغلقت اللعبة أثناء الشراء)
+		Settings.paying = false
+		if current is Menu and (current as Menu)._settings == null:
+			RewardPopup.open(current as Control, [{"t": "gems", "n": n}], Loc.t("وصلت جواهرك!"), true)
+			(current as Menu)._back())
+	if Settings.paying:
+		get_tree().create_timer(5.0).timeout.connect(Play.shop)
 	_show_menu()
 
 
@@ -55,6 +65,10 @@ func go_back() -> void:
 		return
 	if current is Race:
 		var r: Race = current
+		if r.replay != null and r.replay.playing:
+			if not r.replay.filming:
+				r.replay.stop()
+			return
 		var sp := r.find_children("*", "SettingsPanel", true, false)
 		if not sp.is_empty():
 			sp[0]._close()
@@ -66,7 +80,7 @@ func go_back() -> void:
 		var top: Control = (current as Menu)._settings
 		if top == null:
 			get_tree().quit()
-		elif top is LeaderScreen or top is AdventureScreen:
+		elif top is LeaderScreen or top is AdventureScreen or top is SaveScreen:
 			top.back()
 		elif top is RoomScreen:
 			if top._pick:
@@ -91,6 +105,7 @@ func _clear() -> void:
 
 
 func _show_menu(open := "") -> void:
+	Cloud.racing = false
 	_clear()
 	Ranking.in_cup = false
 	var shut := Legends.check_selected()
@@ -109,6 +124,8 @@ func _show_menu(open := "") -> void:
 		m._open_screen(open)
 	elif open == "" and not _greeted and Settings.tutorial_done and Rewards.daily_ready():      # الهدية اليومية تُعرض مرة عند فتح اللعبة
 		m.open_rewards()
+	elif open == "" and Play.bell_wants_ask():
+		m.ask_bell()
 	_greeted = true
 	if shut != "":      # انتهى يومها: نعرضها ليرى خطوته التالية
 		m._set_focus(Menu.ORDER.find(shut))
@@ -120,6 +137,7 @@ func _show_menu(open := "") -> void:
 
 ## board: سباق الصدارة على هذه الحلبة، بشروط واحدة للجميع (لفة، منافسون متوسطون، الإيقاع السريع، بلا ترقية).
 func _start_race(again := false, board := "", stage := {}) -> void:
+	Cloud.racing = true
 	Net.leave()
 	if board != "":
 		Ranking.in_cup = false
@@ -211,6 +229,7 @@ func _next_race() -> void:
 
 ## سباق مع الأصدقاء: المضيف وزّع الإعداد نفسه على كل الهواتف (Net).
 func _start_net_race(cfg: Dictionary) -> void:
+	Cloud.racing = true
 	_clear()
 	Snd.duck(false)
 	Snd.stop_music(0.6)

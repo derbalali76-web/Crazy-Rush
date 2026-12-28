@@ -1,6 +1,6 @@
 class_name StoreScreen
 extends ScreenBase
-## المتجر: تبويبان (عملات / جواهر). العملات تُشترى بالجواهر، ومكافأة الإعلان محدودة كل يوم. شراء الجواهر بالمال غير مفعّل قبل النشر.
+## المتجر: تبويبان (عملات / جواهر). العملات تُشترى بالجواهر، ومكافأة الإعلان محدودة كل يوم. حزم الجواهر من Google Play: الخادم يتحقق من الإيصال ثم تصل الجواهر (Cloud).
 
 const TABS := [
 	{"img": "res://assets/ui/c_store_coins.webp",
@@ -18,7 +18,6 @@ const TABS := [
 	 "plus_c": Rect2(1132, 15, 67, 54), "plus_g": Rect2(1538, 15, 68, 54), "tab_c": Rect2(580, 100, 330, 80), "tab_g": Rect2(1080, 100, 330, 80),
 	 "amounts": [50, 140, 300, 650, 1400, 3000]},
 ]
-const PRICES := ["0.99$", "2.99$", "4.99$", "9.99$", "19.99$", "49.99$"]
 
 const GEM_COST := [10, 28, 60, 130, 300, 700]      # ثمن حزم العملات بالجواهر
 
@@ -32,6 +31,13 @@ func _init() -> void:
 
 
 func _build() -> void:
+	Play.goods_changed.connect(func():
+		if _tab == 1 and not _paying:
+			_select(1))
+	Play.buy_failed.connect(_on_failed)
+	Cloud.pay_failed.connect(func(_w): _stop(Loc.t("تعذّر التحقق من الشراء. جرّب من جديد بعد قليل")))
+	Cloud.paid.connect(_on_paid)
+	Play.shop()
 	_select(0)
 
 
@@ -75,7 +81,13 @@ func _select(i: int) -> void:
 				_layer.add_child(gi)
 				hit(Rect2(c.x, p.x - 100, c.y - c.x, by.y - p.x + 100), func(): _swap(pack))
 			else:
-				unavailable(br, 20, true, 0.5, 24)
+				var price := str(Play.prices.get(Play.PACKS[n], ""))
+				if price == "":
+					unavailable(br, 20, true, 0.5, 24)
+				else:
+					var gp := n
+					txt(price, br.grow_individual(-8, 0, -8, 0), 34, Color.WHITE, Color("0b4a12"), 7)
+					hit(Rect2(c.x, p.x - 100, c.y - c.x, by.y - p.x + 100), func(): _pay(gp))
 			n += 1
 	# مكافأة الإعلان
 	txt(Loc.t("مكافأة مجانية"), tb.ribbon, 34, Color.WHITE, Color("5a0a10"), 6)
@@ -137,6 +149,62 @@ func _swap(n: int) -> void:
 	Snd.sfx("rankup", -2.0)
 	_select(_tab)
 	_toast("+%s %s" % [UiKit.fmt_int(TABS[0].amounts[n]), Loc.t("العملات")])
+
+
+# ------------------------------------------------------------------ شراء الجواهر
+var _paying := false
+var _wait: Control
+
+
+## التقدم يُحفظ على الخادم أولًا، ثم تُفتح نافذة Google للدفع.
+func _pay(n: int) -> void:
+	if _paying:
+		return
+	_paying = true
+	var h := _host
+	_host = _root
+	_wait = box(Rect2(-400, -200, W + 800, H + 400), Color(0.02, 0.03, 0.16, 0.70), Color(0, 0, 0, 0), 0, 0)
+	_wait.mouse_filter = Control.MOUSE_FILTER_STOP
+	_wait.z_index = 15
+	_host = _wait
+	txt(Loc.t("لحظة من فضلك..."), Rect2(400, 200 + H * 0.5 - 50, W, 100), 50, Color("ffe45a"), Color("4a1a00"), 9)
+	_host = h
+	var why := await Cloud.ready_to_pay()
+	if not is_inside_tree():
+		return
+	if why != "":
+		_stop({"net": Loc.t("تعذّر الاتصال: تأكد من الإنترنت أو حاول لاحقًا"), "moved": Loc.t("تقدمك مفتوح الآن على هاتف آخر")}.get(why, Loc.t("الشراء غير متاح الآن، حاول لاحقًا")))
+		return
+	Settings.paying = true
+	Settings.save_settings()
+	Play.buy(Play.PACKS[n], Cloud.id_of(Cloud.code))
+
+
+func _stop(msg := "") -> void:
+	_paying = false
+	if _wait:
+		_wait.queue_free()
+		_wait = null
+	if msg != "":
+		_toast(msg, 3.0)
+
+
+func _on_failed(why: String) -> void:
+	if not _paying:
+		return
+	if why != "wait" and why != "owned":
+		Settings.paying = false
+		Settings.save_settings()
+	_stop({"cancel": "", "wait": Loc.t("ننتظر تأكيد الدفع، وستصلك جواهرك وحدها"), "owned": Loc.t("نسلّمك شراءً سابقًا، لحظة...")}.get(why, Loc.t("لم يتم الشراء")))
+
+
+func _on_paid(n: int) -> void:
+	_stop()
+	Settings.paying = false
+	Settings.save_settings()
+	Snd.sfx("rankup", -2.0)
+	_select(1)
+	RewardPopup.open(self, [{"t": "gems", "n": n}], Loc.t("شكرًا لك!"), true)
 
 
 func _bonus() -> void:

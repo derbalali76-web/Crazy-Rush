@@ -21,6 +21,8 @@ boot_splash/use_filter=true
 
 Settings="*res://scripts/autoload/Settings.gd"
 Snd="*res://scripts/autoload/Snd.gd"
+Play="*res://scripts/autoload/Play.gd"
+Cloud="*res://scripts/autoload/Cloud.gd"
 Leader="*res://scripts/autoload/Leader.gd"
 Net="*res://scripts/autoload/Net.gd"
 Haptics="*res://scripts/autoload/Haptics.gd"

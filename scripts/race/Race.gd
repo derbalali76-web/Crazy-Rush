@@ -94,6 +94,7 @@ var loading: LoadingScreen
 var intro: IntroCinema
 var short_intro := false         # عند إعادة السباق: الالتفاف الأخير فقط
 var skip_intro := false          # لأدوات التطوير
+var replay: Replay
 var _slow_t := 0.0               # لقطة بطيئة قصيرة عند اللكمة (بالزمن الحقيقي)
 var rival_ids: Array = []         # شخصيات المنافسين بترتيب خاناتهم
 var costumes := {}                # زي كل متسابق في هذا السباق (id -> رقم الزي)
@@ -116,11 +117,12 @@ func _ready() -> void:
 	hud.restart_pressed.connect(func(): _again(restart_requested))
 	hud.home_pressed.connect(func(): exit_to_menu.emit())
 	hud.next_pressed.connect(func(): _again(next_requested))
+	hud.replay_pressed.connect(func(): replay.play())
 	hud.visible = false
 	_load()
 
 
-const WARM := ["أرض زلقة!", "أنت في الصدارة!", "أوه! اصطدام", "أُبطئت!", "إفلات خطير!", "إلى الأعلى!", "إلى العربة! بدّل السكة يمينًا أو يسارًا", "إلى القوارب! اتبع التيار", "اركب النعامة! اسحب لأعلى مرتين", "اسحب لأعلى للشقلبة!", "الطريق الذهبي!", "المقطع الأخير!", "انزلاق على السكة!", "انطلاقة صاروخية!", "انهيار ثلجي خلفك!", "تأرجح! اسحب لأعلى قرب النهاية", "توقيت رائع!", "جريًا!", "دوامة!", "رفرفة!", "ساخن! ساخن!", "سحابة رعد فوقك!", "سحب هوائي!", "سرعة اليراعات!", "سقطت!", "طيران! اسحب لأعلى ولأسفل", "قفزة رائعة!", "قفزة مثالية!", "مبكر قليلًا", "هبوط مهتز!", "أصابك!", "أصبت", "صددتها!", "سرب نحل يطاردك!", "حلقات", "بوابات"]
+const WARM := ["أرض زلقة!", "أنت في الصدارة!", "أوه! اصطدام", "أُبطئت!", "إفلات خطير!", "إلى الأعلى!", "إلى العربة! بدّل السكة يمينًا أو يسارًا", "إلى القوارب! اتبع التيار", "اركب النعامة! اسحب لأعلى مرتين", "اسحب لأعلى للشقلبة!", "الطريق الذهبي!", "المقطع الأخير!", "انزلاق على السكة!", "انطلاقة صاروخية!", "انهيار ثلجي خلفك!", "تأرجح! اسحب لأعلى قرب النهاية", "توقيت رائع!", "جريًا!", "دوامة!", "رفرفة!", "ساخن! ساخن!", "سحابة رعد فوقك!", "سحب هوائي!", "سرعة اليراعات!", "سقطت!", "طيران! اسحب لأعلى ولأسفل", "قفزة رائعة!", "قفزة مثالية!", "مبكر قليلًا", "هبوط مهتز!", "أصابك!", "أصبت", "صددتها!", "صدّ ضربتك!", "خلفك! اضغط الدرع لتصد الضربة", "سرب نحل يطاردك!", "حلقات", "بوابات"]
 
 
 func _load() -> void:
@@ -142,6 +144,8 @@ func _load() -> void:
 	if not net.is_empty():
 		player_id = net.slots[logic.player].char
 	runner.set_character(player_id)
+	replay = Replay.new(self)
+	add_child(replay)
 	runner.up = Upgrades.mul(player_id)
 	costumes.merge(forced_costumes)
 	if not costumes.has(player_id):
@@ -152,6 +156,7 @@ func _load() -> void:
 	if cup >= 0:
 		rival_ids = Ranking.cup_rivals(cup, player_id)
 	if stage.get("boss", "") != "":
+		logic.parry_more = 0.12
 		rival_ids = [stage.boss if stage.boss != player_id else "kung" if player_id != "kung" else "zain"]
 		costumes[rival_ids[0]] = 5
 	if not net.is_empty():
@@ -664,13 +669,28 @@ func _build_rivals() -> void:
 		f.add_child(lb)
 		var rr := logic.runners[i]
 		rr.punch_started.connect(func():
-			f.start_punch(logic.punch_side(i), logic.punch_target(i), rr.super_punch)
+			var ps := [i, logic.punch_side(i), logic.punch_target(i), rr.super_punch]
+			replay.ev("punch", ps)
+			f.start_punch(ps[1], ps[2], ps[3])
 			if randf() < 0.6:
 				_voice(i, "punch", -5.0))
-		rr.jumped.connect(func(): f.notify_jump())
+		rr.winding.connect(func(t: float):
+			replay.ev("wind", [i, t])
+			f.start_wind(t))
+		rr.jumped.connect(func():
+			replay.ev("jump", [i])
+			f.notify_jump())
+		rr.trick.connect(func(k: String):
+			if k == "hop2":
+				f.start_hop()
+				ab_fx.burst(i, "bibo"))
 		rr.fell.connect(func(): _voice(i, "fall", -2.0))
-		rr.landed.connect(func(hard: bool): f.notify_land(hard))
-		rr.stumbled.connect(func(kind: String): f.notify_hit(_hit_power(kind)))
+		rr.landed.connect(func(hard: bool):
+			replay.ev("land", [i, hard])
+			f.notify_land(hard))
+		rr.stumbled.connect(func(kind: String):
+			replay.ev("stumble", [i, _hit_power(kind)])
+			f.notify_hit(_hit_power(kind)))
 		rr.punch_cancelled.connect(func(): f.punch_t = -1.0)
 		rivals.append({"foxy": f, "idx": i, "label": lb, "color": lb.modulate})
 		if not net.is_empty():
@@ -833,6 +853,7 @@ func _build_fx() -> void:
 
 func _connect_runner() -> void:
 	runner.jumped.connect(func():
+		replay.ev("jump", [logic.player])
 		Snd.sfx("jump", -8.0)
 		if randf() < 0.35:
 			_voice(logic.player, "jump", -8.0)
@@ -840,6 +861,7 @@ func _connect_runner() -> void:
 		if foxy:
 			foxy.notify_jump())
 	runner.landed.connect(func(hard: bool):
+		replay.ev("land", [logic.player, hard])
 		Snd.sfx("land", -6.0 if hard else -13.0)
 		if hard:
 			_shake = maxf(_shake, 0.12)
@@ -848,6 +870,7 @@ func _connect_runner() -> void:
 			foxy.notify_land(hard)
 		_puff())
 	runner.stumbled.connect(func(kind: String):
+		replay.ev("stumble", [logic.player, _hit_power(kind)])
 		if kind != "hit":
 			Snd.sfx("hurt", -8.0)
 			_voice(logic.player, "hurt", -3.0)
@@ -864,10 +887,16 @@ func _connect_runner() -> void:
 		if randf() < 0.6:
 			_voice(logic.player, "punch", -4.0)
 		if foxy:
-			foxy.start_punch(logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch))
+			var ps := [logic.player, logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch]
+			replay.ev("punch", ps)
+			foxy.start_punch(ps[1], ps[2], ps[3]))
 	runner.punch_cancelled.connect(func():
 		if foxy:
 			foxy.punch_t = -1.0)
+	runner.parry_started.connect(func():
+		Snd.sfx("swing", -9.0, 1.5)
+		_buzz(12))
+	logic.parried.connect(_on_parried)
 	logic.punch_won.connect(func(w: int, l: int):
 		if w == logic.player:
 			hud.show_trick(Loc.t("سبقته!"), Color("9dff7a"))
@@ -994,6 +1023,28 @@ func _ouch(i: int) -> void:
 			_voice(i, "hurt", 0.0 if i == logic.player else -3.0))
 
 
+## صدّ ضربة من خلفه: التفاتة، ودرع من ضوء حوله، والمهاجم هو من يتعثر.
+func _on_parried(who: int, by: int) -> void:
+	var a := logic.runners[who]
+	var f := _foxy_of(who)
+	replay.ev("parry", [who])
+	if who == logic.player:
+		replay.top(95.0, "parry", by)
+	f.start_block()
+	var xf := Transform3D(data.frame(a.s).basis, data.world(a.s, a.x, data.deck_h(a.s, a.x)))
+	fx.ring(xf, Color("3ae0ff"), 2.4)
+	_spark(data.world(a.s, a.x, a.y + 1.1))
+	if who != logic.player and by != logic.player:
+		return
+	Snd.sfx("shield", 0.0, 1.15)
+	_slow_t = maxf(_slow_t, 0.26)
+	_buzz(50)
+	if who == logic.player:
+		hud.show_trick(Loc.t("صددتها!"), Color("7fe6ff"))
+	else:
+		hud.show_trick(Loc.t("صدّ ضربتك!"), Color("ff9a8a"))
+
+
 func _on_racer_hit(victim: int, attacker: int) -> void:
 	_ouch(victim)
 	_mock(attacker, victim)
@@ -1004,6 +1055,9 @@ func _on_racer_hit(victim: int, attacker: int) -> void:
 	var dir := signf(vr.shove_v) if vr.shove_v != 0.0 else 1.0
 	var big := absf(vr.shove_v) > RaceLogic.PUNCH_SHOVE + 0.5
 	_foxy_of(victim).notify_hit(1.4 if big else 1.0, dir)
+	replay.ev("hit", [victim, attacker, 1.4 if big else 1.0, dir])
+	if attacker == logic.player:
+		replay.top(72.0 + (6.0 if big else 0.0), "hit", victim)
 	var vf := _foxy_of(victim)
 	fx.impact(vf, (_foxy_of(attacker).global_position - vf.global_position) * 0.35 + Vector3(0, 1.15, 0), big, attacker == logic.player or victim == logic.player)
 	var mine := attacker == logic.player or victim == logic.player
@@ -1041,6 +1095,7 @@ func _on_ability_used(i: int) -> void:
 	var xf := Transform3D(data.frame(a.s).basis, data.world(a.s, a.x, data.deck_h(a.s, a.x)))
 	fx.ring(xf, RaceFx.COLORS.get(a.ability, Color.WHITE), minf(rad, TrackData.HALF_W * 1.1))
 	ab_fx.burst(i, a.ability)
+	replay.ev("ability", [i, a.ability])
 	if a.ability == "dino":
 		if i == logic.player or absf(a.s - eye().s) < RaceLogic.STOMP_R:
 			_shake = maxf(_shake, 0.35)
@@ -1054,6 +1109,8 @@ func _on_finished(t: float) -> void:
 	_final_standings = logic.standings()
 	_final_rank = _final_standings.find(logic.player) + 1
 	hud.show_banner("خط النهاية!", Color("ffe45a"))
+	replay.ev("win", [logic.player])
+	replay.finished(_final_rank, runner.prog() - logic.runners[_final_standings[1]].prog() if _final_standings.size() > 1 else 99.0)
 	_slow_t = 0.55       # لقطة بطيئة لحظة العبور
 	Haptics.play("win" if _final_rank == 1 else "hit")
 	for c in _confetti:
@@ -1130,6 +1187,9 @@ func _process(delta: float) -> void:
 	if _slow_t > 0.0:
 		_slow_t -= delta / Engine.time_scale
 		Engine.time_scale = 1.0 if _slow_t <= 0.0 else (0.12 if _slow_t > 0.16 else 0.45)
+	if replay != null and replay.playing:      # أجمل لقطة تُعرض: السباق انتهى ولا محاكاة تحتها
+		replay.step(minf(delta, 0.05))
+		return
 	_track_perf(delta)
 	delta = minf(delta, 0.05)
 	if phase == Phase.INTRO:
@@ -1206,9 +1266,18 @@ func _run_sim(delta: float) -> void:
 		logic.step(dt)
 	if not net.is_empty():
 		_net_send(delta)
+	if replay != null and (phase == Phase.RACING or _finish_t < 2.0):
+		replay.rec(delta)
 	var cd_total := Runner.RIVAL_COOLDOWN if runner.t_punch_cd > Runner.PUNCH_COOLDOWN + 0.01 else Runner.PUNCH_COOLDOWN
 	hud.controls.punch_cd = clampf(runner.t_punch_cd / cd_total, 0.0, 1.0)
 	hud.controls.punch_total = cd_total
+	hud.controls.shield = runner.threat if runner.t_parry <= 0.0 else 0
+	hud.controls.shield_cd = runner.t_parry_cd / Runner.PARRY_CD
+	if runner.threat == 2 and not Settings.parry_tip and phase == Phase.RACING and runner.t_parry_cd <= 0.0:      # أول مطارد في حياته: يبطؤ الزمن ويُشرح الدرع مرة واحدة
+		Settings.parry_tip = true
+		Settings.save_settings()
+		_slow_t = maxf(_slow_t, 0.9)
+		hud.show_banner(Loc.t("خلفك! اضغط الدرع لتصد الضربة"), Color("7fe6ff"))
 	var ab_cd := runner.ability_cd()
 	hud.controls.special_total = ab_cd
 	hud.controls.special_cd = runner.t_dash_cd / ab_cd
@@ -1327,8 +1396,11 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 	elif k == "twister":
 		_spin[v] = 1.0
 	Snd.sfx("hurt", _near_db(v, -3.0) if by != logic.player else -6.0)
+	replay.ev("item", [v])
 	if by == logic.player:
 		_hits += 1
+		if absf(r.s - runner.s) < 16.0:      # البعيد لا يظهر معه في اللقطة
+			replay.top(64.0, "item", v)
 	if by == logic.player and absf(r.s - eye().s) < 45.0 or v == logic.player:      # للإصابة بالأداة وقع اللكمة نفسه: توقف خاطف وشرر
 		var vf := _foxy_of(v)
 		_spark(vf.global_position + Vector3.UP)
@@ -1569,6 +1641,7 @@ func _on_trick(kind: String) -> void:
 			if runner.time > 0.0 and Settings.races_played < 8:
 				hud.show_trick(Loc.t("اسحب لأعلى للشقلبة!"), Color("fff2b0"))
 		"flip":
+			replay.top(50.0, "flip")
 			hud.show_trick(Loc.t(["شقلبة رائعة!", "دوران 360!", "لفة برغي!"][runner.trick_k]), Color("ffd23a"))
 			hud.set_coins(runner.coins_got)
 			Snd.sfx("rankup", -4.0, 1.1)
@@ -1606,7 +1679,13 @@ func _on_trick(kind: String) -> void:
 			hud.show_trick(Characters.trait_of(player_id)[0], Color("a8f0ff"))
 			Snd.sfx("shield", -2.0)
 			_buzz(30)
+		"hop2":
+			foxy.start_hop()
+			ab_fx.burst(logic.player, "bibo")
+			Snd.sfx("jump", -3.0, 1.35)
+			_buzz(20)
 		"jump":
+			replay.top(42.0, "jump")
 			hud.show_trick(Loc.t("قفزة رائعة!"), Color("9dff7a"))
 			Snd.sfx("near", -8.0, 1.25)
 
@@ -1928,7 +2007,14 @@ func _show_result() -> void:
 		"stage_got": get_meta("stage", {}),
 	}
 	r.merge(_perf_summary())
+	r["replay"] = replay.ready_to_show()
+	Cloud.racing = false
+	Cloud.soon()
 	hud.show_result(r)
+	if _final_rank == 1 and net.is_empty() and stage.get("k", "") in ["", "boss"]:
+		get_tree().create_timer(2.6).timeout.connect(func():
+			if is_instance_valid(self) and is_inside_tree() and not replay.playing:
+				Play.rate_after_win())
 	_buzz(25)
 
 

@@ -25,7 +25,7 @@ static func _load() -> void:
 	_loaded = true
 	_d = _fresh()
 	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
+	if Safe.read(cf, PATH) == OK:
 		for k in _d:
 			_d[k] = cf.get_value("l", k, _d[k])
 
@@ -41,7 +41,7 @@ static func save() -> void:
 	var cf := ConfigFile.new()
 	for k in _d:
 		cf.set_value("l", k, _d[k])
-	cf.save(PATH)
+	Safe.write(cf, PATH)
 
 
 ## الساعة لا تعود إلى الوراء: تأخير ساعة الهاتف لا يطيل اليوم.

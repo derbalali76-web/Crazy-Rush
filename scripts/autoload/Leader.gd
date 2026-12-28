@@ -48,8 +48,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if OS.has_feature("editor") and OS.has_environment("CR_BOARD"):      # خادم محلي للاختبار
 		base = OS.get_environment("CR_BOARD")
+	read()
+
+
+func read() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
+	if Safe.read(cf, PATH) == OK:
 		id = good_id(str(cf.get_value("me", "id", "")))
 		key = str(cf.get_value("me", "key", ""))
 		a = clampi(int(cf.get_value("me", "a", 0)), 0, NOUNS.size() - 1)
@@ -68,7 +72,7 @@ func save() -> void:
 	var cf := ConfigFile.new()
 	for k in ["id", "key", "a", "b", "n", "cc", "pals", "paid", "day_paid"]:
 		cf.set_value("me", k, get(k))
-	cf.save(PATH)
+	Safe.write(cf, PATH)
 
 
 func joined() -> bool:

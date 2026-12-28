@@ -126,7 +126,7 @@ func _level() -> void:
 	box(b, Color("4a1a9a"), Color("c08aff"), 28, 3)
 	txt(Loc.t("صندوق المفاجآت"), Rect2(b.position.x + 20, b.position.y + 12, 500, 50), 32, Color("ffe45a"), Color("2a0a60"), 6)
 	icon("chest", Rect2(b.position.x + 300, b.position.y + 62, 220, 190))
-	txt(Loc.t("عملات وجواهر، وقد تجد زيًا جديدًا"), Rect2(b.position.x + 20, b.position.y + 66, 290, 74), 24, Color("ecdcff"), Color("2a0a60"), 4, true)
+	txt(Loc.t("عملات دائمًا · جواهر 70% · أثر أو تعبير 17% · زي 12% ومضمون كل 8 صناديق"), Rect2(b.position.x + 16, b.position.y + 58, 292, 96), 21, Color("ecdcff"), Color("2a0a60"), 4, true)
 	var ok: bool = Settings.gems >= Rewards.CHEST_GEMS
 	_green(Rect2(b.position.x + 28, b.position.y + 158, 250, 78), "", func(): _pop(Rewards.open_chest(true), Loc.t("صندوق المفاجآت"), true), 32, ok)
 	txt(Loc.t("افتح"), Rect2(b.position.x + 150, b.position.y + 158, 116, 78), 34, Color.WHITE, Color("0e5a1c") if ok else Color("1b2350"), 7)

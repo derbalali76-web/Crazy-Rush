@@ -8,6 +8,7 @@ signal restart_pressed
 signal home_pressed
 signal next_pressed
 signal settings_closed
+signal replay_pressed
 
 class ProgressView extends Control:
 	## شريط التقدم بتصميم المرجع: شريط فارغ + تعبئة خضراء + علامة اللاعب + علم النهاية.
@@ -1123,6 +1124,7 @@ func show_result(r: Dictionary) -> void:
 	scr.restart_pressed.connect(func(): restart_pressed.emit())
 	scr.home_pressed.connect(func(): home_pressed.emit())
 	scr.next_pressed.connect(func(): next_pressed.emit())
+	scr.replay_pressed.connect(func(): replay_pressed.emit())
 	overlay = scr
 	root.add_child(scr)
 

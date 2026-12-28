@@ -28,7 +28,7 @@ const PLAN := [
 	[["race", 0, 6], ["time", 1, 4], ["coins", 2, 4], ["hits", 2, 6], ["duel", 1, 2], ["elim", 2, 4], ["boss", 2, 2]],
 ]
 const NAMES := {"race": "سباق", "coins": "جمع العملات", "time": "ضد الوقت", "duel": "مبارزة", "hits": "معركة", "elim": "إقصاء", "boss": "الزعيم"}
-const STAR_COINS := 60                                      # لكل نجمة جديدة، ويزيد مع العوالم
+const STAR_COINS := [40, 80, 150]                            # عملات كل نجمة (الأولى فالثانية فالثالثة)، وتزيد ثلثًا مع كل عالم
 
 static var _d := {}                                         # رقم المرحلة -> نجومها
 static var _loaded := false
@@ -40,7 +40,7 @@ static func _load() -> void:
 	_loaded = true
 	_d = {}
 	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
+	if Safe.read(cf, PATH) == OK:
 		var v: Variant = cf.get_value("a", "stars", {})
 		if v is Dictionary:
 			for k in v:
@@ -50,7 +50,7 @@ static func _load() -> void:
 static func save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("a", "stars", _d)
-	cf.save(PATH)
+	Safe.write(cf, PATH)
 
 
 static func reset_for_tests() -> void:
@@ -147,8 +147,9 @@ static func goal_text(st: Dictionary, i: int) -> String:
 	return Loc.t("المركز الأول") if g == 1 else Loc.t("ضمن أول %d") % g
 
 
-static func star_coins(w: int) -> int:
-	return STAR_COINS + 20 * w
+## عملات النجمة رقم i (من 0) في العالم w.
+static func star_coins(w: int, i: int) -> int:
+	return int(round(STAR_COINS[i] * (1.0 + w / 3.0) / 10.0)) * 10
 
 
 ## يحفظ أفضل نتيجة ويسلّم جائزة النجوم الجديدة وحدها: {stars, fresh, coins, gems, world: عالم فُتح الآن أو -1}
@@ -162,7 +163,9 @@ static func finish(n: int, got: int) -> Dictionary:
 		_d[n] = got
 		save()
 	var boss_first := n % PER == PER - 1 and was == 0 and got > 0
-	var coins := fresh * star_coins(w) + (400 + 150 * w if boss_first else 0)
+	var coins := 400 + 150 * w if boss_first else 0
+	for i in range(was, got):
+		coins += star_coins(w, i)
 	var gems := 5 if boss_first else 0
 	if coins > 0 or gems > 0:
 		Rewards.give(coins, gems)

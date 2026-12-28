@@ -232,8 +232,29 @@ var _stars: Node3D
 
 
 ## اللكمة تُحسب لحظيًا: الذراع تمتد نحو الهدف نفسه (target = فرق جانبي/أمامي بالمتر)، لا مقطع ثابت.
+var _wind := 0.0
+var _block_t := -1.0
+var _hop_on := false
+
+
+func start_wind(t: float) -> void:
+	start_punch(1.0)
+	_wind = t
+
+
+func start_block() -> void:
+	_block_t = 0.0
+	punch_t = -1.0
+
+
+func start_hop() -> void:
+	_hop_on = true
+	_squash = -0.5
+
+
 func start_punch(side := 1.0, target := Vector2.ZERO, big := false) -> void:
-	punch_t = 0.0
+	punch_t = 0.05 if _wind > 0.0 or punch_t > 0.04 else 0.0      # كان يرفع قبضته: يكمل منها
+	_wind = 0.0
 	_p_side = 1.0 if side >= 0.0 else -1.0
 	_p_big = big
 	var t := target if target != Vector2.ZERO else Vector2(_p_side * 0.55, 1.0)
@@ -558,6 +579,11 @@ func _process(delta: float) -> void:
 	_lean_s = lerpf(_lean_s, lean, 1.0 - exp(-delta * 7.0))
 	if punch_t >= 0.0:
 		punch_t += delta
+		if _wind > 0.0:      # القبضة مرفوعة ترتجف حتى تنطلق
+			_wind -= delta
+			punch_t = minf(punch_t, 0.09)
+			if _wind <= -0.3:
+				punch_t = -1.0
 		if punch_t > PUNCH_LEN:
 			punch_t = -1.0
 	if gtree != null and gtree.is_inside_tree():
@@ -628,6 +654,23 @@ func _update_body_fx(delta: float) -> void:
 			body.rotation.y += -_p_yaw * 0.75 * sk + _p_side * -0.45 * wind + _p_side * 0.35 * sk
 			body.rotation.z = -_p_side * 0.16 * sk
 			body.position = _p_dir * Vector3(1, 0, 1) * 0.38 * sk
+			if _wind > 0.0:
+				body.rotation.x += 0.16
+				body.position.y += 0.05 * absf(sin(_time * 22.0))
+	if _hop_on:      # وثبة الأرنب: مقدمته تعلو في الصعود وتنزل في الهبوط
+		if anim == Anim.JUMP or anim == Anim.FALL:
+			body.rotation.x += clampf(vy * 0.055, -0.5, 0.42)
+		elif _land_t > 0.0 or anim == Anim.RUN:
+			_hop_on = false
+	if _block_t >= 0.0:      # التفاتة كاملة وذراع ممدودة نحو من خلفه
+		_block_t += delta
+		var bu := _block_t / 0.46
+		if bu >= 1.0:
+			_block_t = -1.0
+		else:
+			body.rotation.y += TAU * smoothstep(0.0, 1.0, bu)
+			body.position.y += 0.14 * sin(bu * PI)
+			body.scale *= 1.0 + 0.06 * sin(bu * PI)
 
 
 ## وضعية ثابتة لأدوات التطوير: يشغّل المقطع عند نسبة u من طوله.

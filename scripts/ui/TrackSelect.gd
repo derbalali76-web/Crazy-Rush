@@ -22,6 +22,9 @@ const PLUS := [
 	[Rect2(1421, 21, 59, 42), Rect2(1666, 20, 58, 42)],
 	[Rect2(1411, 20, 59, 44), Rect2(1663, 20, 60, 44)],
 ]
+## لوحة اسم الحلبة المرسومة (من حافة أيقونتها إلى نهايتها)، وزر التشغيل المرسوم [مركز، قطر]: لكل صورة قياسها
+const PLATE := [Vector2(505, 795), Vector2(456, 735), Vector2(458, 758), Vector2(477, 783), Vector2(445, 782), Vector2(454, 766)]
+const PLAY := [[Vector2(431, 423), 94], [Vector2(414, 424), 102], [Vector2(412, 422), 110], [Vector2(418, 423), 100], [Vector2(405, 421), 102], [Vector2(407, 423), 102]]
 const LEVELS := ["سهل", "متوسط", "صعب"]
 const LEVEL_COL := [Color("35c45a"), Color("f0a020"), Color("e8403a")]
 const CARDS := [
@@ -178,8 +181,10 @@ func _video(id: String) -> void:
 	plate.visible = false
 	var nm := txt(Loc.t("لقطات من الحلبة"), Rect2(378, 128, 426, 74), 34, Color.WHITE, Color("0a1a5a"), 6)
 	nm.visible = false
-	var dot := box(Rect2(379, 389, 92, 92), Color("1f6ae8"), Color("9ae0ff"), 46, 6)
+	var dd: float = PLAY[_sel][1]
+	var dot := box(Rect2(PLAY[_sel][0] - Vector2.ONE * dd * 0.5, Vector2.ONE * dd), Color("1f6ae8"), Color("9ae0ff"), int(dd * 0.5), 6)
 	var tri := Polygon2D.new()
+	tri.position = Vector2.ONE * (dd - 92.0) * 0.5
 	tri.color = Color("ffd23a")
 	dot.add_child(tri)
 	var draw := func(playing: bool):
@@ -187,6 +192,7 @@ func _video(id: String) -> void:
 	var tri2 := Polygon2D.new()
 	tri2.color = Color("ffd23a")
 	tri2.polygon = PackedVector2Array([Vector2(50, 28), Vector2(62, 28), Vector2(62, 64), Vector2(50, 64)])
+	tri2.position = tri.position
 	tri2.visible = false
 	dot.add_child(tri2)
 	draw.call(false)
@@ -224,9 +230,9 @@ func _select(i: int) -> void:
 	var playable: bool = TRACKS[i].playable
 	var tname := Loc.t(TRACKS[i].name)
 	txt(Loc.t("اختر الحلبة"), Rect2(700, 12, 420, 80), 56, Color.WHITE, Color("3a0a14"), 9)
-	topbar(PLUS[i][0], PLUS[i][1], Rect2(1740, 0, 123, 100), Callable(), 108.0)
+	topbar(PLUS[i][0], PLUS[i][1], Rect2(1740, 0, 123, 100), Callable(), 90.0)
 	# اللوحة الكبيرة واللوحة اليمنى
-	txt(Loc.t("حلبة") + " " + tname, Rect2(500, 128, 300, 62), 40, Color.WHITE, Color("0a1a5a"), 7)
+	txt(Loc.t("حلبة") + " " + tname, Rect2(PLATE[i].x + 6, 129, PLATE[i].y - PLATE[i].x - 24, 62), 40, Color.WHITE, Color("0a1a5a"), 7)
 	txt(tname, Rect2(1440, 112, 300, 70), 42, Color.WHITE, Color("0a1a5a"), 7)
 	num(_fmt(Settings.best_of(Settings.rec_id(TRACKS[i].id, Settings.laps))) if playable else "--:--.--", Rect2(1390, 298, 140, 46), 30)
 	num(UiKit.fmt_int(Settings.total_coins) if playable else "--", Rect2(1385, 400, 215, 50), 32)

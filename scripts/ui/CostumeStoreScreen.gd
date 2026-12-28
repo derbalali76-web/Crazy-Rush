@@ -139,6 +139,7 @@ func _build() -> void:
 			txt(Loc.t("الأزياء"), Rect2(1600, 122, 210, 62), 34, Color.WHITE, Color("0a1a5a"), 6)
 		hit(q[1], func(): _go_tab(tb))
 	_showcase()
+	_side()
 	if tab > 0:
 		_build_extras()
 		return
@@ -154,9 +155,6 @@ func _build() -> void:
 	if fox:
 		box(Rect2(1571, 616, 234, 60), Color("0d1c66"), Color(0, 0, 0, 0), 24, 0)
 		txt(Loc.t("قريبًا"), Rect2(1565, 618, 250, 50), 32)
-	# التنقل بين الشخصيات
-	hit(Rect2(30, 130, 130, 60), func(): _step(-1))
-	hit(Rect2(30, 735, 130, 70), func(): _step(1))
 	# معاينة: الشخصية تؤدي حركتها الخاصة بالزي
 	txt(Loc.t("معاينة"), Rect2(870, 742 + float(BAR_DY.get(char_id, 0)), 180, 66), 36, Color.WHITE, Color("3a0a70"), 7)
 	hit(Rect2(735, 725, 420, 110), func():
@@ -213,6 +211,67 @@ func _showcase() -> void:
 		hit(Rect2(float(a[1]) - 10, 466, 96, 114), func(): _step(d))
 
 
+## القائمة الجانبية: الشخصيات كلها، تُمرَّر بالإصبع، ولمسة وجه تفتح أزياء صاحبه.
+const SIDE := Rect2(12, 124, 154, 704)
+const FACE := 112.0
+static var _scroll := 0
+
+
+func _side() -> void:
+	box(SIDE, Color("0b2a94"), Color("5ab0ff"), 50, 6)
+	for a in [[-1, SIDE.position.y + 8], [1, SIDE.end.y - 66]]:
+		var d: int = a[0]
+		var l := Line2D.new()
+		var c := Vector2(SIDE.get_center().x, float(a[1]) + 30)
+		l.points = PackedVector2Array([c + Vector2(-20, -9 * d), c + Vector2(0, 9 * d), c + Vector2(20, -9 * d)])
+		l.width = 13.0
+		l.default_color = Color("ffd23a")
+		l.joint_mode = Line2D.LINE_JOINT_ROUND
+		l.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		l.end_cap_mode = Line2D.LINE_CAP_ROUND
+		_root.add_child(l)
+		hit(Rect2(SIDE.position.x, a[1], SIDE.size.x, 60), func(): _step(d))
+	var sc := ScrollContainer.new()
+	sc.position = SIDE.position + Vector2(8, 70)
+	sc.size = SIDE.size - Vector2(16, 140)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	sc.scroll_deadzone = 12
+	_root.add_child(sc)
+	var page := Control.new()
+	page.custom_minimum_size = Vector2(sc.size.x, ORDER.size() * FACE)
+	page.mouse_filter = Control.MOUSE_FILTER_PASS
+	sc.add_child(page)
+	_host = page
+	for i in range(ORDER.size()):
+		var id: String = ORDER[i]
+		var on := id == char_id
+		var r := Rect2(12 if not on else 7, i * FACE + (6 if not on else 2), 114 if not on else 124, FACE - (12 if not on else 4))
+		var p := box(r, Color("ffb61e") if on else Color("2f6be8"), Color("fff0a0") if on else Color("8ac4ff"), 24, 6 if on else 3)
+		var t := TextureRect.new()
+		t.texture = Characters.face(id, Rewards.worn(id))
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		t.position = Vector2(6, 4)
+		t.size = r.size - Vector2(12, 8)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(t)
+		if not Legends.open(id):
+			UiKit.lock(page, Rect2(r.end.x - 34, r.end.y - 36, 28, 31))
+		var b := hit(Rect2(0, i * FACE, sc.size.x, FACE), func():
+			if id != char_id:
+				Snd.sfx("beep", -8.0)
+				_switch(id))
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+	_host = _root
+	# المختارة تبقى ظاهرة، والقائمة لا تقفز بعد كل لمسة
+	var at := ORDER.find(char_id) * FACE
+	_scroll = clampi(_scroll, int(at + FACE - sc.size.y), int(at))
+	sc.set_deferred("scroll_vertical", _scroll)
+	sc.get_v_scroll_bar().value_changed.connect(func(v: float): _scroll = int(v))
+
+
 func _go_tab(n: int) -> void:
 	if n == tab:
 		return
@@ -234,8 +293,6 @@ func _build_extras() -> void:
 	for k in range(Extras.list(_kind()).size()):
 		var kk := k
 		hit(_xcard(k), func(): _pick_x(kk))
-	hit(Rect2(30, 130, 130, 60), func(): _step(-1))
-	hit(Rect2(30, 735, 130, 70), func(): _step(1))
 	var dy := float(BAR_DY.get(char_id, 0))
 	txt(Loc.t("معاينة"), Rect2(870, 742 + dy, 180, 66), 36, Color.WHITE, Color("3a0a70"), 7)
 	hit(Rect2(735, 725, 420, 110), _try_x)
@@ -320,8 +377,6 @@ func _refresh_x(new_model := true) -> void:
 	var dy := float(BAR_DY.get(char_id, 0))
 	txt(Characters.character_name(char_id), Rect2(245, 728 + dy, 330, 44), 30, Color.WHITE, Color("0a1a5a"), 6)
 	txt(Extras.label(kind, _pickx), Rect2(245, 768 + dy, 330, 48), 32, Color("ffd54a"), Color("3a1a00"), 7)
-	if char_id == "fox":
-		txt(Characters.short_name("fox"), Rect2(28, 312, 128, 36), 24, Color.WHITE, Color("0a1a5a"), 5)
 	_buy_x(kind, cur)
 	_host = _root
 	if tab == 2:
@@ -459,8 +514,6 @@ func _refresh(new_model := true) -> void:
 	var dy := float(BAR_DY.get(char_id, 0))
 	txt(Characters.character_name(char_id), Rect2(245, 728 + dy, 330, 44), 30, Color.WHITE, Color("0a1a5a"), 6)
 	txt(costume_name(char_id, _sel), Rect2(245, 768 + dy, 330, 48), 32, Color("ffd54a"), Color("3a1a00"), 7)
-	if fox:
-		txt(Characters.short_name("fox"), Rect2(28, 312, 128, 36), 24, Color.WHITE, Color("0a1a5a"), 5)
 	if _sel != 0 and not fox:      # العودة إلى الزي الأساسي
 		var br := Rect2(SHOW.position.x + 145, SHOW.position.y + 16, 240, 52)
 		box(br, Color("1f9a3a") if worn != 0 else Color("ffb61e"), Color.WHITE, 26, 3)

@@ -9,6 +9,8 @@ signal slid
 signal stumbled(kind: String)
 signal punch_started
 signal punch_hit(target: Dictionary)
+signal winding(t: float)          # يرفع قبضته بوضوح قبل أن يضرب من الخلف (إنذار للاعب)
+signal parry_started              # رفع درعه: ضربة تصل الآن تُصد
 signal gate_passed(combo: int, i: int)
 signal punch_strike
 signal punch_cancelled            # سبقه خصمه باللكمة: لكمته تُلغى
@@ -44,6 +46,10 @@ const FALL_RESPAWN := 0.55      # زمن السقوط قبل أن تلتقطه �
 const PUNCH_RANGE := 2.3
 const PUNCH_WIDTH := 1.25
 const PUNCH_HIT_AT := 0.20      # لحظة وصول القبضة (ذروة المدّ في مقطع اللكمة ≈ 0.22 ث)
+## التصدي: زر اللكم نفسه حين يكون خلفك من يهمّ بضربك
+const PARRY_WIN := 0.40          # مدة بقاء الدرع مرفوعًا بعد الضغطة
+const PARRY_CD := 3.0
+const WIND := [0.46, 0.38, 0.30] # كم يرفع المنافس قبضته قبل لكمته حسب الصعوبة (تضاف إلى PUNCH_HIT_AT)
 const PUNCH_REACH_X := 2.0      # أقصى بُعد جانبي للإصابة (م)
 const KNOCK_V := 9.5             # ≈ مترين جانبًا
 const SHOVE_DECAY := 18.0
@@ -64,7 +70,7 @@ const ABILITIES := {
 	"bombo": {"time": 0.60, "cd": 7.0, "mul": 1.22},
 	"lulu": {"time": 0.70, "cd": 6.5, "mul": 1.22},     # فخ زلق خلفها
 	"dino": {"time": 0.60, "cd": 7.5, "mul": 1.14},     # دوسة تبطئ القريبين
-	"bibo": {"time": 1.60, "cd": 6.0, "mul": 1.08},     # قفزة ثانية في الهواء
+	"bibo": {"time": 1.60, "cd": 6.0, "mul": 1.12},     # وثبتان متتاليتان: قصيرة ثم أعلى وأبعد
 	"batboot": {"time": 0.90, "cd": 7.0, "mul": 1.30},  # انزلاق صاروخي لا يُدفع أثناءه
 	"kung": {"time": 1.80, "cd": 8.0, "mul": 1.04},     # يرد الضربة على صاحبها
 	"sosu": {"time": 0.85, "cd": 6.5, "mul": 1.38},     # اندفاع ناري
@@ -74,7 +80,7 @@ const ABILITIES := {
 ## موازنة دقيقة للسرعة، مضبوطة بالمحاكاة (tools/balance.gd) حتى تتساوى متوسطات أزمنة الجميع.
 static var trim := {}
 const TRIM_L := {8: {"arthur": 0.990, "ziko": 1.006, "lulu": 1.008, "kung": 1.008}}      # تصحيح خاص بحلبة
-const TRIM := {"fox": 1.0018, "bombo": 1.0053, "ziko": 0.9967, "robo": 1.0111, "lulu": 1.0045, "dino": 1.0007, "bibo": 1.0057, "batboot": 0.9994, "kung": 1.0050, "sosu": 0.9935, "zain": 1.0053, "arthur": 1.0002}
+const TRIM := {"fox": 1.0018, "bombo": 1.0053, "ziko": 0.9967, "robo": 1.0111, "lulu": 1.0045, "dino": 1.0007, "bibo": 0.9845, "batboot": 0.9994, "kung": 1.0050, "sosu": 0.9935, "zain": 1.0053, "arthur": 1.0002}
 const SHIELD_CD := 13.0        # تجدد درع آرثر
 const FOCUS_T := 9.0           # ثوانٍ حتى يكتمل تركيز كونغ
 const ROCKET_V := 15.5
@@ -224,13 +230,19 @@ var rail_k := 1.0               # عربة خلف عربة على السكة ن�
 var t_fall := 0.0
 var t_punch := -1.0
 var t_punch_cd := 0.0
+var t_wind := 0.0                # يرفع قبضته الآن (لنسخة متسابق بعيد: كم بقي حتى تصل ضربته)
+var t_parry := 0.0               # درعه مرفوع
+var t_parry_cd := 0.0
+var parry_win := PARRY_WIN       # أطول في غرفة الأصدقاء
+var threat := 0                  # 2 = من خلفه رفع قبضته، 1 = صديق خلفه في مدى الضرب
+var human := false               # يقوده لاعب
 var t_won := 0.0
 var t_dash := 0.0
 var t_dash_cd := 0.0
 var t_boost := 0.0
 var t_slow := 0.0               # إبطاء من دوسة دينو أو عاصفة آرثر
 var t_slip := 0.0               # انزلاق فوق فخ لولو
-var air_jumps := 0              # قفزات هوائية متبقية (بيبو)
+var hops := 0                   # وثبات بيبو المتبقية: تنطلق الثانية وحدها عند ملامسة الأرض أو فوق حفرة
 var t_coyote := 0.0
 var t_jump_buf := 0.0
 var _punch_resolved := true
@@ -428,7 +440,15 @@ func _tick_timers(dt: float) -> void:
 		if was < 1.0 and focus >= 1.0:
 			trick.emit("trait")
 	if t_dash <= 0.0:
-		air_jumps = 0
+		hops = 0
+	t_parry = maxf(t_parry - dt, 0.0)
+	t_parry_cd = maxf(t_parry_cd - dt, 0.0)
+	if t_wind > 0.0:
+		t_wind -= dt
+		if t_wind <= 0.0:
+			t_wind = 0.0
+			if state != State.STUMBLE and state != State.FALLING:
+				_punch_now()
 	t_coyote = maxf(t_coyote - dt, 0.0)
 	t_jump_buf = maxf(t_jump_buf - dt, 0.0)
 	t_fall = maxf(t_fall - dt, 0.0)
@@ -478,8 +498,6 @@ func _handle_actions() -> void:
 		_leap(9.0 / JUMP_V)
 		_queued_slide = false
 		trick.emit("flutter")
-	elif input.jump and air_jumps > 0 and not _grounded and state == State.AIR:
-		_air_jump()
 	elif input.jump and riding and not _grounded and state == State.AIR and t_trick < 0.0 and trick_n < 2:
 		t_trick = 0.0          # سحبة ثانية لأعلى في الهواء: شقلبة، ومع التوجيه يمينًا أو يسارًا دوران، والثانية برغي
 		trick_k = 2 if trick_n > 0 else (1 if absf(input.steer) > 0.4 else 0)
@@ -492,13 +510,41 @@ func _handle_actions() -> void:
 		elif not _grounded:
 			vy = minf(vy, -17.0)
 			_queued_slide = true
-	if input.punch and t_punch_cd <= 0.0 and state != State.STUMBLE:
-		t_punch = 0.0
-		t_punch_cd = PUNCH_COOLDOWN
-		_punch_resolved = false
-		punch_started.emit()
+	if input.punch and threat > 0 and t_parry_cd <= 0.0 and state != State.STUMBLE and state != State.FALLING:
+		t_parry = parry_win
+		t_parry_cd = PARRY_CD
+		parry_started.emit()
+	elif input.punch and t_punch_cd <= 0.0 and state != State.STUMBLE:
+		_punch_now()
+	if hops > 0 and t_dash > 0.0 and state != State.STUMBLE and state != State.FALLING:
+		if _grounded and not (hopping or winging or boating or carting or swing >= 0) or not _grounded and state == State.AIR and vy < -3.0 and not track.solid_at(s + speed * 0.05, x):
+			_hop2()
 	if input.special and dash_ready():
 		_use_ability()
+
+
+func _punch_now() -> void:
+	t_punch = 0.0
+	t_punch_cd = PUNCH_COOLDOWN
+	_punch_resolved = false
+	punch_started.emit()
+
+
+## لكمة منافس من خلف لاعب: يرفع قبضته أولًا كي يراها اللاعب ويقدر على صدها أو تفاديها.
+func wind_up(t: float) -> void:
+	if t_punch_cd > 0.0 or t_wind > 0.0:
+		return
+	t_wind = t
+	t_punch_cd = t + PUNCH_COOLDOWN
+	winding.emit(t)
+
+
+## صد ضربة: دفعة سرعة صغيرة وحماية قصيرة.
+func parry_ok() -> void:
+	t_parry = 0.0
+	t_boost = maxf(t_boost, 0.7)
+	t_invuln = maxf(t_invuln, 0.5)
+	trick.emit("parry")
 
 
 func ability_def() -> Dictionary:
@@ -541,10 +587,10 @@ func _use_ability() -> void:
 		_punch_resolved = false
 		punch_started.emit()
 	elif ability == "bibo":
-		# على الأرض: قفزة، ثم زر القفز في الهواء يعطي الثانية. في الهواء: القفزة الثانية فورًا
+		# على الأرض: وثبة قصيرة ثم الثانية وحدها. في الهواء: الثانية فورًا
 		if _grounded or t_coyote > 0.0:
-			air_jumps = 1
-			_leap()
+			hops = 1
+			_leap(0.80)
 			y = maxf(y, track.deck_h(s, x) + 0.001)
 			_grounded = false
 			t_coyote = 0.0
@@ -552,7 +598,7 @@ func _use_ability() -> void:
 			state = State.AIR
 			jumped.emit()
 		else:
-			_air_jump()
+			_hop2()
 	elif ability == "batboot":
 		state = State.SLIDE
 		t_slide = t_dash
@@ -568,9 +614,15 @@ func _leap(k := 1.0) -> void:
 	vy = JUMP_V * k * (sqrt(SNAP) if _snap else 1.0)
 
 
-func _air_jump() -> void:
-	air_jumps = 0
-	_leap()
+## وثبة بيبو الثانية: أعلى وأبعد، ومعها دفعة سرعة.
+func _hop2() -> void:
+	hops = 0
+	_leap(1.12)
+	y = maxf(y, track.deck_h(s, x) + 0.001) if track.solid_at(s, x) else y
+	_grounded = false
+	t_coyote = 0.0
+	t_boost = maxf(t_boost, 0.75)
+	trick.emit("hop2")
 	t_jump_buf = 0.0
 	_queued_slide = false
 	state = State.AIR
@@ -2342,7 +2394,7 @@ func _rise() -> void:
 
 ## لكمة رُفعت ولم تصل بعد.
 func punching() -> bool:
-	return t_punch >= 0.0 and not _punch_resolved
+	return t_wind > 0.0 or t_punch >= 0.0 and not _punch_resolved
 
 
 ## اللكمة الأسبق تفوز: من أُصيب أو تعثر قبل أن تصل قبضته تُلغى لكمته.
@@ -2350,6 +2402,7 @@ func cancel_punch() -> void:
 	if not punching():
 		return
 	t_punch = -1.0
+	t_wind = 0.0
 	_punch_resolved = true
 	super_punch = false
 	punch_cancelled.emit()
@@ -2501,7 +2554,7 @@ func net_step(dt: float) -> void:
 		return
 	time += dt
 	track.now = time
-	for k in ["t_dash", "t_boost", "t_invuln", "t_slow", "t_slip", "t_bubble", "t_chili", "t_stumble", "t_surf", "t_hop"]:
+	for k in ["t_wind", "t_dash", "t_boost", "t_invuln", "t_slow", "t_slip", "t_bubble", "t_chili", "t_stumble", "t_surf", "t_hop"]:
 		set(k, maxf(float(get(k)) - dt, 0.0))
 	if t_trick >= 0.0:
 		t_trick = minf(t_trick + dt, TRICK_TIME)

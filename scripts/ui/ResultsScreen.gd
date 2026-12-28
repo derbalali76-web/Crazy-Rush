@@ -3,6 +3,7 @@ extends ScreenBase
 ## شاشة نتائج السباق: صورة بلا نصوص (منصّة بلا شخصيات)؛ الشخصيات والأسماء والأزمنة والمكافآت حقيقية.
 ## الشخصيات تأتي من سجلّ Characters (entry.character، وإلا فوكسي).
 
+signal replay_pressed
 signal restart_pressed
 signal home_pressed
 signal next_pressed
@@ -82,6 +83,15 @@ func _build() -> void:
 	else:
 		hit(Rect2(680, 705, 300, 105), func(): restart_pressed.emit())
 	hit(Rect2(1050, 705, 430, 105), func(): next_pressed.emit())
+	if data.get("replay", false):      # أجمل لقطة في السباق
+		var rb := Rect2(1512, 712, 318, 92)
+		var pb := box(rb, Color("7a35e0"), Color("ffd54a"), 46, 5)
+		var tri := Polygon2D.new()
+		tri.color = Color("ffd23a")
+		tri.polygon = PackedVector2Array([Vector2(34, 26), Vector2(34, 66), Vector2(68, 46)])
+		pb.add_child(tri)
+		txt(Loc.t("أجمل لقطة"), Rect2(rb.position.x + 72, rb.position.y, rb.size.x - 92, rb.size.y), 38, Color.WHITE, Color("2a0a60"), 7)
+		hit(rb, func(): replay_pressed.emit())
 	var perf := "FPS %.0f  •  p95 %.0f ms  •  %s" % [float(data.get("avg_fps", 0)), float(data.get("p95_ms", 0)), str(data.get("quality", ""))]
 	txt(perf, Rect2(1450, 6, 400, 28), 16, Color("c9ffd6"), Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT)
 

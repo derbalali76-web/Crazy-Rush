@@ -288,23 +288,24 @@ func _build_advanced() -> void:
 		[Loc.t("مساعد القيادة"), "assist"],
 		[Loc.t("عرض عدّاد الأداء (FPS)"), "show_fps"],
 		[Loc.t("تخفيف الرسومات تلقائيًا عند الثقل"), "auto_quality"],
+		[Loc.t("تذكير يومي واحد"), "bell"],
 	]
-	var y := 232.0
+	var y := 230.0
 	for it in items:
-		_box(_adv, Rect2(460, y, 750, 70), C_ROW, C_ROW_EDGE, 28, 3)
-		_lbl(_adv, it[0], Rect2(700, y, 490, 70), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 4)
+		_box(_adv, Rect2(460, y, 750, 62), C_ROW, C_ROW_EDGE, 26, 3)
+		_lbl(_adv, it[0], Rect2(700, y, 490, 62), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 4)
 		var key: String = it[1]
-		var t := _btn(_adv, "", Rect2(480, y + 8, 190, 54), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 28, Color("c8ffd0"))
+		var t := _btn(_adv, "", Rect2(480, y + 6, 190, 50), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 28, Color("c8ffd0"))
 		t.pressed.connect(func():
 			Settings.set(key, not Settings.get(key))
 			Settings.save_settings()
 			_refresh())
 		_toggles[key] = t
-		y += 78.0
+		y += 68.0
 	# سرعة السباق للجميع: هادئة / متوسطة / سريعة
 	_box(_adv, Rect2(460, y, 750, 84), C_ROW, C_ROW_EDGE, 28, 3)
 	_lbl(_adv, Loc.t("سرعة السباق"), Rect2(960, y, 230, 84), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 4)
-	_lbl(_adv, Loc.t("المساعد يميل عن العوائق حين تريح إصبعك، ويقفز وحده في المستوى السهل"), Rect2(470, y + 92, 730, 56), 22, Color("a8c8ff"), HORIZONTAL_ALIGNMENT_CENTER, 4)
+	_lbl(_adv, Loc.t("المساعد يميل عن العوائق حين تريح إصبعك، ويقفز وحده في المستوى السهل"), Rect2(470, y + 84, 730, 50), 22, Color("a8c8ff"), HORIZONTAL_ALIGNMENT_CENTER, 4)
 	for k in range(3):
 		var pb := _btn(_adv, Loc.t(["هادئة", "متوسطة", "سريعة"][k]), Rect2(478 + k * 158, y + 11, 150, 62), Color("0a3a9a"), Color("062a7a"), 28, Color("2f8cff"))
 		pb.pressed.connect(func():
@@ -312,11 +313,11 @@ func _build_advanced() -> void:
 			Settings.save_settings()
 			_refresh())
 		_p_buttons.append(pb)
-	var rep := _btn(_adv, Loc.t("أرسل تقرير الأداء"), Rect2(560, 622, 550, 66), Color("2a6af0"), Color("174ac0"), 30, Color("9ac8ff"))
+	var rep := _btn(_adv, Loc.t("أرسل تقرير الأداء"), Rect2(560, 640, 550, 64), Color("2a6af0"), Color("174ac0"), 30, Color("9ac8ff"))
 	rep.pressed.connect(func():
 		if not Share.text(Share.report()):
 			_toast(Loc.t("نُسخ التقرير: ألصقه في رسالة"), 2.4))
-	var back := _btn(_adv, Loc.t("رجوع"), Rect2(660, 712, 350, 76), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 40, Color.WHITE)
+	var back := _btn(_adv, Loc.t("رجوع"), Rect2(660, 720, 350, 76), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, 40, Color.WHITE)
 	back.pressed.connect(func(): _adv.visible = false)
 
 

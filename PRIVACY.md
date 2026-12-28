@@ -5,8 +5,24 @@
 **Crazy Rush** لعبة سباق مجانية يطوّرها Ali Derbal. وُضعت هذه السياسة لتشرح ببساطة ما الذي يحدث لبياناتك.
 
 ### ما تحفظه اللعبة
-- تقدّمك (العملات، الأزياء، الشخصيات، أفضل الأزمنة وتسجيل أفضل سباق) والإعدادات والاسم الذي تختاره: **كلها على هاتفك فقط**. لا حسابات، ولا نستلم شيئًا منها، إلا إذا انضممت أنت إلى الصدارة (أدناه).
-- حذف اللعبة أو مسح بياناتها يحذف كل ذلك.
+- على هاتفك: تقدّمك (العملات، الجواهر، الأزياء، الشخصيات، أفضل الأزمنة وتسجيل أفضل سباق) والإعدادات والاسم الذي تختاره. لا حسابات ولا كلمات سر.
+- الاسم الذي تكتبه والإعدادات وتسجيل السباقات تبقى **على هاتفك فقط**.
+
+### حفظ التقدم على الإنترنت
+- كي لا يضيع تقدمك أو ما اشتريته عند تغيير الهاتف أو حذف اللعبة، نحفظ نسخة من **التقدم وحده** (العملات والجواهر والأزياء والنجوم والأزمنة) على خادمنا (Cloudflare) تحت **رمز عشوائي** تصنعه اللعبة. النسخة لا تحوي اسمك، ولا معرّف جهازك، ولا بريدك، ولا عنوان IP.
+- يُحفظ الرمز نفسه في خدمة Block Store من Google على هاتفك (ومع النسخ الاحتياطي لهاتفك إن كان مفعّلًا) كي تستعيد اللعبة تقدمك وحدها. من يملك الرمز يستطيع فتح تقدمك، فلا تعطه لأحد.
+- يمكنك إيقاف هذا الحفظ وحذف النسخة فورًا: حسابي ← حفظ التقدم ← «احذف النسخة من الخادم». والنسخة التي لا تُفتح مدة 400 يوم تُمحى وحدها (إلا إن كان فيها شراء بالمال).
+
+### الشراء (اختياري)
+- يمكن شراء الجواهر بالمال من Google Play. الدفع كله عند Google: **لا نرى بطاقتك ولا اسمك ولا بريدك**.
+- يصلنا من Google إيصال الشراء (رقم الطلب والمنتج ورمز الشراء والوقت) فنتحقق منه على خادمنا، ونحفظ بصمة الرمز والمنتج والوقت مع نسخة تقدمك كي لا يُستعمل الإيصال مرتين. سياسة Google: https://policies.google.com/privacy
+- ننصح الأهل بتفعيل طلب كلمة السر لكل عملية شراء في متجر Google Play.
+
+### التذكير اليومي
+إشعار واحد في اليوم على الأكثر، يصنعه هاتفك نفسه ولا يُرسل من خادم. يتوقف وحده بعد أيام قليلة بلا لعب، ويمكنك إيقافه من الإعدادات ← خيارات متقدمة.
+
+### مقطع أجمل لقطة
+يُصنع على هاتفك، ولا يخرج منه إلا إذا شاركته أنت.
 
 ### اللعب مع الأصدقاء عبر الواي فاي
 حين تفتح غرفة أو تدخلها، تتبادل الهواتف على الشبكة نفسها مباشرة: الاسم الذي اخترته، وشخصيتك وزيّك، وحركة السباق. لا تمر هذه البيانات بالإنترنت ولا تُحفظ بعد السباق.
@@ -37,7 +53,7 @@
 اللعبة مناسبة لكل الأعمار. لا نطلب من الأطفال ولا من غيرهم أي معلومات شخصية. ننصح الطفل ألا يكتب اسمه الحقيقي الكامل كاسم لاعب.
 
 ### الأذونات
-الإنترنت وحالة الشبكة والواي فاي (للإعلانات ولغرفة الأصدقاء وللصدارة) والاهتزاز. لا كاميرا، ولا ميكروفون، ولا موقع، ولا جهات اتصال، ولا ملفات.
+الإنترنت وحالة الشبكة والواي فاي (للإعلانات ولغرفة الأصدقاء وللصدارة ولحفظ التقدم) والاهتزاز والشراء من Google Play والإشعارات (إن سمحت بها). لا كاميرا، ولا ميكروفون، ولا موقع، ولا جهات اتصال، ولا ملفات.
 
 ### التواصل
 لأي سؤال: derbalali.bjtr@gmail.com
@@ -53,8 +69,24 @@ Last updated: 28 December 2026
 **Crazy Rush** is a free racing game developed by Ali Derbal. This policy explains what happens to your data.
 
 ### What the game stores
-- Your progress (coins, costumes, characters, best times and the recording of your best run), your settings and the player name you choose are kept **on your phone only**. There are no accounts, and we receive none of it unless you choose to join the leaderboard (below).
-- Uninstalling the game or clearing its data deletes all of it.
+- On your phone: your progress (coins, gems, costumes, characters, best times and the recording of your best run), your settings and the player name you choose. There are no accounts and no passwords.
+- The name you type, your settings and race recordings stay **on your phone only**.
+
+### Progress saved online
+- So that your progress and purchases are not lost when you change phones or uninstall the game, we keep a copy of the **progress only** (coins, gems, costumes, stars, times) on our server (Cloudflare) under a **random code** made by the game. The copy contains no name, no device identifier, no e-mail and no IP address.
+- The code itself is kept in Google's Block Store on your phone (and in your phone's own backup if it is on), so the game can bring your progress back by itself. Anyone who has the code can open your progress, so do not share it.
+- You can stop this and delete the copy at once: My account → Saved progress → "Delete the copy from the server". A copy that is not opened for 400 days is erased by itself (unless it holds something bought with money).
+
+### Purchases (optional)
+- Gems can be bought with money through Google Play. Payment is handled entirely by Google: **we never see your card, name or e-mail**.
+- We receive the purchase receipt from Google (order number, product, purchase token and time), check it on our server, and keep a fingerprint of the token, the product and the time with your saved progress so that a receipt cannot be used twice. Google's policy: https://policies.google.com/privacy
+- We advise parents to require the password for every purchase in the Google Play store.
+
+### Daily reminder
+One notification a day at most, made by your phone itself and not sent from a server. It stops by itself after a few days without playing, and you can turn it off in Settings → Advanced options.
+
+### Best-moment clip
+It is made on your phone and leaves it only if you share it.
 
 ### Playing with friends over Wi-Fi
 When you open or join a room, the phones on the same network exchange directly the player name you chose, your character and costume, and the movement of the race. This data does not go through the internet and is not kept after the race.
@@ -85,7 +117,7 @@ The "Send performance report" button in the settings writes your phone model and
 The game is suitable for all ages. We do not ask children, or anyone else, for personal information. We advise children not to use their full real name as a player name.
 
 ### Permissions
-Internet, network and Wi-Fi state (for ads, the friends room and the leaderboard) and vibration. No camera, microphone, location, contacts or files.
+Internet, network and Wi-Fi state (for ads, the friends room, the leaderboard and saved progress), vibration, Google Play purchases, and notifications (if you allow them). No camera, microphone, location, contacts or files.
 
 ### Contact
 Any question: derbalali.bjtr@gmail.com

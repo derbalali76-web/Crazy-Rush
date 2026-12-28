@@ -22,7 +22,7 @@ static func _load() -> void:
 	_loaded = true
 	_d = {}
 	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
+	if Safe.read(cf, PATH) == OK:
 		for k in cf.get_section_keys("u") if cf.has_section("u") else PackedStringArray():
 			_d[k] = clampi(int(cf.get_value("u", k, 1)), 1, MAX)
 
@@ -37,7 +37,7 @@ static func save() -> void:
 	var cf := ConfigFile.new()
 	for k in _d:
 		cf.set_value("u", k, _d[k])
-	cf.save(PATH)
+	Safe.write(cf, PATH)
 
 
 static func is_item(k: String) -> bool:

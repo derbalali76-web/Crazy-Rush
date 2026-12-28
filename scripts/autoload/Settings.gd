@@ -40,9 +40,23 @@ var perf_log: Array = []          # آخر السباقات: [حلبة، إطا�
 var ghost: bool = true            # سابق طيفك: أفضل زمن لك يركض معك
 var times: Dictionary = {}        # وقت كل حلبة (DayTime): معرّف -> رقم الاختيار
 var tutorial_done: bool = false
+var parry_tip: bool = false       # شُرح له زر الدرع
 var assist: bool = true           # مساعد القيادة: يتفادى العوائق حين يرتاح الإصبع، ويقفز وحده في المستوى السهل
-var total_coins: int = 0
-var gems: int = 0
+## العملات والجواهر تُخزَّن في الذاكرة مموّهة: برامج البحث عن الأرقام في الذاكرة لا تجدها.
+var _mk := randi() | 1
+var _c := _mk
+var _g := _mk + 77
+var total_coins: int:
+	get: return _c ^ _mk
+	set(v): _c = v ^ _mk
+var gems: int:
+	get: return (_g - 77) ^ _mk
+	set(v): _g = (v ^ _mk) + 77
+var receipts: Array = []          # مشتريات سُلّمت جواهرها (كي لا تُسلَّم مرتين)
+var paying: bool = false          # بدأ شراءً لم تصل جواهره بعد: نسأل المتجر عنه عند الفتح
+var bell: bool = true             # تذكير يومي واحد
+var bell_asked: bool = false
+var rated_at: int = 0
 var xp: int = 0
 var language: String = "ar"
 var player_name: String = "ALI"
@@ -51,12 +65,13 @@ var wins: int = 0
 
 
 func _ready() -> void:
+	Safe.migrate()
 	load_settings()
 
 
 func load_settings() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(PATH) != OK:
+	if Safe.read(cf, PATH) != OK:
 		_guess()
 		language = "ar"
 		Loc.set_lang(language)
@@ -103,6 +118,12 @@ func load_settings() -> void:
 	perf_log = cf.get_value("gfx", "perf_log", [])
 	times = cf.get_value("progress", "times", {})
 	tutorial_done = bool(cf.get_value("progress", "tutorial_done", int(cf.get_value("progress", "races", 0)) > 0))
+	receipts = cf.get_value("progress", "receipts", [])
+	paying = bool(cf.get_value("ui", "paying", false))
+	bell = bool(cf.get_value("ui", "bell", true))
+	bell_asked = bool(cf.get_value("ui", "bell_asked", false))
+	rated_at = int(cf.get_value("ui", "rated_at", 0))
+	parry_tip = bool(cf.get_value("progress", "parry_tip", false))
 	total_coins = int(cf.get_value("progress", "coins", 0))
 	gems = int(cf.get_value("progress", "gems", 0))
 	xp = int(cf.get_value("progress", "xp", int(cf.get_value("progress", "races", 0)) * 50 + int(cf.get_value("progress", "wins", 0)) * 100 + total_coins))      # كان يُحسب من العملات فيهبط المستوى عند الشراء
@@ -148,6 +169,12 @@ func save_settings() -> void:
 	cf.set_value("gfx", "perf_log", perf_log)
 	cf.set_value("progress", "times", times)
 	cf.set_value("progress", "tutorial_done", tutorial_done)
+	cf.set_value("progress", "receipts", receipts)
+	cf.set_value("ui", "paying", paying)
+	cf.set_value("ui", "bell", bell)
+	cf.set_value("ui", "bell_asked", bell_asked)
+	cf.set_value("ui", "rated_at", rated_at)
+	cf.set_value("progress", "parry_tip", parry_tip)
 	cf.set_value("controls", "assist", assist)
 	cf.set_value("progress", "coins", total_coins)
 	cf.set_value("progress", "gems", gems)
@@ -156,7 +183,7 @@ func save_settings() -> void:
 	cf.set_value("progress", "name", player_name)
 	cf.set_value("progress", "races", races_played)
 	cf.set_value("progress", "wins", wins)
-	cf.save(PATH)
+	Safe.write(cf, PATH)
 
 
 func reset_defaults() -> void:
@@ -292,6 +319,7 @@ func set_quality(q: int) -> void:
 	res_k = 1.0
 	slow = false      # اختيار اللاعب: نبدأ القياس من جديد
 	fps_cap = 0
+	auto_quality = quality == Quality.LOW      # ما يختاره اللاعب بنفسه لا تنزله اللعبة أبدًا (والمنخفضة قد تُخفَّف أكثر على هاتف ضعيف جدًا)
 	quality_changed.emit()
 
 

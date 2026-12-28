@@ -1870,18 +1870,29 @@ func _test_new_abilities() -> void:
 	for i in range(40):
 		lb.step(1.0 / 120.0)
 	check(lb.runners[0].times_hit == 0 and lb.runners[0].state == Runner.State.SLIDE, "batboot slide resists the punch")
-	var tops := []
-	for second in [false, true]:
-		var rb := _ability_pair("bibo", 20.0).runners[0]
-		rb.input.special = true
-		var top := 0.0
-		for i in range(140):
-			if second and i == 40:
-				rb.input.jump = true
-			rb.step(1.0 / 120.0)
-			top = maxf(top, rb.y - rb.track.deck_h(rb.s, rb.x))
-		tops.append(top)
-	check(tops[1] > tops[0] + 1.0, "bibo second jump goes higher (%.1f vs %.1f)" % [tops[1], tops[0]])
+	var rb := _ability_pair("bibo", 20.0).runners[0]
+	rb.input.special = true
+	var hop := []      # ارتفاع كل وثبة
+	var top := 0.0
+	for i in range(200):
+		rb.step(1.0 / 120.0)
+		var hh := rb.y - rb.track.deck_h(rb.s, rb.x)
+		if i > 0 and top > 0.3 and (hh < 0.02 or rb.hops == 0 and hop.is_empty()):
+			hop.append(top)
+			top = 0.0
+		top = maxf(top, hh)
+	check(hop.size() == 2 and hop[1] > hop[0] + 0.5 and hop[0] > 0.9, "bibo hops twice by himself, the second one higher %s" % [hop])
+	# التصدي: المنافس يرفع قبضته، واللاعب يضغط زر اللكم
+	for tap in [-1, 12, 40, 62]:      # بلا ضغط، مبكر مع بداية الرفع، في الوقت، متأخر بعد الإصابة
+		RaceLogic.level = 1
+		var lp := _ability_pair("fox", -1.6)
+		lp.runners[1].wind_up(0.38)
+		for i in range(80):
+			if i == tap:
+				lp.runners[0].input.punch = true
+			lp.step(1.0 / 100.0)
+		var saved: bool = lp.runners[0].times_hit == 0 and lp.runners[1].times_hit == 1
+		check(saved == (tap == 40), "parry: tap at frame %d (you %d, rival %d)" % [tap, lp.runners[0].times_hit, lp.runners[1].times_hit])
 	for pid in ["fox", "zain"]:
 		var rz := _ability_pair(pid, 20.0).runners[0]
 		rz.track.obstacles.append({"type": "log", "s": 56.0, "s0": 55.6, "s1": 56.4, "x": 0.0, "x0": -2.0, "x1": 2.0, "y0": 0.0, "y1": 0.8, "alive": true})
@@ -3290,7 +3301,7 @@ func test_adventure() -> void:
 	Adventure.reset_for_tests()
 	check(Adventure.total() == 42 and Adventure.open(0) and not Adventure.open(1) and not Adventure.world_open(1), "adventure: only the first stage is open at the start")
 	var r := Adventure.finish(0, 2)
-	check(r.fresh == 2 and Adventure.open(1) and r.coins == 2 * Adventure.star_coins(0), "adventure: two stars pay twice and open the next stage")
+	check(r.fresh == 2 and Adventure.open(1) and r.coins == Adventure.star_coins(0, 0) + Adventure.star_coins(0, 1) and Adventure.star_coins(0, 2) == 150 and Adventure.star_coins(5, 0) < Adventure.star_coins(5, 1), "adventure: two stars pay twice and open the next stage")
 	check(Adventure.finish(0, 1).fresh == 0 and Adventure.stars(0) == 2 and Adventure.finish(0, 3).fresh == 1, "adventure: a worse run loses nothing, a better one pays the difference")
 	for i in range(1, 6):
 		Adventure.finish(i, 1)

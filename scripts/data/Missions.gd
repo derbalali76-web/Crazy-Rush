@@ -43,7 +43,7 @@ static func _load() -> void:
 		return
 	_loaded = true
 	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
+	if Safe.read(cf, PATH) == OK:
 		for s in ["day", "week"]:
 			_d[s] = {
 				"p": int(cf.get_value(s, "period", -1)),
@@ -76,7 +76,7 @@ static func save() -> void:
 		cf.set_value(s, "prog", _d[s]["prog"])
 		cf.set_value(s, "claimed", _d[s]["claimed"])
 		cf.set_value(s, "chest", _d[s].get("chest", false))
-	cf.save(PATH)
+	Safe.write(cf, PATH)
 
 
 static func reset_for_tests() -> void:

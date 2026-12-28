@@ -343,7 +343,10 @@ func _drive(dt: float, r: Runner, others: Array) -> void:
 			var ds: float = other.s - r.s
 			if ds > -0.2 and ds < Runner.PUNCH_RANGE - 0.2 and absf(other.x - r.x) < 1.5:
 				if _rng.randf() < aggression * (0.35 + 0.65 * skill):
-					r.input.punch = true
+					if other.human and ds > 0.2:
+						r.wind_up(Runner.WIND[RaceLogic.level])
+					else:
+						r.input.punch = true
 					break
 	chasing = false
 	# هجوم: توجّه نحو أقرب منافس أمامك خلال 7 أمتار

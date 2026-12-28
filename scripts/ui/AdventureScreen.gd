@@ -128,7 +128,7 @@ func _draw() -> void:
 		world = cur / Adventure.PER
 		_draw()
 		_sheet(cur), 42)
-	txt(Loc.t("كل نجمة جديدة تمنحك عملات، وكل زعيم جواهر"), Rect2(1044, 712, 750, 112), 32, Color("ffe84a"), Color("2a0a60"), 6)
+	txt(Loc.t("كلما علت نجمتك زادت عملاتها، وكل زعيم يمنحك جواهر"), Rect2(1044, 712, 750, 112), 32, Color("ffe84a"), Color("2a0a60"), 6)
 	txt("★ %d / %d" % [Adventure.all_stars(), Adventure.total() * 3], Rect2(150, 196, 330, 50), 36, Color("ffe45a"), Color("3a0a70"), 6)
 	txt(Characters.character_name(Settings.selected_character), Rect2(86, 734, 440, 66), 34, Color.WHITE, Color("1b0a50"), 6)
 	_host = _root
@@ -233,7 +233,7 @@ func _sheet(n: int) -> void:
 			txt("✓", Rect2(p.position.x + 66, y, 60, 80), 44, Color("8dff7a"), Color("0a3a14"), 7)
 		else:
 			_pic(load("res://assets/ui/rewards/coin.webp"), Rect2(p.position.x + 70, y + 20, 40, 40))
-			num(str(Adventure.star_coins(int(st.w))), Rect2(p.position.x + 108, y + 14, 80, 52), 26)
+			num(str(Adventure.star_coins(int(st.w), i)), Rect2(p.position.x + 108, y + 14, 80, 52), 26)
 	_green(Rect2(p.position.x + 230, p.position.y + 446, 400, 110), Loc.t("ابدأ"), func(): stage_pressed.emit(n), 56)
 	_host = _root
 

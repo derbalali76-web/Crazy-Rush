@@ -11,6 +11,7 @@ signal trap_sprung(victim: int)
 signal eliminated(who: int, gate: int)          # خرج عند البوابة
 signal gate_passed(who: int, gate: int)
 signal said(who: int, k: int)                  # عبارة من متفرج
+signal parried(who: int, by: int)              # who صد ضربة by القادمة من خلفه
 signal punch_won(winner: int, loser: int)      # لكمتان متقابلتان: الأسبق فاز والأخرى أُلغيت
 
 const FULL := 6               # سباق عادي: حيوي دائمًا وبلا زحام (قيس بـ tools/pack.gd)
@@ -63,6 +64,7 @@ func _init(player_runner: Runner, player_slot := 3, seed_v := 1234) -> void:
 		if ais[i] != null:
 			ais[i].lane_x = grid[i].x
 	for i in range(RACERS):
+		runners[i].human = ais[i] == null
 		runners[i].punch_strike.connect(_on_strike.bind(i))
 		runners[i].dashed.connect(_on_ability.bind(i))
 	if elim:
@@ -126,6 +128,7 @@ func step(dt: float) -> void:
 		runners[i].step(dt)
 		if online():
 			runners[i].net_track(dt)
+	_threats()
 	if elim:
 		_elim_step()
 	if items:
@@ -427,6 +430,48 @@ func _separate(dt: float) -> void:
 					b.x = clampf(b.x - dir * push * (2.0 if a.lanes else 1.0), b.lims().x, b.lims().y)
 
 
+## هل خلف لاعب هذا الهاتف من يهمّ بضربه؟ عندها يصبح زر اللكم درعًا.
+const PARRY_AI := [0.04, 0.10, 0.18]      # احتمال أن يصد المنافس ضربتك من خلفه، والزعيم أكثر
+var parry_more := 0.0                     # زيادة الزعيم
+
+
+func _threats() -> void:
+	var r := runners[player]
+	r.threat = 0
+	if r.out or r.time < r.peace or r.t_invuln > 0.0 or r.state in [Runner.State.FALLING, Runner.State.FINISHED, Runner.State.STUMBLE]:
+		return
+	for j in range(RACERS):
+		var v := runners[j]
+		if j == player or v.out:
+			continue
+		var ds := r.s - v.s
+		if ds < 0.1 or ds > v.punch_range() + 0.7 or absf(r.x - v.x) > v.punch_reach_x() + 0.3:
+			continue
+		if v.punching():
+			r.threat = 2
+			return
+		if online() and human[j]:
+			r.threat = 1
+	if r.threat == 1:      # صديق قريب خلفه، لكن أمامه من يلكمه: الزر يبقى لكمة
+		for j in range(RACERS):
+			var ds2 := runners[j].s - r.s
+			if j != player and not runners[j].out and ds2 > 0.0 and ds2 < Runner.PUNCH_RANGE + 0.5 and absf(runners[j].x - r.x) < Runner.PUNCH_REACH_X:
+				r.threat = 0
+
+
+## المضروب v صد ضربة by القادمة من خلفه؟
+func _parries(v: int, by: int) -> bool:
+	var r := runners[v]
+	if r.s - runners[by].s < 0.1 or r.t_invuln > 0.0:
+		return false
+	if r.t_parry > 0.0:
+		return true
+	if ais[v] != null and r.t_parry_cd <= 0.0 and r.state == Runner.State.RUN and runners[by].human and randf() < PARRY_AI[level] + parry_more:
+		r.t_parry_cd = 7.0
+		return true
+	return false
+
+
 func _on_strike(attacker: int) -> void:
 	if online():
 		_net_strike(attacker)
@@ -443,6 +488,13 @@ func _on_strike(attacker: int) -> void:
 			var dir := signf(dx) if absf(dx) > 0.15 else (1.0 if (attacker + j) % 2 == 0 else -1.0)
 			if v.guarding() and v.t_invuln <= 0.0:
 				# دفاع كونغ: الضربة ترتد على صاحبها
+				if a.take_hit():
+					a.shove(-dir, PUNCH_SHOVE)
+					racer_hit.emit(attacker, j)
+				continue
+			if _parries(j, attacker):
+				v.parry_ok()
+				parried.emit(j, attacker)
 				if a.take_hit():
 					a.shove(-dir, PUNCH_SHOVE)
 					racer_hit.emit(attacker, j)
@@ -548,6 +600,10 @@ func go_online(bots: Array, host: bool, out: Callable) -> void:
 		r.landed.connect(func(hard: bool): _tell(i, ["a", 2, hard]))
 		r.stumbled.connect(func(kind: String): _tell(i, ["a", 3, kind]))
 		r.punch_cancelled.connect(func(): _tell(i, ["a", 4, false]))
+		r.winding.connect(func(t: float): _tell(i, ["a", 5, t]))
+		r.parry_started.connect(func(): _tell(i, ["a", 6, false]))
+		r.human = human[i]
+		r.parry_win = Runner.PARRY_WIN + 0.15
 	if items:
 		items.hit.connect(func(v: int, by: int, k: String): _tell(v, ["ih", by, k]))
 		items.blocked.connect(func(v: int, k: String): _tell(v, ["ib", k]))
@@ -598,6 +654,7 @@ func take_over(i: int) -> void:
 		return
 	remote[i] = false
 	human[i] = false
+	runners[i].human = false
 	var ai := RacerAI.new(0.8, 0.5, 977 + i * 31)
 	ai.lane_x = runners[i].x
 	ais[i] = ai
@@ -608,6 +665,7 @@ func take_over(i: int) -> void:
 func now_bot(i: int) -> void:
 	if i < human.size():
 		human[i] = false
+		runners[i].human = false
 
 
 func humans_done() -> bool:
@@ -659,6 +717,12 @@ func _take_hit(v: int, by: int, dir: float, power: float, first: bool, t0 := 0.0
 	if first and r.guarding() and r.t_invuln <= 0.0:      # دفاع كونغ: ترتد إلى صاحبها
 		_hit_or_ask(by, v, -dir, PUNCH_SHOVE, false)
 		return
+	if first and _parries(v, by):
+		r.parry_ok()
+		parried.emit(v, by)
+		outbox.call(v, ["pa", by], -1)
+		_hit_or_ask(by, v, -dir, PUNCH_SHOVE, false)
+		return
 	var clash := r.punching()
 	if not r.take_hit():
 		return
@@ -691,7 +755,13 @@ func net_event(i: int, ev: Array) -> void:
 			said.emit(i, int(ev[1]))
 		"a":
 			match int(ev[1]):
+				5:
+					r.t_wind = clampf(float(ev[2]), 0.0, 1.0) + Runner.PUNCH_HIT_AT
+					r.winding.emit(float(ev[2]))
+				6:
+					r.parry_started.emit()
 				0:
+					r.t_wind = maxf(r.t_wind, Runner.PUNCH_HIT_AT)
 					r.super_punch = bool(ev[2])
 					r.punch_started.emit()
 				1:
@@ -701,6 +771,7 @@ func net_event(i: int, ev: Array) -> void:
 				3:
 					r.stumbled.emit(str(ev[2]))
 				4:
+					r.t_wind = 0.0
 					r.punch_cancelled.emit()
 		"ab":
 			r.net_place(float(ev[1]), float(ev[2]))
@@ -709,6 +780,9 @@ func net_event(i: int, ev: Array) -> void:
 			var v := int(ev[1])
 			if v >= 0 and v < RACERS and v != i and not is_remote(v):
 				_take_hit(v, i, signf(float(ev[2])), float(ev[3]), bool(ev[4]), float(ev[5]))
+		"pa":
+			if int(ev[1]) >= 0 and int(ev[1]) < RACERS:
+				parried.emit(i, int(ev[1]))
 		"hit":
 			var by := int(ev[1])
 			if by >= 0 and by < RACERS and by != i:

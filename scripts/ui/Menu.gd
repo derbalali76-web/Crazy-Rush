@@ -305,7 +305,7 @@ func _player_level() -> Array:
 func _build_texts() -> void:
 	var navy := Color("0a1a5a")
 	# بطاقة اللاعب: الاسم + المستوى + شريط الخبرة
-	_num(Settings.player_name, Rect2(180, 30, 280, 50), 40, navy, 6)
+	_name_l = _num(Settings.player_name, Rect2(180, 30, 280, 50), 40, navy, 6)
 	var lv := _player_level()
 	_num(str(lv[0]), Rect2(172, 80, 66, 52), 34, Color("5a3a00"), 6)
 	_box(Rect2(232, 90, 206, 36), Color("0b1c52"), Color("5a7ae0"), 16, 2)
@@ -350,12 +350,14 @@ func _back() -> void:
 	if _coins_l:
 		_coins_l.text = str(Settings.total_coins)
 		_gems_l.text = str(Settings.gems)
+	_name_l.text = Settings.player_name
 	_gift_button()
 	_refresh_char()
 
 
 var _coins_l: Label
 var _gems_l: Label
+var _name_l: Label
 var _gift: Control
 
 
@@ -406,6 +408,64 @@ func open_room(web := false, code := "") -> void:
 		_back())
 	_settings = rs
 	add_child(rs)
+
+
+## سؤال لطيف قبل نافذة أندرويد: تذكير يومي بالهدية؟ مرة واحدة فقط.
+func ask_bell() -> void:
+	var o := Control.new()
+	o.size = Vector2(W, H)
+	o.z_index = 20
+	_root.add_child(o)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.16, 0.72)
+	dim.position = Vector2(-400, -200)
+	dim.size = Vector2(W + 800, H + 400)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	o.add_child(dim)
+	var p := UiKit.panel(Vector2(900, 430))
+	p.position = Vector2(W * 0.5 - 450, H * 0.5 - 215)
+	o.add_child(p)
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/ui/rewards/chest.webp")
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.position = Vector2(340, 18)
+	ic.size = Vector2(220, 140)
+	p.add_child(ic)
+	for q in [[Loc.t("نذكّرك بهديتك اليومية؟"), 46, Color("ffe45a"), 150.0], [Loc.t("إشعار واحد في اليوم على الأكثر، وتوقفه متى شئت من الإعدادات"), 27, Color.WHITE, 226.0]]:
+		var sz: int = q[1]
+		while sz > 16 and UiKit.font().get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x * 1.08 > 840.0:
+			sz -= 1
+		var l := UiKit.bold_label(q[0], sz, q[2], Color("0a1a5a"), 7)
+		l.position = Vector2(20, q[3])
+		l.size = Vector2(860, 70)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		p.add_child(l)
+	var yes := UiKit.button(Loc.t("نعم، ذكّرني"), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, Vector2(380, 88), 36)
+	yes.position = Vector2(470, 316)
+	yes.pressed.connect(func():
+		o.queue_free()
+		Play.bell_ask())
+	p.add_child(yes)
+	var no := UiKit.button(Loc.t("لا، شكرًا"), UiKit.C_BLUE_TOP, UiKit.C_BLUE_BOT, Vector2(320, 88), 32)
+	no.position = Vector2(60, 316)
+	no.pressed.connect(func():
+		Settings.bell = false
+		Settings.bell_asked = true
+		Settings.save_settings()
+		o.queue_free())
+	p.add_child(no)
+
+
+## تقدم سابق وُجد لهذا اللاعب، أو شاشة الحفظ نفسها.
+func open_save(found := {}) -> void:
+	if _settings:
+		return
+	var sv := SaveScreen.new()
+	sv.found = found
+	sv.closed.connect(_back)
+	_settings = sv
+	add_child(sv)
 
 
 func open_rewards() -> void:

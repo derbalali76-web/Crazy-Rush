@@ -18,7 +18,7 @@ static func _fmt_time(t: float) -> String:
 
 
 func _build() -> void:
-	topbar(Rect2(1421, 27, 55, 37), Rect2(1668, 28, 56, 36), Rect2(1745, 0, 118, 100))
+	topbar(Rect2(1421, 27, 55, 37), Rect2(1668, 28, 56, 36), Rect2(1745, 0, 118, 100), Callable(), 92.0)
 	txt(Loc.t("حسابي"), Rect2(640, 20, 520, 70), 52, Color.WHITE, Color("5a2a00"), 8)
 	# صورته: الشخصية المختارة داخل الإطار الذهبي
 	var pc := Settings.selected_character
@@ -57,6 +57,13 @@ func _build() -> void:
 	txt(Loc.t("تغيير الاسم"), Rect2(960, 690, 390, 100), 48, Color.WHITE, Color("0b4a12"), 8)
 	hit(Rect2(365, 685, 495, 120), _close)
 	hit(Rect2(925, 685, 575, 120), _rename)
+	# حفظ التقدم على الإنترنت
+	var sr := Rect2(1522, 694, 322, 104)
+	box(sr, Color("1f63d8"), Color("ffd54a"), 46, 5)
+	txt(Loc.t("حفظ التقدم"), Rect2(1536, 694, 294, 62), 34, Color.WHITE, Color("0a1a5a"), 7)
+	var fine := Cloud.active() and Cloud.at > 0
+	txt("✓ " + Loc.t("محفوظ") if fine else Loc.t("غير محفوظ") if Cloud.off or Cloud.moved else "...", Rect2(1536, 746, 294, 44), 24, Color("8dff7a") if fine else Color("ffd0a0"), Color("0a1a5a"), 5)
+	hit(sr, func(): add_child(SaveScreen.new()))
 
 
 func _rename() -> void:
@@ -73,7 +80,8 @@ func _rename() -> void:
 	title.size = Vector2(660, 70)
 	_root.add_child(title)
 	var le := LineEdit.new()
-	le.text = Settings.player_name
+	var old: String = Settings.player_name
+	le.text = old
 	le.max_length = 12
 	le.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	le.position = Vector2(W * 0.5 - 270, 98)
@@ -83,21 +91,26 @@ func _rename() -> void:
 	_root.add_child(le)
 	var ok := UiKit.button(Loc.t("حفظ"), UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, Vector2(250, 80), 36)
 	ok.position = Vector2(W * 0.5 - 270, 200)
+	# يُحفظ مع كل حرف: من أغلق لوحة المفاتيح أو خرج دون «حفظ» لا يضيع اسمه
+	var take := func(s: String):
+		var n := s.strip_edges()
+		Settings.player_name = n if n != "" else old
+		Settings.save_settings()
+		_name_label.text = Settings.player_name
+	le.text_changed.connect(take)
 	var keep := func():
 		if _dialog == null:
 			return
-		var n := le.text.strip_edges()
-		if n != "":
-			Settings.player_name = n
-			Settings.save_settings()
-			_name_label.text = n
+		take.call(le.text)
 		_close_dialog(dim, panel, title, le)
 	ok.pressed.connect(keep)
 	le.text_submitted.connect(func(_t: String): keep.call())      # «تم» في لوحة المفاتيح تحفظ
 	_root.add_child(ok)
 	var cancel := UiKit.button(Loc.t("إلغاء"), UiKit.C_RED_TOP, UiKit.C_RED_BOT, Vector2(250, 80), 36)
 	cancel.position = Vector2(W * 0.5 + 20, 200)
-	cancel.pressed.connect(func(): _close_dialog(dim, panel, title, le))
+	cancel.pressed.connect(func():
+		take.call(old)
+		_close_dialog(dim, panel, title, le))
 	_root.add_child(cancel)
 	_dialog.set_meta("extra", [ok, cancel])
 	le.set_meta("name_box", true)

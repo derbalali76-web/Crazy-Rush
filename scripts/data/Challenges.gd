@@ -23,7 +23,7 @@ static func _load() -> void:
 		return
 	_loaded = true
 	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
+	if Safe.read(cf, PATH) == OK:
 		tier = cf.get_value("c", "tier", tier)
 		best = cf.get_value("c", "best", best)
 
@@ -32,7 +32,7 @@ static func save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("c", "tier", tier)
 	cf.set_value("c", "best", best)
-	cf.save(PATH)
+	Safe.write(cf, PATH)
 
 
 static func reset_for_tests() -> void:

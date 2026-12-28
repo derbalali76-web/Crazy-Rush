@@ -74,7 +74,30 @@ func _ready() -> void:
 			var sts := StoreScreen.new()
 			add_child(sts)
 			await get_tree().process_frame
+			if args.has("buy"):
+				Play.prices = {"gems_50": "0,99 $US", "gems_140": "2,49 $US", "gems_300": "4,99 $US", "gems_650": "9,99 $US", "gems_1400": "19,99 $US", "gems_3000": "39,99 $US"}
 			sts._select(int(args.get("sel", "0")))
+			if args.get("buy", "") == "done":
+				sts._on_paid(650)
+		"bell":
+			var bm := Menu.new()
+			add_child(bm)
+			bm.ask_bell()
+		"save":      # --view=ok|new|off|moved|found|code|look
+			var vw2: String = args.get("view", "ok")
+			Cloud.code = "" if vw2 in ["new", "found"] else "W2NFKKCNVXF9"
+			Cloud.at = 0 if vw2 == "new" else int(Time.get_unix_time_from_system()) - 190
+			Cloud.off = vw2 == "off"
+			Cloud.moved = vw2 == "moved"
+			var svs := SaveScreen.new()
+			var sm := {"coins": 12850, "gems": 34, "stars": 41, "races": 126}
+			if vw2 == "found":
+				svs.found = sm
+			add_child(svs)
+			if vw2 == "code" or vw2 == "look":
+				svs._entry = true
+				svs._look = sm if vw2 == "look" else {}
+				svs._draw()
 		"track":
 			var ts := TrackSelect.new()
 			add_child(ts)
@@ -705,6 +728,70 @@ func _ready() -> void:
 			await _scene_drawlog()
 		"race":
 			await _scene_race()
+		"replay":      # --layout=4 --s=200 --do=parry|photo --n=8: أجمل لقطة بعد سباق حقيقي
+			var rr2 := Race.new()
+			rr2.skip_intro = true
+			add_child(rr2)
+			while rr2.phase == Race.Phase.LOADING:
+				await get_tree().process_frame
+			rr2.set_process(false)
+			rr2._countdown_t = 99.0
+			rr2.phase = Race.Phase.RACING
+			rr2.logic.start()
+			Settings.parry_tip = true
+			var ai2 := RacerAI.new(1.0, 0.0, 11)
+			_warp_routes(ai2, rr2)
+			rr2.autopilot = ai2
+			var ph: bool = args.get("do", "parry") == "photo"
+			while rr2.runner.s < float(args.get("s", "200")) and not ph or ph and (rr2.phase != Race.Phase.FINISHED or rr2._finish_t < 1.5):
+				Engine.time_scale = 1.0
+				rr2._slow_t = 0.0
+				rr2._process(1.0 / 60.0)
+			if not ph:
+				var vj := 0 if rr2.logic.player != 0 else 1
+				var vq: Runner = rr2.logic.runners[vj]
+				vq.s = rr2.runner.s - 1.6
+				vq.x = rr2.runner.x + 0.9
+				vq.y = vq.track.deck_h(vq.s, vq.x)
+				vq.speed = rr2.runner.speed
+				vq.state = Runner.State.RUN
+				vq.t_punch_cd = 0.0
+				vq.t_invuln = 0.0
+				rr2.runner.t_invuln = 0.0
+				vq.wind_up(0.38)
+				for w in range(130):
+					if vq.punching():
+						vq.s = rr2.runner.s - 1.6
+						vq.x = rr2.runner.x + 0.9
+						if vq.t_wind <= 0.0 or w > 18:
+							rr2.runner.input.punch = true
+					rr2._slow_t = 0.0
+					rr2._process(1.0 / 60.0)
+			Engine.time_scale = 1.0
+			print("TOPS ", rr2.replay._tops, " best ", rr2.replay.best(), " frames ", rr2.replay._fr.size())
+			rr2.replay.play(args.has("film"))
+			var sh2: Array[Image] = []
+			var rp := rr2.replay
+			for w in range(int(args.get("n", "8"))):
+				var goal: float = float(rp._top[0]) - Replay.BEFORE + (Replay.BEFORE + Replay.AFTER) * (w + 0.5) / int(args.get("n", "8"))
+				while rp._p < goal:
+					rp._advance(1.0 / 60.0)
+					for f3 in rr2.find_children("*", "Node3D", true, false):
+						if f3 is Foxy:
+							(f3 as Foxy)._process(1.0 / 60.0)
+				await RenderingServer.frame_post_draw
+				var im3 := get_viewport().get_texture().get_image()
+				im3.convert(Image.FORMAT_RGB8)
+				im3.resize(792, 360)
+				sh2.append(im3)
+			var sheet2 := Image.create(792 * 2, 360 * ceili(sh2.size() / 2.0), false, Image.FORMAT_RGB8)
+			for w in range(sh2.size()):
+				sheet2.blit_rect(sh2[w], Rect2i(0, 0, 792, 360), Vector2i(w % 2 * 792, w / 2 * 360))
+			sheet2.save_png(args["out"])
+			rp.stop()
+			print("AFTER s=", rr2.runner.s, " hud=", rr2.hud.visible, " scale=", Engine.time_scale)
+			get_tree().quit()
+			return
 		"camlog":      # قياس الكاميرا بلا رسم: --layout=4 --s=60 --secs=60 --jit=1
 			await _scene_camlog()
 		"intro":     # شاشة التحميل + المقدمة + العدّ
@@ -1123,6 +1210,45 @@ func _scene_race() -> void:
 					if q == r.data.obstacles:
 						o.alive = false
 			_weave(r)
+		"hop", "parry":      # شريط لقطات: وثبتا بيبو، أو تصدي اللاعب (--late=1 يضغط متأخرًا) --n=8 --every=4
+			Settings.parry_tip = true
+			for w in range(45):
+				await get_tree().process_frame
+			var vi2 := 0 if r.logic.player != 0 else 1
+			var v2: Runner = r.logic.runners[vi2]
+			for q in r.logic.runners:
+				q.t_invuln = 0.0
+				q.t_punch_cd = 9.0
+				if q != r.runner:
+					q.s = r.runner.s + 26.0
+			if act == "parry":
+				v2.s = r.runner.s - 1.5
+				v2.x = r.runner.x + 0.9
+				v2.y = v2.track.deck_h(v2.s, v2.x)
+				v2.speed = r.runner.speed
+				v2.state = Runner.State.RUN
+				v2.t_punch_cd = 0.0
+				v2.wind_up(0.38)
+			else:
+				r.runner.t_dash_cd = 0.0
+				r.runner.input.special = true
+			var shots: Array[Image] = []
+			for w in range(int(args.get("n", "8")) * int(args.get("every", "4"))):
+				if act == "parry" and r.runner.threat == 2 and w >= int(args.get("tap", "9")):
+					r.runner.input.punch = true
+				await get_tree().process_frame
+				if w % int(args.get("every", "4")) == 0:
+					await RenderingServer.frame_post_draw
+					var im2 := get_viewport().get_texture().get_image()
+					im2.convert(Image.FORMAT_RGB8)
+					im2.resize(792, 360)
+					shots.append(im2)
+			var sheet := Image.create(792 * 2, 360 * ceili(shots.size() / 2.0), false, Image.FORMAT_RGB8)
+			for w in range(shots.size()):
+				sheet.blit_rect(shots[w], Rect2i(0, 0, 792, 360), Vector2i(w % 2 * 792, w / 2 * 360))
+			sheet.save_png(args["out"])
+			get_tree().quit()
+			return
 		"punch": r.runner.input.punch = true
 		"fallin":     # سقوط اللاعب في ثغرة الجسر (اختبار الكاميرا)
 			for w in range(40):

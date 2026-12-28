@@ -427,6 +427,19 @@ func stop_emote() -> void:
 
 
 ## أحداث من اللعبة لتحريك التمدد والانضغاط والارتداد.
+## يرفع قبضته إنذارًا قبل لكمة من الخلف، ويلتف ليصد ضربة، ووثبة الأرنب.
+func start_wind(_t: float) -> void:
+	pass
+
+
+func start_block() -> void:
+	pass
+
+
+func start_hop() -> void:
+	pass
+
+
 func notify_jump() -> void:
 	_squash = -1.0          # تمدد عند الانطلاق (استجابة فورية، بلا تأخير للتحكم)
 	_land_t = 0.0

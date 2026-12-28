@@ -36,7 +36,7 @@ static func _load() -> void:
 		return
 	_loaded = true
 	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
+	if Safe.read(cf, PATH) == OK:
 		all_pts = int(cf.get_value("rank", "all", 0))
 		week_pts = int(cf.get_value("rank", "week", 0))
 		week_id = int(cf.get_value("rank", "week_id", -1))
@@ -63,7 +63,7 @@ static func save() -> void:
 	cf.set_value("cup", "claimed", claimed)
 	cf.set_value("cup", "again", again)
 	cf.set_value("cup", "tables", tables)
-	cf.save(PATH)
+	Safe.write(cf, PATH)
 
 
 static func reset_for_tests() -> void:
