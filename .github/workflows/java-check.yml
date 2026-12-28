@@ -1,0 +1,22 @@
+name: Check Android code
+
+# فحص سريع لملفات ci/android: ترجمة Java ودمج المانيفست بلا تصدير اللعبة
+on:
+  workflow_dispatch:
+
+jobs:
+  java:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: ci, sparse-checkout-cone-mode: true}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - run: |
+          set -e
+          curl -fsSL -o s.zip "https://github.com/${{ github.repository }}/releases/download/engine-lean/android_source.zip"
+          mkdir -p a && unzip -q s.zip -d a && chmod +x a/gradlew
+          python3 ci/android/patch.py a
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;35.0.1" >/dev/null || true
+          cd a && ./gradlew --no-daemon compileStandardReleaseJavaWithJavac processStandardReleaseMainManifest 2>&1 | tail -80
+          test "${PIPESTATUS[0]}" -eq 0
