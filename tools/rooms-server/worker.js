@@ -180,6 +180,7 @@ export class Room extends DurableObject {
 // ------------------------------------------------------------------ Leaderboard (opt-in, weekly)
 // Kept per player: a random id, a hash of a random key made on the phone, a ready-made name (three numbers),
 // the country the player picked, the character shown, and the best time of the week on each track.
+// Daily challenge: one track for everybody each day; the movement recording of the day's leader is kept for that day.
 // No typed text, no device identifier, no IP address is stored. Two weeks of times; players idle for 90 days are erased.
 const TRACKS = {      // len: metres, best: seconds of a very good run at the fast pace, vmax: m/s over two seconds (measured: tools/pace_ref.gd, plus a margin)
   waterfalls: { len: 1430, best: 84, vmax: 34 }, forest: { len: 1570, best: 91, vmax: 34 }, desert: { len: 1570, best: 90, vmax: 35 },
@@ -191,6 +192,9 @@ const TICKET = 30 * 60000;
 const TOP = 50;
 const weekOf = (t) => Math.floor((t / DAY + 3) / 7);      // weeks start on Monday, UTC
 const weekEnd = (w) => (w * 7 + 4) * DAY;
+
+const dayOf = (t) => Math.floor(t / DAY);
+export const dailyTrack = (day) => IDS[(day * 7 + 3) % IDS.length];
 
 export const points = (track, ms) => (ms > 0 ? Math.round(1000 * Math.min(1.5, (TRACKS[track].best * 950) / ms) ** 2) : 0);
 
@@ -229,6 +233,9 @@ export class Board extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, k TEXT, a INT, b INT, n INT, cc TEXT, ch TEXT, co INT, seen INT) WITHOUT ROWID`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS times(week INT, track TEXT, id TEXT, ms INT, PRIMARY KEY(week, track, id)) WITHOUT ROWID`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS days(day INT, id TEXT, ms INT, PRIMARY KEY(day, id)) WITHOUT ROWID`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS ghosts(day INT PRIMARY KEY, id TEXT, ms INT, data TEXT)`);
+    this.day = -1;
     this.hits = new Map();
     this.week = -1;
     ctx.blockConcurrencyWhile(async () => {
@@ -248,6 +255,18 @@ export class Board extends DurableObject {
     for (const p of this.sql.exec("SELECT * FROM players")) this.who.set(p.id, p);
     this.now = this.read(w);
     this.old = null;
+  }
+
+  today(day) {
+    if (this.day === day) return;
+    if (this.day >= 0 || this.sql.exec("SELECT 1 FROM days WHERE day < ? LIMIT 1", day).toArray().length) {
+      this.sql.exec("DELETE FROM days WHERE day < ?", day);
+      this.sql.exec("DELETE FROM ghosts WHERE day < ?", day);
+    }
+    this.day = day;
+    this.dl = [];
+    for (const r of this.sql.exec("SELECT id, ms FROM days WHERE day = ?", day)) if (this.who.has(r.id)) this.dl.push([r.ms, r.id]);
+    this.dl.sort((x, y) => x[0] - y[0]);
   }
 
   read(w) {
@@ -328,13 +347,15 @@ export class Board extends DurableObject {
     const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     if (req.method !== "POST") return out({ e: "post" }, 405);
     const raw = await req.text();
-    if (raw.length > 24000) return out({ e: "size" }, 413);
+    if (raw.length > 60000) return out({ e: "size" }, 413);
     let d;
     try { d = JSON.parse(raw); } catch (e) { return out({ e: "json" }, 400); }
     if (!d || typeof d !== "object") return out({ e: "json" }, 400);
     const now = Date.now();
     const act = new URL(req.url).pathname.slice(3);
     this.load(now);
+    this.today(dayOf(now));
+    const dleft = Math.max(0, Math.floor(((this.day + 1) * DAY - now) / 1000));
     const left = Math.max(0, Math.floor((weekEnd(this.week) - now) / 1000));
     if (act === "new") {
       if (this.busy("ip" + req.headers.get("CF-Connecting-IP"), 60, 3600000, now) || this.busy("new", 3000, 3600000, now)) return out({ e: "busy" }, 429);
@@ -363,7 +384,10 @@ export class Board extends DurableObject {
     }
     if (act === "del") {
       this.sql.exec("DELETE FROM times WHERE id=?", p.id);
+      this.sql.exec("DELETE FROM days WHERE id=?", p.id);
+      this.sql.exec("DELETE FROM ghosts WHERE id=?", p.id);
       this.sql.exec("DELETE FROM players WHERE id=?", p.id);
+      this.day = -1;
       this.who.delete(p.id);
       this.now = this.read(this.week);
       this.old = null;
@@ -392,13 +416,32 @@ export class Board extends DurableObject {
         this.move(this.now.all, p.id, -this.total(m));
       }
       const v = this.view(this.now[d.track], p.id, () => true);
-      return out({ better, was, best: m[d.track], me: v.me, up: v.up, total: v.total, left });
+      const res = { better, was, best: m[d.track], me: v.me, up: v.up, total: v.total, left };
+      if (d.daily && dayOf(+t0) === this.day && d.track === dailyTrack(this.day)) {
+        const mine = this.dl.find((e) => e[1] === p.id);
+        const first = this.dl[0];
+        const good = !mine || d.ms < mine[0];
+        if (good) {
+          this.sql.exec("INSERT OR REPLACE INTO days VALUES (?,?,?)", this.day, p.id, d.ms);
+          this.move(this.dl, p.id, d.ms);
+          if ((!first || d.ms < first[0]) && typeof d.ghost === "string" && d.ghost.length < 40000 && /^[A-Za-z0-9+/]+=*$/.test(d.ghost))
+            this.sql.exec("INSERT OR REPLACE INTO ghosts VALUES (?,?,?,?)", this.day, p.id, d.ms, d.ghost);
+        }
+        const w = this.view(this.dl, p.id, () => true);
+        Object.assign(res, { daily: 1, better: good, best: w.me.v, me: w.me, up: w.up, total: w.total, first: !mine });
+      }
+      return out(res);
     }
     if (act === "top") {
-      const list = this.now[d.track === "all" || TRACKS[d.track] ? d.track : "all"];
+      const daily = d.track === "day";
+      const list = daily ? this.dl : this.now[d.track === "all" || TRACKS[d.track] ? d.track : "all"];
       const pals = new Set([p.id, ...(Array.isArray(d.pals) ? d.pals.slice(0, 200) : [])]);
       const keep = d.scope === "country" ? (id) => this.who.get(id).cc === p.cc : d.scope === "friends" ? (id) => pals.has(id) : () => true;
-      return out({ ...this.view(list, p.id, keep), mine: this.now.best.get(p.id) || {}, left, week: this.week });
+      return out({ ...this.view(list, p.id, keep), mine: this.now.best.get(p.id) || {}, left: daily ? dleft : left, week: this.week, day: this.day, dtrack: dailyTrack(this.day) });
+    }
+    if (act === "ghost") {
+      const g = this.sql.exec("SELECT id, ms, data FROM ghosts WHERE day = ?", this.day).toArray()[0];
+      return out(g && g.id !== p.id && this.who.has(g.id) ? { ms: g.ms, data: g.data, by: this.row([g.ms, g.id], 1) } : { none: 1 });
     }
     if (act === "last") {      // my place last week, for the reward
       this.old = this.old || this.read(this.week - 1);

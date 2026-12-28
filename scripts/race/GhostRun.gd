@@ -61,6 +61,50 @@ static func open(rec: String) -> GhostRun:
 	return g if g.count() >= 20 and Characters.is_playable(g.id) else null
 
 
+## للإرسال: خمس عينات في الثانية، 18 بايت للعينة. الزمن، التقدم، المكان، الدوران، الوضعية، السرعة الرأسية.
+func to_text() -> String:
+	var n := count()
+	var b := PackedByteArray()
+	b.resize(ceili(n / 2.0) * 18)
+	var o := 0
+	for i in range(0, n, 2):
+		var a := i * N
+		b.encode_u16(o, clampi(roundi(d[a] * 100.0), 0, 65535))
+		b.encode_u16(o + 2, clampi(roundi(d[a + 1] * 10.0), 0, 65535))
+		for k in range(3):
+			b.encode_s16(o + 4 + k * 2, clampi(roundi(d[a + 2 + k] * 12.0), -32768, 32767))
+		for k in range(4):
+			b.encode_s8(o + 10 + k, clampi(roundi(d[a + 5 + k] * 127.0), -127, 127))
+		b.encode_u8(o + 14, clampi(int(d[a + 9]), 0, 255))
+		b.encode_s8(o + 15, clampi(roundi(d[a + 10] * 4.0), -127, 127))
+		b.encode_u16(o + 16, 0)
+		o += 18
+	return Marshalls.raw_to_base64(b.slice(0, o))
+
+
+## طيف وصل من الخادم. نص تالف يعطي null.
+static func from_text(t: String, id_: String, costume_: int, ms: int) -> GhostRun:
+	var b := Marshalls.base64_to_raw(t)
+	if b.size() < 18 * 20 or b.size() % 18 != 0 or not Characters.LIST.has(id_):
+		return null
+	var g := GhostRun.new()
+	g.id = id_
+	g.costume = clampi(costume_, 0, Rewards.COSTUMES_N)
+	g.time = ms / 1000.0
+	var last := -1.0
+	for o in range(0, b.size(), 18):
+		var tm := b.decode_u16(o) / 100.0
+		if tm <= last:
+			return null
+		last = tm
+		var q := Quaternion(b.decode_s8(o + 10) / 127.0, b.decode_s8(o + 11) / 127.0, b.decode_s8(o + 12) / 127.0, b.decode_s8(o + 13) / 127.0)
+		if q.length() < 0.5:
+			return null
+		q = q.normalized()
+		g.d.append_array([tm, b.decode_u16(o + 2) / 10.0, b.decode_s16(o + 4) / 12.0, b.decode_s16(o + 6) / 12.0, b.decode_s16(o + 8) / 12.0, q.x, q.y, q.z, q.w, float(mini(b.decode_u8(o + 14), Foxy.Anim.size() - 1)), b.decode_s8(o + 15) / 4.0])
+	return g
+
+
 func count() -> int:
 	return d.size() / N
 

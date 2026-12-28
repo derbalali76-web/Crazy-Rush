@@ -20,7 +20,7 @@
 ### الصدارة (اختيارية)
 - لا يبدأ شيء من هذا إلا إذا ضغطت «انضم» في شاشة الصدارة.
 - نحفظ على خادمنا (Cloudflare): رقمًا عشوائيًا أنشأناه لك، واسمًا **جاهزًا** تختاره اللعبة (مثل «الثعلب السريع 482») لا اسمك، والبلد **الذي تختاره أنت** من قائمة، وشخصيتك في اللعبة، وأفضل زمن لك هذا الأسبوع في كل حلبة. يرى اللاعبون الآخرون الاسم الجاهز والبلد والشخصية والزمن.
-- يُرسل تسجيل مختصر لتقدمك في السباق للتحقق من الزمن، ثم **لا يُحفظ**.
+- يُرسل تسجيل مختصر لتقدمك في السباق للتحقق من الزمن، ثم **لا يُحفظ**. والاستثناء هو «تحدي اليوم»: نحفظ تسجيل حركة شخصية المتصدر حتى نهاية اليوم ليسابقه الآخرون كطيف.
 - لا نأخذ موقعك، ولا معرّف جهازك، ولا نحفظ عنوان IP (تعالجه Cloudflare لإتمام الاتصال، ونعدّ به مؤقتًا في الذاكرة لمنع التسجيل الآلي).
 - إن دخلت غرفة أصدقاء، يتبادل هاتفك مع هواتفهم رقم الصدارة العشوائي ليظهروا في لوحة «أصدقائي». تبقى هذه القائمة على هاتفك، ويُرسل ما فيها من أرقام لعرض اللوحة دون أن يُحفظ.
 - الأزمنة تُمحى بعد أسبوعين على الأكثر، والسجل كله بعد 90 يومًا بلا لعب. ولمحوه فورًا: الصدارة ← ملفي ← «احذف بياناتي من الصدارة». امحه قبل حذف اللعبة، أو اتركه يُمحى بعد 90 يومًا.
@@ -68,7 +68,7 @@ When you open or join a room, the phones on the same network exchange directly t
 ### Leaderboard (optional)
 - None of this starts unless you press "Join" on the leaderboard screen.
 - We keep on our server (Cloudflare): a random number we create for you, a **ready-made** name chosen by the game (such as "Swift Fox 482"), not your name, the country **you pick** from a list, your game character, and your best time of the week on each track. Other players see the ready-made name, country, character and time.
-- A short recording of your progress in the race is sent to check the time and is **not stored**.
+- A short recording of your progress in the race is sent to check the time and is **not stored**. The one exception is the daily challenge: the movement of the leader's character is kept until the end of that day so others can race against it as a ghost.
 - We do not take your location or any device identifier, and we do not store your IP address (Cloudflare processes it to make the connection, and we count it briefly in memory to stop automatic sign-ups).
 - In a friends room, phones exchange this random leaderboard number so friends appear on the "Friends" board. That list stays on your phone; its numbers are sent to show the board and are not stored.
 - Times are erased after two weeks at most, and the whole record after 90 days without playing. To erase it at once: Leaderboard → My profile → "Delete my leaderboard data". Do this before uninstalling, or let it expire after 90 days.

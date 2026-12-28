@@ -35,6 +35,10 @@ var cc := ""
 var pals := {}                  # من لعبنا معهم في غرفة الأصدقاء: رقمه في الصدارة -> اسمه في الغرفة (يبقى على الهاتف)
 var paid := -1                  # آخر أسبوع استُلمت جائزته
 var racing := ""                # حلبة سباق الصدارة الجاري
+var daily := false               # السباق الجاري هو تحدي اليوم
+var day_ghost: GhostRun          # طيف متصدر اليوم
+var day_by := ""                 # اسمه
+var day_paid := -1              # آخر يوم استُلمت جائزة إنهائه
 var last := {}                  # نتيجة آخر إرسال
 var _tickets := {}              # حلبة -> [تذكرة، وقتها]
 var _pushed := ""
@@ -54,6 +58,7 @@ func _ready() -> void:
 		cc = str(cf.get_value("me", "cc", ""))
 		pals = cf.get_value("me", "pals", {})
 		paid = int(cf.get_value("me", "paid", -1))
+		day_paid = int(cf.get_value("me", "day_paid", -1))
 	else:
 		roll()
 		cc = Countries.guess()
@@ -61,7 +66,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var cf := ConfigFile.new()
-	for k in ["id", "key", "a", "b", "n", "cc", "pals", "paid"]:
+	for k in ["id", "key", "a", "b", "n", "cc", "pals", "paid", "day_paid"]:
 		cf.set_value("me", k, get(k))
 	cf.save(PATH)
 
@@ -209,6 +214,20 @@ func ticket(track: String) -> String:
 	return str(r.ticket)
 
 
+const DAY_COINS := 150
+
+
+## طيف متصدر تحدي اليوم. لا يوقف السباق إن تعذر.
+func fetch_ghost() -> void:
+	day_ghost = null
+	day_by = ""
+	var r := await ask("ghost")
+	if r.has("data") and r.get("by") is Dictionary:
+		day_ghost = GhostRun.from_text(str(r.data), str(r.by.get("ch", "fox")), int(r.by.get("co", 0)), int(r.ms))
+		if day_ghost:
+			day_by = name_of(r.by)
+
+
 ## التسجيل مختصرًا: زمن بالمئات وتقدم بعُشر المتر، مرتان في الثانية.
 static func pack(g: GhostRun, t: float, length: float) -> Array:
 	var out := []
@@ -223,6 +242,9 @@ static func pack(g: GhostRun, t: float, length: float) -> Array:
 func send_run(track: String, t: float, g: GhostRun, length: float) -> void:
 	last = {"wait": true, "track": track}
 	var d := {"track": track, "ms": roundi(t * 100.0) * 10, "rec": pack(g, t, length), "ticket": str(_tickets.get(track, [""])[0])}
+	if daily:
+		d["daily"] = 1
+		d["ghost"] = g.to_text()
 	var r := {}
 	for k in range(3):      # اتصال متقطع: نعيد المحاولة
 		r = await ask("run", d.duplicate())
@@ -231,6 +253,13 @@ func send_run(track: String, t: float, g: GhostRun, length: float) -> void:
 		await get_tree().create_timer(2.0).timeout
 	if r.get("e", "") == "ticket":
 		_tickets.erase(track)
+	if r.has("daily"):
+		var today := int(Time.get_unix_time_from_system() / 86400.0)
+		if today > day_paid:
+			day_paid = today
+			save()
+			Rewards.give(DAY_COINS)
+			r["day_coins"] = DAY_COINS
 	r["track"] = track
 	r["ms"] = d.ms
 	last = r

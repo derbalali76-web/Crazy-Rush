@@ -42,6 +42,8 @@ tap 826 555; sleep 6; shot f_friends; tap 475 343; sleep 12; shot g_room
 tap 163 338; sleep 8; shot h_share; adb shell input keyevent 4; sleep 6; shot i_room; adb shell input keyevent 4; sleep 5; shot j_back; adb shell input keyevent 4; sleep 5; shot k_menu
 # الترقية، ثم الصدارة على الخادم الحقيقي: انضمام فحذف السجل نفسه
 tap 269 648; sleep 6; shot n_upgrade; adb shell input keyevent 4; sleep 5
+tap 328 914; sleep 6; shot n_map; tap 580 765; sleep 4; tap 435 915; sleep 4; shot n_stage; adb shell input keyevent 4; sleep 3; adb shell input keyevent 4; sleep 5
+tap 78 914; sleep 7; shot n_daily; adb shell input keyevent 4; sleep 5
 tap 837 422; sleep 7; shot o_leader; tap 641 737; sleep 10; shot p_joined
 tap 166 912; sleep 5; shot q_profile; tap 483 646; sleep 2; tap 483 646; sleep 8; shot r_deleted; adb shell input keyevent 4; sleep 5
 # رابط دعوة: واللعبة مفتوحة، ثم وهي مغلقة (الغرفة غير موجودة فتظهر رسالة)

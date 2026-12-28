@@ -59,7 +59,7 @@ func _init(player_runner: Runner, player_slot := 3, seed_v := 1234) -> void:
 			ais.append(RacerAI.new(sk, ag, seed_v + 31 * (ai_i + 1)))
 			ai_i += 1
 		runners[i].x = grid[i].x
-		runners[i].s = grid[i].y
+		runners[i].s = grid[i].y + TrackData.start_s
 		if ais[i] != null:
 			ais[i].lane_x = grid[i].x
 	for i in range(RACERS):
@@ -173,7 +173,7 @@ func _place_gates() -> void:
 	var t := runners[player].track
 	var total := TrackData.race_len()
 	for k in range(1, RACERS):
-		var g := TrackData.START_S + (total - TrackData.START_S) * k / (RACERS - 1)
+		var g := TrackData.from_s() + (total - TrackData.from_s()) * k / (RACERS - 1)
 		gates.append(total if k == RACERS - 1 else _clear_spot(t, g))
 	out_at.resize(RACERS)
 	out_at.fill(-1)
@@ -188,7 +188,7 @@ static func _clear_spot(t: TrackData, g: float) -> float:
 			var p: float = g + sg * q * 2.0
 			var at := spot_of(p)
 			var s := at.y
-			if s < TrackData.GATE_S + 20.0 or s > TrackData.FINISH_S - 25.0:
+			if s < TrackData.start_s + TrackData.GATE_S + 20.0 or s > TrackData.FINISH_S - 25.0:
 				continue
 			var ok := true
 			for b in t.branches:

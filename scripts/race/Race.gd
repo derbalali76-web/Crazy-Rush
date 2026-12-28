@@ -70,6 +70,8 @@ var ab_fx: AbilityFx
 var item_fx: ItemFx
 var track_id := "waterfalls"
 var tutorial := false            # السباق التدريبي القصير
+var stage := {}                          # مرحلة من المغامرة (Adventure.stage)
+var _hits := 0                           # من أصبتهم بلكمة أو أداة
 var board := false                    # سباق الصدارة: شروط واحدة وزمن يُرسل إلى الخادم
 var coach: Coach
 var snow_fx: SnowFx
@@ -128,7 +130,8 @@ func _load() -> void:
 			TrackData.gold = int(net.gold) % TrackData.br_names().size()
 	elif TrackData.is_kit() and not forced_gold:
 		TrackData.gold = randi() % TrackData.br_names().size()
-	TrackData.short_end = TUTORIAL_END if tutorial else -1.0
+	TrackData.short_end = TUTORIAL_END if tutorial else float(stage.to) if not stage.is_empty() else -1.0
+	TrackData.start_s = float(stage.get("from", 0))
 	if tutorial:
 		TrackData.gold = -1
 	data = TrackData.new()
@@ -148,6 +151,9 @@ func _load() -> void:
 	rival_ids = Characters.rivals_for(player_id, RaceLogic.RACERS - 1, randi() & 0x7fffffff) if forced_rivals.is_empty() else forced_rivals
 	if cup >= 0:
 		rival_ids = Ranking.cup_rivals(cup, player_id)
+	if stage.get("boss", "") != "":
+		rival_ids = [stage.boss if stage.boss != player_id else "kung" if player_id != "kung" else "zain"]
+		costumes[rival_ids[0]] = 5
 	if not net.is_empty():
 		rival_ids = []
 		for i in range(RaceLogic.RACERS):
@@ -176,7 +182,7 @@ func _load() -> void:
 	for k in range(TrackData.br_names().size()):
 		nm.append(Loc.t(TrackData.br_name(k)))
 	loading.warm(WARM.map(func(x): return Loc.t(x)) + ([player_id] + rival_ids).map(func(x): return Characters.short_name(x)), nm)
-	curve = Pace.new(2 if tutorial or board else Settings.pace if net.is_empty() else int(net.pace))      # التدريب سريع دائمًا
+	curve = Pace.new(2 if tutorial or board or not stage.is_empty() else Settings.pace if net.is_empty() else int(net.pace))      # التدريب سريع دائمًا
 	pace = curve.a
 	runner.peace = 10.0 if tutorial else 2.5
 	_connect_runner()
@@ -587,14 +593,15 @@ func _build_player() -> void:
 
 ## «سابق طيفك»: نموذج واحد شفاف يعيد أفضل سباق سابق على هذه الحلبة بعدد اللفات نفسه.
 func _build_best() -> void:
-	if tutorial or RaceLogic.elim or not net.is_empty() or not TrackData.is_kit():
+	if tutorial or RaceLogic.elim or not net.is_empty() or not TrackData.is_kit() or not stage.is_empty():
 		return
 	my_run = GhostRun.new()
 	my_run.id = player_id
 	my_run.costume = int(costumes.get(player_id, 0))
-	if not Settings.ghost:
-		return
-	best_run = GhostRun.open(Settings.rec_id(track_id, TrackData.LAPS))
+	if board and Leader.daily:
+		best_run = Leader.day_ghost
+	elif Settings.ghost:
+		best_run = GhostRun.open(Settings.rec_id(track_id, TrackData.LAPS))
 	if best_run == null:
 		return
 	_best_f = Foxy.create(false, best_run.id, best_run.costume)
@@ -638,6 +645,8 @@ func _build_rivals() -> void:
 		var cid: String = rival_ids[k]
 		var f := Foxy.create(bool(prof.outline), cid, int(costumes.get(cid, 0)))
 		add_child(f)
+		if stage.get("boss", "") != "":      # الزعيم أضخم من الجميع
+			f.scale = Vector3.ONE * 1.25
 		if f is FoxyGLB and (f as FoxyGLB).face != null:
 			(f as FoxyGLB).face.can_glance = true
 		var lb := Label3D.new()
@@ -1004,6 +1013,7 @@ func _on_racer_hit(victim: int, attacker: int) -> void:
 	if mine:
 		_slow_t = 0.30 if big else 0.24
 	if attacker == logic.player:
+		_hits += 1
 		_shake = maxf(_shake, 0.18)
 		_buzz(30)
 	elif victim == logic.player:
@@ -1080,7 +1090,9 @@ func _settle() -> void:
 		coach = null
 	var rec := Settings.rec_id(track_id, TrackData.LAPS)      # لكل عدد لفات رقمه القياسي
 	var old := Settings.best_of(rec)
-	var new_best := not tutorial and not RaceLogic.elim and (old <= 0.0 or t < old)
+	var new_best := not tutorial and not RaceLogic.elim and stage.is_empty() and (old <= 0.0 or t < old)
+	if board and Leader.daily and Leader.day_ghost and t < Leader.day_ghost.time:
+		hud.show_banner(Loc.t("أنت أسرع من طيف الأول!"), Color("ffe45a"))
 	if new_best:
 		Settings.set_best(rec, t)
 	if my_run != null and not tutorial and not RaceLogic.elim and (new_best or not GhostRun.has(rec)):
@@ -1091,11 +1103,13 @@ func _settle() -> void:
 	_log_perf()
 	Settings.save_settings()
 	set_meta("prize", Rewards.race(_final_rank, runner.coins_got, RaceLogic.level, new_best and old > 0.0, TrackData.LAPS))
-	Missions.report_race(_final_rank, t / TrackData.LAPS if not RaceLogic.elim else INF)
+	if not stage.is_empty():
+		set_meta("stage", Adventure.finish(int(stage.n), Adventure.score(stage, _stage_result())))
+	Missions.report_race(_final_rank, t / TrackData.LAPS if not RaceLogic.elim and stage.is_empty() else INF)
 	Ranking.report_race(_final_rank, runner.coins_got)
 	if cup >= 0:
 		Ranking.report_cup(_standings_rows().map(func(e): return "me" if e.player else e.character))
-	if not tutorial:
+	if not tutorial and stage.is_empty():
 		if track_id == "waterfalls":
 			_challenge(runner.coins_got)
 		elif track_id == "volcano" and _final_rank == 1:
@@ -1313,6 +1327,15 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 	elif k == "twister":
 		_spin[v] = 1.0
 	Snd.sfx("hurt", _near_db(v, -3.0) if by != logic.player else -6.0)
+	if by == logic.player:
+		_hits += 1
+	if by == logic.player and absf(r.s - eye().s) < 45.0 or v == logic.player:      # للإصابة بالأداة وقع اللكمة نفسه: توقف خاطف وشرر
+		var vf := _foxy_of(v)
+		_spark(vf.global_position + Vector3.UP)
+		fx.impact(vf, Vector3(0, 1.15, 0), k in ["melon", "lava", "twister", "cloud"], true)
+		vf.notify_hit(1.2, 1.0 if v % 2 == 0 else -1.0)
+		_slow_t = maxf(_slow_t, 0.24 if v == logic.player else 0.20)
+		_shake = maxf(_shake, 0.22)
 	_ouch(v)
 	_mock(by, v)
 	if v == logic.player:
@@ -1609,6 +1632,9 @@ func _on_avalanche() -> void:
 
 ## رقم اللفة على الشاشة. البركان حلقة: كل دورة حول الجبل لفة.
 func _lap_text(loop: int) -> void:
+	if not stage.is_empty():
+		hud.lap_label.text = "1/1"
+		return
 	hud.lap_label.text = "%d/%d" % [runner.lap * TrackData.loops() + loop + 1, TrackData.LAPS * TrackData.loops()]
 
 
@@ -1848,6 +1874,31 @@ func _update_pro_fx(delta: float) -> void:
 const TUTORIAL_END := 330.0      # من المفترق الأول إلى نهاية جسر الشلالات
 
 
+## أرقام المرحلة الآن. الفارق في المبارزة يُقدَّر من المسافة الباقية للخصم بسرعته.
+func _stage_result() -> Dictionary:
+	var gap := 0.0
+	if RaceLogic.RACERS == 2:
+		var o := logic.runners[1 - logic.player]
+		var v := maxf((o.prog() - TrackData.start_s) / maxf(o.time, 1.0), 8.0)
+		gap = (runner.prog() - o.prog()) / v / curve.b if o.state != Runner.State.FINISHED else real_t(o.finish_time) - real_t(runner.finish_time if runner.state == Runner.State.FINISHED else runner.time)
+	return {"rank": _final_rank if phase == Phase.FINISHED else logic.rank_of(logic.player), "time": real_t(runner.finish_time if phase == Phase.FINISHED else runner.time), "coins": runner.coins_got, "hits": _hits, "margin": gap}
+
+
+func _stage_hud() -> void:
+	var m := _stage_result()
+	var n := Adventure.score(stage, m)
+	var g: Array = stage.goals
+	var tx := ""
+	match str(stage.k):
+		"coins": tx = "%d/%d" % [m.coins, g[mini(n, 2)]]
+		"hits": tx = "%d/%d" % [m.hits, g[mini(n, 2)]]
+		"time": tx = "%.1f" % maxf(float(g[n - 1 if n > 0 else 0]) - float(m.time), 0.0)
+		"duel", "boss": tx = "%+.1f" % clampf(float(m.margin), -99.0, 99.0)
+		"race": tx = Loc.t("ضمن أول %d") % g[mini(n, 2)] if n < 2 else Loc.t("المركز الأول")
+		_: return
+	hud.set_goal(str(stage.k), tx, n)
+
+
 func t_best() -> float:
 	return real_t(runner.finish_time)
 
@@ -1873,6 +1924,8 @@ func _show_result() -> void:
 		"online": not net.is_empty(),
 		"elim": RaceLogic.elim,
 		"board": board,
+		"stage": stage,
+		"stage_got": get_meta("stage", {}),
 	}
 	r.merge(_perf_summary())
 	hud.show_result(r)
@@ -1896,7 +1949,7 @@ func _standings_rows() -> Array:
 	var tm := {}
 	for i in _final_standings:
 		var r := logic.runners[i]
-		tm[i] = r.finish_time if r.state == Runner.State.FINISHED else r.time + maxf(TrackData.race_len() - r.prog(), 0.0) / (maxf(r.prog(), 1.0) / maxf(r.time, 1.0))
+		tm[i] = r.finish_time if r.state == Runner.State.FINISHED else r.time + maxf(TrackData.race_len() - r.prog(), 0.0) / (maxf(r.prog() - TrackData.start_s, 1.0) / maxf(r.time, 1.0))
 	var order: Array = _final_standings.duplicate()
 	if not RaceLogic.elim:
 		order.sort_custom(func(a, b): return tm[a] < tm[b])
@@ -2005,11 +2058,13 @@ func _update_hud() -> void:
 		var rr := logic.runners[rv.idx]
 		if rr.out:
 			continue
-		vals.append((rr.prog() - TrackData.START_S) / (TrackData.race_len() - TrackData.START_S))
+		vals.append((rr.prog() - TrackData.from_s()) / (TrackData.race_len() - TrackData.from_s()))
 		cols.append(rv.color)
 	hud.set_rivals(vals, cols)
-	hud.progress_view.value = clampf((runner.prog() - TrackData.START_S) / (TrackData.race_len() - TrackData.START_S), 0.0, 1.0)
+	hud.progress_view.value = clampf((runner.prog() - TrackData.from_s()) / (TrackData.race_len() - TrackData.from_s()), 0.0, 1.0)
 	hud.progress_view.queue_redraw()
+	if not stage.is_empty() and phase == Phase.RACING:
+		_stage_hud()
 
 
 # ------------------------------------------------------------------ مزامنة فوكسي
@@ -2168,7 +2223,7 @@ const SAY := ["أسرع!", "خلفك!", "هههه!", "أحسنت!"]
 
 ## قوس كل بوابة: عمودان وعارضة وستارة ضوء حمراء تخفت حين تمر.
 func _build_gates() -> void:
-	hud.progress_view.gates = Array(logic.gates).slice(0, -1).map(func(g): return (g - TrackData.START_S) / (TrackData.race_len() - TrackData.START_S))
+	hud.progress_view.gates = Array(logic.gates).slice(0, -1).map(func(g): return (g - TrackData.from_s()) / (TrackData.race_len() - TrackData.from_s()))
 	var post := _gate_mat(Color("ff3a4a"), 1.0)
 	for k in range(logic.gates.size() - 1):
 		var at := RaceLogic.spot_of(logic.gates[k])

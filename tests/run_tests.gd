@@ -85,6 +85,7 @@ func _init() -> void:
 	await test_foxy_glb()
 	await test_rewards_and_costumes()
 	test_upgrades()
+	test_adventure()
 	print("RESULT fails=", fails)
 	quit(1 if fails > 0 else 0)
 
@@ -3283,3 +3284,47 @@ func test_upgrades() -> void:
 	Upgrades.on = false
 	check(Upgrades.mul("fox") == 1.0 and Upgrades.level("fox") == 5, "upgrades: switched off for friends and the leaderboard")
 	Upgrades.reset_for_tests()
+
+
+func test_adventure() -> void:
+	Adventure.reset_for_tests()
+	check(Adventure.total() == 42 and Adventure.open(0) and not Adventure.open(1) and not Adventure.world_open(1), "adventure: only the first stage is open at the start")
+	var r := Adventure.finish(0, 2)
+	check(r.fresh == 2 and Adventure.open(1) and r.coins == 2 * Adventure.star_coins(0), "adventure: two stars pay twice and open the next stage")
+	check(Adventure.finish(0, 1).fresh == 0 and Adventure.stars(0) == 2 and Adventure.finish(0, 3).fresh == 1, "adventure: a worse run loses nothing, a better one pays the difference")
+	for i in range(1, 6):
+		Adventure.finish(i, 1)
+	check(not Adventure.world_open(1), "adventure: the next world waits for the boss")
+	var b := Adventure.finish(6, 1)
+	check(b.world == 1 and b.gems == 5 and Adventure.world_open(1) and Adventure.current() == 7, "adventure: beating the boss with 9 stars opens world two %s" % [b])
+	var bad := []
+	for n in range(42):
+		var st := Adventure.stage(n)
+		var best := {"rank": 1, "time": 5.0, "coins": 999, "hits": 99, "margin": 9.0}
+		var worst := {"rank": 6, "time": 999.0, "coins": 0, "hits": 0, "margin": -9.0}
+		if Adventure.score(st, best) != 3 or Adventure.score(st, worst) != 0 or st.to - st.from < 300 or range(3).any(func(i): return Adventure.goal_text(st, i) == ""):
+			bad.append(n)
+	check(bad.is_empty(), "adventure: every stage can give 0 to 3 stars %s" % [bad])
+	bad = []
+	for w in range(6):
+		TrackData.layout = {"waterfalls": 4, "forest": 9, "desert": 8, "city": 7, "snow": 5, "volcano": 6}[Adventure.WORLDS[w]]
+		for sg in Adventure.SEGS[Adventure.WORLDS[w]]:
+			TrackData.start_s = sg[0]
+			TrackData.short_end = sg[1]
+			var d := TrackData.new()
+			for s in range(int(sg[0]), int(sg[0]) + 18, 2):
+				for x in [-4.7, 0.0, 4.7]:
+					if not d.solid_at(s, x) or not d.obs_near(s).filter(func(o): return float(o.get("s0", o.get("s", 0.0))) < s + 2.0 and float(o.get("s1", o.get("s", 0.0))) > s - 2.0 and sg[0] > 0).is_empty():
+						bad.append([w, sg, s, x])
+	TrackData.start_s = 0.0
+	TrackData.short_end = -1.0
+	TrackData.layout = 0
+	check(bad.is_empty(), "adventure: the starting line of every stage is clear %s" % [bad.slice(0, 4)])
+	Adventure.reset_for_tests()
+	var g := GhostRun.new()
+	g.id = "robo"
+	for k in range(900):
+		g.record(k * 0.1001, k * 1.6, Transform3D(Basis(Vector3.UP, k * 0.01), Vector3(k * 0.5, 3.0, -k * 1.2)), 1, 0.5)
+	var h := GhostRun.from_text(g.to_text(), "robo", 2, 90000)
+	check(h != null and h.count() == 450 and h.at(45.0).origin.distance_to(g.at(45.0).origin) < 0.3, "daily: a ghost survives the trip through the server (%d chars)" % g.to_text().length())
+	check(GhostRun.from_text("AAAA", "robo", 0, 1) == null and GhostRun.from_text(g.to_text(), "nobody", 0, 1) == null, "daily: broken ghosts are ignored")

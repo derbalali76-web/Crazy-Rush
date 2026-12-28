@@ -66,7 +66,7 @@ func go_back() -> void:
 		var top: Control = (current as Menu)._settings
 		if top == null:
 			get_tree().quit()
-		elif top is LeaderScreen:
+		elif top is LeaderScreen or top is AdventureScreen:
 			top.back()
 		elif top is RoomScreen:
 			if top._pick:
@@ -96,12 +96,15 @@ func _show_menu(open := "") -> void:
 	var shut := Legends.check_selected()
 	var m := Menu.new()
 	m.play_pressed.connect(func(): _start_race())
+	m.stage_race.connect(func(n: int): _start_stage(n))
 	m.board_race.connect(func(t: String): _start_race(false, t))
 	add_child(m)
 	if open == "room":
 		m.open_room()
 	elif open == "leader":
 		m.open_leader()
+	elif open == "adventure":
+		m.open_adventure()
 	elif open != "" and open != "menu":
 		m._open_screen(open)
 	elif open == "" and not _greeted and Settings.tutorial_done and Rewards.daily_ready():      # الهدية اليومية تُعرض مرة عند فتح اللعبة
@@ -116,7 +119,7 @@ func _show_menu(open := "") -> void:
 
 
 ## board: سباق الصدارة على هذه الحلبة، بشروط واحدة للجميع (لفة، منافسون متوسطون، الإيقاع السريع، بلا ترقية).
-func _start_race(again := false, board := "") -> void:
+func _start_race(again := false, board := "", stage := {}) -> void:
 	Net.leave()
 	if board != "":
 		Ranking.in_cup = false
@@ -125,13 +128,15 @@ func _start_race(again := false, board := "") -> void:
 	Leader.racing = board
 	Upgrades.on = board == ""
 	Legends.check_selected()
-	RaceLogic.RACERS = RaceLogic.FULL if Settings.tutorial_done and not Settings.slow else 4      # أول سباق أهدأ، والهاتف الضعيف يكفيه أربعة
+	if not stage.is_empty() and not Settings.tutorial_done:
+		stage = {}
+	RaceLogic.RACERS = int(stage.racers) if not stage.is_empty() and (int(stage.racers) <= 4 or not Settings.slow) else RaceLogic.FULL if Settings.tutorial_done and not Settings.slow else 4      # أول سباق أهدأ، والهاتف الضعيف يكفيه أربعة
 	_clear()
 	if not Settings.control_set and not again:      # مرة واحدة: طريقة القيادة
 		var cp := ControlPick.new()
 		add_child(cp)
 		current = cp
-		cp.chosen.connect(func(): _start_race(false, board))
+		cp.chosen.connect(func(): _start_race(false, board, stage))
 		return
 	Snd.duck(false)
 	Snd.stop_music(0.6)
@@ -159,23 +164,36 @@ func _start_race(again := false, board := "") -> void:
 		r.board = true
 		TrackData.layout = TrackSelect.layout_of(board)
 		RaceLogic.level = 1
-	RaceLogic.elim = Settings.elim and not r.tutorial and r.cup < 0 and board == ""
-	TrackData.LAPS = 1 if r.tutorial or r.cup >= 0 or board != "" else RaceLogic.elim_laps(TrackData.layout, RaceLogic.RACERS) if RaceLogic.elim else Settings.laps
+	if not stage.is_empty():
+		r.track_id = stage.track
+		r.stage = stage
+		TrackData.layout = TrackSelect.layout_of(stage.track)
+		RaceLogic.level = int(stage.level)
+	RaceLogic.elim = bool(stage.elim) if not stage.is_empty() else Settings.elim and not r.tutorial and r.cup < 0 and board == ""
+	TrackData.LAPS = 1 if not stage.is_empty() or r.tutorial or r.cup >= 0 or board != "" else RaceLogic.elim_laps(TrackData.layout, RaceLogic.RACERS) if RaceLogic.elim else Settings.laps
 	r.tutorial_skipped.connect(func(): _start_race())
-	r.short_intro = again
+	r.short_intro = again or not stage.is_empty()
 	r.exit_to_menu.connect(func(): _show_menu())
 	r.next_requested.connect(func():
-		if board != "":
-			LeaderScreen.track = board
+		if not stage.is_empty():
+			_show_menu("adventure")
+		elif board != "":
+			LeaderScreen.track = "day" if Leader.daily else board
 			_show_menu("leader")
 		else:
 			_next_race())
 	r.restart_requested.connect(func():
 		if board != "":
 			await Leader.ticket(board)      # التذكرة القديمة تكفي غالبًا؛ وإلا تُطلب واحدة جديدة
-		_start_race(true, board))
+		_start_race(true, board, stage))
 	add_child(r)
 	current = r
+
+
+## مرحلة من المغامرة.
+func _start_stage(n: int) -> void:
+	Ranking.in_cup = false
+	_start_race(false, "", Adventure.stage(n))
 
 
 ## زر «التالي»: السباق القادم في البطولة، أو نتيجتها إن انتهت، وإلا فالحلبة التالية.

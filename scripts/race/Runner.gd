@@ -1948,7 +1948,7 @@ func _rescue_step(dt: float) -> void:
 
 
 func _respawn() -> void:
-	s = maxf(_respawn_s, TrackData.START_S)
+	s = maxf(_respawn_s, TrackData.from_s())
 	# اختر عمودًا صلبًا على نفس المسافة (الأقرب إلى موضع السقوط)
 	if not track.solid_at(s, x):
 		var best := 0.0

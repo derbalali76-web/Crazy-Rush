@@ -130,6 +130,7 @@ func _ready() -> void:
 			await get_tree().create_timer(1.0).timeout
 			LeaderScreen.track = args.get("track", "forest")
 			mb._show_menu("leader")
+			print("BOARD ", (mb.current as Menu)._settings.get_script().get_global_name())
 			await get_tree().create_timer(1.0).timeout
 			(mb.current as Menu)._settings._race()
 			while not mb.current is Race or mb.current.runner == null:
@@ -140,6 +141,7 @@ func _ready() -> void:
 					br.intro.done = true
 				br.autopilot = RacerAI.new(1.0, 0.7, 5)
 				await get_tree().process_frame
+			print("GHOST ", Leader.day_ghost.count() if Leader.day_ghost else "none", " by ", Leader.day_by, " shown ", br._best_f != null)
 			print("RACE board=", br.board, " up=", br.runner.up, " item=", br.logic.items.pw(br.logic.player, "coconut"), " laps=", TrackData.LAPS, " level=", RaceLogic.level)
 			var res_: Dictionary = await Leader.run_done
 			print("SENT ", res_)
@@ -148,6 +150,76 @@ func _ready() -> void:
 			br.next_requested.emit()
 			await get_tree().create_timer(2.0).timeout
 			print("AFTER ", (mb.current as Menu)._settings.get_script().get_global_name(), " me=", (mb.current as Menu)._settings._d.get("me"), " upgrades back on: ", Upgrades.on)
+			get_tree().quit()
+			return
+		"adventure":      # --w=0 --sheet=6 --lang=en
+			if args.has("lang"):
+				Loc.set_lang(args.lang)
+			Adventure.reset_for_tests()
+			for q in range(int(args.get("done", "11"))):
+				Adventure._d[q] = [3, 2, 3, 1, 2, 3, 2][q % 7]
+			AdventureScreen.world = int(args.get("w", "0"))
+			AdventureScreen.seen = 9
+			var av := AdventureScreen.new()
+			add_child(av)
+			if args.has("sheet"):
+				av._sheet(int(args.sheet))
+		"stageres":      # --n=6 --got=2
+			var sst := Adventure.stage(int(args.get("n", "6")))
+			var sr := ResultsScreen.new()
+			sr.data = {"stage": sst, "stage_got": {"stars": int(args.get("got", "2")), "coins": 160}, "coins": 31, "prize": {"bonus": 120, "gems": 1, "xp": 80, "stars": 3}, "standings": ["fox", "robo", "ziko", "lulu", "dino", "kung"].slice(0, sst.racers).map(func(q): return {"name": Characters.short_name(q), "player": q == "fox", "time_text": "01:31.98", "character": q})}
+			add_child(sr)
+		"stages":      # كل المراحل بلاعب آلي بلا رسم: --from=0 --to=42   godot --headless
+			Settings.tutorial_done = true
+			Settings.control_set = true
+			Adventure.reset_for_tests()
+			for sn in range(int(args.get("from", "0")), int(args.get("to", "42"))):
+				var mn := Node.new()
+				mn.set_script(load("res://scripts/Main.gd") if ResourceLoader.exists("res://scripts/Main.gd") else load("res://scenes/Main.tscn").instantiate().get_script())
+				add_child(mn)
+				await get_tree().process_frame
+				mn._start_stage(sn)
+				while not mn.current is Race or mn.current.runner == null or mn.current.hud == null:
+					await get_tree().process_frame
+				var sr2: Race = mn.current
+				while sr2.phase != Race.Phase.RACING:
+					if sr2.intro:
+						sr2.intro.done = true
+					sr2.autopilot = RacerAI.new(0.8, 0.6, 5 + sn)
+					await get_tree().process_frame
+				var lim := Time.get_ticks_msec() + 200000
+				while sr2.phase != Race.Phase.FINISHED and not sr2.runner.out and Time.get_ticks_msec() < lim:
+					await get_tree().process_frame
+				var mm := sr2._stage_result()
+				var got_ = sr2.get_meta("stage", {})
+				print("STAGE %d %s %s ok=%s rank=%d t=%.1f coins=%d hits=%d margin=%.2f stars=%s goals=%s" % [sn, sr2.track_id, sr2.stage.k, sr2.phase == Race.Phase.FINISHED or sr2.runner.out, mm.rank, mm.time, mm.coins, mm.hits, mm.margin, got_.get("stars", "?"), sr2.stage.goals])
+				mn.queue_free()
+				await get_tree().process_frame
+				await get_tree().process_frame
+			get_tree().quit()
+			return
+		"stageview":      # --n=6 --at=0.5,8,fin --out=/tmp/sv
+			Settings.tutorial_done = true
+			Settings.control_set = true
+			Adventure.reset_for_tests()
+			var vm := Node.new()
+			vm.set_script(load("res://scripts/Main.gd"))
+			add_child(vm)
+			await get_tree().process_frame
+			vm._start_stage(int(args.get("n", "6")))
+			while not vm.current is Race or vm.current.runner == null:
+				await get_tree().process_frame
+			var vr: Race = vm.current
+			while vr.phase != Race.Phase.RACING:
+				if vr.intro:
+					vr.intro.done = true
+				vr.autopilot = RacerAI.new(0.9, 0.6, 5)
+				await get_tree().process_frame
+			for q in str(args.get("at", "0.5")).split(","):
+				while (vr.phase != Race.Phase.FINISHED or vr._finish_t < 1.2) if q == "fin" else vr.runner.time < float(q):
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, q])
 			get_tree().quit()
 			return
 		"boardres":      # نتيجة سباق الصدارة: --view=ok|net|wait|first --n=6

@@ -5,6 +5,7 @@ extends Control
 
 signal play_pressed
 signal board_race(track: String)
+signal stage_race(n: int)
 
 const W := 1672.0
 const H := 941.0
@@ -119,13 +120,13 @@ func _build() -> void:
 	_hit(Rect2(478, 570, 90, 100), func(): _set_focus(_focus - 1))    # سهم: تبديل الشخصية
 	_hit(Rect2(1000, 570, 90, 100), func(): _set_focus(_focus + 1))
 	# --- الأزرار اليمنى
-	_hit(Rect2(1148, 340, 510, 115), open_leader)                     # أونلاين: الصدارة العالمية
+	_hit(Rect2(1148, 340, 510, 115), func(): open_leader("all"))                     # أونلاين: الصدارة العالمية
 	_hit(Rect2(1138, 468, 520, 120), func(): open_room(true))          # غرفة الأصدقاء: عبر الإنترنت برمز
 	_hit(Rect2(1130, 590, 535, 130), func(): open_room())                       # مع الأصدقاء على الواي فاي
 	# --- الشريط السفلي
-	_hit(Rect2(25, 808, 200, 112), func(): _open_screen("tour"))      # البطولات
-	_hit(Rect2(235, 808, 200, 112), open_leader)                      # الترتيب
-	_hit(Rect2(445, 808, 200, 112), _open_tracks)                     # المسارات
+	_hit(Rect2(25, 808, 200, 112), func(): open_leader("day"))        # تحدي اليوم
+	_hit(Rect2(235, 808, 200, 112), func(): open_leader("all"))                      # الترتيب
+	_hit(Rect2(445, 808, 200, 112), open_adventure)                   # المغامرة (والحلبات من «ضد الكمبيوتر»)
 	_hit(Rect2(655, 808, 200, 112), _open_select)                     # الشخصيات
 
 	# أفضل زمن
@@ -261,9 +262,10 @@ func _refresh_char() -> void:
 	ad.clip_text = true
 	_dyn.add_child(ad)
 	# ترقية القدرة والأدوات: زر تحت بطاقة القدرة، بسهم أخضر حين تكفي العملات
-	_box(Rect2(295, 578, 310, 64), Color("27a83a"), Color("d8ffb0"), 30, 4)
-	_txt("%s ▲ %d/5" % [Loc.t("ترقية"), Upgrades.level(id)], Rect2(305, 578, 290, 62), 34, Color.WHITE, Color("0b4a12"), 7)
-	_hit(Rect2(290, 395, 320, 252), func(): open_upgrades())
+	_box(Rect2(295, 574, 188, 66), Color("27a83a"), Color("d8ffb0"), 30, 4)
+	_txt("%s ▲ %d/5" % [Loc.t("ترقية"), Upgrades.level(id)], Rect2(301, 574, 176, 64), 32, Color.WHITE, Color("0b4a12"), 7)
+	_hit(Rect2(290, 395, 320, 165), func(): open_upgrades())
+	_hit(Rect2(290, 562, 194, 86), func(): open_upgrades())
 	if not Characters.is_playable(id):
 		_unavailable(Rect2(1100, 775, 555, 145), 28)
 	elif not Legends.open(id):
@@ -324,7 +326,7 @@ func _build_texts() -> void:
 	# زر العب الآن
 	_txt(Loc.t("العب الآن"), Rect2(1270, 785, 270, 90), 66, Color("5a2300"), Color.WHITE, 9)
 	# الشريط السفلي
-	for e in [[130.0, "البطولات"], [340.0, "الترتيب"], [548.0, "المسارات"], [755.0, "الشخصيات"]]:
+	for e in [[130.0, "تحدي اليوم"], [340.0, "الترتيب"], [548.0, "المغامرة"], [755.0, "الشخصيات"]]:
 		_txt(Loc.t(e[1]), Rect2(e[0] - 95, 855, 190, 46), 36, Color.WHITE, navy, 6)
 	_txt(Loc.t("الرئيسية"), Rect2(860, 855, 190, 46), 36, Color.WHITE, Color("7a3a00"), 6)
 
@@ -415,9 +417,21 @@ func open_rewards() -> void:
 	add_child(rs)
 
 
-func open_leader() -> void:
+func open_adventure() -> void:
 	if _settings:
 		return
+	var a := AdventureScreen.new()
+	a.closed.connect(_back)
+	a.stage_pressed.connect(func(n: int): stage_race.emit(n))
+	_settings = a
+	add_child(a)
+
+
+func open_leader(t := "") -> void:
+	if _settings:
+		return
+	if t != "":
+		LeaderScreen.track = t
 	var ls := LeaderScreen.new()
 	ls.closed.connect(_back)
 	ls.race_pressed.connect(func(t: String): board_race.emit(t))

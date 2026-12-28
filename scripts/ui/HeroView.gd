@@ -37,6 +37,11 @@ func setup(r: Rect2, units_ := 2.3) -> HeroView:
 	sun.light_energy = 1.25
 	sun.light_color = Color(1.0, 0.97, 0.92)
 	vp.add_child(sun)
+	var back := DirectionalLight3D.new()      # ضوء خلفي سماوي يفصل الشخصية عن المشهد
+	back.rotation = Vector3(-0.35, 0.75, 0)
+	back.light_energy = 0.38
+	back.light_color = Color(0.55, 0.80, 1.0)
+	vp.add_child(back)
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = units

@@ -715,8 +715,8 @@ func _build_obstacles(s0: float, s1: float, node: Node3D) -> void:
 			for sd in [-1.0, 1.0]:
 				_mesh_node("sign", _frame_xf(sg, sd * 5.7, 0.0), node)
 	# بوابتا البداية والنهاية
-	if s0 <= 26.0 and s1 > 26.0:
-		_arch(26.0, node, "START")
+	if s0 <= TrackData.start_s + 26.0 and s1 > TrackData.start_s + 26.0:
+		_arch(TrackData.start_s + 26.0, node, "START")
 	if s0 <= TrackData.FINISH_S and s1 > TrackData.FINISH_S:
 		_arch(TrackData.FINISH_S, node, "FINISH")
 

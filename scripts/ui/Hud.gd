@@ -479,6 +479,51 @@ var _edge: Panel                  # حافة حمراء حين تكون الأخ
 var _danger := false
 
 
+## هدف مرحلة المغامرة: أيقونته ورقمه والنجوم التي بلغها حتى الآن.
+var _gl: Control
+var _gl_t: Label
+var _gl_s: Array = []
+var _gl_n := -1
+
+
+func set_goal(k: String, text: String, n: int) -> void:
+	if _gl == null:
+		_gl = Control.new()
+		_gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		live_root.add_child(_gl)
+		_panel(_gl, Rect2(1150, 212, 308, 50), Color(0.05, 0.10, 0.42, 0.90), Color("ffd54a"), 25, 3)
+		var ic := TextureRect.new()
+		ic.texture = load({"coins": "res://assets/ui/rewards/coin.webp", "time": "res://assets/ui/hud/timer.png", "hits": "res://assets/ui/icon_punch.png"}.get(k, "res://assets/ui/hud/flag.png"))
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.position = Vector2(1408, 216)
+		ic.size = Vector2(42, 42)
+		_gl.add_child(ic)
+		_gl_t = _b(UiKit.label("", 26, Color.WHITE, 6))
+		_gl.add_child(_gl_t)
+		_seat(_gl_t, 1272, 132, 237, _word_up())
+		for i in range(3):
+			var st := TextureRect.new()
+			st.texture = load("res://assets/ui/rewards/star.webp")
+			st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			st.position = Vector2(1158 + i * 37, 218)
+			st.size = Vector2(38, 38)
+			st.pivot_offset = st.size * 0.5
+			_gl.add_child(st)
+			_gl_s.append(st)
+	if _gl_t.text != text:
+		_gl_t.text = text
+	if n != _gl_n:
+		for i in range(3):
+			_gl_s[i].modulate = Color.WHITE if i < n else Color(0.15, 0.18, 0.45, 0.9)
+		if n > _gl_n and _gl_n >= 0 and k in ["coins", "hits"]:
+			var t: TextureRect = _gl_s[n - 1]
+			t.create_tween().tween_property(t, "scale", Vector2.ONE, 0.35).from(Vector2.ONE * 2.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			Snd.sfx("coin", -4.0, 1.2)
+		_gl_n = n
+
+
 func set_gate(d: float, left: int, danger: bool) -> void:
 	if _gp == null:
 		if d < 0.0:

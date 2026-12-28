@@ -29,8 +29,11 @@ func _build() -> void:
 	var st: Array = data.get("standings", [])
 	var cup := int(data.get("cup", -1))
 	var ttl := Loc.t("سباق الإقصاء" if data.get("elim", false) else "نتيجة السباق")
+	var stg: Dictionary = data.get("stage", {})
+	if not stg.is_empty():
+		ttl = "%s · \u2066%d-%d\u2069" % [Loc.t("المغامرة"), int(stg.w) + 1, int(stg.n) % Adventure.PER + 1]
 	if data.get("board", false):
-		ttl = Loc.t("سباق الصدارة")
+		ttl = Loc.t("تحدي اليوم" if Leader.daily else "سباق الصدارة")
 	if cup >= 0:
 		ttl = "%s %s" % [Loc.t(BoardScreen.CUP_NAMES[cup]), Loc.digits("%d/%d" % [Ranking.cup_progress(cup), int(Ranking.CUPS[cup]["races"])])]
 		_cup_table(cup)
@@ -60,15 +63,19 @@ func _build() -> void:
 	if data.get("new_best", false):
 		txt(Loc.t("رقم قياسي جديد!"), Rect2(1330, 150, 300, 50) if cup < 0 else Rect2(1210, 146, 270, 44), 30, Color("fff3a0"), Color("5a3a00"), 7)
 	# جدول الترتيب
+	for k in range(st.size(), 4):      # صفوف مرسومة في الصورة لا متسابق فيها
+		box(Rect2(108, ROWS[k] - 31, 446, 62), Color("0a2690"), Color(0, 0, 0, 0), 0, 0)
 	for k in range(mini(st.size(), ROWS.size())):
 		_row(k, st[k])
-	if data.get("board", false):
+	if not stg.is_empty():
+		_stage_box(stg, data.get("stage_got", {}))
+	elif data.get("board", false):
 		_board_box()
 	elif cup < 0 and data.has("rival_hits"):
 		_my_race()
 	# الأزرار
 	var online: bool = data.get("online", false)
-	txt(Loc.t("الغرفة" if online else "الصدارة" if data.get("board", false) else "التالي"), Rect2(1080, 715, 160, 80), 40, Color.WHITE, Color("0b4a12"), 7)
+	txt(Loc.t("الغرفة" if online else "الصدارة" if data.get("board", false) else "الخريطة" if not stg.is_empty() else "التالي"), Rect2(1080, 715, 160, 80), 40, Color.WHITE, Color("0b4a12"), 7)
 	hit(Rect2(375, 705, 240, 105), func(): home_pressed.emit())
 	if cup >= 0 or online:      # نتيجة البطولة لا تُعاد، وسباق الأصدقاء يعيده صاحب الغرفة
 		unavailable(Rect2(680, 705, 300, 105), 20, false, 0.6, 50)
@@ -136,6 +143,31 @@ func _my_race() -> void:
 		num(rows[k][1], Rect2(b.position.x + 22, y, 140, 38), 24)
 
 
+## المغامرة: الأهداف الثلاثة، وما تحقق منها نجمة ذهبية.
+func _stage_box(st: Dictionary, got: Dictionary) -> void:
+	var n := int(got.get("stars", 0))
+	var small: bool = (data.get("standings", []) as Array).size() > 4
+	var b := Rect2(113, 556, 436, 120) if small else Rect2(118, 442, 428, 232)
+	box(b, Color("4a1a9a"), Color("ffd54a"), 24, 4)
+	var h := (b.size.y - 12.0) / 3.0
+	for i in range(3):
+		var y := b.position.y + 6 + i * h
+		var ic := _icon("star", Rect2(b.end.x - 62, y + (h - 46) * 0.5, 46, 46))
+		if i >= n:
+			ic.modulate = Color(0.20, 0.14, 0.45, 0.95)
+		else:
+			ic.scale = Vector2.ZERO
+			var tw := ic.create_tween()
+			tw.tween_interval(0.5 + 0.35 * i)
+			tw.tween_callback(func(): Snd.sfx("coin", -4.0, 1.0 + 0.15 * i))
+			tw.tween_property(ic, "scale", Vector2.ONE * 1.1, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		txt(Adventure.goal_text(st, i), Rect2(b.position.x + 14, y, b.size.x - 84, h), 28 if not small else 24, Color("ffe45a") if i < n else Color("c9b8f0"), Color("2a0a60"), 5)
+	if int(got.get("coins", 0)) > 0:
+		txt(Loc.t("النجوم: +%d") % int(got.coins), Rect2(1206, 146, 280, 44), 30, Color("ffe45a"), Color("5a3a00"), 7)
+	elif n == 0:
+		txt(Loc.t("حاول من جديد"), Rect2(1206, 146, 280, 44), 30, Color("ffb0a0"), Color("5a0a10"), 7)
+
+
 ## سباق الصدارة: مركزي بين كل اللاعبين هذا الأسبوع، بعد جواب الخادم.
 var _bb: Control
 
@@ -160,13 +192,15 @@ func _board_box() -> void:
 	elif r.get("me") is Dictionary:
 		lines = [[Loc.t("المركز %d من %d") % [int(r.me.r), int(r.total)], Color("ffe45a")]]
 		if r.get("better", false):
-			lines.append([Loc.t("أفضل زمن لك هذا الأسبوع!"), Color("9dffb0")])
+			lines.append([Loc.t("رقم قياسي جديد!" if r.has("daily") else "أفضل زمن لك هذا الأسبوع!"), Color("9dffb0")])
 		else:
-			lines.append([Loc.t("أفضلك هذا الأسبوع: %s") % Leader.clock(int(r.best)), Color.WHITE])
+			lines.append([("%s: %%s" % Loc.t("أفضل زمن") if r.has("daily") else Loc.t("أفضلك هذا الأسبوع: %s")) % Leader.clock(int(r.best)), Color.WHITE])
 		if r.get("up") is Dictionary:
 			lines.append([Loc.t("%s ث لتتجاوز %s") % ["%.2f" % ((absi(int(r.me.v) - int(r.up.v)) + 10) / 1000.0), Leader.name_of(r.up)], Color("dfe9ff")])
 		else:
 			lines.append([Loc.t("أنت في الصدارة!"), Color("ffe45a")])
+	if r.has("day_coins"):
+		txt("+%d" % int(r.day_coins), Rect2(1206, 146, 280, 44), 32, Color("ffe45a"), Color("5a3a00"), 7)
 	box(b, Color("4a1a9a"), Color("ffd54a"), 24, 4)
 	var h := (b.size.y - 10.0) / lines.size()
 	for k in range(lines.size()):

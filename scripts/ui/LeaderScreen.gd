@@ -61,6 +61,8 @@ func _load() -> void:
 	_state = str(r.e) if r.has("e") else "ok"
 	if _state != "ok" and _state != "busy":
 		_state = "net"
+	if track == "day" and _state == "ok" and not r.has("dtrack"):      # خادم لم يُحدَّث بعد
+		_state = "soon"
 	_d = r
 	_draw()
 	if _state == "ok" and not _prize_asked:
@@ -174,20 +176,20 @@ func _draw_board() -> void:
 				scope = SCOPES[i][0]
 				_load())
 	# المجموع ثم الحلبات الست
-	for i in range(7):
-		var tid: String = "all" if i == 0 else TrackSelect.TRACKS[i - 1].id
-		var r := Rect2(1627 - i * 172.5, 182, 167, 70)
+	for i in range(8):
+		var tid: String = "day" if i == 0 else "all" if i == 1 else TrackSelect.TRACKS[i - 2].id
+		var r := Rect2(1648 - i * 151.0, 182, 146, 70)
 		var on := tid == track
 		var fr := box(r, Color("0d1f66"), Color("ffd54a") if on else Color("3a5ab8"), 20, 5 if on else 3)
-		if i > 0:
+		if i > 1:
 			fr.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 			var at := AtlasTexture.new()
 			at.atlas = load("res://assets/ui/c_t_waterfalls.webp")
-			at.region = Rect2([135, 412, 690, 950, 1215, 1480][i - 1] + 4, 508, 240, 84)
-			var im := _pic(at, Rect2(4, 4, 159, 62), fr)
+			at.region = Rect2([135, 412, 690, 950, 1215, 1480][i - 2] + 4, 508, 240, 84)
+			var im := _pic(at, Rect2(4, 4, 138, 62), fr)
 			im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 			im.modulate = Color.WHITE if on else Color(0.62, 0.66, 0.85)
-		txt(Loc.t("المجموع") if i == 0 else Loc.t(TrackSelect.TRACKS[i - 1].name), r, 28, Color("ffe45a") if on else Color.WHITE, NAVY, 8)
+		txt(Loc.t("تحدي اليوم") if i == 0 else Loc.t("المجموع") if i == 1 else Loc.t(TrackSelect.TRACKS[i - 2].name), r.grow_individual(-6, 0, -6, 0), 26, Color("ffe45a") if on else Color.WHITE, NAVY, 8)
 		if (_d.get("mine", {}) as Dictionary).has(tid):
 			txt("✓", Rect2(r.position.x + 4, r.position.y, 36, 34), 24, Color("8dff7a"), Color("0a3a14"), 6)
 		hit(r, func():
@@ -197,13 +199,13 @@ func _draw_board() -> void:
 	if _state == "ok":
 		_rows()
 	else:
-		txt(Loc.t({"wait": "جارٍ التحميل...", "busy": "طلبات كثيرة، انتظر قليلًا"}.get(_state, "تعذّر الاتصال: تأكد من الإنترنت أو حاول لاحقًا")), Rect2(640, 340, 1110, 80), 36, Color("dfe9ff"), NAVY, 6)
-		if _state != "wait":
+		txt(Loc.t({"wait": "جارٍ التحميل...", "busy": "طلبات كثيرة، انتظر قليلًا", "soon": "تحدي اليوم يبدأ قريبًا"}.get(_state, "تعذّر الاتصال: تأكد من الإنترنت أو حاول لاحقًا")), Rect2(640, 340, 1110, 80), 36, Color("dfe9ff"), NAVY, 6)
+		if _state != "wait" and _state != "soon":
 			_green(Rect2(1030, 450, 330, 84), Loc.t("أعد المحاولة"), _load, 34)
 	# الشريط السفلي: كم ينقصني، وزر سباق الصدارة
 	box(Rect2(575, 706, 1240, 122), Color("4a1a9a"), Color("ffd54a"), 44, 5)
 	var go := _race_track()
-	_green(Rect2(596, 722, 430, 90), Loc.t("سابق: %s") % Loc.t(TrackSelect.TRACKS[TrackSelect._index_of(go)].name) if not _sending else "...", _race, 38, not _sending)
+	_green(Rect2(596, 722, 430, 90), (Loc.t("سابق: %s") if track != "day" else Loc.t("سباق اليوم") + ": %s") % Loc.t(TrackSelect.TRACKS[TrackSelect._index_of(go)].name) if not _sending else "...", _race, 38, not _sending and (track != "day" or _state == "ok"))
 	txt(_hint(), Rect2(1044, 712, 750, 62), 30, Color("ffe84a"), Color("2a0a60"), 6)
 	txt(_left(), Rect2(1044, 766, 750, 50), 26, Color("e4d6ff"), Color("2a0a60"), 5)
 	# ملفي
@@ -214,6 +216,8 @@ func _draw_board() -> void:
 
 
 func _race_track() -> String:
+	if track == "day":
+		return str(_d.get("dtrack", Settings.track))
 	if track != "all":
 		return track
 	var mine: Dictionary = _d.get("mine", {})
@@ -236,6 +240,8 @@ func _val(v: int) -> String:
 func _hint() -> String:
 	if _state != "ok":
 		return ""
+	if track == "day" and not _d.get("me") is Dictionary:
+		return Loc.t("جائزة أول إنهاء اليوم: %d عملة") % Leader.DAY_COINS
 	if not _d.get("me") is Dictionary:
 		return Loc.t("سابق لتدخل الترتيب")
 	if track == "all" and (_d.get("mine", {}) as Dictionary).size() < 6:
@@ -251,6 +257,8 @@ func _left() -> String:
 	var sec := int(_d.get("left", 0))
 	if sec <= 0:
 		return ""
+	if track == "day":
+		return Loc.t("يبدأ تحدٍّ جديد بعد %s") % ("%d:%02d" % [sec / 3600, sec / 60 % 60])
 	if sec > 86400:
 		var dd := ceili(sec / 86400.0)
 		return Loc.t("يُعاد التصنيف بعد %s") % (str(dd) + " " + Loc.t("أيام"))
@@ -314,6 +322,9 @@ func _race() -> void:
 	_sending = true
 	_draw()
 	var tk: String = await Leader.ticket(t)
+	Leader.daily = track == "day"
+	if Leader.daily and tk != "":
+		await Leader.fetch_ghost()
 	_sending = false
 	if not is_inside_tree():
 		return

@@ -12,6 +12,7 @@ const GATE_S := 26.0                # قوس البداية: من يعبر ال�
 static var LAPS := 1                # كم مرة تُقطع الحلبة في هذا السباق
 static var short_end := -1.0      # خط نهاية مبكر (سباق التدريب)
 const START_S := 8.0
+static var start_s := 0.0          # بداية مراحل المغامرة القصيرة: من منتصف الحلبة
 
 ## تخطيط الخط المركزي: 0 الحالي (شبه مستقيم، مستقر)، 1 «غابة متعرجة» تجريبي (فرع art-premium) بمنعطفات واضحة وتلال.
 static var layout := 0
@@ -70,6 +71,11 @@ static func lap_len() -> float:
 
 static func race_len() -> float:
 	return FINISH_S + lap_len() * (LAPS - 1)
+
+
+## من أين يُقاس تقدم هذا السباق.
+static func from_s() -> float:
+	return start_s + START_S
 
 
 static func has_warps() -> bool:
@@ -170,6 +176,9 @@ func _init() -> void:
 		FINISH_S = short_end
 	_build_centerline()
 	_layout()
+	if start_s > 0.0:      # لا عائق ولا صندوق على خط الانطلاق
+		obstacles = obstacles.filter(func(o): return float(o.get("s1", o.get("s", 0.0))) < start_s - 6.0 or float(o.get("s0", o.get("s", 0.0))) > start_s + 24.0)
+		boxes = boxes.filter(func(b): return absf(float(b.s) - start_s - 6.0) > 14.0)
 	if is_kit():
 		if has_heights:
 			_build_height_table()
