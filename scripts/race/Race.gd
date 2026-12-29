@@ -37,6 +37,9 @@ var _perf_window := 0.0
 var _perf_sum := 0.0
 var _perf_n := 0
 var _perf_bad := 0
+var _race_t := 0.0
+var _q0 := ""                     # الجودة عند بداية السباق، للتقرير
+var _logic_ms := 0.0
 var _cpu_sum := [0.0, 0.0, 0.0]
 var _auto_cooldown := 3.0
 var _dust: CPUParticles3D
@@ -110,6 +113,7 @@ const NET_WAIT := 14.0            # أقصى انتظار لبقية الأصد�
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	_q0 = "q%d%s r%.2f" % [Settings.quality, "s" if Settings.slow else "", Settings.profile().scale]
 	Engine.max_fps = Settings.fps()      # يبقى من سباق إلى سباق
 	_setup_environment()
 	hud = Hud.new()
@@ -1180,6 +1184,12 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_step(delta)
+	_logic_ms = lerpf(_logic_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.1)
+
+
+func _step(delta: float) -> void:
 	if phase == Phase.LOADING or runner == null or foxy == null:
 		return
 	if not net.is_empty():
@@ -2055,7 +2065,7 @@ func _log_perf() -> void:
 	if _frame_times.size() < 200:
 		return
 	Settings.perf_log.push_front([track_id, int(round(p.avg_fps)), int(round(p.p95_ms)), "q%d%s r%.2f cap%d n%d" % [Settings.quality, "s" if Settings.slow else "", Settings.profile().scale, Settings.fps_cap, RaceLogic.RACERS]])
-	Settings.perf_log[0][3] += " cpu %.0f+%.0f" % [_cpu_sum[0] / maxf(_cpu_sum[2], 1.0), _cpu_sum[1] / maxf(_cpu_sum[2], 1.0)]      # منطق + تحضير الرسم: يكشف هل المعالج هو العائق أم الرسوم
+	Settings.perf_log[0][3] += " cpu %.1f+%.1f from %s" % [_cpu_sum[0] / maxf(_cpu_sum[2], 1.0), _cpu_sum[1] / maxf(_cpu_sum[2], 1.0), _q0]      # منطق + تحضير الرسم: يكشف هل المعالج هو العائق أم الرسوم
 	Settings.perf_log = Settings.perf_log.slice(0, 8)
 	Settings.step_up(p.avg_fps, p.p95_ms)
 
@@ -2079,12 +2089,13 @@ func _track_perf(delta: float) -> void:
 		var vr := get_viewport().get_viewport_rid()
 		if _cpu_sum[2] == 0.0:
 			RenderingServer.viewport_set_measure_render_time(vr, true)
-		_cpu_sum[0] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		_cpu_sum[0] += _logic_ms
 		_cpu_sum[1] += RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu()
 		_cpu_sum[2] += 1.0
 	if phase == Phase.LOADING or phase == Phase.FINISHED:
 		return
 	if phase == Phase.RACING:
+		_race_t += delta
 		_frame_times.append(delta)
 		if _frame_times.size() > 6000:
 			_frame_times.pop_front()
@@ -2099,7 +2110,7 @@ func _track_perf(delta: float) -> void:
 		var fps := float(_perf_n) / _perf_sum if _perf_slow < 4 else 5.0
 		_perf_bad = _perf_bad + 1 if fps < (26.0 if Settings.fps_cap == 30 else 53.0) else 0
 		if _auto_cooldown <= 0.0 and _perf_bad >= 2:      # بطء مستمر لا لحظة تحميل
-			var step := Settings.step_down(fps) if Settings.auto_quality else Settings.step_res(fps)      # ما اختاره اللاعب يبقى: تنزل الدقة وحدها
+			var step := Settings.step_down(fps, phase == Phase.RACING and _race_t > 2.5) if Settings.auto_quality else Settings.step_res(fps)      # ما اختاره اللاعب يبقى: تنزل الدقة وحدها
 			if step != "":
 				Settings.save_settings()
 				if step in ["quality", "slow"]:

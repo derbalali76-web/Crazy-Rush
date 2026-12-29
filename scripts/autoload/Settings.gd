@@ -237,7 +237,9 @@ func _guess() -> void:
 
 
 ## خطوة تخفيف حسب ما يحققه الهاتف فعلًا: كلما ابتعد عن الهدف كانت القفزة أكبر بدل انتظار خطوات صغيرة. تعيد نوع الخطوة أو "".
-func step_down(fps: float) -> String:
+func step_down(fps: float, racing := true) -> String:
+	if not racing:      # المشهد الافتتاحي يجهّز الشيدرات والمعالج لم يرفع سرعته: لا نحكم على الهاتف منه إلا بالدقة
+		return "" if hd or slow or fps_cap == 30 else step_res(fps)
 	if fps_cap == 30:
 		if fps >= 26.0:
 			return ""
@@ -292,9 +294,8 @@ func step_up(fps: float, p95_ms: float) -> bool:
 		if res_k >= 1.0:
 			return false
 		res_k = minf(res_k + 0.08, 1.0)
-	elif slow:
+	elif slow or res_k < 1.0:
 		slow = false
-	elif res_k < 1.0:
 		res_k = 1.0
 	elif quality == Quality.LOW and not chosen and not weak_phone():
 		quality = Quality.MEDIUM

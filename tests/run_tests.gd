@@ -3123,6 +3123,10 @@ func test_step_down() -> void:
 	var ok: bool = up.step_up(60.0, 17.0) and not up.slow and up.step_up(60.0, 17.0) and up.quality == 1 and not up.step_up(60.0, 17.0)
 	up.set_quality(0)
 	ok = ok and not up.step_up(60.0, 17.0) and up.quality == 0
+	up.auto_quality = true
+	up.quality = 1
+	up.res_k = 1.0
+	ok = ok and up.step_down(12.0, false) == "res" and up.quality == 1 and not up.slow and up.step_down(12.0) == "quality"
 	up.free()
 	var hi = S.new()
 	hi.set_quality(2)
