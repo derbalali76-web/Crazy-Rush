@@ -40,6 +40,7 @@ var _perf_bad := 0
 var _race_t := 0.0
 var _q0 := ""                     # الجودة عند بداية السباق، للتقرير
 var _logic_ms := 0.0
+var sharp: Sharp                  # نافذة المشهد ومرشّح الحدّة
 var _cpu_sum := [0.0, 0.0, 0.0]
 var _auto_cooldown := 3.0
 var _dust: CPUParticles3D
@@ -781,7 +782,7 @@ func _build_fx() -> void:
 	_speed_rect.material = _speed_mat
 	_speed_rect.visible = false
 	layer.add_child(_speed_rect)
-	Sharp.add(self)
+	sharp = Sharp.add(self)
 	# ظل دائري تحت القدمين: يوضّح الارتفاع عند القفز حين تُغلق الظلال الحقيقية (جودة منخفضة)
 	var blob_mb := MeshBuilder.new()
 	blob_mb.add_cylinder(0.55, 0.55, 0.01, Color(0, 0, 0, 1), Transform3D.IDENTITY, 14)
@@ -2065,7 +2066,7 @@ func _log_perf() -> void:
 	if _frame_times.size() < 200:
 		return
 	Settings.perf_log.push_front([track_id, int(round(p.avg_fps)), int(round(p.p95_ms)), "q%d%s r%.2f cap%d n%d" % [Settings.quality, "s" if Settings.slow else "", Settings.profile().scale, Settings.fps_cap, RaceLogic.RACERS]])
-	Settings.perf_log[0][3] += " cpu %.1f+%.1f from %s" % [_cpu_sum[0] / maxf(_cpu_sum[2], 1.0), _cpu_sum[1] / maxf(_cpu_sum[2], 1.0), _q0]      # منطق + تحضير الرسم: يكشف هل المعالج هو العائق أم الرسوم
+	Settings.perf_log[0][3] += " cpu %.1f from %s" % [_cpu_sum[0] / maxf(_cpu_sum[2], 1.0), _q0]      # منطق + تحضير الرسم: يكشف هل المعالج هو العائق أم الرسوم
 	Settings.perf_log = Settings.perf_log.slice(0, 8)
 	Settings.step_up(p.avg_fps, p.p95_ms)
 
@@ -2085,12 +2086,8 @@ func _perf_summary() -> Dictionary:
 
 
 func _track_perf(delta: float) -> void:
-	if phase == Phase.RACING and Engine.get_process_frames() % 30 == 0:
-		var vr := get_viewport().get_viewport_rid()
-		if _cpu_sum[2] == 0.0:
-			RenderingServer.viewport_set_measure_render_time(vr, true)
+	if phase == Phase.RACING:      # لا نطلب قياس زمن الرسم من المحرك: قراءته قد توقف معالج الرسوم في كل إطار
 		_cpu_sum[0] += _logic_ms
-		_cpu_sum[1] += RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu()
 		_cpu_sum[2] += 1.0
 	if phase == Phase.LOADING or phase == Phase.FINISHED:
 		return
@@ -2530,6 +2527,11 @@ func _find_chaser(delta: float) -> void:
 		if _chase_hold <= 0.0:
 			chaser = -1
 	rig.chase = 1.0 if chaser >= 0 else 0.0
+	if chaser < 0:
+		rig.dodge = 0.0
+	elif absf(logic.runners[chaser].x - runner.x) < 0.9:      # الجهة تُختار مرة وتبقى: نحو وسط الطريق
+		if rig.dodge == 0.0:
+			rig.dodge = 1.15 if runner.x < 0.0 else -1.15
 	var lv := 0.0
 	if who >= 0:
 		lv = clampf(1.0 - (runner.s - logic.runners[who].s - Runner.PUNCH_RANGE) / 2.4, 0.25, 1.0)

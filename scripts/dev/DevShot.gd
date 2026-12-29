@@ -732,7 +732,7 @@ func _ready() -> void:
 		"sharp":      # مقارنة الجودة: المشهد نفسه بإعدادات مختلفة --layout=4 --s=120 → /tmp/sh_*.png
 			var sr := Race.new()
 			sr.skip_intro = true
-			get_viewport().disable_3d = true
+			pass
 			add_child(sr)
 			while sr.phase == Race.Phase.LOADING:
 				await get_tree().process_frame
@@ -743,19 +743,38 @@ func _ready() -> void:
 			var sa := RacerAI.new(1.0, 0.0, 11)
 			_warp_routes(sa, sr)
 			sr.autopilot = sa
+			sr.sharp.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			while sr.runner.s < float(args.get("s", "120")):
 				sr._process(1.0 / 60.0)
-			get_viewport().disable_3d = false
-			var shp: Sharp = sr.find_children("*", "Sharp", true, false)[0]
+			var shp: Sharp = sr.sharp
 			shp.set_process(false)
+			shp.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 			var gv := get_viewport()
+			if args.has("dbg"):
+				var ev: Environment = sr.find_children("*", "WorldEnvironment", true, false)[0].environment
+				for st in ["base", "nofog", "noglow", "nomsaa", "adj", "cambg", "nosh", "root"]:
+					match st:
+						"nofog": ev.fog_enabled = false
+						"noglow": ev.glow_enabled = false
+						"nomsaa": gv.msaa_3d = Viewport.MSAA_DISABLED
+						"adj": ev.adjustment_enabled = false
+						"cambg": ev.background_mode = Environment.BG_COLOR
+						"nosh": sr.sun.shadow_enabled = false
+						"root": gv.disable_3d = false
+					if st != "root":
+						shp.follow()
+					for k in 3:
+						await RenderingServer.frame_post_draw
+					var im: Image = (gv if st == "root" else shp.vp).get_texture().get_image()
+					im.save_png("/tmp/db_%s.png" % st)
+				get_tree().quit()
+				return
 			for c in [["full", 1.0, 2, 0.0, false], ["high", 0.705, 2, 0.17, false], ["hd", 0.88, 2, 0.17, false], ["low", 0.6, 2, 0.17, true]]:
 				Lite.refresh(c[4])
 				gv.scaling_3d_scale = c[1]
 				gv.msaa_3d = Viewport.MSAA_2X
-				shp.visible = c[3] > 0.0
+				shp.follow()
 				(shp.material as ShaderMaterial).set_shader_parameter("amount", c[3])
-				(shp.material as ShaderMaterial).set_shader_parameter("reach", clampf(0.80 / c[1], 1.0, 1.7))
 				var tt := 0
 				for k in range(3):
 					tt = Time.get_ticks_msec()
@@ -943,8 +962,6 @@ func _ready() -> void:
 				lvp.scaling_3d_scale = float(args.sc)
 			if args.has("msaa"):
 				lvp.msaa_3d = {"0": Viewport.MSAA_DISABLED, "2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}[args.msaa]
-			if args.has("nosharp"):
-				lr.find_children("*", "Sharp", true, false).map(func(q): q.set_process(false); q.visible = false)
 			if args.has("lod"):
 				lvp.mesh_lod_threshold = float(args.lod)
 			if args.has("noshadow"):

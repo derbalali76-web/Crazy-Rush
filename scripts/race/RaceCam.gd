@@ -119,6 +119,7 @@ func _aside(r: Runner) -> float:
 	return out
 
 
+var dodge := 0.0                 # انزياح جانبي حين يصطف المطارد خلف اللاعب تمامًا، كي لا يغطيه
 var chase := 0.0                 # 0..1 خلفه من سيلكمه: تبتعد وترتفع ليظهر المطارد على الشاشة
 var calm := false                # للقياس
 
@@ -151,7 +152,7 @@ func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Tra
 	_lock = r.lock_k if s < TrackData.BR else -1
 	var off := _sp("off", r.x * (1.0 - FOLLOW_X), 5.0, dt, 0.5, 0.3)
 	var cx := _sp("x", r.x, 10.0, dt, 0.62) - off
-	cx += _sp("aside", _aside(r), 3.6, dt, 0.0)
+	cx += _sp("aside", _aside(r), 3.6, dt, 0.0) + _sp("dodge", dodge, 4.5, dt, 0.0)
 	var vx := clampf((r.side_v() - r.shove_v) * r.rate, -9.0, 9.0)
 	var steer := 0.0 if r.state in [Runner.State.FINISHED, Runner.State.WAIT, Runner.State.FALLING] else vx
 	var lead := _sp("lead", steer * LEAD, 5.5, dt, 0.0)
