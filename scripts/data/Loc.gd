@@ -650,7 +650,7 @@ const T := {
 	"موجة الذراعين": ["Arm wave", "Vague des bras", "Ola de brazos", "手臂波浪"],
 	"شقلبة خلفية": ["Backflip", "Salto arrière", "Voltereta", "后空翻"],
 	"لقطات من الحلبة": ["Track footage", "Images du circuit", "Vista del circuito", "赛道实拍"],
-	"هاتفك أسرع بكثير على الجودة المنخفضة": ["Your phone runs much faster on Low graphics", "Ton téléphone est bien plus rapide en graphismes bas", "Tu móvil va mucho más rápido con gráficos bajos", "低画质下你的手机会流畅得多"],
+	"تلقائي: تختار اللعبة أفضل صورة لهاتفك": ["Auto: best picture for your phone", "Auto : la meilleure image pour ton téléphone", "Auto: la mejor imagen para tu móvil", "自动:为你的手机选择最佳画面"],
 	"أُوقفت دقة HD لأن الجهاز لا يلحق بها": ["HD turned off: too heavy for this device", "HD désactivé : trop lourd", "HD desactivado: demasiado pesado", "HD已关闭:设备跟不上"],
 	"كيف تريد أن تقود؟": ["How do you want to steer?", "Comment veux-tu diriger ?", "¿Cómo quieres dirigir?", "你想怎样操控?"],
 	"الأسهل": ["Easiest", "Le + facile", "Más fácil", "最简单"],

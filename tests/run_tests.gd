@@ -3116,39 +3116,47 @@ func test_web_room() -> void:
 
 
 ## التخفيف التلقائي: كل هاتف يستقر بسرعة على إعداد يلحق به ولا يهتز بعدها.
+class FakeSet extends RefCounted:
+	var quality := 1
+	var slow := false
+	var fps_cap := 0
+	var px := 640.0
+	var qmax := 2
+	var tries60 := 2
+
+
+## هواتف وهمية: [اسم، أسطر الشاشة، مللي ثانية للنقاط عند 720 سطرًا بالمنخفضة، ثابت المعالج، ضعيف، قوي]
 func test_step_down() -> void:
-	var S = load("res://scripts/autoload/Settings.gd")
-	var up = S.new()
-	up.quality = 0
-	up.slow = true
-	var ok: bool = up.step_up(60.0, 17.0) and not up.slow and up.step_up(60.0, 17.0) and up.quality == 1 and not up.step_up(60.0, 17.0)
-	up.set_quality(0)
-	ok = ok and not up.step_up(60.0, 17.0) and up.quality == 0
-	up.auto_quality = true
-	up.quality = 1
-	up.res_k = 1.0
-	ok = ok and up.step_down(12.0, false) == "res" and up.quality == 1 and not up.slow and up.step_down(12.0) == "quality"
-	up.free()
-	var hi = S.new()
-	hi.set_quality(2)
-	hi.step_res(40.0)
-	ok = ok and hi.quality == 2 and is_equal_approx(hi.res_k, 0.85) and hi.step_up(60.0, 17.0) and is_equal_approx(hi.res_k, 0.93)
-	hi.free()
-	check(ok, "auto quality comes back after a calm race, never over the player's choice")
-	for load_ms in [12.0, 19.0, 26.0, 40.0, 70.0]:      # زمن رسم الإطار على الجودة المتوسطة كاملة
-		var st = S.new()
-		st.quality = 1
+	for ph in [["old", 720.0, 60.0, 14.0, true, false], ["m12", 720.0, 30.0, 11.0, true, false], ["g57", 720.0, 13.0, 8.0, false, false], ["a710", 1224.0, 6.0, 7.0, false, true], ["cpu", 1080.0, 5.0, 22.0, false, false], ["top", 1440.0, 2.0, 5.0, false, true]]:
+		var st := FakeSet.new()
+		var b := AutoQ.start(ph[4], false, ph[5])
+		st.quality = b[0]
+		st.slow = b[1]
+		st.px = b[2]
+		var frame := func() -> float:
+			var ms: float = ph[2] * pow(st.px / 720.0, 2.0) * [1.0, 1.7, 2.3][st.quality] * (0.85 if st.slow else 1.0)
+			ms = maxf(ms + 2.0, ph[3] * [1.0, 1.2, 1.35][st.quality] * (0.85 if st.slow else 1.0))
+			return maxf(ms, 33.3 if st.fps_cap == 30 else 16.7)
+		var changes := 0
+		var late := 0
 		var n := 0
-		var fps := 0.0
-		for k in range(12):
-			var px: float = pow(st.profile().scale / 0.85, 2.0) * (1.0 if st.quality == 1 else 0.6)
-			var ms: float = load_ms * (0.25 + 0.75 * px) * (0.9 if st.slow else 1.0)
-			fps = minf(1000.0 / ms, 30.0 if st.fps_cap == 30 else 60.0)
-			if st.step_down(fps) == "":
-				break
-			n += 1
-		check(n <= 5 and fps >= (52.0 if load_ms < 27.0 else 26.0), "auto quality: %.0f ms phone settles after %d steps at %.0f fps (q%d slow=%s cap=%d)" % [load_ms, n, fps, st.quality, st.slow, st.fps_cap])
-		st.free()
+		for race in range(8):
+			var a := AutoQ.new(st, ph[1])
+			for w in range(45):
+				var ms: float = frame.call()
+				var step := a.window(ms, ms * 1.05)
+				if race >= 6:
+					n += 1
+					late += int(ms > a.goal() * 1.13)
+					changes += int(step != "")
+			a.finish()
+		var ms: float = frame.call()
+		print("AUTOQ %s q%d slow=%s cap=%d lines=%d ms=%.1f late=%d/%d changes=%d" % [ph[0], st.quality, st.slow, st.fps_cap, st.px, ms, late, n, changes])
+		check(ms <= (38.0 if st.fps_cap == 30 else 19.0) and late <= 8 and changes <= 12, "auto quality settles on %s" % ph[0])
+		check(ph[0] != "m12" or st.px >= 400.0, "a weak phone still gets a clear picture")
+		check(ph[0] != "a710" or st.quality == 2 and st.px >= 620.0, "a good phone gets high quality")
+		check(ph[0] != "top" or st.quality == 2 and st.px >= 1040.0, "a strong phone gets full HD")
+		check(ph[0] != "cpu" or st.px >= 600.0, "a slow processor does not cost sharpness")
 
 
 func Settings_reset_coins(n: int) -> void:

@@ -5,8 +5,6 @@ extends ScreenBase
 const C_ROW := Color("143a94")
 const C_ROW_EDGE := Color("2f6fe0")
 
-var _hd: Button
-var _q_buttons: Array[Button] = []
 var _c_buttons: Array[Button] = []
 var _p_buttons: Array[Button] = []
 var _sens_label: Label
@@ -92,24 +90,10 @@ func _build_controls() -> void:
 		_refresh()
 		Settings.save_settings())
 
-	# جودة الرسوم: أزرار حقيقية فوق منطقة الأزرار المرسومة
+	# جودة الرسوم: تلقائية (AutoQ)، فلا خيار يحيّر اللاعب
 	_patch(Rect2(905, 340, 660, 78))
-	var names := [Loc.t("منخفضة"), Loc.t("متوسطة"), Loc.t("عالية")]
-	var xs := [915, 1074, 1231]
-	for i in range(3):
-		var b := _btn(_root, names[i], Rect2(xs[i], 347, 148, 62), Color("0a3a9a"), Color("062a7a"), 30, Color("2f8cff"))
-		var qi := i
-		b.pressed.connect(func():
-			Settings.set_quality(qi)
-			Settings.save_settings()
-			_refresh())
-		_q_buttons.append(b)
-	_hd = _btn(_root, "HD", Rect2(1397, 347, 146, 62), Color("0a3a9a"), Color("062a7a"), 32, Color("2f8cff"))
-	_hd.pressed.connect(func():      # دقة الشاشة الكاملة
-		Settings.hd = not Settings.hd
-		Settings.save_settings()
-		Settings.quality_changed.emit()
-		_refresh())
+	var qbx := _box(_root, Rect2(918, 347, 625, 62), Color("0d1f66"), Color("4f78ff"), 24, 3)
+	_lbl(qbx, Loc.t("تلقائي: تختار اللعبة أفضل صورة لهاتفك"), Rect2(10, 0, 605, 62), 28, Color("9dffb0"), HORIZONTAL_ALIGNMENT_CENTER, 4)
 
 	# اللغة: ثلاث لغات (العربية / English / Français)
 	_patch(Rect2(1000, 428, 460, 78))
@@ -306,7 +290,6 @@ func _build_advanced() -> void:
 	var items := [
 		[Loc.t("مساعد القيادة"), "assist"],
 		[Loc.t("عرض عدّاد الأداء (FPS)"), "show_fps"],
-		[Loc.t("تخفيف الرسومات تلقائيًا عند الثقل"), "auto_quality"],
 		[Loc.t("تذكير يومي واحد"), "bell"],
 	]
 	var y := 230.0
@@ -342,16 +325,6 @@ func _build_advanced() -> void:
 
 # ---------------------------------------------------------------- تحديث الحالة
 func _refresh() -> void:
-	if Settings.hd:
-		_style_btn(_hd, UiKit.C_GREEN_TOP, UiKit.C_GREEN_BOT, Color("c8ffd0"))
-	else:
-		_style_btn(_hd, Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))
-	for i in range(_q_buttons.size()):
-		var b := _q_buttons[i]
-		if Settings.quality == i:
-			_style_btn(b, UiKit.C_GOLD_TOP, UiKit.C_GOLD_BOT, Color("fff0a0"))
-		else:
-			_style_btn(b, Color("0a3a9a"), Color("062a7a"), Color("2f8cff"))
 	for i in range(_c_buttons.size()):
 		if Settings.control == i:
 			_style_btn(_c_buttons[i], UiKit.C_GOLD_TOP, UiKit.C_GOLD_BOT, Color("fff0a0"))

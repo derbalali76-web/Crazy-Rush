@@ -34,15 +34,11 @@ var _count_stage := 4
 var _finish_t := 0.0
 var _frame_times: Array[float] = []
 var _perf_window := 0.0
-var _perf_sum := 0.0
-var _perf_n := 0
-var _perf_bad := 0
 var _race_t := 0.0
 var _q0 := ""                     # الجودة عند بداية السباق، للتقرير
 var _logic_ms := 0.0
 var sharp: Sharp                  # نافذة المشهد ومرشّح الحدّة
 var _cpu_sum := [0.0, 0.0, 0.0]
-var _auto_cooldown := 3.0
 var _dust: CPUParticles3D
 var _debris: Array = []
 var _sparks: Array[CPUParticles3D] = []
@@ -2078,7 +2074,8 @@ func _log_perf() -> void:
 	Settings.perf_log.push_front([track_id, int(round(p.avg_fps)), int(round(p.p95_ms)), "q%d%s r%.2f cap%d n%d" % [Settings.quality, "s" if Settings.slow else "", Settings.profile().scale, Settings.fps_cap, RaceLogic.RACERS]])
 	Settings.perf_log[0][3] += " cpu %.1f from %s" % [_cpu_sum[0] / maxf(_cpu_sum[2], 1.0), _q0]      # منطق + تحضير الرسم: يكشف هل المعالج هو العائق أم الرسوم
 	Settings.perf_log = Settings.perf_log.slice(0, 8)
-	Settings.step_up(p.avg_fps, p.p95_ms)
+	if _auto != null and _auto.finish():
+		Settings.save_settings()
 
 
 func _perf_summary() -> Dictionary:
@@ -2106,34 +2103,30 @@ func _track_perf(delta: float) -> void:
 		_frame_times.append(delta)
 		if _frame_times.size() > 6000:
 			_frame_times.pop_front()
-	_perf_window += delta
-	_auto_cooldown -= delta
-	if delta < 0.2:      # تجمّد عابر (تحميل صوت أو نافذة) ليس بطء رسم
-		_perf_sum += delta
-		_perf_n += 1
-	else:
-		_perf_slow += 1
-	if _perf_window >= 1.2 and (_perf_n >= 10 or _perf_slow >= 4):      # يبدأ القياس من المشهد الافتتاحي: يستقر الهاتف قبل الانطلاق
-		var fps := float(_perf_n) / _perf_sum if _perf_slow < 4 else 5.0
-		_perf_bad = _perf_bad + 1 if fps < (26.0 if Settings.fps_cap == 30 else 53.0) else 0
-		if _auto_cooldown <= 0.0 and _perf_bad >= 2:      # بطء مستمر لا لحظة تحميل
-			var step := Settings.step_down(fps, phase == Phase.RACING and _race_t > 2.5) if Settings.auto_quality else Settings.step_res(fps)      # ما اختاره اللاعب يبقى: تنزل الدقة وحدها
+	if phase == Phase.RACING and _race_t > 2.5 and Settings.auto_quality:      # قبلها يجهّز الهاتف شيدراته ولم يرفع سرعته بعد
+		if _auto == null:
+			_auto = AutoQ.new(Settings, float(DisplayServer.window_get_size().y))
+		_perf_window += delta
+		if delta < 0.2:      # تجمّد عابر (تحميل صوت أو نافذة) ليس بطء رسم
+			_win.append(delta * 1000.0)
+		if _perf_window >= AutoQ.WINDOW and _win.size() >= 8:
+			_win.sort()
+			var top := _win[int(_win.size() * 0.9)]
+			_win.resize(maxi(_win.size() - 2, 6))      # أسوأ إطارين وقفة لا حمل
+			var sum := 0.0
+			for v in _win:
+				sum += v
+			var step := _auto.window(sum / _win.size(), top)
 			if step != "":
 				Settings.save_settings()
 				if step in ["quality", "slow"]:
 					Settings.quality_changed.emit()
 				Settings.apply_to_viewport(get_viewport(), sun)
 				Engine.max_fps = Settings.fps()
-				_auto_cooldown = 1.2
-				if step == "hd" and Settings.quality < Settings.Quality.HIGH:
-					hud.show_toast(Loc.t("أُوقفت دقة HD لأن الجهاز لا يلحق بها"))
-			elif not Settings.auto_quality and Settings.quality > Settings.Quality.LOW and fps < 40.0 and _perf_bad >= 4 and phase == Phase.RACING and not _heavy_told:
-				_heavy_told = true      # جودة اختارها اللاعب ولا يلحق بها هاتفه حتى بأدنى دقة: ننصحه مرة واحدة ولا نغيّر اختياره
-				hud.show_toast(Loc.t("هاتفك أسرع بكثير على الجودة المنخفضة"))
-		_perf_window = 0.0
-		_perf_sum = 0.0
-		_perf_n = 0
-		_perf_slow = 0
+				_perf_window = -0.4      # الإطارات الأولى بعد التغيير لا تُحسب
+			else:
+				_perf_window = 0.0
+			_win.clear()
 	if Settings.show_fps:
 		var info := Loc.t("FPS %d   %.1f ms\nمكالمات الرسم %d   مثلثات %dk\nالذاكرة %.0f MB   الجودة %s  دقة %.0f%%") % [
 			Engine.get_frames_per_second(), delta * 1000.0,
@@ -2144,8 +2137,8 @@ func _track_perf(delta: float) -> void:
 		hud.fps_label.text = info
 
 
-var _perf_slow := 0
-static var _heavy_told := false
+var _auto: AutoQ
+var _win: Array[float] = []
 var _vis_n := 0
 var _vis_s := -99.0
 var _hud_n := 0

@@ -44,6 +44,7 @@ func _ready() -> void:
 	Settings.hd = false
 	Settings.slow = false
 	Settings.res_k = 1.0
+	Settings.px = 0.0
 	Settings.fps_cap = 0
 	Settings.tutorial_done = true
 	Settings.parry_tip = true
@@ -78,7 +79,7 @@ func _run() -> void:
 	while race.phase == Race.Phase.LOADING:
 		await get_tree().process_frame
 	race.autopilot = RacerAI.new(1.0, 0.3, 5)
-	race._auto_cooldown = 1e9
+	Settings.auto_quality = false
 	while race.phase != Race.Phase.RACING:
 		await get_tree().process_frame
 	if Engine.has_singleton("CrazyPlay"):      # الشاشة على أعلى تردد: لا يخفي سقف 60 الفروق
@@ -151,7 +152,7 @@ func _run() -> void:
 		while race.phase == Race.Phase.LOADING:
 			await get_tree().process_frame
 		race.autopilot = RacerAI.new(1.0, 0.3, 5)
-		race._auto_cooldown = 1e9
+		Settings.auto_quality = false
 		while race.phase != Race.Phase.RACING:
 			await get_tree().process_frame
 		await _frames(2.0)

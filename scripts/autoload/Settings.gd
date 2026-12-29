@@ -18,9 +18,10 @@ var sfx_volume: float = 0.8
 var music_volume: float = 0.7
 var show_fps: bool = false
 var auto_quality: bool = true
-var res_k: float = 1.0            # تخفيض تلقائي لدقة المشهد على هذا الهاتف
-var chosen: bool = false          # اختارها اللاعب بنفسه: لا نرفعها
-var ups: int = 4                  # محاولات استعادة الجودة الباقية
+var px: float = 0.0               # أسطر المشهد التي وجدتها اللعبة لهذا الهاتف (AutoQ). 0: دقة الجودة الثابتة (التطوير)
+var qmax: int = 2                 # أعلى جودة لم تفشل على هذا الهاتف
+var tries60: int = 2              # محاولات العودة من 30 إلى 60
+var res_k: float = 1.0
 var slow: bool = false            # هاتف ضعيف جدًا: دقة أقل، مسافة أقصر، أربعة متسابقين
 var fps_cap: int = 0               # 30 على هاتف لا يلحق بستين: ثابتة أنعم من متأرجحة
 var hd: bool = false              # دقة الشاشة الكاملة وحواف أنعم (للأجهزة القوية)
@@ -79,21 +80,14 @@ func load_settings() -> void:
 		Loc.set_lang(language)
 		return
 	quality = clampi(int(cf.get_value("gfx", "quality", Quality.MEDIUM)), 0, 2)
-	auto_quality = bool(cf.get_value("gfx", "auto_quality", true))
-	hd = bool(cf.get_value("gfx", "hd", false))
-	res_k = clampf(float(cf.get_value("gfx", "res_k", 1.0)), RES_MIN, 1.0)
+	auto_quality = true
+	px = clampf(float(cf.get_value("gfx", "px", 640.0)), 240.0, 1080.0)
+	qmax = clampi(int(cf.get_value("gfx", "qmax", 2)), 0, 2)
+	tries60 = clampi(int(cf.get_value("gfx", "tries60", 2)), 0, 2)
 	slow = bool(cf.get_value("gfx", "slow", false))
 	fps_cap = 30 if int(cf.get_value("gfx", "fps_cap", 0)) == 30 else 0
-	if int(cf.get_value("gfx", "perf_v", 0)) < 4:      # 1.1.2 أخف كثيرًا: ما خُفّض من قبل يُقاس من جديد، مرة واحدة
-		if auto_quality:
-			_guess()
-		slow = slow and quality == Quality.LOW
-		fps_cap = 0
-		res_k = 1.0
-	if fps_cap == 30 and int(cf.get_value("gfx", "perf_v", 0)) < 5:      # قبل 1.1.3 بقيت الدقة في أدنى حد بعد التثبيت على 30
-		res_k = 1.0
-	chosen = bool(cf.get_value("gfx", "chosen", false))
-	ups = int(cf.get_value("gfx", "ups", 4))
+	if int(cf.get_value("gfx", "perf_v", 0)) < 5:      # من 1.1.3 الجودة تلقائية للجميع: يبدأ القياس من جديد مرة واحدة
+		_guess()
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
 	steer_sensitivity = clampf(float(cf.get_value("controls", "sensitivity", 1.0)), 0.4, 1.8)
 	control = clampi(int(cf.get_value("controls", "scheme", 0)), 0, 2)
@@ -146,14 +140,12 @@ func load_settings() -> void:
 func save_settings() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("gfx", "quality", quality)
-	cf.set_value("gfx", "auto_quality", auto_quality)
-	cf.set_value("gfx", "hd", hd)
-	cf.set_value("gfx", "res_k", res_k)
+	cf.set_value("gfx", "px", px)
+	cf.set_value("gfx", "qmax", qmax)
+	cf.set_value("gfx", "tries60", tries60)
 	cf.set_value("gfx", "slow", slow)
 	cf.set_value("gfx", "fps_cap", fps_cap)
 	cf.set_value("gfx", "perf_v", 5)
-	cf.set_value("gfx", "chosen", chosen)
-	cf.set_value("gfx", "ups", ups)
 	cf.set_value("gfx", "show_fps", show_fps)
 	cf.set_value("controls", "sensitivity", steer_sensitivity)
 	cf.set_value("controls", "scheme", control)
@@ -216,9 +208,6 @@ func reset_defaults() -> void:
 	quality_changed.emit()
 
 
-const RES_MIN := 0.7
-
-
 ## سقف الإطارات: شاشات 90 و120 هرتز ترسم ضعف العمل بلا داعٍ فتسخن وتفرغ البطارية. القوائم أهدأ من السباق.
 func fps(menu := false) -> int:
 	if fps_cap == 30 or menu and slow:
@@ -231,81 +220,16 @@ func fps(menu := false) -> int:
 
 ## الجودة الأولى حسب الهاتف، والتخفيف التلقائي يتكفل بالباقي.
 func _guess() -> void:
-	quality = Quality.LOW if weak_phone() else Quality.MEDIUM
-	slow = very_weak()
+	var weak := weak_phone()
+	var st := AutoQ.start(weak, very_weak(), not weak and AutoQ.strong_gpu(RenderingServer.get_video_adapter_name()))
+	quality = st[0]
+	slow = st[1]
+	px = st[2]
+	qmax = 2
+	tries60 = 2
 	fps_cap = 0
 	res_k = 1.0
 	hd = false
-
-
-## خطوة تخفيف حسب ما يحققه الهاتف فعلًا: كلما ابتعد عن الهدف كانت القفزة أكبر بدل انتظار خطوات صغيرة. تعيد نوع الخطوة أو "".
-func step_down(fps: float, racing := true) -> String:
-	if not racing:      # المشهد الافتتاحي يجهّز الشيدرات والمعالج لم يرفع سرعته: لا نحكم على الهاتف منه إلا بالدقة
-		return "" if hd or slow or fps_cap == 30 else step_res(fps)
-	if fps_cap == 30:
-		if fps >= 26.0:
-			return ""
-	elif fps >= 53.0:
-		return ""
-	if hd:
-		if fps >= 44.0:
-			return ""
-		hd = false
-		return "hd"
-	if quality > Quality.LOW and fps < 34.0:
-		quality = Quality.LOW
-		slow = slow or fps < 24.0
-		res_k = 1.0
-		return "quality"
-	if quality == Quality.LOW and not slow and fps < 34.0:
-		slow = true
-		res_k = 1.0
-		return "slow"
-	if res_k > RES_MIN + 0.02:
-		res_k = maxf(res_k - (0.15 if fps < 45.0 else 0.08), RES_MIN)
-		return "res"
-	if quality > Quality.LOW:
-		if fps >= 46.0:
-			return ""
-		quality -= 1
-		res_k = 1.0
-		return "quality"
-	if not slow and fps < 46.0:
-		slow = true
-		res_k = 1.0
-		return "slow"
-	if fps < 42.0 and fps_cap != 30:
-		fps_cap = 30
-		res_k = 1.0      # نصف الإطارات يعني ضعف الوقت لكل إطار: تعود الدقة، وتنزل من جديد فقط إن لم يلحق
-		return "cap"
-	return ""
-
-
-## الجودة التي اختارها اللاعب تبقى بظلالها وألوانها، والدقة وحدها تنزل قليلًا حتى يرتاح الهاتف.
-func step_res(fps: float) -> String:
-	if fps >= 53.0 or res_k <= 0.56:
-		return ""
-	res_k = maxf(res_k - (0.15 if fps < 45.0 else 0.08), 0.55)
-	return "res"
-
-
-## بعد سباق مرتاح تمامًا: هاتف نزل بسبب بطء عابر يستعيد جودته خطوة خطوة، ومحاولات قليلة حتى لا يتأرجح.
-func step_up(fps: float, p95_ms: float) -> bool:
-	if ups <= 0 or fps_cap == 30 or fps < 58.0 or p95_ms > 18.5:
-		return false
-	if not auto_quality:
-		if res_k >= 1.0:
-			return false
-		res_k = minf(res_k + 0.08, 1.0)
-	elif slow or res_k < 1.0:
-		slow = false
-		res_k = 1.0
-	elif quality == Quality.LOW and not chosen and not weak_phone():
-		quality = Quality.MEDIUM
-	else:
-		return false
-	ups -= 1
-	return true
 
 
 static func ram_gb() -> float:
@@ -371,21 +295,13 @@ func set_best(id: String, t: float) -> void:
 		best_times[id] = t
 
 
-func set_quality(q: int) -> void:
-	quality = clampi(q, 0, 2)
-	chosen = true
-	ups = 4
-	res_k = 1.0
-	slow = false      # اختيار اللاعب: نبدأ القياس من جديد
-	fps_cap = 0
-	auto_quality = quality == Quality.LOW      # ما يختاره اللاعب بنفسه لا تنزله اللعبة أبدًا (والمنخفضة قد تُخفَّف أكثر على هاتف ضعيف جدًا)
-	quality_changed.emit()
-
-
 ## معاملات الجودة تُقرأ من مكان واحد.
 func profile() -> Dictionary:
 	var p := _profile()
-	p.scale *= res_k
+	if auto_quality and px > 0.0:
+		p.scale = minf(px / maxf(float(DisplayServer.window_get_size().y), 1.0), 1.0)
+	else:
+		p.scale *= res_k
 	return p
 
 

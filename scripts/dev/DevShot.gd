@@ -26,6 +26,7 @@ func _ready() -> void:
 	if args.has("ql"):
 		Settings.quality = int(args["ql"])
 		Settings.auto_quality = false
+		Settings.px = 0.0
 		Settings.slow = args.has("slow")
 	if args.has("pc"):
 		Settings.selected_character = args["pc"]
