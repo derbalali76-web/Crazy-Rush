@@ -17,7 +17,10 @@ void vertex() {
 	v_r = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float k = (1.0 - COLOR.a) * 0.55;
-	if (k > 0.001) VERTEX += inverse(mat3(MODEL_MATRIX)) * (vec3(sin(TIME * 7.0 + v_r * 9.0 + p.y * 2.5), sin(TIME * 11.0 + v_r * 5.0) * 0.8, cos(TIME * 8.0 + p.y * 2.0)) * k * 0.16);
+	if (k > 0.001) {
+		mat3 im = mat3(MODEL_MATRIX);      // أعمدة متعامدة: قسمة على مربع الطول بدل معكوس المصفوفة لكل رأس (والنسخة المنقولة مقياسها صفر)
+		VERTEX += ((vec3(sin(TIME * 7.0 + v_r * 9.0 + p.y * 2.5), sin(TIME * 11.0 + v_r * 5.0) * 0.8, cos(TIME * 8.0 + p.y * 2.0)) * k * 0.16) * im) / max(vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])), vec3(1e-5));
+	}
 	v_wp = p;
 	v_wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }

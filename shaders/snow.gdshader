@@ -13,7 +13,10 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float k = (1.0 - COLOR.a) * 0.22;
-	if (k > 0.001) VERTEX += inverse(mat3(MODEL_MATRIX)) * (vec3(1.0, 0.2, 0.6) * sin(TIME * 1.3 + o.x * 0.35 + p.y * 0.5) * k);
+	if (k > 0.001) {
+		mat3 im = mat3(MODEL_MATRIX);      // أعمدة متعامدة: قسمة على مربع الطول بدل معكوس المصفوفة لكل رأس (والنسخة المنقولة مقياسها صفر)
+		VERTEX += ((vec3(1.0, 0.2, 0.6) * sin(TIME * 1.3 + o.x * 0.35 + p.y * 0.5) * k) * im) / max(vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])), vec3(1e-5));
+	}
 	v_wp = p;
 	v_wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }

@@ -21,7 +21,8 @@ void vertex() {
 	if (k > 0.001) {
 		float w = sin(TIME * 1.5 + o.x * 0.35 + p.y * 0.55 + p.x * 0.4) + 0.45 * sin(TIME * 3.7 + p.z * 1.3 + p.x);
 		vec3 d = vec3(w, w * 0.35, w * 0.7) * k * 2.4;
-		VERTEX += (inverse(mat3(MODEL_MATRIX)) * d);
+		mat3 im = mat3(MODEL_MATRIX);      // أعمدة متعامدة: قسمة على مربع الطول بدل معكوس المصفوفة لكل رأس (والنسخة المنقولة مقياسها صفر)
+		VERTEX += (d * im) / max(vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])), vec3(1e-5));
 	}
 	v_leaf = clamp((1.0 - COLOR.a) * 5.0, 0.0, 1.0);
 	v_wp = p;

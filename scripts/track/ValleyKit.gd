@@ -228,4 +228,5 @@ static func many(n: String, xfs: Array, parent: Node3D, kind := "", shadow := tr
 	if vis > 0.0:
 		inst.visibility_range_end = vis
 		inst.visibility_range_end_margin = 0.0
+	inst.set_meta("still", true)      # لا تتحرك نسخها: Fade يفصل منها ما يقترب من الكاميرا
 	parent.add_child(inst)

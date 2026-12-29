@@ -27,6 +27,7 @@ var art := false                     # حلبة الشلالات الفنية (�
 var art_ring: MeshInstance3D
 var art_plane: MeshInstance3D
 var _coin_xf: Array[Transform3D] = []
+var fade: Fade
 
 
 func build(p_data: TrackData, p_density: float, progress: Callable = Callable()) -> void:
@@ -73,6 +74,9 @@ func build(p_data: TrackData, p_density: float, progress: Callable = Callable())
 	else:
 		_build_far()
 		_build_water()
+	fade = Fade.new()
+	add_child(fade)
+	fade.setup(self)
 	if progress.is_valid():
 		await progress.call(1.0)
 

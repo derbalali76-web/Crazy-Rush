@@ -3,6 +3,7 @@ extends RefCounted
 ## يرسم كل خامة في السباق مرة خلف شاشة التحميل بمجسم مجهري أمام الكاميرا: الشيدر يُجمَّع هنا لا في منتصف السباق (تجمّد الهواتف الضعيفة).
 
 static func build(root: Node, cam: Camera3D) -> Node3D:
+	var mats: Array = []      # نسخ الشفافية القريبة من الكاميرا (Fade)
 	var best := {}      # مفتاح الخامة -> [مجسم، سطح، خامة، متعدد]
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: Mesh = null
@@ -19,6 +20,8 @@ static func build(root: Node, cam: Camera3D) -> Node3D:
 			multi = true
 		if mesh == null:
 			continue
+		if n.has_meta("fade"):
+			mats.append([n.get_meta("fade"), mesh, multi, n])
 		for k in range(mesh.get_surface_count()):
 			var m: Material = n.material_override
 			if m == null and n is MeshInstance3D:
@@ -34,6 +37,10 @@ static func build(root: Node, cam: Camera3D) -> Node3D:
 			var size: int = (mesh as ArrayMesh).surface_get_array_len(k) if mesh is ArrayMesh else 100
 			if not best.has(key) or size < int(best[key][4]):
 				best[key] = [mesh, m, multi, n, size]
+	for e in mats:
+		var fk := "%d%s" % [(e[0] as ShaderMaterial).shader.get_instance_id(), "m" if e[2] else ""]
+		if not best.has(fk):
+			best[fk] = [e[1], e[0], e[2], e[3], 0]
 	var holder := Node3D.new()
 	cam.add_child(holder)
 	holder.position = Vector3(0, 0, -4.0)
