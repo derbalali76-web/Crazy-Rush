@@ -42,6 +42,10 @@ static func load_map(d: TrackData = null) -> void:
 	nz = im.get_height()
 	if d == null or TrackData.layout != 4:
 		return
+	var y0 := d.road_y(0.0)      # خلف خط البداية كانت الأرض هضبة بجدار قائم يظهر في المشهد الافتتاحي: تلة ناعمة بدلها
+	for i in range(nx * nz):
+		if _buf[i * 3 + 2] < -56.0 and _buf[i * 3] > y0 + 11.9 and _buf[i * 3] < y0 + 12.1:
+			_buf[i * 3] = y0 - 0.6 + smoothstep(9.0, 60.0, _buf[i * 3 + 1]) * 12.0
 	for k in range(d.branches.size()):      # الأرض لا تعلو حافة طريق بديل يمر بجانب تلة
 		for l in range(0, int(d.branches[k].len), 2):
 			var c := d.center(TrackData.br_s(k, l))

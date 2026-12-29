@@ -84,7 +84,7 @@ func load_settings() -> void:
 	res_k = clampf(float(cf.get_value("gfx", "res_k", 1.0)), RES_MIN, 1.0)
 	slow = bool(cf.get_value("gfx", "slow", false))
 	fps_cap = 30 if int(cf.get_value("gfx", "fps_cap", 0)) == 30 else 0
-	if int(cf.get_value("gfx", "perf_v", 0)) < 3:      # 1.1.0 أخف كثيرًا: ما خُفّض من قبل يُقاس من جديد، مرة واحدة
+	if int(cf.get_value("gfx", "perf_v", 0)) < 4:      # 1.1.2 أخف كثيرًا: ما خُفّض من قبل يُقاس من جديد، مرة واحدة
 		if auto_quality:
 			_guess()
 		slow = slow and quality == Quality.LOW
@@ -149,7 +149,7 @@ func save_settings() -> void:
 	cf.set_value("gfx", "res_k", res_k)
 	cf.set_value("gfx", "slow", slow)
 	cf.set_value("gfx", "fps_cap", fps_cap)
-	cf.set_value("gfx", "perf_v", 3)
+	cf.set_value("gfx", "perf_v", 4)
 	cf.set_value("gfx", "chosen", chosen)
 	cf.set_value("gfx", "ups", ups)
 	cf.set_value("gfx", "show_fps", show_fps)

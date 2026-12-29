@@ -4,8 +4,9 @@ extends Node
 ## قياس هاتف علي (Adreno 710): الحلبة وحدها أكثر من نصف زمن الإطار. لذلك تُرسم العناصر بنسخة صلبة من الشيدر، وما يمس الكاميرا وحده ينتقل إلى نسخة الشفافية.
 
 const MARGIN := 2.6          # ما تقطعه الكاميرا بين تحديثين
-static var _solid := {}      # خامة -> [WeakRef للخامة الأصل، الصلبة، الشيدر الذي بُنيت منه]
-static var _sh := {}         # شيدر -> نسخته الصلبة
+static var _mats := {}       # "خامة+نوع" -> [WeakRef للخامة الأصل، النسخة، الشيدر الذي بُنيت منه]
+static var _sh := {}         # "شيدر+نوع" -> نسخته
+static var vlit := true
 
 var _groups: Array = []      # [عقدة الشريحة، [عناصرها]]
 var _gi := 0
@@ -33,24 +34,76 @@ static func can(m: Material) -> bool:
 	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.code.contains("float fd =") and (m as ShaderMaterial).shader.code.contains("discard;")
 
 
-static func solid_of(m: ShaderMaterial) -> ShaderMaterial:
-	var id := m.get_instance_id()
-	var e: Array = _solid.get(id, [])
+## solid: بلا discard. lit: مرور رسم واحد بدل اثنين، بلا ظل ساقط على العنصر نفسه (ظله على الأرض يبقى). ألواح الجسور وحدها تستقبل الظل.
+static func variant(m: ShaderMaterial, solid: bool, one: bool) -> ShaderMaterial:
+	one = one and vlit and m.shader.code.contains("#ifdef VLIT")
+	if not solid and not one:
+		return m
+	var id := "%d%d%d" % [m.get_instance_id(), int(solid), int(one)]
+	var e: Array = _mats.get(id, [])
 	if e.is_empty() or e[0].get_ref() != m:
 		e = [weakref(m), m.duplicate(), null]
-		_solid[id] = e
+		_mats[id] = e
 	if e[2] != m.shader:
-		if not _sh.has(m.shader):
+		var sk := "%d%d%d" % [m.shader.get_instance_id(), int(solid), int(one)]
+		if not _sh.has(sk):
 			var s := Shader.new()
 			var out := PackedStringArray()
 			for l in m.shader.code.split("\n"):
-				if not l.contains("discard;"):
+				if not (solid and l.contains("discard;")):
 					out.append(l)
-			s.code = "\n".join(out)
-			_sh[m.shader] = s
-		e[1].shader = _sh[m.shader]
+			var code := "\n".join(out)
+			if one:
+				code = code.replace("specular_disabled;", "specular_disabled, unshaded;\n#define VLIT")
+			s.code = code
+			_sh[sk] = [s, m.shader]      # الأصل محفوظ: رقمه لا يُعاد استعماله
+		e[1].shader = _sh[sk][0]
 		e[2] = m.shader
 	return e[1]
+
+
+var env: Environment
+var sun: DirectionalLight3D
+var _lk := []
+static var REFL := 0.009      # عُويرت على صور المحرك
+
+
+## متوسط لون السماء (خطي).
+func _sky() -> Color:
+	var pm := env.sky.sky_material as PanoramaSkyMaterial if env.sky else null
+	if pm == null or pm.panorama == null:
+		return Color(0.35, 0.5, 0.7)
+	var im := pm.panorama.get_image()
+	if im == null:
+		return Color(0.35, 0.5, 0.7)
+	if im.is_compressed():
+		im.decompress()
+	im.resize(8, 4, Image.INTERPOLATE_BILINEAR)
+	var c := Color(0, 0, 0)
+	for y in 4:
+		for x in 8:
+			c += im.get_pixel(x, y).srgb_to_linear() / 32.0
+	return c
+
+
+## ضوء النسخة ذات المرور الواحد يتبع الشمس والمحيط (يتغيران في اللفات وعند تغيير الجودة).
+func light() -> void:
+	if env == null or sun == null:
+		return
+	var k := [sun.light_color, sun.light_energy, sun.shadow_enabled, sun.rotation, env.ambient_light_color, env.ambient_light_energy]
+	if k == _lk:
+		return
+	_lk = k
+	var c := sun.light_color.srgb_to_linear() * sun.light_energy
+	var a := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy
+	var av := Vector3(a.r, a.g, a.b)
+	RenderingServer.global_shader_parameter_set("sun_dir", Basis.from_euler(sun.rotation).z)
+	RenderingServer.global_shader_parameter_set("sun_col", Vector3(c.r, c.g, c.b))
+	# بلا ظلال يرسم المحرك كل شيء في مرور واحد: الجمع قبل الترميز
+	RenderingServer.global_shader_parameter_set("amb_col", av if sun.shadow_enabled else Vector3.ZERO)
+	var rf := _sky() * REFL * (1.0 if sun.shadow_enabled else 0.3)
+	RenderingServer.global_shader_parameter_set("refl", Vector3(rf.r, rf.g, rf.b))
+	RenderingServer.global_shader_parameter_set("amb_v", Vector3.ZERO if sun.shadow_enabled else av)
 
 
 func _ready() -> void:
@@ -70,14 +123,16 @@ func setup(view: TrackView) -> void:
 			if not can(g.material_override):
 				continue
 			if root.name == "Far":      # خلفية بعيدة لا تمس الكاميرا أبدًا
-				g.material_override = solid_of(g.material_override)
+				g.material_override = variant(g.material_override, true, true)
 				continue
 			var it := Item.new()
 			it.g = g
-			it.fade = g.material_override
-			it.solid = solid_of(it.fade)
-			var f0 = it.fade.get_shader_parameter("fade0")
-			var fw = it.fade.get_shader_parameter("fade_w")
+			var src: ShaderMaterial = g.material_override
+			var one: bool = not g.has_meta("deck")
+			it.fade = variant(src, false, one)
+			it.solid = variant(src, true, one)
+			var f0 = src.get_shader_parameter("fade0")
+			var fw = src.get_shader_parameter("fade_w")
 			it.r = (float(f0) if f0 != null else 1.8) + (float(fw) if fw != null else 2.4)
 			it.box = g.get_aabb()
 			it.still = g.has_meta("still") and g.multimesh.instance_count > 1
@@ -89,6 +144,7 @@ func setup(view: TrackView) -> void:
 
 
 func _process(_d: float) -> void:
+	light()
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or _groups.is_empty():
 		return

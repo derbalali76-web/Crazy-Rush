@@ -9,6 +9,16 @@ uniform float emit = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
 varying vec3 v_wp;
 varying vec3 v_wn;
+#ifdef VLIT
+// نسخة بمرور واحد: ضوء الشمس يُحسب عند الرؤوس. المحرك يرسم الشمس ذات الظل في مرور ثانٍ يُجمع بعد ترميز sRGB، والألوان هنا بذلك الترميز، فالجمع مباشر.
+global uniform vec3 sun_dir;
+global uniform vec3 sun_col;
+global uniform vec3 amb_col;
+global uniform vec3 amb_v;
+global uniform vec3 refl;      // انعكاس السماء الخافت الذي يضيفه المحرك
+varying vec3 v_sun;
+vec3 lit(vec3 a, vec3 e) { return a * v_sun + pow(pow(a, vec3(2.2)) * amb_col + pow(e, vec3(2.2)) + refl, vec3(0.4545)); }
+#endif
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -19,6 +29,12 @@ void vertex() {
 	}
 	v_wp = p;
 	v_wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+#ifdef VLIT
+	{
+		float w = clamp(dot(v_wn, sun_dir) * 0.60 + 0.40, 0.0, 1.0);
+		v_sun = pow(sun_col * mix(vec3(0.24, 0.36, 0.72), vec3(1.0, 1.0, 1.02), smoothstep(0.10, 0.74, w)) + amb_v, vec3(0.4545));
+	}
+#endif
 }
 void fragment() {
 	float fd = clamp((length(VERTEX) - fade0) / fade_w, 0.0, 1.0);
@@ -39,6 +55,9 @@ void fragment() {
 	float lamp = smoothstep(0.42, 0.58, COLOR.g) * step(COLOR.b * 1.7, COLOR.r);
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
 	EMISSION = COLOR.rgb * lamp * 1.5 + COLOR.rgb * emit + vec3(0.06, 0.26, 0.42) * rim * 0.55 * (0.35 + 0.65 * max(up, 0.0));
+#ifdef VLIT
+	ALBEDO = lit(ALBEDO, EMISSION);
+#endif
 }
 void light() {
 	float w = clamp(dot(NORMAL, LIGHT) * 0.60 + 0.40, 0.0, 1.0);

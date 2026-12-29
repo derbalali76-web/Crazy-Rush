@@ -63,6 +63,7 @@ func follow() -> void:
 	var c := root.get_camera_3d()
 	if c == null:
 		return
+	_grade(c)
 	cam.global_transform = c.get_camera_transform()
 	cam.fov = c.fov
 	cam.near = c.near
@@ -71,3 +72,33 @@ func follow() -> void:
 	cam.cull_mask = c.cull_mask
 	cam.attributes = c.attributes
 	cam.environment = c.environment
+
+
+## المحرك يصحح الألوان ويضيف التوهج في مرور منفصل يكلّف هاتف علي 3.8 مللي ثانية، والتوهج نفسه لا يُرى إلا سطوعًا بنحو 3%.
+## تبقى قيم البيئة هي المرجع (يغيّرها السباق)، ويطبقها المرشّح هنا.
+func _grade(c: Camera3D) -> void:
+	var w := c.get_world_3d()
+	var env: Environment = w.environment if w.environment else c.environment
+	if env == null:
+		return
+	if env.adjustment_enabled:
+		env.adjustment_enabled = false
+		_adj = true
+	if env.glow_enabled:
+		env.glow_enabled = false
+		_glow = true
+	var k := [_adj, _glow and Settings.quality != Settings.Quality.LOW, env.adjustment_brightness, env.adjustment_contrast, env.adjustment_saturation, env.adjustment_color_correction]
+	if k == _gk:
+		return
+	_gk = k
+	var m: ShaderMaterial = material
+	m.set_shader_parameter("lift", 1.035 if k[1] else 1.0)
+	m.set_shader_parameter("bcs", Vector3(k[2], k[3], k[4]) if _adj else Vector3.ONE)
+	m.set_shader_parameter("has_lut", 1.0 if _adj and k[5] != null else 0.0)
+	if k[5] != null:
+		m.set_shader_parameter("lut", k[5])
+
+
+var _adj := false
+var _glow := false
+var _gk := []

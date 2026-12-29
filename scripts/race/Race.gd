@@ -214,6 +214,8 @@ func _load() -> void:
 	await view.build(data, float(prof.density), func(p: float):
 		loading.set_progress(p * 0.9)
 		await get_tree().process_frame)
+	view.fade.env = env
+	view.fade.sun = sun
 	view.apply_quality()
 	Settings.quality_changed.connect(view.apply_quality)
 	_build_player()
