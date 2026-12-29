@@ -24,6 +24,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	RaceLogic.ai_parry = false
 	Loc.set_lang("ar")
 	test_meshes()
 	test_missions()

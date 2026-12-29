@@ -432,6 +432,7 @@ func _separate(dt: float) -> void:
 
 ## هل خلف لاعب هذا الهاتف من يهمّ بضربه؟ عندها يصبح زر اللكم درعًا.
 const PARRY_AI := [0.04, 0.10, 0.18]      # احتمال أن يصد المنافس ضربتك من خلفه، والزعيم أكثر
+static var ai_parry := true                # الاختبارات توقفه: لا حظ في قياس اللكمات
 var parry_more := 0.0                     # زيادة الزعيم
 
 
@@ -466,7 +467,7 @@ func _parries(v: int, by: int) -> bool:
 		return false
 	if r.t_parry > 0.0:
 		return true
-	if ais[v] != null and r.t_parry_cd <= 0.0 and r.state == Runner.State.RUN and runners[by].human and randf() < PARRY_AI[level] + parry_more:
+	if ai_parry and ais[v] != null and r.t_parry_cd <= 0.0 and r.state == Runner.State.RUN and runners[by].human and randf() < PARRY_AI[level] + parry_more:
 		r.t_parry_cd = 7.0
 		return true
 	return false
