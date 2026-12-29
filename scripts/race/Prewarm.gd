@@ -20,6 +20,8 @@ static func build(root: Node, cam: Camera3D) -> Node3D:
 			multi = true
 		if mesh == null:
 			continue
+		if Fade.ground(n.material_override):
+			mats.append([Fade.variant(n.material_override, false, true), mesh, multi, n])
 		if n.has_meta("fade"):
 			mats.append([n.get_meta("fade"), mesh, multi, n])
 		for k in range(mesh.get_surface_count()):

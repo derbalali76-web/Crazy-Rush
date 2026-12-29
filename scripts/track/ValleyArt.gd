@@ -748,7 +748,12 @@ static func _scatter(tv: TrackView, node: Node3D, s0: float, s1: float, ci: int)
 		var xs: Array = b[k]
 		var far: bool = k.begins_with("tree") or k.begins_with("pine")
 		if far:      # نموذج كامل قريبًا، ونسخة خفيفة بعيدًا
-			ValleyKit.many(k, xs, node, "", true, LOD)
+			var lite: bool = k.begins_with("tree")      # ظل الشجرة من نسختها الخفيفة: ربع المثلثات والظل نفسه
+			ValleyKit.many(k, xs, node, "", not lite, LOD)
+			if lite:
+				ValleyKit.many(k + "_lo", xs, node, "", true, LOD)
+				if node.get_child(-1) is MultiMeshInstance3D:
+					(node.get_child(-1) as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			ValleyKit.many(k + "_lo", xs, node, "", false, 190.0, [], LOD)
 			continue
 		ValleyKit.many(k, xs, node, "", k not in NOSHADOW, float(VIS.get(k, 110.0)))

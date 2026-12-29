@@ -941,7 +941,7 @@ static func follow(tv: TrackView, s: float) -> void:
 	var lp := VolcTrack.lap(tv.data.prog(s))
 	var goal: float = [0.0, 0.5, 1.0, 1.0][lp]
 	heat = move_toward(heat, goal, 0.012) if s > 40.0 else 0.0
-	ground_mat().set_shader_parameter("heat", heat)
+	Fade.sync(ground_mat(), "heat", heat)
 	if tv.has_meta("leaves"):
 		var em: CPUParticles3D = tv.get_meta("leaves")
 		em.global_position = _p0(tv.data, s + 14.0, 0.0, 3.0)

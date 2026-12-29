@@ -219,6 +219,33 @@ public class CrazyPlay extends GodotPlugin {
 		});
 	}
 
+	private Object hint;      // PerformanceHintManager.Session
+	private int hintTid = -1;
+
+	/** Tells Android how long each frame of the race really takes, so it raises the clocks when 16.6 ms is missed. Called on the render thread. ns = 0 ends it. */
+	@UsedByGodot
+	public void frameWork(int us) {
+		if (Build.VERSION.SDK_INT < 31) return;
+		try {
+			if (us <= 0) {
+				if (hint != null) ((android.os.PerformanceHintManager.Session) hint).close();
+				hint = null;
+				hintTid = -1;
+				return;
+			}
+			int tid = android.os.Process.myTid();
+			if (hint == null && hintTid != tid) {
+				hintTid = tid;
+				Activity a = getActivity();
+				android.os.PerformanceHintManager m = a == null ? null : a.getSystemService(android.os.PerformanceHintManager.class);
+				if (m != null) hint = m.createHintSession(new int[] {tid}, 16_600_000L);
+			}
+			if (hint != null) ((android.os.PerformanceHintManager.Session) hint).reportActualWorkDuration(us * 1000L);
+		} catch (Throwable e) {
+			hint = null;
+		}
+	}
+
 	@UsedByGodot
 	public int ramMb() {
 		android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();

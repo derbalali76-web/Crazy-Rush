@@ -399,7 +399,7 @@ func _profile() -> Dictionary:
 				return {"scale": lines(0.80, 720.0) if hd else 0.52, "msaa": 0, "shadows": false, "density": 0.2, "view": 150.0, "outline": false, "fog": true}
 			return {"scale": lines(1.0, 900.0) if hd else 0.62, "msaa": 0, "shadows": false, "density": 0.3, "view": 150.0, "outline": false, "fog": true}
 		Quality.HIGH:
-			return {"scale": lines(1.0, 1080.0) if hd else lines(0.86, 864.0), "msaa": 2, "shadows": true, "density": 1.0, "view": 260.0, "outline": true, "fog": true}
+			return {"scale": lines(1.0, 1080.0) if hd else lines(0.86, 800.0), "msaa": 2, "shadows": true, "density": 1.0, "view": 260.0, "outline": true, "fog": true}
 		_:
 			# الوضع المميز أثقل على البكسل (خامات PBR): دقة أقل على الشاشات عالية الدقة
 			return {"scale": lines(1.0, 1080.0) if hd else 0.70 if premium_track else lines(0.80, 756.0), "msaa": 2 if hd else 0, "shadows": true, "density": 0.65, "view": 200.0, "outline": true, "fog": true}

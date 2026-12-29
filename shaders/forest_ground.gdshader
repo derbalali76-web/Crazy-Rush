@@ -2,15 +2,16 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 wp;
 varying vec3 wn;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
+varying float v_big;      // تموج بعرض 80 م: يكفيه الحساب عند الرؤوس
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_big = textureLod(noise_tex, wp.zx * 0.012, 1.0).r; wn = NORMAL; }
 float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
 	float n = texture(noise_tex, wp.xz * 0.05).r;
 	float n2 = texture(noise_tex, wp.xz * 0.22).r;
-	float big = texture(noise_tex, wp.zx * 0.012).r;
+	float big = v_big;
 	float ax = abs(UV2.x);
 	// درب: تراب دافئ وحجارة خلوية مسطحة
 	vec3 dirt = mix(vec3(0.27, 0.165, 0.115), vec3(0.43, 0.28, 0.185), n * 0.6 + n2 * 0.4);

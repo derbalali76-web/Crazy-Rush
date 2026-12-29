@@ -4,12 +4,13 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 wp;
 varying vec3 wn;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
+varying float v_big;      // تموج بعرض 80 م: يكفيه الحساب عند الرؤوس
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_big = textureLod(noise_tex, wp.zx * 0.010, 1.0).r; wn = NORMAL; }
 float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
 	float n = texture(noise_tex, wp.xz * 0.05).r;
 	float n2 = texture(noise_tex, wp.xz * 0.23).r;
-	float big = texture(noise_tex, wp.zx * 0.010).r;
+	float big = v_big;
 	float ax = abs(UV2.x);
 	float dist = length(VERTEX);
 	// رمل: تموجات رفيعة متعرجة

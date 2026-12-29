@@ -10,6 +10,7 @@ static var vlit := true
 
 var _groups: Array = []      # [عقدة الشريحة، [عناصرها]]
 var _gi := 0
+var _grounds: Array = []     # [عقدة، الخامة، نسخة المرور الواحد، بعيدة؟، حدودها]
 var _hot: Array = []         # مجموعات قريبة تُفحص نسخها واحدة واحدة
 var _last := Vector3.INF
 var _n := 0
@@ -34,9 +35,36 @@ static func can(m: Material) -> bool:
 	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.code.contains("float fd =") and (m as ShaderMaterial).shader.code.contains("discard;")
 
 
+static func ground(m: Material) -> bool:
+	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.code.contains("diffuse_lambert_wrap, specular_disabled;") and (m as ShaderMaterial).shader.code.contains("void vertex() { wp = ")
+
+
+## أرض أبعد من مدى الظل: مرور واحد أيضًا، بإضاءة لامبرت الملتفة نفسها.
+static func _ground_one(code: String) -> String:
+	code = code.replace("specular_disabled;", "specular_disabled, unshaded;")
+	code = code.replace("void vertex() { wp = ", """global uniform vec3 sun_dir;
+global uniform vec3 sun_col;
+global uniform vec3 amb_col;
+global uniform vec3 amb_v;
+global uniform vec3 refl;
+varying vec3 v_sun;
+void vertex() { v_sun = pow(sun_col * max(dot(normalize(MODEL_NORMAL_MATRIX * NORMAL), sun_dir) + 1.0, 0.0) * 0.25 + amb_v, vec3(0.4545)); wp = """)
+	var at := code.rfind("}")
+	return code.left(at) + "	ALBEDO = ALBEDO * v_sun + pow(pow(ALBEDO, vec3(2.2)) * amb_col + pow(EMISSION, vec3(2.2)) + refl, vec3(0.4545));\n}\n"
+
+
+## قيمة تتغير أثناء السباق تصل إلى نسخ الخامة أيضًا.
+static func sync(m: ShaderMaterial, k: String, v: Variant) -> void:
+	m.set_shader_parameter(k, v)
+	for a in ["00", "01", "10", "11"]:
+		var e: Array = _mats.get("%d%s" % [m.get_instance_id(), a], [])
+		if not e.is_empty():
+			e[1].set_shader_parameter(k, v)
+
+
 ## solid: بلا discard. lit: مرور رسم واحد بدل اثنين، بلا ظل ساقط على العنصر نفسه (ظله على الأرض يبقى). ألواح الجسور وحدها تستقبل الظل.
 static func variant(m: ShaderMaterial, solid: bool, one: bool) -> ShaderMaterial:
-	one = one and vlit and m.shader.code.contains("#ifdef VLIT")
+	one = one and vlit and (m.shader.code.contains("#ifdef VLIT") or ground(m))
 	if not solid and not one:
 		return m
 	var id := "%d%d%d" % [m.get_instance_id(), int(solid), int(one)]
@@ -53,7 +81,9 @@ static func variant(m: ShaderMaterial, solid: bool, one: bool) -> ShaderMaterial
 				if not (solid and l.contains("discard;")):
 					out.append(l)
 			var code := "\n".join(out)
-			if one:
+			if one and ground(m):
+				code = _ground_one(code)
+			elif one:
 				code = code.replace("specular_disabled;", "specular_disabled, unshaded;\n#define VLIT")
 			s.code = code
 			_sh[sk] = [s, m.shader]      # الأصل محفوظ: رقمه لا يُعاد استعماله
@@ -120,7 +150,13 @@ func setup(view: TrackView) -> void:
 		if root is GeometryInstance3D:
 			all.append(root)
 		for g in all:
+			if ground(g.material_override):
+				_grounds.append([g, g.material_override, variant(g.material_override, false, true), false, g.global_transform * g.get_aabb()])
+				continue
 			if not can(g.material_override):
+				continue
+			if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				g.material_override = variant(g.material_override, true, true)
 				continue
 			if root.name == "Far":      # خلفية بعيدة لا تمس الكاميرا أبدًا
 				g.material_override = variant(g.material_override, true, true)
@@ -153,6 +189,13 @@ func _process(_d: float) -> void:
 
 func update(c: Vector3) -> void:
 	_n += 1
+	if _n % 8 == 1 and sun != null and sun.shadow_enabled:
+		for e in _grounds:
+			var b: AABB = e[4]
+			var far := c.distance_to(c.clamp(b.position, b.end)) > 47.0
+			if far != e[3] and is_instance_valid(e[0]):
+				e[3] = far
+				e[0].material_override = e[2] if far else e[1]
 	if c.distance_squared_to(_last) > 36.0:      # قفزة كاميرا (بداية، إعادة، بوابة): الكل الآن
 		for gr in _groups:
 			_near(gr, c)

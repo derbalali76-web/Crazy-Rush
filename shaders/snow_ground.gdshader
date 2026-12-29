@@ -5,11 +5,12 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 wp;
 varying vec3 wn;
 varying float ice;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; ice = 1.0 - COLOR.r; }
+varying float v_big;      // تموج بعرض 80 م: يكفيه الحساب عند الرؤوس
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_big = textureLod(noise_tex, wp.zx * 0.012, 1.0).r; wn = NORMAL; ice = 1.0 - COLOR.r; }
 void fragment() {
 	float n = texture(noise_tex, wp.xz * 0.05).r;
 	float n2 = texture(noise_tex, wp.xz * 0.23).r;
-	float big = texture(noise_tex, wp.zx * 0.012).r;
+	float big = v_big;
 	float ax = abs(UV2.x);
 	// الطريق: ثلج مضغوط أزرق بخطوط تزلج لامعة
 	vec3 road = mix(vec3(0.42, 0.62, 0.90), vec3(0.60, 0.78, 0.98), n * 0.7 + big * 0.3);

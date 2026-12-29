@@ -6,12 +6,13 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float heat = 0.0;
 varying vec3 wp;
 varying vec3 wn;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
+varying float v_big;      // تموج بعرض 80 م: يكفيه الحساب عند الرؤوس
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_big = textureLod(noise_tex, wp.zx * 0.013, 1.0).r; wn = NORMAL; }
 float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
 	float n = texture(noise_tex, wp.xz * 0.06).r;
 	float n2 = texture(noise_tex, wp.xz * 0.27).r;
-	float big = texture(noise_tex, wp.zx * 0.013).r;
+	float big = v_big;
 	float ax = abs(UV2.x);
 	// بلاط متداخل غير منتظم
 	vec2 q = UV * vec2(0.52, 0.60) + (vec2(n, n2) - 0.5) * 0.22;

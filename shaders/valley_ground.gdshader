@@ -2,15 +2,16 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 wp;
 varying vec3 wn;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
+varying float v_big;      // تموج بعرض 80 م: يكفيه الحساب عند الرؤوس
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_big = textureLod(noise_tex, wp.zx * 0.011, 1.0).r; wn = NORMAL; }
 void fragment() {
 	float n = texture(noise_tex, wp.xz * 0.05).r;
 	float n2 = texture(noise_tex, wp.xz * 0.21).r;
-	float big = texture(noise_tex, wp.zx * 0.011).r;
+	float big = v_big;
 	vec3 d = texture(dirt, wp.xz * 0.115).rgb;
 	d *= 0.90 + 0.24 * big;
 	// أثر مرور ناعم على طول الطريق

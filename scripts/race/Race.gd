@@ -369,7 +369,7 @@ func _setup_environment() -> void:
 	sun.shadow_enabled = bool(prof.shadows)
 	if Toon.premium_enabled or NatureKit.enabled:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL   # مرور واحد بدل اثنين
-		sun.directional_shadow_max_distance = 48.0 if Settings.quality == Settings.Quality.HIGH else 42.0
+		sun.directional_shadow_max_distance = 42.0
 	else:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = 55.0
@@ -1190,6 +1190,14 @@ func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_step(delta)
 	_logic_ms = lerpf(_logic_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.1)
+	if _droid != null and phase == Phase.RACING:      # أندرويد يرفع أداء المعالج حين يعلم أن الإطار يتأخر
+		var us := t0 - _last_us
+		_droid.frameWork(clampi(us, 1000, 100000) if us > 17600 else 14500)
+	_last_us = t0
+
+
+var _last_us := 0
+var _droid: Object = Engine.get_singleton("CrazyPlay") if Engine.has_singleton("CrazyPlay") else null
 
 
 func _step(delta: float) -> void:
@@ -2711,6 +2719,8 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	if _droid != null:
+		_droid.frameWork(0)
 	Missions.flush()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
