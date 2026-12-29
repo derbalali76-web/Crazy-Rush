@@ -1041,7 +1041,6 @@ func _on_parried(who: int, by: int) -> void:
 	if who != logic.player and by != logic.player:
 		return
 	Snd.sfx("shield", 0.0, 1.15)
-	_slow_t = maxf(_slow_t, 0.26)
 	_buzz(50)
 	if who == logic.player:
 		hud.show_trick(Loc.t("صددتها!"), Color("7fe6ff"))
@@ -1069,7 +1068,8 @@ func _on_racer_hit(victim: int, attacker: int) -> void:
 	if mine or far < 25.0:
 		Snd.sfx("punch", (0.0 if big else -2.0) if mine else -9.0 - far * 0.4)
 	if mine:
-		_slow_t = 0.30 if big else 0.24
+		if attacker == logic.player:      # الإبطاء مكافأة لضربته هو؛ من يُضرب لا يُسلب منه الإيقاع (طلب علي)
+			_slow_t = 0.30 if big else 0.24
 	if attacker == logic.player:
 		_hits += 1
 		_shake = maxf(_shake, 0.18)
@@ -1283,10 +1283,9 @@ func _run_sim(delta: float) -> void:
 	hud.controls.punch_total = cd_total
 	hud.controls.shield = runner.threat if runner.t_parry <= 0.0 else 0
 	hud.controls.shield_cd = runner.t_parry_cd / Runner.PARRY_CD
-	if runner.threat == 2 and not Settings.parry_tip and phase == Phase.RACING and runner.t_parry_cd <= 0.0:      # أول مطارد في حياته: يبطؤ الزمن ويُشرح الدرع مرة واحدة
+	if runner.threat == 2 and not Settings.parry_tip and phase == Phase.RACING and runner.t_parry_cd <= 0.0:      # أول مطارد في حياته: يُشرح الدرع مرة واحدة
 		Settings.parry_tip = true
 		Settings.save_settings()
-		_slow_t = maxf(_slow_t, 0.9)
 		hud.show_banner(Loc.t("خلفك! اضغط الدرع لتصد الضربة"), Color("7fe6ff"))
 	var ab_cd := runner.ability_cd()
 	hud.controls.special_total = ab_cd
@@ -1416,7 +1415,8 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 		_spark(vf.global_position + Vector3.UP)
 		fx.impact(vf, Vector3(0, 1.15, 0), k in ["melon", "lava", "twister", "cloud"], true)
 		vf.notify_hit(1.2, 1.0 if v % 2 == 0 else -1.0)
-		_slow_t = maxf(_slow_t, 0.24 if v == logic.player else 0.20)
+		if v != logic.player:
+			_slow_t = maxf(_slow_t, 0.20)
 		_shake = maxf(_shake, 0.22)
 	_ouch(v)
 	_mock(by, v)
