@@ -582,6 +582,7 @@ const T := {
 	"موجة الذراعين": ["Onda com os braços", "Kol dalgası", "Gelombang tangan", "बाँहों की लहर"],
 	"شقلبة خلفية": ["Mortal para trás", "Ters takla", "Salto belakang", "उल्टी पलटी"],
 	"لقطات من الحلبة": ["Cenas da pista", "Pistten görüntüler", "Cuplikan lintasan", "ट्रैक की झलक"],
+	"هاتفك أسرع بكثير على الجودة المنخفضة": ["Seu celular roda bem mais rápido no gráfico Baixo", "Telefonun Düşük grafiklerde çok daha hızlı", "HP kamu jauh lebih lancar di grafis Rendah", "कम ग्राफ़िक्स पर आपका फ़ोन बहुत तेज़ चलता है"],
 	"أُوقفت دقة HD لأن الجهاز لا يلحق بها": ["HD desligado: pesado demais para este aparelho", "HD kapatıldı: bu cihaz için ağır", "HD dimatikan: terlalu berat untuk HP ini", "HD बंद: इस फ़ोन के लिए भारी है"],
 	"كيف تريد أن تقود؟": ["Como você quer virar?", "Nasıl yönlendirmek istersin?", "Mau belok dengan cara apa?", "कैसे मुड़ना चाहते हो?"],
 	"الأسهل": ["Mais fácil", "En kolay", "Paling mudah", "सबसे आसान"],

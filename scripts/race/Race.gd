@@ -2127,6 +2127,9 @@ func _track_perf(delta: float) -> void:
 				_auto_cooldown = 1.2
 				if step == "hd" and Settings.quality < Settings.Quality.HIGH:
 					hud.show_toast(Loc.t("أُوقفت دقة HD لأن الجهاز لا يلحق بها"))
+			elif not Settings.auto_quality and Settings.quality > Settings.Quality.LOW and fps < 40.0 and _perf_bad >= 4 and phase == Phase.RACING and not _heavy_told:
+				_heavy_told = true      # جودة اختارها اللاعب ولا يلحق بها هاتفه حتى بأدنى دقة: ننصحه مرة واحدة ولا نغيّر اختياره
+				hud.show_toast(Loc.t("هاتفك أسرع بكثير على الجودة المنخفضة"))
 		_perf_window = 0.0
 		_perf_sum = 0.0
 		_perf_n = 0
@@ -2142,6 +2145,7 @@ func _track_perf(delta: float) -> void:
 
 
 var _perf_slow := 0
+static var _heavy_told := false
 var _vis_n := 0
 var _vis_s := -99.0
 var _hud_n := 0

@@ -90,6 +90,8 @@ func load_settings() -> void:
 		slow = slow and quality == Quality.LOW
 		fps_cap = 0
 		res_k = 1.0
+	if fps_cap == 30 and int(cf.get_value("gfx", "perf_v", 0)) < 5:      # قبل 1.1.3 بقيت الدقة في أدنى حد بعد التثبيت على 30
+		res_k = 1.0
 	chosen = bool(cf.get_value("gfx", "chosen", false))
 	ups = int(cf.get_value("gfx", "ups", 4))
 	show_fps = bool(cf.get_value("gfx", "show_fps", false))
@@ -149,7 +151,7 @@ func save_settings() -> void:
 	cf.set_value("gfx", "res_k", res_k)
 	cf.set_value("gfx", "slow", slow)
 	cf.set_value("gfx", "fps_cap", fps_cap)
-	cf.set_value("gfx", "perf_v", 4)
+	cf.set_value("gfx", "perf_v", 5)
 	cf.set_value("gfx", "chosen", chosen)
 	cf.set_value("gfx", "ups", ups)
 	cf.set_value("gfx", "show_fps", show_fps)
@@ -274,6 +276,7 @@ func step_down(fps: float, racing := true) -> String:
 		return "slow"
 	if fps < 42.0 and fps_cap != 30:
 		fps_cap = 30
+		res_k = 1.0      # نصف الإطارات يعني ضعف الوقت لكل إطار: تعود الدقة، وتنزل من جديد فقط إن لم يلحق
 		return "cap"
 	return ""
 
