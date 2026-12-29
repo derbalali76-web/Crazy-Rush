@@ -195,10 +195,114 @@ static func mat(kind := "") -> ShaderMaterial:
 	return _mats[kind]
 
 
+## رايات وأعلام ترفرف: 1 معلقة من أعلى، 2 مثبّتة من جانبها.
+const CLOTH := {"banner": 1.0, "v_banner": 1.0, "d_banner": 1.0, "s_banner": 1.0, "s_flag_r": 2.0, "s_flag_b": 2.0}
+
+
+static func cloth_mat(kind: String, mode: float) -> ShaderMaterial:
+	var key := "%s#cloth%d" % [kind, int(mode)]
+	if not _mats.has(key):
+		var m: ShaderMaterial = mat(kind).duplicate()
+		m.set_shader_parameter("cloth", mode)
+		_mats[key] = m
+	return _mats[key]
+
+
+## القماش في الملف مثلثات كبيرة لا تنثني: تُقسم حتى تصير الموجة ناعمة.
+static func cloth_mesh(n: String) -> Mesh:
+	var key := n + "#cloth"
+	if _mesh.has(key):
+		return _mesh[key]
+	var src := mesh(n)
+	if src == null or src.get_surface_count() == 0 or src.surface_get_arrays(0).is_empty():
+		return src
+	var a := src.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+	if CLOTH[n] < 1.5:
+		ix = _emblem(v, nr, c, ix, Color("ffffff") if n == "s_banner" else Color("ffb019"))
+	var out := PackedInt32Array()
+	var todo: Array = []
+	for i in range(0, ix.size(), 3):
+		if c[ix[i]].a < 0.97 and c[ix[i + 1]].a < 0.97 and c[ix[i + 2]].a < 0.97:
+			todo.append([ix[i], ix[i + 1], ix[i + 2], 0])
+		else:
+			out.append_array([ix[i], ix[i + 1], ix[i + 2]])
+	while not todo.is_empty():
+		var t: Array = todo.pop_back()
+		var k := 0
+		var best := 0.0
+		for e in range(3):
+			var l := v[t[e]].distance_to(v[t[(e + 1) % 3]])
+			if l > best:
+				best = l
+				k = e
+		if best < 0.32 or t[3] >= 14:
+			out.append_array([t[0], t[1], t[2]])
+			continue
+		var p: int = t[k]
+		var q: int = t[(k + 1) % 3]
+		var r: int = t[(k + 2) % 3]
+		v.append((v[p] + v[q]) * 0.5)
+		nr.append((nr[p] + nr[q]).normalized())
+		c.append(c[p].lerp(c[q], 0.5))
+		var m := v.size() - 1
+		todo.append([p, m, r, t[3] + 1])
+		todo.append([m, q, r, t[3] + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nr
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = out
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.custom_aabb = am.get_aabb().grow(0.45)
+	_mesh[key] = am
+	return am
+
+
+## الرسم على الراية كان مقلوب الوجه في الوادي والثلج والصحراء فلا يُرى: نعيد بناءه على الوجهين، بعيدا قليلا عن القماش حتى لا يغوص عند الانثناء.
+static func _emblem(v: PackedVector3Array, nr: PackedVector3Array, c: PackedColorArray, ix: PackedInt32Array, col: Color) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		var t := [ix[i], ix[i + 1], ix[i + 2]]
+		var lo := Vector3(9, 9, 9)
+		var hi := -lo
+		for k in t:
+			lo = lo.min(v[k])
+			hi = hi.max(v[k])
+		if lo.x < 0.13 or hi.x > 1.9 or hi.y > 5.35 or lo.y < 2.0:
+			out.append_array(t)      # السارية وعارضتها
+			continue
+		if hi.y - lo.y > 1.6 or lo.y < 3.2:      # القماش نفسه: مستوٍ، والموجة من المظلل
+			for k in t:
+				v[k].z = 0.0 if nr[k].z > 0.0 else -0.04
+				c[k].a = 0.9
+			out.append_array(t)
+			continue
+		var z := (lo.z + hi.z) * 0.5
+		if z < 0.0:
+			continue
+		var over := z > 0.042 and c[t[0]].g < c[t[0]].r * 0.3      # طبقة حمراء فوق الشعلة
+		var flip := (v[t[2]] - v[t[0]]).cross(v[t[1]] - v[t[0]]).z < 0.0
+		for side in [1.0, -1.0]:
+			var w := []
+			for k in t:
+				w.append(v.size())
+				v.append(Vector3(v[k].x, v[k].y, -0.02 + side * (0.075 if over else 0.05)))
+				nr.append(Vector3(0, 0, side))
+				c.append(Color(c[k] if over else col, 0.9))
+			out.append_array([w[0], w[2], w[1]] if flip == (side > 0.0) else w)
+	return out
+
+
 static func node(n: String, xf: Transform3D, parent: Node3D, kind := "", shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = null if Clear.cut(n, xf.origin) else mesh(n)
-	mi.material_override = mat(kind)
+	mi.mesh = null if Clear.cut(n, xf.origin) else cloth_mesh(n) if CLOTH.has(n) else mesh(n)
+	mi.material_override = mat(kind) if not CLOTH.has(n) else cloth_mat(kind, CLOTH[n])
 	mi.transform = xf
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
@@ -213,7 +317,7 @@ static func many(n: String, xfs: Array, parent: Node3D, kind := "", shadow := tr
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = not cols.is_empty()
-	mm.mesh = mesh(n)
+	mm.mesh = cloth_mesh(n) if CLOTH.has(n) else mesh(n)
 	mm.instance_count = xfs.size()
 	for i in range(xfs.size()):
 		mm.set_instance_transform(i, xfs[i])
@@ -221,7 +325,7 @@ static func many(n: String, xfs: Array, parent: Node3D, kind := "", shadow := tr
 			mm.set_instance_color(i, cols[i])
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mm
-	inst.material_override = mat(kind)
+	inst.material_override = mat(kind) if not CLOTH.has(n) else cloth_mat(kind, CLOTH[n])
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if from > 0.0:
 		inst.visibility_range_begin = from

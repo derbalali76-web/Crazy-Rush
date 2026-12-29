@@ -7,6 +7,7 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float grain = 0.16;
 uniform float emit = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform float cloth = 0.0;      // 1 راية معلقة من أعلى، 2 علم مثبّت من جانبه
 varying vec3 v_wp;
 varying vec3 v_wn;
 #ifdef VLIT
@@ -21,8 +22,20 @@ vec3 lit(vec3 a, vec3 e) { return a * v_sun + pow(pow(a, vec3(2.2)) * amb_col + 
 #endif
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
+	if (cloth > 0.5 && COLOR.a < 0.97) {      // قماش: موجة تكبر كلما ابتعدنا عن الطرف المثبّت، والطيات تلتقط الضوء
+		bool fl = cloth > 1.5;
+		float t = fl ? clamp(VERTEX.x / 1.2, 0.0, 1.0) : clamp((5.3 - VERTEX.y) / 3.1, 0.0, 1.0);
+		float q = (fl ? VERTEX.x * 5.0 : t * 6.5 + VERTEX.x * 1.1) - TIME * 4.6 - fract(MODEL_MATRIX[3].x * 0.137 + MODEL_MATRIX[3].z * 0.091) * 6.28;
+		float a = (fl ? 0.17 : 0.30) * t;
+		VERTEX.z -= (sin(q) + 0.35 * sin(q * 1.7)) * a;
+		VERTEX.x += fl ? 0.0 : sin(q * 0.55 + 0.8) * 0.22 * t;
+		VERTEX.y += fl ? sin(q * 0.8) * 0.10 * t : abs(sin(q * 0.5)) * 0.12 * t;
+		COLOR.rgb *= 1.0 + 0.45 * cos(q) * min(t * 1.6, 1.0);
+		float dz = cos(q) * a * (fl ? 5.0 : 2.1);
+		NORMAL = normalize(NORMAL + (fl ? vec3(dz, 0.0, 0.0) : vec3(0.0, -dz, 0.0)) * sign(NORMAL.z) * 1.5);
+	}
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float k = (1.0 - COLOR.a) * 0.22;
+	float k = (1.0 - COLOR.a) * 0.22 * step(cloth, 0.5);
 	if (k > 0.001) {
 		mat3 im = mat3(MODEL_MATRIX);      // أعمدة متعامدة: قسمة على مربع الطول بدل معكوس المصفوفة لكل رأس (والنسخة المنقولة مقياسها صفر)
 		VERTEX += ((vec3(1.0, 0.2, 0.6) * sin(TIME * 1.3 + o.x * 0.35 + p.y * 0.5) * k) * im) / max(vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])), vec3(1e-5));

@@ -107,6 +107,7 @@ func build(outline := true) -> void:
 				_base_sc[bi] = CHIBI[bn]
 				skeleton.set_bone_pose_scale(bi, CHIBI[bn])
 		face = CharFace.make(skeleton, char_id)
+		_find_cloth(mm)
 	_setup_gtree()
 
 
@@ -610,12 +611,57 @@ func _process(delta: float) -> void:
 	_apply_forest(delta)
 	_apply_punch()
 	_apply_emote(delta)
+	_apply_cloth(delta)
 	if face != null:
 		face.update(delta, self)
 	if _stars != null:
 		_star_t = maxf(_star_t - delta, 0.0)
 		_stars.visible = _star_t > 0.0
 		_stars.rotation.y += delta * 7.0
+
+
+## العباءة والوشاح والشعر الطويل: ترتفع خلفه كلما أسرع وترفرف، وتعلو عند السقوط، وتميل مع المنعطف. فوق حركة الملف لا بدلها.
+const CLOTH := {"cape": [0.30, 0.10, 0.09], "scarf": [0.05, 0.10, 0.16], "hair": [0.06, 0.05, 0.05]}      # [رفع، موجة، تأرجح] بالراديان لكل عظمة
+static var _cloth_of := {}      # مجسم -> أسماء ما يستعمله منها
+var _cloth: Array = []          # [عظمة، محور جانبي، محور رأسي، ترتيبها، إعداداتها]
+var _wind_k := 0.0
+var _air_k := 0.0
+
+
+func _find_cloth(mm: Mesh) -> void:
+	var key := mm.resource_path
+	if not _cloth_of.has(key):
+		var used := []
+		var a := mm.surface_get_arrays(0)
+		if a.size() > Mesh.ARRAY_BONES and a[Mesh.ARRAY_BONES] != null:
+			for n in CLOTH:
+				if a[Mesh.ARRAY_BONES].has(skeleton.find_bone(n + ".2")):
+					used.append(n)
+		_cloth_of[key] = used
+	for n in _cloth_of[key]:
+		for i in range(3):
+			var b := skeleton.find_bone("%s.%d" % [n, i + 1])
+			if b < 0:
+				continue
+			var par := skeleton.get_bone_global_rest(skeleton.get_bone_parent(b)).basis.orthonormalized().inverse()
+			_cloth.append([b, (par * Vector3.RIGHT).normalized(), (par * Vector3.UP).normalized(), i, CLOTH[n]])
+
+
+func _apply_cloth(delta: float) -> void:
+	if _cloth.is_empty() or skeleton == null:
+		return
+	_wind_k = lerpf(_wind_k, clampf(run_speed / 26.0, 0.0, 1.5), 1.0 - exp(-delta * 4.0))
+	_air_k = lerpf(_air_k, clampf(-vy / 12.0, -0.5, 1.0), 1.0 - exp(-delta * 7.0))
+	for e in _cloth:
+		var c: Array = e[4]
+		var ph: float = _time * (7.0 + 6.0 * _wind_k) - float(e[3]) * 1.15
+		var up: float = c[0] * (_wind_k + _air_k * 0.8) + sin(ph) * c[1] * _wind_k * (0.7 + 0.4 * e[3])
+		var side: float = sin(ph * 0.63 + 1.0) * c[2] * _wind_k - _lean_s * c[2] * 1.6
+		var q := Quaternion(e[1], CLOTH_SIGN * up) * Quaternion(e[2], side)
+		skeleton.set_bone_pose_rotation(e[0], q * skeleton.get_bone_pose_rotation(e[0]))
+
+
+const CLOTH_SIGN := -1.0
 
 
 ## تمدد/انضغاط، ارتداد الاصطدام، ميل الجسم نحو المنعطف (على العقدة الأم للنموذج).

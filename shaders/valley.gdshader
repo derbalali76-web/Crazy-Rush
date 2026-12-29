@@ -9,6 +9,7 @@ uniform float grain_scale = 0.22;
 uniform float sway = 0.10;
 uniform float emit = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform float cloth = 0.0;      // 1 راية معلقة من أعلى، 2 علم مثبّت من جانبه
 varying vec3 v_wp;
 varying vec3 v_wn;
 varying float v_r;
@@ -26,8 +27,20 @@ vec3 lit(vec3 a, vec3 e) { return a * v_sun + pow(pow(a, vec3(2.2)) * amb_col + 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	v_r = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	if (cloth > 0.5 && COLOR.a < 0.97) {      // قماش: موجة تكبر كلما ابتعدنا عن الطرف المثبّت، والطيات تلتقط الضوء
+		bool fl = cloth > 1.5;
+		float t = fl ? clamp(VERTEX.x / 1.2, 0.0, 1.0) : clamp((5.3 - VERTEX.y) / 3.1, 0.0, 1.0);
+		float q = (fl ? VERTEX.x * 5.0 : t * 6.5 + VERTEX.x * 1.1) - TIME * 4.6 - fract(MODEL_MATRIX[3].x * 0.137 + MODEL_MATRIX[3].z * 0.091) * 6.28;
+		float a = (fl ? 0.17 : 0.30) * t;
+		VERTEX.z -= (sin(q) + 0.35 * sin(q * 1.7)) * a;
+		VERTEX.x += fl ? 0.0 : sin(q * 0.55 + 0.8) * 0.22 * t;
+		VERTEX.y += fl ? sin(q * 0.8) * 0.10 * t : abs(sin(q * 0.5)) * 0.12 * t;
+		COLOR.rgb *= 1.0 + 0.45 * cos(q) * min(t * 1.6, 1.0);
+		float dz = cos(q) * a * (fl ? 5.0 : 2.1);
+		NORMAL = normalize(NORMAL + (fl ? vec3(dz, 0.0, 0.0) : vec3(0.0, -dz, 0.0)) * sign(NORMAL.z) * 1.5);
+	}
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float k = (1.0 - COLOR.a) * sway;
+	float k = (1.0 - COLOR.a) * sway * step(cloth, 0.5);
 	if (k > 0.001) {
 		float w = sin(TIME * 1.5 + o.x * 0.35 + p.y * 0.55 + p.x * 0.4) + 0.45 * sin(TIME * 3.7 + p.z * 1.3 + p.x);
 		vec3 d = vec3(w, w * 0.35, w * 0.7) * k * 2.4;

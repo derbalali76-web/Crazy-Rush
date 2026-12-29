@@ -850,7 +850,7 @@ func break_crate(o: Dictionary) -> Array:
 	var positions: Array = []
 	for n in arr:
 		if is_instance_valid(n):
-			positions.append(n.global_position + Vector3(0, 0.6, 0))
+			positions.append(n.global_transform)
 			n.visible = false
 	if not arr.is_empty():
 		_broken[crate_key(o)] = arr

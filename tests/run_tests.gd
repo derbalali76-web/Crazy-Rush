@@ -96,6 +96,7 @@ func _run() -> void:
 	test_prop_clearance()
 	await test_foxy_clips()
 	await test_foxy_glb()
+	await test_effects()
 	await test_rewards_and_costumes()
 	test_upgrades()
 	test_adventure()
@@ -318,6 +319,46 @@ func test_foxy_clips() -> void:
 		kmin = minf(kmin, f.knee_l.rotation.x)
 	check(kmin < -1.0, "landing bends the knees (%.2f)" % kmin)
 	f.queue_free()
+
+
+## تكسّر الصناديق وبرق البركان وقماش الرايات والعباءات.
+func test_effects() -> void:
+	var keep := TrackData.layout
+	for l in [4, 5, 6, 7]:
+		TrackData.layout = l
+		var sh := Shatter.new()
+		root.add_child(sh)
+		for k in range(6):      # أكثر مما تسعه القطع: لا خطأ
+			sh.burst(Transform3D(Basis.IDENTITY, Vector3(0, 2, 0)), Vector3(0, 0, -20))
+		var n: int = sh._p.size()
+		for k in range(120):
+			sh.step(1.0 / 60.0)
+		check(n > 20 and sh._p.is_empty() and sh._free[0].size() == Shatter.MAX and sh._free[1].size() == Shatter.MAX, "crate shatters and every piece returns (track %d, %d pieces)" % [l, n])
+		sh.queue_free()
+	TrackData.layout = keep
+	var b := Bolts.new()
+	root.add_child(b)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	var hits := 0
+	var was := false
+	for k in range(60 * 60):
+		b.step(1.0 / 60.0, cam)
+		if b._node.visible and not was:
+			hits += 1
+		was = b._node.visible
+	check(hits >= 4 and hits <= 11, "lightning is calm: %d strikes a minute" % hits)
+	b.queue_free()
+	cam.queue_free()
+	for n in ValleyKit.CLOTH:
+		var m := ValleyKit.cloth_mesh(n)
+		check(m != null and m.surface_get_array_len(0) > 60, "cloth mesh %s" % n)
+	for id in ["arthur", "lulu", "fox", "zain"]:
+		var f := Foxy.create(false, id) as FoxyGLB
+		root.add_child(f)
+		check(not f._cloth.is_empty(), "%s has moving cloth" % id)
+		f.queue_free()
+	await get_tree().process_frame
 
 
 func test_foxy_glb() -> void:

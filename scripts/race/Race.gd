@@ -40,7 +40,6 @@ var _logic_ms := 0.0
 var sharp: Sharp                  # نافذة المشهد ومرشّح الحدّة
 var _cpu_sum := [0.0, 0.0, 0.0]
 var _dust: CPUParticles3D
-var _debris: Array = []
 var _sparks: Array[CPUParticles3D] = []
 var _spark_i := 0
 var _ghost_timer := 0.0
@@ -841,17 +840,15 @@ func _build_fx() -> void:
 		p.mesh = q
 		add_child(p)
 		_sparks.append(p)
-	# حطام الصناديق
-	var chunk_mb := MeshBuilder.new()
-	chunk_mb.add_rbox(Vector3(0.3, 0.12, 0.3), 0.04, Color("c98a4a") if TrackData.is_desert() or TrackData.is_forest() else Color("7a8cff") if TrackData.is_city() else Color("8a5a40") if TrackData.is_volcano() else Color("9fe0ff") if TrackData.is_snow() else Color("d49a5a"), Transform3D.IDENTITY, 2)
-	var chunk_mesh := chunk_mb.build()
-	for i in range(28):
-		var mi := MeshInstance3D.new()
-		mi.mesh = chunk_mesh
-		mi.material_override = Toon.solid(false)
-		mi.visible = false
-		add_child(mi)
-		_debris.append({"node": mi, "v": Vector3.ZERO, "w": Vector3.ZERO, "t": 0.0})
+	shatter = Shatter.new()
+	add_child(shatter)
+	if TrackData.is_volcano():
+		bolts = Bolts.new()
+		add_child(bolts)
+
+
+var shatter: Shatter
+var bolts: Bolts
 
 
 func _connect_runner() -> void:
@@ -967,29 +964,12 @@ func _spark(pos: Vector3) -> void:
 
 func _on_punch_hit(o: Dictionary) -> void:
 	var positions := view.break_crate(o)
-	for pos in positions:
-		_spawn_debris(pos)
-		_spark(pos)
+	for x in positions:
+		shatter.burst(x, data.forward(runner.s) * runner.speed * 0.75)
+		_spark(x.origin + x.basis.y * 0.6)
 	Snd.sfx("crate", -4.0)
 	_shake = maxf(_shake, 0.2)
 	_buzz(35)
-
-
-func _spawn_debris(pos: Vector3) -> void:
-	var made := 0
-	for d in _debris:
-		if d.t > 0.0:
-			continue
-		var n: MeshInstance3D = d.node
-		n.visible = true
-		n.global_position = pos + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3))
-		n.scale = Vector3.ONE
-		d.v = Vector3(randf_range(-3.0, 3.0), randf_range(2.5, 5.5), randf_range(-4.0, 1.0))
-		d.w = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
-		d.t = 1.1
-		made += 1
-		if made >= 9:
-			break
 
 
 func track_music() -> String:
@@ -2669,17 +2649,9 @@ func _update_fx(delta: float) -> void:
 	_dust.global_position = foxy.global_position + Vector3(0, 0.1, 0)
 	_dust.emitting = phase != Phase.INTRO and not runner.out and (runner.state == Runner.State.RUN and not runner.riding) or runner.state == Runner.State.SLIDE
 	_dust.speed_scale = 1.6 if runner.state == Runner.State.SLIDE else 1.0
-	for d in _debris:
-		if d.t <= 0.0:
-			continue
-		d.t -= delta
-		var n: MeshInstance3D = d.node
-		d.v.y -= 14.0 * delta
-		n.global_position += d.v * delta
-		n.rotation += d.w * delta
-		n.scale = Vector3.ONE * clampf(d.t * 1.5, 0.0, 1.0)
-		if d.t <= 0.0:
-			n.visible = false
+	shatter.step(delta)
+	if bolts != null:
+		bolts.step(delta, cam)
 
 
 # ------------------------------------------------------------------ إيقاف مؤقت
