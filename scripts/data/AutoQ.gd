@@ -10,7 +10,7 @@ const MAX_L := [800.0, 900.0, 1080.0]
 const FLOOR := 320.0                         # الحد الأخير لهاتف لا يلحق حتى بـ30
 const FIXED := 0.35                          # جزء من زمن الإطار لا يتعلق بعدد النقاط
 
-var s: Object                # الإعدادات: quality, slow, fps_cap, px, qmax, tries60
+var s: Object                # الإعدادات: quality, slow, fps_cap, px, qmax, tries60, clean, climb
 var screen := 720.0          # أسطر الشاشة
 var bad := 0
 var calm := 0
@@ -20,10 +20,12 @@ var ceiling := 1e9           # دقة جُرّبت في هذا السباق ول
 var drop := []               # [الدقة قبل الخفض، زمن الإطار]: خفض لم ينفع يعني أن العائق ليس النقاط
 var late_race := false
 var stuck := false
+var proven := false          # ركض مرتاحًا بهذه الدرجة قبل هذا السباق
 
 
 func _init(settings: Object, lines: float) -> void:
 	s = settings
+	proven = s.clean > 0
 	screen = maxf(lines, 240.0)
 	s.px = clampf(s.px, minf(FLOOR, screen), top())
 
@@ -59,17 +61,17 @@ func window(ms: float, p90: float) -> String:
 		s.px = up
 		return "res"
 	calm = 0
-	late_race = true
 	if since_up <= 2 and prev > 0.0:      # الرفع الأخير زاد عن طاقته: نعود ولا نعيد المحاولة في هذا السباق
 		ceiling = s.px
 		s.px = prev
 		prev = 0.0
 		bad = 0
 		return "res"
+	late_race = true      # محاولة رفع لم تنجح (أعلاه) ليست تعثرًا
 	if stuck and ms < g * 1.45:      # المعالج هو العائق ولا شيء بقي ليُخفَّف
 		return ""
 	bad += 1
-	if bad < 2:
+	if bad < (4 if proven else 2):      # هاتف أثبت أنه يلحق بهذه الصورة: وقفة ثانيتين (إشعار، تحميل) لا تُسقطها
 		return ""
 	bad = 0
 	if not drop.is_empty() and ms > drop[1] * 0.95:      # نقاط أقل ولم يتحسن شيء: نعيد الوضوح ونخفف العمل نفسه
@@ -95,7 +97,10 @@ func window(ms: float, p90: float) -> String:
 func _lever(ms: float) -> String:
 	if s.quality > 0:
 		s.quality = 0 if ms > goal() * 1.9 else s.quality - 1
+		if s.quality < s.qmax and not proven:      # لم يرتح في هذه الدرجة قط: ينتظر أطول قبل إعادة تجربتها
+			s.climb = mini(s.climb * 2, 16)
 		s.qmax = s.quality
+		s.clean = 0
 		s.px = clampf(s.px, low(), top())
 		return "quality"
 	if not s.slow:
@@ -114,9 +119,14 @@ func _lever(ms: float) -> String:
 	return ""
 
 
-## نهاية السباق: من ركض مرتاحًا بأوضح صورة يصعد درجة في السباق القادم. درجة فشلت من قبل لا تُعاد.
+## نهاية السباق: من ركض مرتاحًا بأوضح صورة يصعد درجة في السباق القادم. درجة فشلت من قبل تُعاد بعد سباقات مرتاحة،
+## فقد يكون الفشل عابرًا: كانت تُحذف إلى الأبد فيبقى هاتف قوي على أدنى صورة.
 func finish() -> bool:
-	if late_race or s.px < top() * 0.97:
+	if late_race:
+		s.clean = 0
+		return false
+	s.clean = mini(s.clean + 1, 99)
+	if s.px < top() * 0.97:
 		return false
 	if s.fps_cap == 30:
 		if s.tries60 <= 0:
@@ -131,7 +141,10 @@ func finish() -> bool:
 		s.tries60 -= 1
 		s.slow = false
 		return true
+	if s.quality >= s.qmax and s.qmax < 2 and s.clean >= s.climb:
+		s.qmax += 1
 	if s.quality < mini(s.qmax, 2):
+		s.clean = 0
 		s.quality += 1
 		s.px = clampf(s.px * 0.8, low(), top())
 		return true

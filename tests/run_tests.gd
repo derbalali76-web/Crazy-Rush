@@ -3240,6 +3240,8 @@ class FakeSet extends RefCounted:
 	var px := 640.0
 	var qmax := 2
 	var tries60 := 2
+	var clean := 0
+	var climb := 2
 
 
 ## هواتف وهمية: [اسم، أسطر الشاشة، مللي ثانية للنقاط عند 720 سطرًا بالمنخفضة، ثابت المعالج، ضعيف، قوي]
@@ -3274,6 +3276,24 @@ func test_step_down() -> void:
 		check(ph[0] != "a710" or st.quality == 2 and st.px >= 620.0, "a good phone gets high quality")
 		check(ph[0] != "top" or st.quality == 2 and st.px >= 1040.0, "a strong phone gets full HD")
 		check(ph[0] != "cpu" or st.px >= 600.0, "a slow processor does not cost sharpness")
+	# هاتف قوي أصابه بطء عابر (تحميل في الخلفية) في سباق واحد، أو وصل من نسخة سابقة عالقًا على الأدنى: يعود إلى الأعلى
+	for from in ["dip", "stuck"]:
+		var st := FakeSet.new()
+		st.quality = 2 if from == "dip" else 0
+		st.qmax = st.quality
+		st.px = 690.0 if from == "dip" else 800.0
+		var frame := func() -> float:
+			return maxf(6.0 * pow(st.px / 720.0, 2.0) * [1.0, 1.7, 2.3][st.quality] + 2.0, 16.7)
+		var worst := 2
+		for race in range(9):
+			var a := AutoQ.new(st, 1224.0)
+			for w in range(45):
+				var ms: float = 40.0 if from == "dip" and race == 1 and w in range(10, 22) else frame.call()
+				a.window(ms, ms * 1.05)
+			a.finish()
+			worst = mini(worst, st.quality)
+		print("AUTOQ %s -> q%d lines=%d (lowest q%d)" % [from, st.quality, st.px, worst])
+		check(st.quality == 2 and frame.call() < 18.0, "a good phone returns to high quality (%s)" % from)
 
 
 func Settings_reset_coins(n: int) -> void:

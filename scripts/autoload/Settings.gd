@@ -20,6 +20,8 @@ var show_fps: bool = false
 var auto_quality: bool = true
 var px: float = 0.0               # أسطر المشهد التي وجدتها اللعبة لهذا الهاتف (AutoQ). 0: دقة الجودة الثابتة (التطوير)
 var qmax: int = 2                 # أعلى جودة لم تفشل على هذا الهاتف
+var clean: int = 0                # سباقات متتالية مرتاحة
+var climb: int = 2                # كم سباقًا مرتاحًا قبل إعادة تجربة درجة فشلت
 var tries60: int = 2              # محاولات العودة من 30 إلى 60
 var res_k: float = 1.0
 var slow: bool = false            # هاتف ضعيف جدًا: دقة أقل، مسافة أقصر، أربعة متسابقين
@@ -84,6 +86,8 @@ func load_settings() -> void:
 	px = clampf(float(cf.get_value("gfx", "px", 640.0)), 240.0, 1080.0)
 	qmax = clampi(int(cf.get_value("gfx", "qmax", 2)), 0, 2)
 	tries60 = clampi(int(cf.get_value("gfx", "tries60", 2)), 0, 2)
+	clean = clampi(int(cf.get_value("gfx", "clean", 0)), 0, 99)
+	climb = clampi(int(cf.get_value("gfx", "climb", 2)), 2, 16)
 	slow = bool(cf.get_value("gfx", "slow", false))
 	fps_cap = 30 if int(cf.get_value("gfx", "fps_cap", 0)) == 30 else 0
 	if int(cf.get_value("gfx", "perf_v", 0)) < 5:      # من 1.1.3 الجودة تلقائية للجميع: يبدأ القياس من جديد مرة واحدة
@@ -143,6 +147,8 @@ func save_settings() -> void:
 	cf.set_value("gfx", "px", px)
 	cf.set_value("gfx", "qmax", qmax)
 	cf.set_value("gfx", "tries60", tries60)
+	cf.set_value("gfx", "clean", clean)
+	cf.set_value("gfx", "climb", climb)
 	cf.set_value("gfx", "slow", slow)
 	cf.set_value("gfx", "fps_cap", fps_cap)
 	cf.set_value("gfx", "perf_v", 5)
@@ -227,6 +233,8 @@ func _guess() -> void:
 	px = st[2]
 	qmax = 2
 	tries60 = 2
+	clean = 0
+	climb = 2
 	fps_cap = 0
 	res_k = 1.0
 	hd = false
