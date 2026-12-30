@@ -453,6 +453,16 @@ func prog(s: float) -> float:
 	return lerpf(b.s0, b.s1, clampf(fposmod(s, BR) / float(b.len), 0.0, 1.0))
 
 
+## البعد بين موضعين بالمتر. لكل طريق بديل عدّاده الخاص (10000 وما فوق)، فطرح عدّادين من طريقين مختلفين لا معنى له:
+## كان المنافس الذي يدخل طريقًا آخر بجانب اللاعب يُحسب على بعد عشرة كيلومترات فيختفي.
+func apart(a: float, b: float) -> float:
+	if br_of(a) == br_of(b):
+		return absf(a - b)
+	if absf(prog(a) - prog(b)) > 140.0:
+		return 9999.0
+	return center(a).distance_to(center(b))
+
+
 ## حدود الحركة الجانبية (الطريق البديل أضيق، ويضيق قبل الالتحام كي يدخل المتسابق الطريق الرئيسي بلا قفزة).
 func rails(s: float) -> Vector2:
 	if s < BR:

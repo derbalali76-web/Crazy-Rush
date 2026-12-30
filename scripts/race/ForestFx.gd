@@ -89,7 +89,7 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 	for i in range(_boats.size()):
 		var r := logic.runners[i]
 		var fx := race._foxy_of(i)
-		var near := absf(r.s - ps) < 90.0 and fx.visible
+		var near := d.apart(r.s, ps) < 90.0 and fx.visible
 		_k[i] = move_toward(_k[i], 1.0 if r.boating and r.state != Runner.State.FALLING else 0.0, delta * 6.0)
 		var bt: Node3D = _boats[i]
 		bt.visible = near and _k[i] > 0.05 and fx.body.visible

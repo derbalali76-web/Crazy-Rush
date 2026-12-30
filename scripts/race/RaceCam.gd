@@ -100,6 +100,30 @@ func snap() -> void:
 	_an = Vector3.INF
 
 
+## الطريق ينعطف والكاميرا خلف المتسابق: كانت تدخل جدار الممشى العالي بجانبه فتظهر الصورة من داخل الصخر. تُدفع إلى خارجه.
+func _wall(r: Runner, s: float, dist: float, p: Vector3, deck: float, dt: float) -> Vector3:
+	var push := 0.0
+	var sb := maxf(s - dist, 0.0)
+	var rt := d.right_flat(sb if s < TrackData.BR else s)
+	if d.has_heights and s < TrackData.BR:
+		var xc := (p - d.center(sb)).dot(rt)
+		var c := TrackData.col_of(r.x)
+		for dir in [-1, 1]:
+			var nb: int = c + dir
+			if nb < 0 or nb > 2:
+				continue
+			for q in [1.5, 0.0, -1.5, -3.0]:
+				if d.deck_h(maxf(sb - float(q), 0.0), TrackData.COLX[nb]) > maxf(p.y - d.center(sb).y - 1.2, deck + 1.0):
+					var lim: float = (TrackData.COLX[c] + TrackData.COLX[nb]) * 0.5 - dir * WALL_GAP
+					if (xc - lim) * dir > 0.0:
+						push = lim - xc
+					break
+	return rt * _sp("wall", push, 9.0, dt, 0.6)
+
+
+const WALL_GAP := 1.35
+
+
 ## جدار ممشى عالٍ على يمين المتسابق أو يساره قريبًا منه: إلى أين تزاح الكاميرا (بين جدارين لا تزاح).
 func _aside(r: Runner) -> float:
 	if not d.has_heights or r.s >= TrackData.BR or r.state == Runner.State.FALLING:
@@ -212,6 +236,8 @@ func update(r: Runner, dt: float, boost := 0.0, pull := 0.0, zoom := 0.0) -> Tra
 		var cl := d.ceiling_at(s, r.x)
 		if cl < INF:
 			p.y = minf(p.y, d.center(s).y + cl - 0.8)
+	if not down and ck < 0.01:
+		p += _wall(r, s, dist, p, deck, dt)
 	# ينظر أمامه بزاوية ثابتة عن الطريق: لا تتأرجح مع القفزات
 	var gaze := fwd.rotated(rt, -PITCH - ch * 0.125)
 	# في القفزات الكبيرة ترفع رأسها كي لا يخرج المتسابق من أعلى الشاشة

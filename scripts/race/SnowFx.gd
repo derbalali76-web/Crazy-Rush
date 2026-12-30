@@ -129,7 +129,7 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 	var pl := logic.runners[logic.player]
 	for i in range(_spray.size()):
 		var r := logic.runners[i]
-		var near := absf(r.s - ps) < 45.0
+		var near := d.apart(r.s, ps) < 45.0
 		var on: bool = playing and near and r.riding and r.is_grounded() and r.state != Runner.State.FALLING and r.speed > 6.0
 		_spray_step(_spray[i], r, d, near, on)
 		_trail_step(_trails[i], r, d, on and r.grind < 0, near)

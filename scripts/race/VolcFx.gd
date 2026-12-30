@@ -69,7 +69,7 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 	var pl := logic.runners[logic.player]
 	for i in range(_carts.size()):
 		var r := logic.runners[i]
-		var near := absf(r.s - ps) < 80.0
+		var near := d.apart(r.s, ps) < 80.0
 		var on := near and r.carting and r.state != Runner.State.FALLING
 		var c: MeshInstance3D = _carts[i]
 		c.visible = on and race._foxy_of(i).visible

@@ -52,7 +52,7 @@ func update(delta: float, logic: RaceLogic, d: TrackData, ps: float, playing: bo
 		var r := logic.runners[i]
 		var o: Dictionary = _os[i]
 		var root: Node3D = o.root
-		var near := absf(r.s - ps) < 80.0
+		var near := d.apart(r.s, ps) < 80.0
 		(o.b as Node3D).visible = race._foxy_of(i).body.visible      # تومض مع راكبها
 		_k[i] = move_toward(_k[i], 1.0 if r.mounted and r.state != Runner.State.FALLING else 0.0, delta * 5.0)
 		root.visible = near and _k[i] > 0.05 and race._foxy_of(i).visible

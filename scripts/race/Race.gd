@@ -978,7 +978,7 @@ func track_music() -> String:
 
 ## صوت متسابق: يخفت مع البعد، ولا يُسمع البعيد.
 func _voice(i: int, kind: String, db := 0.0) -> void:
-	var far := absf(logic.runners[i].s - eye().s)
+	var far := data.apart(logic.runners[i].s, eye().s)
 	if i == logic.player:
 		Snd.voice(char_of(i), kind, db)
 	elif far < 24.0:
@@ -1043,7 +1043,7 @@ func _on_racer_hit(victim: int, attacker: int) -> void:
 	var vf := _foxy_of(victim)
 	fx.impact(vf, (_foxy_of(attacker).global_position - vf.global_position) * 0.35 + Vector3(0, 1.15, 0), big, attacker == logic.player or victim == logic.player)
 	var mine := attacker == logic.player or victim == logic.player
-	var far := absf(vr.s - eye().s)
+	var far := data.apart(vr.s, eye().s)
 	if mine or far < 25.0:
 		Snd.sfx("punch", (0.0 if big else -2.0) if mine else -9.0 - far * 0.4)
 	if mine:
@@ -1071,7 +1071,7 @@ const ABILITY_SFX := {"fox": "boost", "bombo": "swing", "ziko": "boost", "robo":
 
 func _on_ability_used(i: int) -> void:
 	var a := logic.runners[i]
-	var dist := absf(a.s - eye().s)
+	var dist := data.apart(a.s, eye().s)
 	if dist < 30.0:
 		Snd.sfx(ABILITY_SFX.get(a.ability, "boost"), -4.0 if i == logic.player else -11.0 - dist * 0.3)
 	var rad: float = {"dino": RaceLogic.STOMP_R, "arthur": RaceLogic.STORM_R}.get(a.ability, 2.6)
@@ -1080,7 +1080,7 @@ func _on_ability_used(i: int) -> void:
 	ab_fx.burst(i, a.ability)
 	replay.ev("ability", [i, a.ability])
 	if a.ability == "dino":
-		if i == logic.player or absf(a.s - eye().s) < RaceLogic.STOMP_R:
+		if i == logic.player or data.apart(a.s, eye().s) < RaceLogic.STOMP_R:
 			_shake = maxf(_shake, 0.35)
 		_foxy_of(i).notify_land(true)
 
@@ -1370,7 +1370,7 @@ func _on_item_picked(i: int, k: String) -> void:
 			hud.show_item_msg(k, Loc.t(ItemLogic.NAMES[k]), ITEM_COLORS[k])
 	if k == "":
 		var r := logic.runners[i]
-		if absf(r.s - eye().s) < 60.0:
+		if data.apart(r.s, eye().s) < 60.0:
 			item_fx.pop(data.world(r.s, r.x, r.y + 1.2), Color("ffd23a"))
 
 
@@ -1385,7 +1385,7 @@ func _on_item_used(i: int, k: String) -> void:
 
 func _on_item_hit(v: int, by: int, k: String) -> void:
 	var r := logic.runners[v]
-	if absf(r.s - eye().s) < 90.0:
+	if data.apart(r.s, eye().s) < 90.0:
 		item_fx.pop(data.world(r.s, r.x, r.y + 1.1), ITEM_COLORS[k])
 	if k == "cloud":
 		item_fx.strike(v)
@@ -1395,9 +1395,9 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 	replay.ev("item", [v])
 	if by == logic.player:
 		_hits += 1
-		if absf(r.s - runner.s) < 16.0:      # البعيد لا يظهر معه في اللقطة
+		if data.apart(r.s, runner.s) < 16.0:      # البعيد لا يظهر معه في اللقطة
 			replay.top(64.0, "item", v)
-	if by == logic.player and absf(r.s - eye().s) < 45.0 or v == logic.player:      # للإصابة بالأداة وقع اللكمة نفسه: توقف خاطف وشرر
+	if by == logic.player and data.apart(r.s, eye().s) < 45.0 or v == logic.player:      # للإصابة بالأداة وقع اللكمة نفسه: توقف خاطف وشرر
 		var vf := _foxy_of(v)
 		_spark(vf.global_position + Vector3.UP)
 		fx.impact(vf, Vector3(0, 1.15, 0), k in ["melon", "lava", "twister", "cloud"], true)
@@ -1419,7 +1419,7 @@ func _on_item_hit(v: int, by: int, k: String) -> void:
 
 func _on_item_blocked(v: int, k: String) -> void:
 	var r := logic.runners[v]
-	if absf(r.s - eye().s) < 90.0:
+	if data.apart(r.s, eye().s) < 90.0:
 		item_fx.pop(data.world(r.s, r.x, r.y + 1.0), ITEM_COLORS["bubble"])
 	if v == logic.player:
 		hud.show_item_msg("bubble", Loc.t("صددتها!"), Color("a8f0ff"))
@@ -1430,7 +1430,7 @@ var _spin := {}                 # من لفّته الزوبعة: يدور حو�
 
 
 func _on_item_burst(k: String, s: float, x: float) -> void:
-	if absf(s - eye().s) < 90.0:
+	if data.apart(s, eye().s) < 90.0:
 		var p := data.world(s, x, data.deck_h(s, x) + 0.8)
 		item_fx.pop(p, ITEM_COLORS[k])
 		if k == "melon":
@@ -1441,7 +1441,7 @@ func _on_item_burst(k: String, s: float, x: float) -> void:
 
 
 func _on_item_splash(s: float, x: float) -> void:
-	if absf(s - eye().s) < 90.0:
+	if data.apart(s, eye().s) < 90.0:
 		_splash_at(data.world(s, x, data.deck_h(s, x) + 0.2))
 		Snd.sfx("splash", -8.0)
 
@@ -1844,7 +1844,7 @@ func _build_pro_fx() -> void:
 	for i in range(logic.runners.size()):
 		var r: Runner = logic.runners[i]
 		r.fell.connect(func():
-			if absf(r.s - eye().s) < 45.0 and TrackData.layout == 4 and not ValleyArt.gorge_at(r.s).is_empty():
+			if data.apart(r.s, eye().s) < 45.0 and TrackData.layout == 4 and not ValleyArt.gorge_at(r.s).is_empty():
 				var wy := data.world(r.s, r.x, 0.0)
 				var gg := ValleyArt.gorge_at(r.s)
 				wy.y = ValleyArt.gorge_ref(data, gg) + float(gg[2]) + 0.3
@@ -2181,18 +2181,25 @@ func _sync_foxy(delta: float) -> void:
 	for rv in rivals:
 		var rr := logic.runners[rv.idx]
 		var f: Foxy = rv.foxy
-		var near := absf(rr.s - eye().s) < 75.0 and not rr.out
+		var near := data.apart(rr.s, eye().s) < 75.0 and not rr.out
 		f.set_process(near)
 		if not near:
 			f.visible = false
 		if near:
 			_pose_foxy(f, rr)
 			var d := f.global_position.distance_to(cam.global_position)
-			# لا نرسم من يمر قرب الكاميرا مباشرة حتى لا يحجب الرؤية
-			# ومن هو خلف اللاعب وقريب من الكاميرا (يملأ الشاشة) يُخفى أيضًا
 			f.anim_every = 1 if phase == Phase.INTRO or d < 18.0 else (2 if d < 36.0 and not (Settings.slow and d > 26.0) else 4 if Settings.slow and d > 42.0 else 3) if Settings.quality == Settings.Quality.LOW else (1 if d < 30.0 else 2)
-			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or d > (3.5 if rv.idx == chaser else 3.7) and (rv.idx == chaser or not (rr.s < eye().s - 0.8 and d < 5.4))
+			f.visible = phase == Phase.INTRO or phase == Phase.LOADING or not _in_lens(f)
 			rv.label.visible = phase != Phase.INTRO and d > 7.0 and d < (26.0 if Settings.slow else 38.0)
+
+
+## يُخفى المنافس في حالة واحدة: رأسه يكاد يلمس العدسة. في غيرها يدخل الصورة ويخرج منها من طرفها طبيعيًا، ولا يختفي وهو ظاهر.
+func _in_lens(f: Foxy) -> bool:
+	var h := cam.global_transform.affine_inverse() * (f.global_position + Vector3.UP * 1.35)
+	var near := 1.55 if f.visible else 1.85
+	if h.z > 0.6:
+		return true      # خلف العدسة
+	return Vector3(h.x, h.y * 0.8, h.z).length() < near
 
 
 func _pose_foxy(f: Foxy, r: Runner) -> void:

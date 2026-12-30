@@ -376,6 +376,8 @@ func _ready() -> void:
 			return
 		"solid":      # هل يخترق جسم المتسابق أي مجسم في أي موضع يستطيع الوصول إليه؟ فحص تصادم حقيقي مثلثًا مثلثًا
 			await _scene_solid()
+		"camblock":      # أي مجسم بين الكاميرا والمتسابق؟ --layout=4
+			await _scene_camblock()
 		"intrude":      # أي مجسم داخل مجال الركض وليس عائقًا؟ --layout=4
 			await _scene_intrude()
 			return
@@ -2331,6 +2333,111 @@ func _scene_solid() -> void:
 		var e: Array = found[k]
 		print("SOLID %s s %.1f..%.1f x %.1f..%.1f n=%d org %.2f %.2f %.2f" % [e[0], e[1], e[2], e[3], e[4], e[5], e[6].x, e[6].y, e[6].z])
 	print("SOLID done ", keys.size())
+
+
+func _scene_camblock() -> void:
+	var r := Race.new()
+	r.skip_intro = true
+	add_child(r)
+	while r.phase == Race.Phase.LOADING:
+		await get_tree().process_frame
+	r.set_process(false)
+	var d := r.data
+	var names := {}
+	for k in ValleyKit._mesh:
+		names[ValleyKit._mesh[k]] = k
+	# مسار الكاميرا الحقيقي: كل طريق، كل مسار، ومعها وضع المطاردة
+	var grid := {}
+	var routes := [[0.0, TrackData.FINISH_S, Runner.LANE_W]]
+	for k in range(d.branches.size()):
+		routes.append([TrackData.br_s(k, 0.5), TrackData.br_s(k, float(d.branches[k].len) - 1.0), Runner.LANE_BR])
+	var ru := r.runner
+	ru.speed = 18.0
+	ru.state = Runner.State.RUN
+	for rt in routes:
+		for x in rt[2]:
+			for ch in [0.0, 1.0]:
+				var rig := RaceCam.new()
+				rig.d = d
+				rig.chase = ch
+				rig.calm = true
+				var s: float = rt[0]
+				var n := 0
+				while s < rt[1]:
+					ru.s = s
+					ru.x = x
+					ru.y = d.deck_h(s, x)
+					var xf := rig.update(ru, 1.0 / 30.0)
+					n += 1
+					if n > 25 and n % 2 == 0 and d.solid_at(s, x):
+						var foot := d.world(s, x, ru.y)
+						var tg := [foot + Vector3.UP * 0.5, foot + Vector3.UP * 1.7, d.world(s + (7.0 if s + 7.0 < rt[1] else 0.0), x, ru.y + 0.6)]
+						for w in [-2.2, 2.2]:
+							tg.append(foot + d.right_flat(s) * w + Vector3.UP * 1.0)
+						for nx in [-0.8, -0.4, 0.0, 0.4, 0.8]:      # ما يملأ الشاشة قرب العدسة
+							for ny in [-0.6, 0.0, 0.5]:
+								tg.append(xf * (Vector3(nx * 1.27, ny * 0.577, -1.0) * 5.5))
+						var kk := Vector2i(int(floorf(xf.origin.x / 10.0)), int(floorf(xf.origin.z / 10.0)))
+						if not grid.has(kk):
+							grid[kk] = []
+						grid[kk].append([xf.origin - xf.basis.z * 1.0, tg, s, x, ch])
+					s += 0.6
+	var found := {}
+	var stack: Array = [r.view]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var xfs: Array = []
+		var mesh: Mesh = null
+		if n is MeshInstance3D:
+			mesh = n.mesh
+			xfs = [n.global_transform]
+		elif n is MultiMeshInstance3D and n.multimesh:
+			mesh = n.multimesh.mesh
+			for i in range(n.multimesh.instance_count):
+				xfs.append(n.global_transform * n.multimesh.get_instance_transform(i))
+		if mesh == null:
+			continue
+		var ab := mesh.get_aabb()
+		var tm: TriangleMesh = null
+		for xf in xfs:
+			var wa: AABB = (xf * ab).grow(0.1)
+			if absf(xf.basis.determinant()) < 0.0001 or wa.size.length() < 1.2:
+				continue
+			var hit := [0, 0, 0]
+			var at := ""
+			var big := 0
+			var big_at := ""
+			var g := wa.grow(18.0)
+			for gx in range(int(floorf(g.position.x / 10.0)), int(floorf(g.end.x / 10.0)) + 1):
+				for gz in range(int(floorf(g.position.z / 10.0)), int(floorf(g.end.z / 10.0)) + 1):
+					for e in grid.get(Vector2i(gx, gz), []):
+						var ncov := 0
+						for ti in range(20):
+							if not wa.intersects_segment(e[0], e[1][ti]):
+								continue
+							if tm == null:
+								tm = mesh.generate_triangle_mesh()
+							if tm == null:
+								break
+							var iv: Transform3D = xf.affine_inverse()
+							var h := tm.intersect_segment(iv * e[0], iv * e[1][ti])
+							if h.is_empty():
+								continue
+							if ti >= 5:
+								ncov += 1
+								if ncov > big:
+									big = ncov
+									big_at = "s=%.0f x=%.1f ch=%d" % [e[2], e[3], e[4]]
+								continue
+							hit[0 if ti < 2 else 1 if ti == 2 else 2] += 1
+							if at == "":
+								at = "s=%.0f x=%.1f ch=%d" % [e[2], e[3], e[4]]
+			if hit[0] + hit[1] + hit[2] > 0 or big > 0:
+				var nm: String = names.get(mesh, "%s/%s" % [mesh.get_class(), n.name])
+				print("BLOCK %d %s %.2f %.2f %d %d %d cover=%d %s | %s" % [TrackData.layout, nm, xf.origin.x, xf.origin.z, hit[0], hit[1], hit[2], big, big_at, at])
+	print("BLOCK done L%d" % TrackData.layout)
+	get_tree().quit()
 
 
 func _scene_intrude() -> void:

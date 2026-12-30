@@ -156,7 +156,7 @@ func update(delta: float, logic: RaceLogic, data: TrackData, focus_s: float) -> 
 	for i in range(RaceLogic.RACERS):
 		var a := logic.runners[i]
 		var p: CPUParticles3D = _em[i]
-		var near := absf(a.s - focus_s) < 45.0
+		var near := data.apart(a.s, focus_s) < 45.0
 		var active := near and (a.t_dash > 0.0 or i == showcase) and a.state != Runner.State.FALLING
 		var key := a.ability if active else ("slow" if near and a.t_slow > 0.0 else "")
 		var ability_burst: bool = key in ["dino", "arthur", "bombo"]

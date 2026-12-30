@@ -144,7 +144,7 @@ func _advance(dt: float) -> void:
 	for i in range(race.logic.runners.size()):
 		var r: Runner = race.logic.runners[i]
 		var f := race._foxy_of(i)
-		f.visible = not r.out and absf(r.s - race.runner.s) < 60.0
+		f.visible = not r.out and race.data.apart(r.s, race.runner.s) < 60.0
 		f.set_process(f.visible)
 		if f.visible:
 			race._pose_foxy(f, r)
@@ -226,7 +226,7 @@ func _fire(kind: String, a: Array) -> void:
 
 
 func _sfx(i: int, k: String, db: float) -> void:
-	var far := absf(race.logic.runners[i].s - race.runner.s)
+	var far := race.data.apart(race.logic.runners[i].s, race.runner.s)
 	if far < 14.0:
 		Snd.sfx(k, db - far * 0.8)
 

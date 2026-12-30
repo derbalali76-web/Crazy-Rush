@@ -97,6 +97,7 @@ func _run() -> void:
 	await test_foxy_clips()
 	await test_foxy_glb()
 	await test_effects()
+	test_apart()
 	await test_rewards_and_costumes()
 	test_upgrades()
 	test_adventure()
@@ -319,6 +320,21 @@ func test_foxy_clips() -> void:
 		kmin = minf(kmin, f.knee_l.rotation.x)
 	check(kmin < -1.0, "landing bends the knees (%.2f)" % kmin)
 	f.queue_free()
+
+
+## منافس دخل طريقًا آخر بجانب اللاعب يبقى قريبًا (كان يُحسب بعيدًا عشرة كيلومترات فيختفي).
+func test_apart() -> void:
+	var keep := TrackData.layout
+	for l in [4, 5, 7, 9]:
+		TrackData.layout = l
+		var d := TrackData.new()
+		for k in range(d.branches.size()):
+			var b: Dictionary = d.branches[k]
+			if b.warp:
+				continue
+			check(d.apart(TrackData.br_s(k, 4.0), float(b.s0) + 2.0) < 12.0 and d.apart(float(b.s1) + 2.0, TrackData.br_s(k, float(b.len) - 3.0)) < 14.0, "rivals stay near across the fork (track %d road %d)" % [l, k])
+			check(d.apart(TrackData.br_s(k, 4.0), TrackData.br_s(k, 10.0)) == 6.0, "same road distance")
+	TrackData.layout = keep
 
 
 ## تكسّر الصناديق وبرق البركان وقماش الرايات والعباءات.
