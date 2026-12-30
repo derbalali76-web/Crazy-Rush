@@ -460,7 +460,7 @@ func apart(a: float, b: float) -> float:
 		return absf(a - b)
 	if absf(prog(a) - prog(b)) > 140.0:
 		return 9999.0
-	return center(a).distance_to(center(b))
+	return world(a, 0.0, base_h(a, 0.0)).distance_to(world(b, 0.0, base_h(b, 0.0)))
 
 
 ## حدود الحركة الجانبية (الطريق البديل أضيق، ويضيق قبل الالتحام كي يدخل المتسابق الطريق الرئيسي بلا قفزة).
