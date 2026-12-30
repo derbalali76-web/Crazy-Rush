@@ -41,9 +41,12 @@ const COYOTE := 0.13
 const JUMP_BUFFER := 0.20         # ضغطة مبكرة قليلًا تُحسب عند الهبوط
 const SLIDE_TIME := 0.80
 const STUMBLE_TIME := 0.60
+const DOWN_TIME := 1.15          # يسقط ويتدحرج ثم ينهض (لكمة أو أداة على الأرض)
+const DOWN_ROLL := 0.45          # منها: يتدحرج بزخمه قبل أن يهمد
 const INVULN_TIME := 1.50
 const FALL_RESPAWN := 0.55      # زمن السقوط قبل أن تلتقطه فقاعة الإنقاذ
 const PUNCH_RANGE := 2.3
+const KICK_MORE := 0.5            # الركلة في الهواء أبعد قليلًا من اللكمة
 const PUNCH_WIDTH := 1.25
 const PUNCH_HIT_AT := 0.20      # لحظة وصول القبضة (ذروة المدّ في مقطع اللكمة ≈ 0.22 ث)
 ## التصدي: زر اللكم نفسه حين يكون خلفك من يهمّ بضربك
@@ -223,6 +226,8 @@ var crates_broken := 0
 
 var t_slide := 0.0
 var t_stumble := 0.0
+var down := false                # ساقط على الأرض (جزء من STUMBLE)
+var kicking := false             # لكم وهو في الهواء: ركلة
 var t_invuln := 0.0
 var t_halt := 0.0               # اصطدم بشيء صلب: يتوقف لحظة عنده ثم يتخطاه، ولا يخترقه
 var _held := 0.0
@@ -459,6 +464,7 @@ func _tick_timers(dt: float) -> void:
 	if state == State.STUMBLE:
 		t_stumble -= dt
 		if t_stumble <= 0.0:
+			down = false
 			state = State.RUN if _grounded else State.AIR
 			_rise()
 
@@ -523,7 +529,13 @@ func _handle_actions() -> void:
 		_use_ability()
 
 
+## قفزة عادية، لا طيران ولا مركب: لكمته فيها ركلة.
+func can_kick() -> bool:
+	return not _grounded and state == State.AIR and not (hopping or winging or boating or riding or carting or mounted or swing >= 0 or grind >= 0) and rel_y() > 0.25
+
+
 func _punch_now() -> void:
+	kicking = can_kick()
 	t_punch = 0.0
 	t_punch_cd = PUNCH_COOLDOWN
 	_punch_resolved = false
@@ -582,6 +594,7 @@ func _use_ability() -> void:
 		jumped.emit()
 	elif ability == "bombo":
 		super_punch = true
+		kicking = false
 		t_punch = 0.0
 		t_punch_cd = PUNCH_COOLDOWN
 		_punch_resolved = false
@@ -645,7 +658,7 @@ func phasing() -> bool:
 
 
 func punch_range() -> float:
-	return SUPER_RANGE if super_punch else PUNCH_RANGE
+	return SUPER_RANGE if super_punch else PUNCH_RANGE + (KICK_MORE if kicking and t_punch >= 0.0 else 0.0)
 
 
 func punch_reach_x() -> float:
@@ -1865,7 +1878,9 @@ func _speed_update(dt: float) -> void:
 		tgt *= SLOW_MUL
 	if t_slip > 0.0:
 		tgt *= 0.80
-	if state == State.STUMBLE:
+	if state == State.STUMBLE and down:
+		tgt *= 0.62 if t_stumble > DOWN_TIME - DOWN_ROLL else 0.12 if t_stumble > 0.30 else 0.45
+	elif state == State.STUMBLE:
 		tgt *= 0.35
 	elif state == State.SLIDE:
 		tgt *= 1.04
@@ -2064,6 +2079,7 @@ func _punch_update(dt: float) -> void:
 		super_punch = false
 	if t_punch > 0.50:
 		t_punch = -1.0
+		kicking = false
 
 
 # ------------------------------------------------------------------ مسرّعات وعملات
@@ -2347,6 +2363,15 @@ func eliminate() -> void:
 	t_bubble = 0.0
 	t_chili = 0.0
 
+func is_down() -> bool:
+	return down and state == State.STUMBLE and t_stumble > 0.12
+
+
+## على قدميه فوق الطريق. على اللوح أو العربة أو القارب يترنح فقط، وبومبو أثقل من أن يسقط.
+func can_fall() -> bool:
+	return ability != "bombo" and not (flying or riding or carting or boating or mounted or hopping or winging or swing >= 0 or grind >= 0)
+
+
 func take_hit() -> bool:
 	if time < peace:
 		return false
@@ -2367,7 +2392,7 @@ func take_hit() -> bool:
 	times_hit += 1
 	got_hit()
 	t_punch_cd = maxf(t_punch_cd, HIT_COOLDOWN)
-	_stumble("hit")
+	_stumble("down" if can_fall() else "hit")
 	stumbles -= 1   # لا تُحسب ضمن عثرات المسار
 	return true
 
@@ -2428,11 +2453,12 @@ func _stumble(kind: String) -> void:
 	cancel_punch()
 	focus = 0.0
 	state = State.STUMBLE
-	t_stumble = STUMBLE_TIME * (0.5 if ability == "bombo" else 1.0)
-	t_invuln = INVULN_TIME
+	down = kind == "down"
+	t_stumble = DOWN_TIME if down else STUMBLE_TIME * (0.5 if ability == "bombo" else 1.0)
+	t_invuln = DOWN_TIME + 1.1 if down else INVULN_TIME
 	t_slide = 0.0
 	stumbles += 1
-	speed *= 0.5
+	speed *= 0.8 if down else 0.5      # الساقط يتدحرج بزخمه أمام من ضربه، فيراه كل من خلفه
 	stumbled.emit(kind)
 
 

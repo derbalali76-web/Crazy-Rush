@@ -673,9 +673,9 @@ func _build_rivals() -> void:
 		f.add_child(lb)
 		var rr := logic.runners[i]
 		rr.punch_started.connect(func():
-			var ps := [i, logic.punch_side(i), logic.punch_target(i), rr.super_punch]
+			var ps := [i, logic.punch_side(i), logic.punch_target(i), rr.super_punch, rr.kicking]
 			replay.ev("punch", ps)
-			f.start_punch(ps[1], ps[2], ps[3])
+			f.start_punch(ps[1], ps[2], ps[3], ps[4])
 			if randf() < 0.6:
 				_voice(i, "punch", -5.0))
 		rr.winding.connect(func(t: float):
@@ -693,8 +693,11 @@ func _build_rivals() -> void:
 			replay.ev("land", [i, hard])
 			f.notify_land(hard))
 		rr.stumbled.connect(func(kind: String):
-			replay.ev("stumble", [i, _hit_power(kind)])
-			f.notify_hit(_hit_power(kind)))
+			replay.ev("stumble", [i, _hit_power(kind), kind == "down"])
+			if kind == "down":
+				f.start_down()
+			else:
+				f.notify_hit(_hit_power(kind)))
 		rr.punch_cancelled.connect(func(): f.punch_t = -1.0)
 		rivals.append({"foxy": f, "idx": i, "label": lb, "color": lb.modulate})
 		if not net.is_empty():
@@ -870,26 +873,29 @@ func _connect_runner() -> void:
 			foxy.notify_land(hard)
 		_puff())
 	runner.stumbled.connect(func(kind: String):
-		replay.ev("stumble", [logic.player, _hit_power(kind)])
-		if kind != "hit":
+		replay.ev("stumble", [logic.player, _hit_power(kind), kind == "down"])
+		var blow := kind == "hit" or kind == "down"
+		if not blow:
 			Snd.sfx("hurt", -8.0)
 			_voice(logic.player, "hurt", -3.0)
-		if kind != "hit":
+		if not blow:
 			Missions.add("hits")
 		_shake = 0.35
 		_buzz(60)
-		if foxy:
+		if foxy and kind == "down":
+			foxy.start_down()
+		elif foxy:
 			foxy.notify_hit(_hit_power(kind))
-		if kind != "hit":      # للضربة كلمتها الكرتونية فوق المتسابق، ونص ثانٍ كان يتراكب معها
+		if not blow:      # للضربة كلمتها الكرتونية فوق المتسابق، ونص ثانٍ كان يتراكب معها
 			hud.show_banner(Loc.t("أوه! اصطدام"), Color("ff9a8a")))
 	runner.punch_started.connect(func():
 		Snd.sfx("swing", -7.0)
 		if randf() < 0.6:
 			_voice(logic.player, "punch", -4.0)
 		if foxy:
-			var ps := [logic.player, logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch]
+			var ps := [logic.player, logic.punch_side(logic.player), logic.punch_target(logic.player), runner.super_punch, runner.kicking]
 			replay.ev("punch", ps)
-			foxy.start_punch(ps[1], ps[2], ps[3]))
+			foxy.start_punch(ps[1], ps[2], ps[3], ps[4]))
 	runner.punch_cancelled.connect(func():
 		if foxy:
 			foxy.punch_t = -1.0)
@@ -934,7 +940,7 @@ static func _hit_power(kind: String) -> float:
 	match kind:
 		"hammer":
 			return 1.35
-		"hit":
+		"hit", "down":
 			return 1.0
 		"crate":
 			return 0.7
@@ -1037,6 +1043,8 @@ func _on_racer_hit(victim: int, attacker: int) -> void:
 	var dir := signf(vr.shove_v) if vr.shove_v != 0.0 else 1.0
 	var big := absf(vr.shove_v) > RaceLogic.PUNCH_SHOVE + 0.5
 	_foxy_of(victim).notify_hit(1.4 if big else 1.0, dir)
+	if ar.kicking and attacker == logic.player:
+		hud.show_trick(Loc.t("ركلة طائرة!"), Color("ffe45a"))
 	replay.ev("hit", [victim, attacker, 1.4 if big else 1.0, dir])
 	if attacker == logic.player:
 		replay.top(72.0 + (6.0 if big else 0.0), "hit", victim)
@@ -1541,6 +1549,10 @@ func _on_trick(kind: String) -> void:
 			Snd.sfx("rocket", -3.0)
 			Haptics.play("boost")
 			_shake = maxf(_shake, 0.2)
+		"over":
+			hud.show_trick(Loc.t("قفزت فوقه!"), Color("9dff7a"))
+			Snd.sfx("boost", -7.0, 1.1)
+			_buzz(20)
 		"rescue":
 			Snd.sfx("shield", -4.0, 1.25)
 			_buzz(25)
@@ -2233,7 +2245,7 @@ func _pose_foxy(f: Foxy, r: Runner) -> void:
 	f.in_swing = r.swing >= 0
 	f.in_mount = r.mounted and r.state != Runner.State.FALLING
 	f.height_above = r.y - data.deck_h(r.s, r.x)
-	f.set_flash(r.is_invulnerable() and r.t_bubble <= 0.0 and r.state != Runner.State.FALLING and f._hit_t < 0.0)   # لا وميض أثناء الطيران من اللكمة
+	f.set_flash(r.is_invulnerable() and r.t_bubble <= 0.0 and r.state != Runner.State.FALLING and f._hit_t < 0.0 and not r.is_down())   # لا وميض أثناء الطيران من اللكمة
 	match r.state:
 		Runner.State.WAIT:
 			f.anim = Foxy.Anim.IDLE

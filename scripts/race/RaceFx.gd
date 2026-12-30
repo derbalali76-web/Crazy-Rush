@@ -105,6 +105,11 @@ func impact(follow: Node3D, offset: Vector3, big := false, word := true) -> void
 	h.roll = randf_range(-0.3, 0.3)
 
 
+## آخر انفجار أصغر (لقطة قريبة).
+func shrink(k: float) -> void:
+	_hits[(_hit_i - 1) % _hits.size()].size *= k
+
+
 func ring(xf: Transform3D, color: Color, radius: float) -> void:
 	var r: Dictionary = _rings[_ring_i % _rings.size()]
 	_ring_i += 1

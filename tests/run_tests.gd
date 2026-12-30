@@ -234,6 +234,54 @@ func test_race8() -> void:
 	v.start_race()
 	check(v.take_hit(), "first hit lands")
 	check(not v.take_hit(), "victim is protected right after a hit")
+	test_knockdown()
+
+
+## الضربة تُسقط، والساقط ينهض ويكمل، ومن يقفز فوقه ينال دفعة، ولكمة القافز ركلة أبعد.
+func test_knockdown() -> void:
+	var r := _new_runner()
+	for i in range(240):
+		r.step(1.0 / 120.0)
+	var s0 := r.s
+	var tw := _new_runner()
+	for i in range(240):
+		tw.step(1.0 / 120.0)
+	check(r.take_hit() and r.is_down(), "a hit knocks the runner down")
+	var t := 0.0
+	while r.state == Runner.State.STUMBLE and t < 3.0:
+		r.step(1.0 / 120.0)
+		tw.step(1.0 / 120.0)
+		t += 1.0 / 120.0
+	check(absf(t - Runner.DOWN_TIME) < 0.05 and not r.is_down() and r.is_invulnerable(), "he gets up after %.2f s and is protected" % t)
+	check(r.s - s0 > 3.0 and tw.s - r.s < 16.0, "he rolls on (%.1f m) and loses %.1f m" % [r.s - s0, tw.s - r.s])
+	r.ability = "bombo"
+	r.t_invuln = 0.0
+	check(r.take_hit() and not r.is_down(), "bombo is too heavy to fall")
+	var k := _new_runner()
+	for i in range(120):
+		k.step(1.0 / 120.0)
+	k._punch_now()
+	check(not k.kicking and k.punch_range() == Runner.PUNCH_RANGE, "a punch on the ground is a punch")
+	k.t_punch = -1.0
+	k.input.jump = true
+	for i in range(30):
+		k.step(1.0 / 120.0)
+	k._punch_now()
+	check(k.kicking and k.punch_range() > Runner.PUNCH_RANGE, "a punch in the air is a kick")
+	var lg := RaceLogic.new(Runner.new(TrackData.new()), 0, 5)
+	var a: Runner = lg.runners[0]
+	var b: Runner = lg.runners[1]
+	b.start_race()
+	a.start_race()
+	b.take_hit()
+	a.s = b.s
+	a.x = b.x
+	a.y = b.y + 1.2
+	a.state = Runner.State.AIR
+	a._grounded = false
+	a.t_boost = 0.0
+	lg._leap_over()
+	check(a.t_boost > 0.0, "jumping over a fallen rival gives a small boost")
 
 
 func test_direct_strike() -> void:
@@ -368,13 +416,13 @@ func test_replay() -> void:
 			var at := r.cam.global_position
 			if at.y < r.replay._floor(at, r.runner, r.foxy.global_position.y) + 0.1:
 				under += 1
-			if r.replay._c >= 0.0:
+			if r.replay._p > float(r.replay._top[0]) - 0.1:
 				n += 1
 				var p := r.cam.global_transform.affine_inverse() * (r._foxy_of(vi).global_position + Vector3.UP)
 				if p.z > -0.5 or absf(p.x) > -p.z * 1.3 or absf(p.y) > -p.z * 0.75:
 					lost += 1
 		check(under == 0, "replay camera never goes under the ground (track %d: %d)" % [l, under])
-		check(n > 100 and lost == 0, "the one who was hit stays in the picture (track %d: %d of %d)" % [l, lost, n])
+		check(n > 60 and lost == 0, "the one who was hit stays in the picture (track %d: %d of %d)" % [l, lost, n])
 		r.replay.stop()
 		check(absf(r.runner.s - s0) < 0.01 and Engine.time_scale == 1.0, "replay leaves the race as it was")
 		r.queue_free()

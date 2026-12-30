@@ -253,11 +253,12 @@ func start_hop() -> void:
 	_squash = -0.5
 
 
-func start_punch(side := 1.0, target := Vector2.ZERO, big := false) -> void:
+func start_punch(side := 1.0, target := Vector2.ZERO, big := false, kick := false) -> void:
 	punch_t = 0.05 if _wind > 0.0 or punch_t > 0.04 else 0.0      # كان يرفع قبضته: يكمل منها
 	_wind = 0.0
 	_p_side = 1.0 if side >= 0.0 else -1.0
 	_p_big = big
+	_p_kick = kick
 	var t := target if target != Vector2.ZERO else Vector2(_p_side * 0.55, 1.0)
 	_p_yaw = clampf(atan2(t.x, maxf(t.y, 0.05)), -1.25, 1.25)
 	var d := Vector3(t.x, 0.0, -maxf(t.y, 0.0)).normalized()
@@ -296,8 +297,39 @@ func _strike_k() -> float:
 	return smoothstep(0.10, 0.18, punch_t) * (1.0 - smoothstep(0.38, PUNCH_LEN, punch_t))
 
 
+## الركلة في الهواء: ساق ممدودة نحو الهدف نفسه والأخرى مطوية، والجسم يميل إلى الخلف.
+var _p_kick := false
+
+
+func _apply_kick() -> void:
+	if not _p_kick or skeleton == null:
+		return
+	_find_limbs()
+	if punch_t < 0.0:
+		_p_kick = false
+		for k in ["lr", "ll"]:
+			for b in _limbs[k]:
+				skeleton.set_bone_pose_scale(b, _base_sc.get(b, Vector3.ONE))
+		return
+	var w := smoothstep(0.0, 0.07, punch_t) * (1.0 - smoothstep(0.38, PUNCH_LEN, punch_t))
+	var k := _strike_k()
+	var sd := _p_side
+	var go: Array = _limbs["lr" if sd > 0.0 else "ll"]
+	var tu: Array = _limbs["ll" if sd > 0.0 else "lr"]
+	var d := Vector3(_p_dir.x, 0.10, _p_dir.z).normalized()
+	var chamber := Vector3(sd * 0.35, -0.10, -1.0).normalized()
+	_aim_bone(go[0], chamber.slerp(d, k), w, lerpf(1.0, 1.25, k))
+	_aim_bone(go[1], Vector3(sd * 0.1, -1.0, 0.5).normalized().slerp(d, k), w, lerpf(1.0, 1.5, k))
+	_aim_bone(tu[0], Vector3(-sd * 0.25, -0.55, -0.70).normalized(), w, 1.0)
+	_aim_bone(tu[1], Vector3(-sd * 0.05, -0.70, 0.75).normalized(), w, 1.0)
+	_aim_bone(_limbs["r"][0], Vector3(0.95, 0.30, 0.40).normalized(), w, 1.0)
+	_aim_bone(_limbs["r"][1], Vector3(0.60, 0.80, -0.20).normalized(), w, 1.0)
+	_aim_bone(_limbs["l"][0], Vector3(-0.95, 0.30, 0.40).normalized(), w, 1.0)
+	_aim_bone(_limbs["l"][1], Vector3(-0.60, 0.80, -0.20).normalized(), w, 1.0)
+
+
 func _apply_punch() -> void:
-	if not _p_arms.has(_p_side):
+	if _p_kick or not _p_arms.has(_p_side):
 		return
 	var arms: Array = _p_arms[_p_side]
 	if punch_t < 0.0:
@@ -534,7 +566,69 @@ func _find_limbs() -> void:
 			_limbs[g[0] if q.x >= 0.0 else g[1]] = [a, skeleton.find_bone("%s.%s" % [g[3], sd])]
 
 
+## السقوط: شقلبة أمامية بزخمه، ثم ممدد على ظهره والنجوم فوقه، ثم ينهض.
+var _down_t := -1.0
+var _down_d := 1.0
+
+
+func start_down() -> void:
+	notify_hit(1.0, 1.0)
+	_hit_t = -1.0
+	_down_t = 0.0
+	punch_t = -1.0
+	stop_emote()
+	if face != null:
+		face.dizzy = true
+
+
+func _end_down() -> void:
+	_down_t = -1.0
+	if _stars != null:
+		_stars.position = Vector3(0, 2.05, 0)
+	if face != null:
+		face.dizzy = false
+
+
+func _apply_down(delta: float) -> void:
+	if _down_t < 0.0 or skeleton == null:
+		return
+	_down_t += delta
+	var u := _down_t
+	if u >= Runner.DOWN_TIME + 0.10:
+		_end_down()
+		return
+	_find_limbs()
+	var roll := smoothstep(0.0, Runner.DOWN_ROLL, u)
+	var up := smoothstep(Runner.DOWN_TIME - 0.34, Runner.DOWN_TIME + 0.02, u)
+	var lie := roll * (1.0 - up)
+	var w := smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(Runner.DOWN_TIME - 0.10, Runner.DOWN_TIME + 0.10, u))
+	# -270 درجة: ينتهي على ظهره ورأسه نحو من خلفه، ثم يكمل إلى الوقوف
+	var pitch := -PI * 1.5 * roll - PI * 0.5 * up
+	var hop := sin(clampf(u / Runner.DOWN_ROLL, 0.0, 1.0) * PI) * 0.55
+	var hb := u - Runner.DOWN_ROLL
+	if hb > 0.0 and hb < 0.24:      # ارتداد صغير حين يرتطم
+		hop += sin(hb / 0.24 * PI) * 0.16
+	var b := Basis(Vector3.UP, _down_d * 0.95 * lie) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, sin(u * 9.0) * 0.10 * lie)
+	var c := Vector3(0, 0.95, 0)
+	var cy := lerpf(0.95, 0.44, lie) + hop
+	body.basis = b.orthonormalized() * Basis.from_scale(body.scale)
+	body.position = Vector3(0, cy, 0) - b * c
+	var tuck := sin(clampf(u / Runner.DOWN_ROLL, 0.0, 1.0) * PI)
+	var kick := sin(u * 22.0) * 0.12 * lie
+	for q in [["lr", 1.0], ["ll", -1.0]]:
+		_aim_bone(_limbs[q[0]][0], Vector3(q[1] * lerpf(0.55, 0.15, tuck), -1.0 + tuck, -0.35 - tuck + kick * q[1]).normalized(), w, 1.0, body)
+		_aim_bone(_limbs[q[0]][1], Vector3(q[1] * 0.25, -1.0, 0.25 + tuck).normalized(), w, 1.0, body)
+	for q in [["r", 1.0], ["l", -1.0]]:
+		_aim_bone(_limbs[q[0]][0], Vector3(q[1], lerpf(0.35, -0.5, tuck) - 0.7 * up, -0.2 - 0.6 * tuck).normalized(), w, 1.0, body)
+		_aim_bone(_limbs[q[0]][1], Vector3(q[1] * lerpf(0.8, -0.2, tuck), lerpf(0.55, -0.2, tuck) - 0.8 * up, -0.3 - 0.6 * tuck).normalized(), w, 1.0, body)
+	if _stars != null:
+		_stars.position = Vector3(0, 2.05, 0).lerp(Vector3(0, 1.30, 0.75), lie)
+
+
 func notify_hit(power := 1.0, dir := 0.0) -> void:
+	if _down_t >= 0.0 and _down_t < 0.4:      # الضربة نفسها: جهتها فقط
+		_down_d = signf(dir) if dir != 0.0 else _down_d
+		return
 	super.notify_hit(power, dir)
 	if dir != 0.0 and _stars == null:
 		_stars = Node3D.new()
@@ -566,7 +660,7 @@ func _process(delta: float) -> void:
 	if body == null or not animated:
 		return
 	var real := delta
-	if anim_every > 1 and punch_t < 0.0 and emote_t < 0.0:      # البعيد تتحرك عظامه إطارًا من كل إطارين أو ثلاثة: لا حساب ولا جلد في الباقي
+	if anim_every > 1 and punch_t < 0.0 and emote_t < 0.0 and _down_t < 0.0:      # البعيد تتحرك عظامه إطارًا من كل إطارين أو ثلاثة: لا حساب ولا جلد في الباقي
 		_skip_dt += delta
 		_skip_n += 1
 		if _skip_n < anim_every:
@@ -610,7 +704,9 @@ func _process(delta: float) -> void:
 	_apply_mount(delta)
 	_apply_forest(delta)
 	_apply_punch()
+	_apply_kick()
 	_apply_emote(delta)
+	_apply_down(delta)
 	_apply_cloth(delta)
 	if face != null:
 		face.update(delta, self)
@@ -700,6 +796,8 @@ func _update_body_fx(delta: float) -> void:
 			body.rotation.y += -_p_yaw * 0.75 * sk + _p_side * -0.45 * wind + _p_side * 0.35 * sk
 			body.rotation.z = -_p_side * 0.16 * sk
 			body.position = _p_dir * Vector3(1, 0, 1) * 0.38 * sk
+			if _p_kick:
+				body.rotation.x += 0.38 * sk
 			if _wind > 0.0:
 				body.rotation.x += 0.16
 				body.position.y += 0.05 * absf(sin(_time * 22.0))

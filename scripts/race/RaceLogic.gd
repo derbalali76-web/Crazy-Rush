@@ -136,6 +136,7 @@ func step(dt: float) -> void:
 	if TrackData.is_snow():
 		_avalanche(dt)
 	_separate(dt)
+	_leap_over()
 	_update_traps(dt)
 	_update_draft(dt)
 
@@ -398,6 +399,26 @@ const SEP_DS := 1.3
 const SEP_DX := 1.3
 const SEP_SPEED := 14.0
 const CART_GAP := 2.5
+
+## من قفز فوق ساقط أمامه ينال دفعة صغيرة: السقوط شيء يراه من خلفه ويلعب معه.
+var _over := {}                  # "قافز>ساقط" لا تُحسب مرتين
+
+func _leap_over() -> void:
+	for j in range(RACERS):
+		var v := runners[j]
+		if not v.is_down():
+			continue
+		for i in range(RACERS):
+			var r := runners[i]
+			if i == j or r.out or is_remote(i) or r.is_grounded() or r.state != Runner.State.AIR or absf(r.s - v.s) > 0.8 or absf(r.x - v.x) > 1.2 or r.y - v.y < 0.5:
+				continue
+			var k := i * RACERS + j
+			if r.time - float(_over.get(k, -9.0)) < 2.0:
+				continue
+			_over[k] = r.time
+			r.t_boost = maxf(r.t_boost, 0.5)
+			r.trick.emit("over")
+
 
 func _separate(dt: float) -> void:
 	for i in range(RACERS):
@@ -764,12 +785,14 @@ func net_event(i: int, ev: Array) -> void:
 				0:
 					r.t_wind = maxf(r.t_wind, Runner.PUNCH_HIT_AT)
 					r.super_punch = bool(ev[2])
+					r.kicking = r.can_kick()
 					r.punch_started.emit()
 				1:
 					r.jumped.emit()
 				2:
 					r.landed.emit(bool(ev[2]))
 				3:
+					r.down = str(ev[2]) == "down"
 					r.stumbled.emit(str(ev[2]))
 				4:
 					r.t_wind = 0.0

@@ -64,6 +64,8 @@ static func digits(s: String) -> String:
 const T := {
 	"مساعد القيادة": ["Driving assist", "Aide à la conduite", "Asistente", "驾驶辅助"],
 	"المساعد يميل عن العوائق حين تريح إصبعك، ويقفز وحده في المستوى السهل": ["Steers around obstacles when your finger rests, and jumps by itself on Easy", "Évite les obstacles quand ton doigt se repose, et saute seul en Facile", "Esquiva cuando descansas el dedo y salta solo en Fácil", "手指停下时自动避障,简单难度下自动跳跃"],
+	"ركلة طائرة!": ["Flying kick!", "Coup de pied sauté !", "¡Patada voladora!", "飞踢!"],
+	"قفزت فوقه!": ["Leaped over!", "Sauté par-dessus !", "¡Saltaste sobre él!", "跳过去了!"],
 	"سبقته!": ["You were first!", "Plus rapide !", "¡Fuiste primero!", "你抢先了!"],
 	"سبقك باللكمة!": ["Beaten to the punch!", "Il t'a devancé !", "¡Te ganó el golpe!", "被抢先了!"],
 	# --- مع الأصدقاء (واي فاي)

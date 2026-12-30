@@ -126,8 +126,9 @@ func play(film := false) -> void:
 
 
 func _rate() -> float:
-	if _c >= 0.0:
-		return 1.0
+	if _v >= 0:      # بطيئة من قبيل الضربة حتى يبلغ الأرض، ثم سرعة عادية وهو ينهض ويكمل
+		var h := _p - float(_top[0])
+		return lerpf(1.0, 0.20, smoothstep(-0.32, -0.08, h) * (1.0 - smoothstep(0.38, 0.80, h)))
 	var d := absf(_p - float(_top[0]) - 0.08)
 	return lerpf(SLOW, 1.0, smoothstep(0.22, 0.55, d))
 
@@ -140,9 +141,6 @@ func step(delta: float) -> void:
 
 
 func _advance(dt: float) -> void:
-	if _c >= 0.0:
-		_comic(dt)
-		return
 	_p += dt
 	_apply(_p)
 	while _next < _ev.size() and float(_ev[_next][0]) <= _p:
@@ -151,22 +149,21 @@ func _advance(dt: float) -> void:
 	for i in range(race.logic.runners.size()):
 		var r: Runner = race.logic.runners[i]
 		var f := race._foxy_of(i)
-		f.visible = not r.out and race.data.apart(r.s, race.runner.s) < 60.0
+		f.visible = not r.out and race.data.apart(r.s, race.logic.runners[_v].s if _v >= 0 else race.runner.s) < 60.0
 		f.set_process(f.visible)
 		if f.visible:
 			race._pose_foxy(f, r)
+			f.set_flash(false)
 	_camera(dt)
 	race._update_fx(dt)
 	race.view.update_hammers(race.runner.time)
-	if _v >= 0 and _p >= float(_top[0]):
-		_launch()
-	elif not filming and _over():
+	if not filming and _over():
 		_again()
 
 
 ## انتهى المقطع؟
 func _over() -> bool:
-	return _c > C_END if _v >= 0 else _p > minf(float(_top[0]) + AFTER, float(_fr[-1][0]) - 0.02)
+	return _p > minf(float(_top[0]) + (HIT_AFTER if _v >= 0 else AFTER), float(_fr[-1][0]) - 0.02)
 
 
 ## يعيدها من أولها حتى يختار اللاعب.
@@ -177,6 +174,7 @@ func _again() -> void:
 	while _next < _ev.size() and float(_ev[_next][0]) < _p:
 		_next += 1
 	_lift = -1.0
+	_cf = Vector3.INF
 	_apply(_p)
 
 
@@ -223,15 +221,24 @@ func _fire(kind: String, a: Array) -> void:
 	var f := race._foxy_of(int(a[0])) if not a.is_empty() else null
 	match kind:
 		"punch":
-			f.start_punch(a[1], a[2], a[3])
+			f.start_punch(a[1], a[2], a[3], a[4])
 			_sfx(int(a[0]), "swing", -7.0)
 		"wind": f.start_wind(a[1])
 		"jump": f.notify_jump()
 		"land": f.notify_land(a[1])
-		"stumble": f.notify_hit(a[1])
+		"stumble":
+			if a[2]:
+				race.logic.runners[int(a[0])].down = true
+				f.start_down()
+			else:
+				f.notify_hit(a[1])
 		"hit":
 			f.notify_hit(a[2], a[3])
+			if int(a[0]) == _v and f is FoxyGLB:      # رأسه بعيد عن الكاميرا كي يُرى وجهه وهو ساقط
+				(f as FoxyGLB)._down_d = -signf(_n.x)
+			Snd.voice(race.char_of(int(a[0])), "hurt", -2.0, 0)
 			race.fx.impact(f, (race._foxy_of(int(a[1])).global_position - f.global_position) * 0.35 + Vector3(0, 1.15, 0), a[2] > 1.2, true)
+			race.fx.shrink(0.5)      # الكاميرا قريبة: لا يغطي الانفجار من سقط
 			_sfx(int(a[0]), "punch", 0.0)
 		"parry":
 			f.start_block()
@@ -305,33 +312,18 @@ func _clear(focus: Vector3, want: Vector3, me: Runner, top: float, dt: float) ->
 	return want + Vector3.UP * minf(maxf(_lift, need - 0.35), 4.5)
 
 
-# ------------------------------------------------------------------ الضربة المضحكة
-# كانت الكاميرا على جهة الضارب فتختبئ الضحية خلفه لحظة اللكمة ثم تخرج من الصورة. الآن الاثنان في الصورة من الجانب،
-# يتجمّد العالم عند الضربة، وتطير الضحية متقلّبة ككرة، ترتطم وترتد وتدوخ، والضارب يحتفل خلفها. للعرض فقط: لا شيء من هذا يمس السباق.
-const STOP := 0.42            # تجمّد الضربة
-const FLY := 1.35             # الطيران
-const C_END := 4.75
-const FLY_H := 2.3
-const FLY_D := 3.4
+# ------------------------------------------------------------------ الضربة
+# كما طلبها علي: تبطئ الكاميرا، يتلقى المنافس الضربة ويسقط، ثم ينهض ويكمل السباق. كل ما يُعرض مسجّل من السباق نفسه.
+const HIT_AFTER := 2.0
 
-var _c := -1.0                # ساعة المشهد بعد الضربة
-var _v := -1                  # من يطير
+var _v := -1                  # من تلقى الضربة
 var _a := -1                  # من ضربه
-var _near := true             # الضارب قريب (لكمة) لا رمية من بعيد
-var _dir := Vector3.FORWARD   # اتجاه الطيران
-var _n := Vector3.RIGHT       # جهة الكاميرا
-var _p0 := Vector3.ZERO
-var _p1 := Vector3.ZERO
-var _b0 := Basis()
-var _ba := Basis()
-var _cp := Vector3.ZERO
+var _n := Vector3.RIGHT       # جهة الكاميرا، بمحاور الطريق (يمين، فوق، أمام)
 var _cf := Vector3.ZERO
-var _done := 0
 
 
 func _plan() -> void:
 	_v = -1
-	_c = -1.0
 	var o := int(_top[3])
 	if not _top[2] in ["hit", "parry", "item"] or o < 0 or o >= race.logic.runners.size():
 		return
@@ -348,220 +340,56 @@ func _plan() -> void:
 	_a = race.logic.player
 	var fw := d.forward(q.s)
 	var rt := d.right_flat(q.s)
-	_near = pa.distance_to(pv) < 6.0
-	var line := (pv - pa) if _near else fw
-	line.y = 0.0
-	line = line.normalized() if line.length() > 0.3 else fw
-	# أين تقع: مع اتجاه الضربة، وما منعته حافة الطريق منه يذهب إلى الأمام
-	var rl := d.rails(q.s)
-	var x1 := clampf(q.x + line.dot(rt) * FLY_D, rl.x + 0.5, rl.y - 0.5)
-	var ds := line.dot(fw)
-	var left := sqrt(maxf(FLY_D * FLY_D - (x1 - q.x) * (x1 - q.x), 0.0))
-	var s1 := q.s
-	for k in [1.0, 0.7, -1.0, 0.4, -0.6, 0.0]:
-		s1 = q.s + left * float(k) * (-1.0 if ds < -0.5 else 1.0)
-		if s1 > 1.0 and TrackData.br_of(s1) == TrackData.br_of(q.s) and d.solid_at(s1, x1) and absf(d.deck_h(s1, x1) - d.deck_h(q.s, q.x)) < 1.6:
-			break
-	_p0 = pv
-	_p1 = d.world(s1, x1, d.deck_h(s1, x1))
-	_dir = _p1 - _p0
-	_dir.y = 0.0
-	_dir = _dir.normalized() if _dir.length() > 0.3 else line
-	# من الجانب، ومن أمام المتسابقين إن أمكن كي تُرى الوجوه
+	# من الجهة التي فيها الضحية أقرب إلى الكاميرا، ومن الأمام قليلًا كي تُرى الوجوه، وفوق الطريق ما أمكن
 	var best_n := 1e9
 	for sd in [1.0, -1.0]:
-		var n := Vector3.UP.cross(line) * float(sd)
-		if absf(n.dot(fw)) < 0.6:      # يركضان واحدا خلف الآخر: من الجانب مع ميل إلى الأمام
-			n = (n + fw * 0.55).normalized()
+		var n: Vector3 = (rt * float(sd) + fw * 0.62).normalized()
 		var f := (pa + pv) * 0.5 + Vector3.UP
-		var at := f + n * 4.2
-		var cost := maxf(_floor(at, me, pv.y) + 0.6 - at.y, 0.0) - n.dot(fw) * 1.6
-		var side_x := (at - d.center(me.s)).dot(rt)
-		cost += maxf(absf(side_x) - d.half_w(me.s), 0.0) * 0.25
+		var at := f + n * 4.4
+		var cost := maxf(_floor(at, me, pv.y) + 0.6 - at.y, 0.0)
+		cost += maxf(absf((at - d.center(me.s)).dot(rt)) - d.half_w(me.s), 0.0) * 0.35
+		cost -= signf((pv - pa).dot(rt)) * float(sd) * clampf(absf((pv - pa).dot(rt)), 0.0, 1.0) * 0.8
 		if cost < best_n:
 			best_n = cost
-			_n = n
+			_n = Vector3(float(sd), 0.0, 0.62).normalized()
+	_cf = Vector3.INF
 	_apply(_p)
 
 
-func _launch() -> void:
-	_c = 0.0
-	_done = 0
-	var f := race._foxy_of(_v)
-	_b0 = f.global_transform.basis.orthonormalized()
-	_ba = race._foxy_of(_a).global_transform.basis.orthonormalized()
-	_p0 = f.global_position
-	_cp = race.cam.global_position
-	_cf = _mid()
-	for i in range(race.logic.runners.size()):
-		if i != _v and i != _a:
-			race._foxy_of(i).set_process(false)
-
-
 func _calm_down() -> void:
-	if _c < 0.0:
+	if _v < 0:
 		return
-	_c = -1.0
-	race._foxy_of(_a).stop_emote()
-	var f := race._foxy_of(_v)
-	if f is FoxyGLB:
-		f._star_t = 0.0
-		if f.face != null:
-			f.face.dizzy = false
+	for i in [_v, _a]:
+		var f := race._foxy_of(i)
+		if f is FoxyGLB:
+			(f as FoxyGLB)._star_t = 0.0
+			(f as FoxyGLB)._end_down()
 
 
-func _mid() -> Vector3:
+## الاثنان في الصورة حتى الضربة، ثم تبقى مع الساقط حتى ينهض ويركض.
+func _hit_cam(dt: float) -> void:
+	var d := race.data
+	var q: Runner = race.logic.runners[_v]
+	var h := _p - float(_top[0])
 	var pv := race._foxy_of(_v).global_position
 	var pa := race._foxy_of(_a).global_position
-	return (pv.lerp(pa, 0.42) if _near else pv) + Vector3.UP * 1.05
-
-
-func _comic(dt: float) -> void:
-	_c += dt
-	var f := race._foxy_of(_v)
-	var g := race._foxy_of(_a)
-	var land := STOP + FLY
-	var pos := _p0
-	var rot := Basis.IDENTITY
-	var sq := Vector3.ONE
-	var pivot := 1.0
-	f.visible = true
-	f.run_speed = 0.0
-	if _c < STOP:      # تجمّد: ينضغط ويرتجف
-		var u := _c / STOP
-		pos += _dir * (0.18 * u) + Vector3(sin(_c * 95.0), 0, cos(_c * 83.0)) * 0.05 * (1.0 - u)
-		sq = Vector3(1.0 + 0.24 * sin(u * PI), 1.0 - 0.26 * sin(u * PI), 1.0 + 0.24 * sin(u * PI))
-		f.anim = Foxy.Anim.STUMBLE
-	elif _c < land:      # يطير متقلّبًا
-		var u := (_c - STOP) / FLY
-		pos = _p0.lerp(_p1, u) + Vector3.UP * FLY_H * 4.0 * u * (1.0 - u)
-		var ax := Vector3.UP.cross(_dir).normalized()
-		rot = Basis(ax, u * TAU * 2.0) * Basis(Vector3.UP, u * TAU)
-		var st := 0.16 * (1.0 - absf(2.0 * u - 1.0))
-		sq = Vector3(1.0 - st * 0.5, 1.0 + st, 1.0 - st * 0.5)
-		f.anim = Foxy.Anim.FALL
-		if _done < 1:
-			_done = 1
-			Snd.sfx("fall", -7.0, 1.25)
-	else:      # يرتطم، يرتد مرة، ثم يدوخ واقفًا
-		var u := _c - land
-		var hop := maxf(sin(clampf(u / 0.42, 0.0, 1.0) * PI), 0.0) * 0.75 if u > 0.10 else 0.0
-		pos = _p1 + Vector3.UP * hop
-		var k := exp(-u * 4.2) * cos(u * 17.0)
-		sq = Vector3(1.0 + 0.42 * k, 1.0 - 0.50 * k, 1.0 + 0.42 * k)
-		var diz := smoothstep(0.4, 0.9, u)
-		var eye_l := race.cam.global_basis.x
-		eye_l.y = 0.0
-		eye_l = eye_l.normalized()
-		var eye_f := eye_l.cross(Vector3.UP)
-		rot = Basis(eye_f, sin(u * 5.6) * 0.27 * diz) * Basis(eye_l, cos(u * 4.1) * 0.13 * diz)
-		var fall := clampf((u - 1.75) / 0.30, 0.0, 1.0)      # ثم يسقط على ظهره كاللوح
-		if fall > 0.0:
-			var tip := fall * fall * 1.45
-			if u > 2.05:
-				tip -= absf(sin((u - 2.05) * 13.0)) * 0.20 * exp(-(u - 2.05) * 6.0)
-			rot = rot.slerp(Basis(eye_l, -tip), fall)
-			pos += Vector3.UP * 0.22 * fall
-			if u > 2.05 and _done < 4:
-				_done = 4
-				race.fx.ring(Transform3D(Basis.IDENTITY, _p1), Color("ffe9b0"), 1.8)
-				Snd.sfx("hit", -9.0, 0.8)
-		pivot = 0.0
-		f.anim = Foxy.Anim.IDLE
-		if _done < 2:
-			_done = 2
-			f.notify_hit(1.6, 1.0)
-			if f is FoxyGLB:
-				f._star_t = 3.4
-				if f.face != null:
-					f.face.dizzy = true
-			race.fx.ring(Transform3D(Basis.IDENTITY, _p1), Color("ffe9b0"), 2.6)
-			race._spark(_p1 + Vector3.UP * 0.4)
-			Snd.sfx("hit", -2.0)
-			Snd.voice(race.char_of(_v), "hurt", -2.0, 0)
-		if _done < 3 and u > 0.45:
-			_done = 3
-			g.start_emote()
-			Snd.voice(race.char_of(_a), "laugh", -1.0, 0)
-	# الوجه نحو الكاميرا بعد السقوط
-	var face := _b0
-	var to := race.cam.global_position - pos
-	to.y = 0.0
-	if to.length() > 0.5:
-		var look := Basis.looking_at(to.normalized(), Vector3.UP)
-		face = _b0.slerp(look, smoothstep(STOP, land, _c))
-		if _near and _c > land:
-			g.anim = Foxy.Anim.IDLE
-			g.run_speed = 0.0
-			var tg := race.cam.global_position - g.global_position
-			tg.y = 0.0
-			var ground := g.global_position
-			ground.y = minf(ground.y, lerpf(ground.y, race.data.world(race.runner.s, race.runner.x, race.data.deck_h(race.runner.s, race.runner.x)).y, minf(dt * 12.0, 1.0)))
-			g.global_transform = Transform3D(_ba.slerp(Basis.looking_at(tg.normalized(), Vector3.UP), smoothstep(land, land + 0.4, _c)), ground)
-	g.set_process(_c < 0.16 or _c > land)      # يكتمل مدّ ذراعه ثم يتجمد
-	f.set_process(true)
-	var up := Vector3.UP * pivot
-	f.global_transform = Transform3D(rot * face * Basis.from_scale(sq), pos + up - rot * up)
-	race._update_fx(dt)
-	_comic_cam(dt, pos, land)
-	if not filming and _over():
-		_again()
-
-
-func _comic_cam(dt: float, pos: Vector3, land: float) -> void:
-	var me: Runner = race.runner
-	var pa := race._foxy_of(_a).global_position
-	var focus := pos + Vector3.UP * 1.0
-	var want := _cp
-	var fov := 46.0
-	var rate := 7.0
-	if _c < STOP:      # تقترب من الوجه لحظة الضربة
-		focus = _mid().lerp(focus, 0.65)
-		want = focus + _n * 3.3 + Vector3.UP * 0.3
-		fov = lerpf(46.0, 38.0, smoothstep(0.0, 0.16, _c))
-		rate = 14.0
-	elif _c < land:      # تتبعه في الهواء والضارب خلفه ما أمكن
-		if _near:
-			focus = focus.lerp(pa + Vector3.UP, 0.22)
-		want = _p0.lerp(_p1, 0.5) + _n * 5.6 + _dir * 1.2 + Vector3.UP * 1.7
-		fov = 54.0
-		rate = 5.0
-	else:      # الدائخ أمامنا والضاحك وراءه
-		var back := (pos - pa)
-		back.y = 0.0
-		back = back.normalized() if _near and back.length() > 0.5 else _n
-		want = _p1 + (back * 0.62 + _n * 0.78).normalized() * 3.7 + Vector3.UP * 1.25
-		focus = _p1 + Vector3.UP * 1.05
-		if _near:
-			focus = focus.lerp(pa + Vector3.UP * 1.05, 0.18)
-		fov = 47.0
-		rate = 4.0
-	_cf = _cf.lerp(focus, 1.0 - exp(-dt * rate * 1.6))
-	_cp = _cp.lerp(want, 1.0 - exp(-dt * rate))
-	var at := _clear(_cf, _cp, me, maxf(_p0.y, _p1.y), dt)
-	if _c < 0.30:
-		at += Vector3(sin(_c * 120.0), cos(_c * 97.0), 0) * 0.05 * (1.0 - _c / 0.30)
-	var h := maxf(_c - land, 0.0)
-	if h > 0.0 and h < 0.25:
-		at.y += sin(h * 90.0) * 0.06 * (1.0 - h / 0.25)
-	race.cam.global_position = at
+	var with := 0.45 * (1.0 - smoothstep(0.10, 0.60, h)) * (1.0 - smoothstep(4.0, 9.0, pa.distance_to(pv)))
+	var focus := pv.lerp(pa, with) + Vector3.UP * lerpf(1.05, 0.80, smoothstep(0.2, 0.7, h))
+	if _cf == Vector3.INF:
+		_cf = focus
+	_cf = _cf.lerp(focus, 1.0 - exp(-dt * 16.0))
+	var side := d.right_flat(q.s) * _n.x + d.forward(q.s) * _n.z
+	var dist := lerpf(6.2, 4.1, smoothstep(-1.4, -0.1, h)) + 0.9 * smoothstep(0.7, 1.6, h)
+	var want := _cf + side * dist + Vector3.UP * lerpf(1.0, 0.45, smoothstep(-1.2, -0.1, h))
+	race.cam.global_position = _clear(_cf, want, race.runner if absf(race.runner.s - q.s) < 30.0 else q, pv.y, dt)
 	race.cam.look_at(_cf, Vector3.UP)
-	race.cam.fov = lerpf(race.cam.fov, fov, 1.0 - exp(-dt * 9.0))
-	race.sun.global_position = pos + Vector3(0, 30, 0)
+	race.cam.fov = lerpf(56.0, 47.0, smoothstep(-0.8, -0.05, h))
+	race.sun.global_position = pv + Vector3(0, 30, 0)
 
 
 func _camera(dt: float) -> void:
-	if _v >= 0:      # قبل الضربة: الاثنان في الصورة من الجانب
-		var u0 := clampf((_p - (float(_top[0]) - BEFORE)) / BEFORE, 0.0, 1.0)
-		var f0 := _mid()
-		var turn := lerpf(0.62, 0.0, smoothstep(0.0, 0.8, u0))
-		var fwd := race.data.forward(race.runner.s)
-		var n0 := _n.slerp((_n * 0.55 + fwd).normalized(), turn) if _n.dot(fwd) < 0.95 else _n
-		var w0 := f0 + n0 * lerpf(6.4, 3.9, smoothstep(0.1, 0.9, u0)) + Vector3.UP * lerpf(1.1, 0.35, smoothstep(0.1, 0.9, u0))
-		race.cam.global_position = _clear(f0, w0, race.runner, race.foxy.global_position.y, dt)
-		race.cam.look_at(f0, Vector3.UP)
-		race.cam.fov = lerpf(54.0, 46.0, smoothstep(0.3, 0.9, u0))
-		race.sun.global_position = f0 + Vector3(0, 30, 0)
+	if _v >= 0:
+		_hit_cam(dt)
 		return
 	var me: Runner = race.runner
 	var p := race.foxy.global_position

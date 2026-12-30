@@ -5,6 +5,8 @@ extends RefCounted
 const T := {
 	"مساعد القيادة": ["Assistente de direção", "Sürüş yardımı", "Bantuan kemudi", "ड्राइविंग सहायता"],
 	"المساعد يميل عن العوائق حين تريح إصبعك، ويقفز وحده في المستوى السهل": ["Desvia dos obstáculos quando seu dedo descansa e pula sozinho no Fácil", "Parmağın dinlenirken engellerden kaçar, Kolay'da kendi zıplar", "Menghindari rintangan saat jarimu diam, dan melompat sendiri di Mudah", "उंगली रुकने पर बाधाओं से बचाता है, और आसान में खुद कूदता है"],
+	"ركلة طائرة!": ["Voadora!", "Uçan tekme!", "Tendangan terbang!", "उड़ती किक!"],
+	"قفزت فوقه!": ["Pulou por cima!", "Üstünden atladın!", "Melompatinya!", "ऊपर से कूदे!"],
 	"سبقته!": ["Você foi primeiro!", "İlk sen vurdun!", "Kamu duluan!", "तुम पहले थे!"],
 	"سبقك باللكمة!": ["Ele bateu antes!", "Senden önce vurdu!", "Keduluan dipukul!", "उसने पहले मारा!"],
 	"واي فاي": ["Wi-Fi", "Wi-Fi", "Wi-Fi", "Wi-Fi"],

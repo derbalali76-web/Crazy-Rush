@@ -414,7 +414,7 @@ func play(a: int) -> void:
 	anim = a
 
 
-func start_punch(_side := 1.0, _target := Vector2.ZERO, _big := false) -> void:
+func start_punch(_side := 1.0, _target := Vector2.ZERO, _big := false, _kick := false) -> void:
 	punch_t = 0.0
 
 
@@ -452,6 +452,11 @@ func notify_land(hard: bool) -> void:
 
 
 ## dir: جهة الدفع (+ يمين، - يسار، 0 اصطدام أمامي)
+## يسقط ويتدحرج ثم ينهض (النموذج المُركَّب وحده يعرف ذلك).
+func start_down() -> void:
+	notify_hit(1.0, 1.0)
+
+
 func notify_hit(power := 1.0, dir := 0.0) -> void:
 	_hit_t = 0.0
 	_hit_dir = dir
