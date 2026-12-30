@@ -60,6 +60,7 @@ var _chat := 8.0
 var voiced := false         # يُسمع صوته في القوائم (شخصية واحدة على الشاشة)
 var id := "fox"
 var can_glance := false      # منافس أمامك يلتفت إليك ضاحكًا
+var dizzy := false           # مضروب: عيناه تدوران وفمه مائل
 var _gl_t := -1.0
 var _gl_wait := 3.0
 var _gl_side := 1.0
@@ -179,6 +180,13 @@ func update(delta: float, r: Foxy) -> void:
 		s = 0.5
 		br = 0.35 + 0.35 * sin(u * 0.23)
 		sp = 30.0
+	if dizzy:
+		o = 0.55 + 0.30 * sin(_t * 7.0)
+		w = -0.5 + 0.4 * sin(_t * 3.1)
+		s = -0.9
+		br = 0.9
+		ti = -1.0
+		li = 0.30 + 0.16 * sin(_t * 4.3)
 	var k := 1.0 - exp(-delta * sp)
 	open = lerpf(open, o * _amp, k)
 	wide = lerpf(wide, w, k)
@@ -200,6 +208,8 @@ func update(delta: float, r: Foxy) -> void:
 	if _look_t <= 0.0:
 		_look_t = randf_range(0.7, 2.6)
 		_look_to = Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 0.4)) if randf() > 0.45 else Vector2.ZERO
+	if dizzy:
+		_look_to = Vector2(cos(_t * 11.0), sin(_t * 11.0))
 	_look = _look.lerp(_look_to + Vector2(-r.lean * 0.6, 0.0), 1.0 - exp(-delta * 18.0))
 	apply()
 

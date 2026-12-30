@@ -98,6 +98,7 @@ func _run() -> void:
 	await test_foxy_glb()
 	await test_effects()
 	test_apart()
+	await test_replay()
 	await test_rewards_and_costumes()
 	test_upgrades()
 	test_adventure()
@@ -320,6 +321,65 @@ func test_foxy_clips() -> void:
 		kmin = minf(kmin, f.knee_l.rotation.x)
 	check(kmin < -1.0, "landing bends the knees (%.2f)" % kmin)
 	f.queue_free()
+
+
+## أجمل لقطة: الكاميرا فوق الأرض دائمًا، والضحية في الصورة لحظة اللكمة وبعدها، ثم يعود كل شيء كما كان.
+func test_replay() -> void:
+	var keep := TrackData.layout
+	for l in [4, 9]:
+		TrackData.layout = l
+		var r := Race.new()
+		r.skip_intro = true
+		root.add_child(r)
+		while r.phase == Race.Phase.LOADING:
+			await get_tree().process_frame
+		r.set_process(false)
+		r._countdown_t = 99.0
+		r.phase = Race.Phase.RACING
+		r.logic.start()
+		r.autopilot = RacerAI.new(1.0, 0.0, 11)
+		while r.runner.s < (880.0 if l == 4 else 150.0):
+			r._slow_t = 0.0
+			Engine.time_scale = 1.0
+			r._process(1.0 / 60.0)
+		var vi := 0 if r.logic.player != 0 else 1
+		var v: Runner = r.logic.runners[vi]
+		for w in range(200):
+			if w < 42:
+				v.s = r.runner.s + 0.9
+				v.x = clampf(r.runner.x + (1.6 if r.runner.x <= 0.0 else -1.6), -4.4, 4.4)
+				v.y = v.track.deck_h(v.s, v.x)
+				v.state = Runner.State.RUN
+			if w == 42:
+				r.replay._tops.clear()
+				r._on_racer_hit(vi, r.logic.player)
+				r.replay._tops[0][1] = 999.0
+			r._slow_t = 0.0
+			Engine.time_scale = 1.0
+			r._process(1.0 / 60.0)
+		var s0 := r.runner.s
+		r.replay.play()
+		var under := 0
+		var lost := 0
+		var n := 0
+		for w in range(420):
+			var k := r.replay._rate()
+			r.replay._advance(k / 30.0)
+			var at := r.cam.global_position
+			if at.y < r.replay._floor(at, r.runner, r.foxy.global_position.y) + 0.1:
+				under += 1
+			if r.replay._c >= 0.0:
+				n += 1
+				var p := r.cam.global_transform.affine_inverse() * (r._foxy_of(vi).global_position + Vector3.UP)
+				if p.z > -0.5 or absf(p.x) > -p.z * 1.3 or absf(p.y) > -p.z * 0.75:
+					lost += 1
+		check(under == 0, "replay camera never goes under the ground (track %d: %d)" % [l, under])
+		check(n > 100 and lost == 0, "the one who was hit stays in the picture (track %d: %d of %d)" % [l, lost, n])
+		r.replay.stop()
+		check(absf(r.runner.s - s0) < 0.01 and Engine.time_scale == 1.0, "replay leaves the race as it was")
+		r.queue_free()
+		await get_tree().process_frame
+	TrackData.layout = keep
 
 
 ## منافس دخل طريقًا آخر بجانب اللاعب يبقى قريبًا (كان يُحسب بعيدًا عشرة كيلومترات فيختفي).
