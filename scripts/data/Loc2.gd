@@ -10,6 +10,7 @@ const T := {
 	"سبقته!": ["Você foi primeiro!", "İlk sen vurdun!", "Kamu duluan!", "तुम पहले थे!"],
 	"سبقك باللكمة!": ["Ele bateu antes!", "Senden önce vurdu!", "Keduluan dipukul!", "उसने पहले मारा!"],
 	"واي فاي": ["Wi-Fi", "Wi-Fi", "Wi-Fi", "Wi-Fi"],
+	"الإنترنت": ["Internet", "İnternet", "Internet", "इंटरनेट"],
 	"العب معي في Crazy Rush! اضغط للدخول: %s\nأو اكتب رمز الغرفة: %s": ["Corra comigo no Crazy Rush! Toque para entrar: %s\nOu digite o código da sala: %s", "Crazy Rush'ta benimle yarış! Katılmak için dokun: %s\nYa da oda kodunu gir: %s", "Balapan denganku di Crazy Rush! Ketuk untuk gabung: %s\nAtau masukkan kode ruang: %s", "Crazy Rush में मुझसे रेस करो! जुड़ने के लिए टैप करो: %s\nया रूम कोड डालो: %s"],
 	"أرسل تقرير الأداء": ["Enviar relatório de desempenho", "Performans raporu gönder", "Kirim laporan performa", "परफ़ॉर्मेंस रिपोर्ट भेजो"],
 	"نُسخ التقرير: ألصقه في رسالة": ["Relatório copiado: cole em uma mensagem", "Rapor kopyalandı: bir mesaja yapıştır", "Laporan disalin: tempel di pesan", "रिपोर्ट कॉपी हुई: मैसेज में पेस्ट करो"],

@@ -30,6 +30,8 @@ func _ready() -> void:
 		Settings.slow = args.has("slow")
 	if args.has("pc"):
 		Settings.selected_character = args["pc"]
+	if args.has("tr"):
+		Settings.track = args.tr
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
 	TrackData.layout = int(args.get("layout", "0"))
 	TrackData.LAPS = int(args.get("laps", "1"))
@@ -72,7 +74,9 @@ func _ready() -> void:
 				mn._set_focus(int(args.get("sel", "0")))
 			if args.has("pop"):
 				await get_tree().process_frame
-				if args.pop == "hub":
+				if args.pop == "friends":
+					mn._open_friends()
+				elif args.pop == "hub":
 					mn._open_hub()
 				else:
 					mn._open_ability(Menu.ORDER[mn._focus])

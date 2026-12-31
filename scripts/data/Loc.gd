@@ -70,6 +70,7 @@ const T := {
 	"سبقك باللكمة!": ["Beaten to the punch!", "Il t'a devancé !", "¡Te ganó el golpe!", "被抢先了!"],
 	# --- مع الأصدقاء (واي فاي)
 	"واي فاي": ["Wi-Fi", "Wi-Fi", "Wi-Fi", "Wi-Fi"],
+	"الإنترنت": ["Internet", "Internet", "Internet", "互联网"],
 	# --- الدعوة وتقرير الأداء
 	"العب معي في Crazy Rush! اضغط للدخول: %s\nأو اكتب رمز الغرفة: %s": ["Race me in Crazy Rush! Tap to join: %s\nOr enter the room code: %s", "Rejoins-moi sur Crazy Rush ! Touche pour entrer : %s\nOu saisis le code : %s", "¡Corre conmigo en Crazy Rush! Toca para entrar: %s\nO escribe el código: %s", "来Crazy Rush和我赛跑!点击加入:%s\n或输入房间码:%s"],
 	"أرسل تقرير الأداء": ["Send performance report", "Envoyer un rapport de performance", "Enviar informe de rendimiento", "发送性能报告"],
