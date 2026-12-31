@@ -386,11 +386,22 @@ func _player_level() -> Array:
 	return Rewards.level_progress()
 
 
+var sheet: Control      # النافذة الخفيفة المفتوحة: زر الرجوع يغلقها ولا يخرج من اللعبة
+
+
+func close_sheet() -> bool:
+	if not is_instance_valid(sheet) or sheet.is_queued_for_deletion():
+		return false
+	sheet.queue_free()
+	return true
+
+
 ## نافذة خفيفة فوق اللوبي: تُغلق بلمسة خارجها.
 func _sheet(size: Vector2, title: String) -> Array:
 	var o := Control.new()
 	o.size = Vector2(W, H)
 	o.z_index = 20
+	sheet = o
 	_root.add_child(o)
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.03, 0.16, 0.66)
@@ -553,6 +564,7 @@ func ask_bell() -> void:
 	var o := Control.new()
 	o.size = Vector2(W, H)
 	o.z_index = 20
+	sheet = o
 	_root.add_child(o)
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.03, 0.16, 0.72)
@@ -666,7 +678,7 @@ func _open_account() -> void:
 	if _settings:
 		return
 	var ac := AccountScreen.new()
-	ac.closed.connect(func(): _settings = null)
+	ac.closed.connect(_back)
 	_settings = ac
 	add_child(ac)
 
@@ -701,7 +713,7 @@ func _open_store(tab := 0) -> void:
 	if _settings:
 		return
 	var st := StoreScreen.new()
-	st.closed.connect(func(): _settings = null)
+	st.closed.connect(_back)
 	_settings = st
 	add_child(st)
 	if tab != 0:

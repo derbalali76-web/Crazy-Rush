@@ -77,6 +77,8 @@ func go_back() -> void:
 			r._on_pause()
 	elif current is Menu:
 		var top: Control = (current as Menu)._settings
+		if top == null and (current as Menu).close_sheet():
+			return
 		if top == null:
 			get_tree().quit()
 		elif top is LeaderScreen or top is AdventureScreen or top is SaveScreen:

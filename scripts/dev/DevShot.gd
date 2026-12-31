@@ -454,6 +454,7 @@ func _ready() -> void:
 				put.call(bad)
 				none.append(Share.invite())
 			check.call(none.all(func(v): return v == ""), "invite link: old or broken invitations are ignored")
+			await _test_lobby(mn2, check)
 			mn2.queue_free()
 			Settings.player_name = was_name
 			Settings.tutorial_done = was_done
@@ -2636,3 +2637,99 @@ func _test_leader(check: Callable) -> void:
 	for k in range(2, rec.size(), 2):
 		up = up and rec[k] > rec[k - 2] and rec[k] - rec[k - 2] < 120
 	check.call(up and rec[-2] == 10020 and rec[-1] == 15100 and rec.size() > 300 and rec.size() < 500, "leaderboard: the recording is short and complete (%d)" % rec.size())
+
+
+## لمسة حقيقية عند نقطة من لوحة الواجهة: تكشف أي عنصر يحجب زرًا.
+func _tap(m: Menu, p: Vector2) -> void:
+	var q := m._root.get_global_transform_with_canvas() * p
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = q
+		e.global_position = q
+		get_viewport().push_input(e, true)
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _test_lobby(mn: Node, check: Callable) -> void:
+	var m: Menu = mn.current
+	var keep := [Settings.track, Settings.selected_character, Settings.total_coins, Settings.gems]
+	Settings.tutorial_done = true
+	var w := m.W
+	var h := m.H
+	var c := h * 0.5
+	var mid := w * 0.5
+	var sg := 1.0 if Loc.rtl() else -1.0
+	# [اسم، لمسات متتابعة، الشاشة المتوقعة]
+	var spots := [
+		["account", [Vector2(200, 80)], "AccountScreen"], ["settings", [Vector2(w - 72, 64)], "SettingsPanel"],
+		["coins", [Vector2(w - 400, 64)], "StoreScreen"], ["gems", [Vector2(w - 200, 64)], "StoreScreen"],
+		["adventure", [Vector2(104, 420)], "AdventureScreen"], ["store", [Vector2(104, h - 100)], "StoreScreen"],
+		["characters", [Vector2(262, h - 100)], "CharacterSelect"], ["costumes", [Vector2(420, h - 100)], "CostumeStoreScreen"],
+		["ranking", [Vector2(578, h - 100)], "LeaderScreen"], ["tracks", [Vector2(w - 300, h - 310)], "TrackSelect"],
+		["missions", [Vector2(104, 260), Vector2(mid + 340 * sg, c + 40)], "BoardScreen"],
+		["tournaments", [Vector2(104, 260), Vector2(mid, c + 40)], "BoardScreen"],
+		["rewards", [Vector2(104, 260), Vector2(mid - 340 * sg, c + 40)], "RewardsScreen"],
+		["friends wifi", [Vector2(w - 300, h - 466), Vector2(mid + 220 * sg, c + 40)], "RoomScreen"],
+		["friends internet", [Vector2(w - 300, h - 466), Vector2(mid - 220 * sg, c + 40)], "RoomScreen"],
+		["ability upgrade", [Vector2(m.hx, h - 60), Vector2(mid, c + 140)], "UpgradeScreen"],
+	]
+	for s in spots:
+		for p in s[1]:
+			await _tap(m, p)
+		var got := "none"
+		if is_instance_valid(m._settings) and m._settings.get_script():
+			got = str(m._settings.get_script().get_global_name())
+		var extra := true
+		if got == "RoomScreen":
+			extra = m._settings.web == (s[0] == "friends internet")
+		check.call(got == s[2] and extra, "lobby tap: %s opens %s (%s)" % [s[0], s[2], got])
+		for i in range(4):
+			if m._settings != null:
+				mn.go_back()
+				await get_tree().process_frame
+		check.call(m._settings == null and mn.current == m, "lobby tap: %s, back returns to the lobby" % s[0])
+		m._settings = null
+	m._open_friends()
+	await get_tree().process_frame
+	mn.go_back()
+	await get_tree().process_frame
+	check.call(not is_instance_valid(m.sheet) and mn.current == m, "back button closes the small window, not the game")
+	# الشراء والترقية والأزياء والحلبة تظهر في الواجهة عند العودة
+	var f0 := m._focus
+	await _tap(m, Vector2(m.hx + 240, h - 380))
+	check.call(m._focus == posmod(f0 + 1, Menu.ORDER.size()), "lobby tap: arrow changes the character")
+	m._set_focus(0)
+	Settings.total_coins = 5000
+	var lv0 := Upgrades.level("fox")
+	m.open_upgrades()
+	await get_tree().process_frame
+	m._settings._buy()
+	mn.go_back()
+	await get_tree().process_frame
+	check.call(Upgrades.level("fox") == lv0 + 1 and Settings.total_coins < 5000 and m._coins_l.text == str(Settings.total_coins), "upgrade bought from the lobby, coins shown %s" % m._coins_l.text)
+	Rewards.unlock("fox", 2)
+	Rewards.wear("fox", 2)
+	m._open_costumes()
+	await get_tree().process_frame
+	mn.go_back()
+	await get_tree().process_frame
+	var hv: Array = m._dyn.get_children().filter(func(n): return n is HeroView and not n.is_queued_for_deletion())
+	check.call(hv.size() == 1 and hv[0].foxy(0).costume == 2, "costume chosen in the shop is worn in the lobby")
+	Rewards.wear("fox", 0)
+	for tr in TrackSelect.TRACKS:
+		Settings.track = tr.id
+		m._refresh_track()
+		check.call(m._bg.texture.resource_path.contains("lobby/" + tr.id), "lobby background follows the track: " + tr.id)
+	var hit := [0]
+	for k in m.play_pressed.get_connections():
+		m.play_pressed.disconnect(k.callable)
+	m.play_pressed.connect(func(): hit[0] += 1)
+	await _tap(m, Vector2(w - 300, h - 120))
+	check.call(hit[0] == 1, "lobby tap: play starts the race")
+	Settings.track = keep[0]
+	Settings.selected_character = keep[1]
+	Settings.total_coins = keep[2]
+	Settings.gems = keep[3]
