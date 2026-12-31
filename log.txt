@@ -1,0 +1,187 @@
+12-31 11:49:26.915  4536  4536 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:49:26.922  4536  4536 I AndroidRuntime: Using default boot image
+12-31 11:49:26.922  4536  4536 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:49:27.075  4536  4536 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-31 11:49:27.149   496  1749 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.crazyrush.game/com.godot.game.GodotApp} from uid 2000
+12-31 11:49:27.233   496   536 I ActivityManager: Start proc 4578:com.crazyrush.game/u0a167 for pre-top-activity {com.crazyrush.game/com.godot.game.GodotApp}
+12-31 11:49:27.245  4536  4536 I AndroidRuntime: VM exiting with result code 0.
+12-31 11:49:28.266  4578  4578 D GodotActivity: Starting intent Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.crazyrush.game/com.godot.game.GodotApp } with parameters null
+12-31 11:49:28.267  4578  4578 V GodotActivity: Creating new Godot fragment instance.
+12-31 11:49:28.366  4578  4578 V Godot   : InitEngine with params: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-31 11:49:28.366  4578  4578 V Godot   : Initializing Godot plugin registry
+12-31 11:49:28.366  4578  4578 I GodotPluginRegistry: Registering runtime plugin AndroidRuntime
+12-31 11:49:28.366  4578  4578 I GodotPluginRegistry: Initializing Godot plugin CrazyPlay
+12-31 11:49:28.366  4578  4578 I GodotPluginRegistry: Completed initialization for Godot plugin CrazyPlay
+12-31 11:49:28.366  4578  4578 I GodotPluginRegistry: Initializing Godot plugin CrazyAds
+12-31 11:49:28.366  4578  4578 I GodotPluginRegistry: Completed initialization for Godot plugin CrazyAds
+12-31 11:49:28.366  4578  4578 D Godot   : background color = -16777216
+12-31 11:49:28.370  4578  4578 V Godot   : Godot native layer initialization completed: true
+12-31 11:49:28.386  4578  4578 V Godot   : Godot native layer setup completed
+12-31 11:49:28.386  4578  4578 V Godot   : OnInitRenderView: GodotFragment{e7a401d} (87753d87-7eab-4e70-b849-8ea1cf10b821 id=0x7f08003c)
+12-31 11:49:28.389  4578  4578 D Godot   : Render view should be transparent: false
+12-31 11:49:28.389  4578  4578 D Godot   : usesVulkan(): false
+12-31 11:49:28.389  4578  4578 D Godot   : 			renderingDevice: opengl3 (ProjectSettings)
+12-31 11:49:28.389  4578  4578 D Godot   : 			renderer: gl_compatibility (ProjectSettings)
+12-31 11:49:28.393  4578  4578 V Godot   : OnStart: GodotFragment{e7a401d} (87753d87-7eab-4e70-b849-8ea1cf10b821 id=0x7f08003c)
+12-31 11:49:28.393  4578  4578 V Godot   : OnResume: GodotFragment{e7a401d} (87753d87-7eab-4e70-b849-8ea1cf10b821 id=0x7f08003c)
+12-31 11:49:28.420   496   529 V WindowManager: Orientation start waiting for draw, mDrawState=DRAW_PENDING in Window{98f1a05 u0 com.crazyrush.game/com.godot.game.GodotApp}, surfaceController Surface(name=com.crazyrush.game/com.godot.game.GodotApp)/@0xf3e6ddc
+12-31 11:49:28.421   496   529 V WindowManager: Orientation start waiting for draw, mDrawState=DRAW_PENDING in Window{98f1a05 u0 com.crazyrush.game/com.godot.game.GodotApp}, surfaceController Surface(name=com.crazyrush.game/com.godot.game.GodotApp)/@0xf3e6ddc
+12-31 11:49:29.030  4578  4635 I godot   : Godot Engine v4.5.1.stable.custom_build.f62fdbde1 (2025-10-13 19:05:40 UTC) - https://godotengine.org
+12-31 11:49:30.112   496   529 W WindowManager: Force clearing orientation change: Window{98f1a05 u0 com.crazyrush.game/com.godot.game.GodotApp}
+12-31 11:49:30.672  4578  4635 I godot   : OpenGL API OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.17841 git hash: 5fa2e61da947)) - Compatibility - Using Device: Google (Google Inc. (Google)) - Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-31 11:49:30.709  4578  4635 I godot   : 
+12-31 11:49:30.768  4578  4635 E godot   : WARNING: Falling back to dummy PhysicsServer3D; 3D physics functionality will be disabled. If this is intended, set the physics/3d/physics_engine project setting to Dummy.
+12-31 11:49:30.768  4578  4635 E godot   :    at: initialize_physics (main/main.cpp:361)
+12-31 11:49:30.768  4578  4635 E godot   : WARNING: Falling back to dummy PhysicsServer2D; 2D physics functionality will be disabled. If this is intended, set the physics/2d/physics_engine project setting to Dummy.
+12-31 11:49:30.769  4578  4635 E godot   :    at: initialize_physics (main/main.cpp:381)
+12-31 11:49:30.785   496   530 I WindowManager: Screen frozen for +3s380ms due to Window{98f1a05 u0 com.crazyrush.game/com.godot.game.GodotApp}
+12-31 11:49:31.663   496   529 V WindowManager: Orientation start waiting for draw, mDrawState=DRAW_PENDING in Window{98f1a05 u0 com.crazyrush.game/com.godot.game.GodotApp}, surfaceController Surface(name=com.crazyrush.game/com.godot.game.GodotApp)/@0xf3e6ddc
+12-31 11:49:31.666   496  1360 V WindowManager: Orientation start waiting for draw, mDrawState=DRAW_PENDING in Window{98f1a05 u0 com.crazyrush.game/com.godot.game.GodotApp}, surfaceController Surface(name=com.crazyrush.game/com.godot.game.GodotApp)/@0xf3e6ddc
+12-31 11:49:33.233   496   529 W WindowManager: Force clearing orientation change: Window{98f1a05 u0 com.crazyrush.game/com.godot.game.GodotApp}
+12-31 11:49:33.247   496   530 I WindowManager: Screen frozen for +2s14ms due to Window{98f1a05 u0 com.crazyrush.game/com.godot.game.GodotApp}
+12-31 11:49:33.558   437  4572 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.crazyrush.game/206/com.godot.game.GodotApp/raw_traces/1798717773496758483.perfetto_trace.pb
+12-31 11:49:34.509   496   534 D ArtManagerInternalImpl: /data/misc/iorapd/com.crazyrush.game/206/com.godot.game.GodotApp/compiled_traces/compiled_trace.pb doesn't exist
+12-31 11:49:34.509   496   534 I ActivityTaskManager: Displayed com.crazyrush.game/com.godot.game.GodotApp: +3s635ms
+12-31 11:49:35.578  4578  4635 V Godot   : OnGodotSetupCompleted
+12-31 11:49:36.021  4578  4635 V Godot   : OnGodotMainLoopStarted
+12-31 11:50:15.587  5764  5764 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:50:15.638  5764  5764 I AndroidRuntime: Using default boot image
+12-31 11:50:15.638  5764  5764 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:50:15.931  5764  5764 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:50:15.949  5764  5764 D AndroidRuntime: Shutting down VM
+12-31 11:50:16.220  4578  5779 W BillingClient: Client is already in the process of connecting to billing service.
+12-31 11:50:16.221  4578  5779 W BillingClient: Reconnection failed with result: 5
+12-31 11:50:16.221  4578  5780 W BillingClient: Reconnection failed with result: 3
+12-31 11:50:17.222  4578  5780 W BillingClient: There was an exception while unbinding service!
+12-31 11:50:17.222  4578  5780 W BillingClient: java.lang.IllegalArgumentException: Service not registered: com.android.billingclient.api.zzbw@76784ec
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at android.app.LoadedApk.forgetServiceDispatcher(LoadedApk.java:1757)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at android.app.ContextImpl.unbindService(ContextImpl.java:1874)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at android.content.ContextWrapper.unbindService(ContextWrapper.java:792)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at com.android.billingclient.api.BillingClientImpl.zzbj(SourceFile:13)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at com.android.billingclient.api.BillingClientImpl.zzbi(SourceFile:73)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at androidx.webkit.WebMessageCompat.zza(SourceFile:19)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at androidx.core.os.BundleKt.zza(SourceFile:66)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at com.android.billingclient.api.BillingClientImpl.zzaz(SourceFile:18)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at com.android.billingclient.api.BillingClientImpl.zzbl(SourceFile:43)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at com.android.billingclient.api.zzbm.call(SourceFile:185)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-31 11:50:17.222  4578  5780 W BillingClient: 	at java.lang.Thread.run(Thread.java:923)
+12-31 11:50:17.222  4578  5779 W BillingClient: Client is already in the process of connecting to billing service.
+12-31 11:50:17.222  4578  5779 W BillingClient: Reconnection failed with result: 5
+12-31 11:50:17.227  4578  5780 W BillingClient: Reconnection failed with result: 3
+12-31 11:50:19.283  4578  5780 W BillingClient: There was an exception while unbinding service!
+12-31 11:50:19.283  4578  5780 W BillingClient: java.lang.IllegalArgumentException: Service not registered: com.android.billingclient.api.zzbw@3216617
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at android.app.LoadedApk.forgetServiceDispatcher(LoadedApk.java:1757)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at android.app.ContextImpl.unbindService(ContextImpl.java:1874)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at android.content.ContextWrapper.unbindService(ContextWrapper.java:792)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at com.android.billingclient.api.BillingClientImpl.zzbj(SourceFile:13)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at com.android.billingclient.api.BillingClientImpl.zzbi(SourceFile:73)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at androidx.webkit.WebMessageCompat.zza(SourceFile:19)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at androidx.core.os.BundleKt.zza(SourceFile:66)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at com.android.billingclient.api.BillingClientImpl.zzaz(SourceFile:18)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at com.android.billingclient.api.BillingClientImpl.zzbl(SourceFile:43)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at com.android.billingclient.api.zzbm.call(SourceFile:185)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-31 11:50:19.283  4578  5780 W BillingClient: 	at java.lang.Thread.run(Thread.java:923)
+12-31 11:50:19.283  4578  5779 W BillingClient: Client is already in the process of connecting to billing service.
+12-31 11:50:19.283  4578  5779 W BillingClient: Reconnection failed with result: 5
+12-31 11:50:19.283  4578  5779 W BillingClient: Max retries reached.
+12-31 11:50:19.284  4578  5780 W BillingClient: Reconnection failed with result: 3
+12-31 11:50:19.284  4578  5780 W BillingClient: Max retries reached.
+12-31 11:50:28.875  5975  5975 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:50:28.878  5975  5975 I AndroidRuntime: Using default boot image
+12-31 11:50:28.878  5975  5975 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:50:28.978  5975  5975 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:50:28.982  5975  5975 D AndroidRuntime: Shutting down VM
+12-31 11:50:36.917  6223  6223 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:50:36.950  6223  6223 I AndroidRuntime: Using default boot image
+12-31 11:50:36.950  6223  6223 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:50:37.089  6223  6223 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:50:37.096  6223  6223 D AndroidRuntime: Shutting down VM
+12-31 11:50:37.153  6223  6238 I AndroidRuntime: NOTE: attach of thread 'Binder:6223_2' failed
+12-31 11:50:42.634  6246  6246 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:50:42.671  6246  6246 I AndroidRuntime: Using default boot image
+12-31 11:50:42.671  6246  6246 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:50:42.768  6246  6246 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:50:42.779  6246  6246 D AndroidRuntime: Shutting down VM
+12-31 11:50:42.781  6246  6258 I AndroidRuntime: NOTE: attach of thread 'Binder:6246_2' failed
+12-31 11:50:52.470  6274  6274 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:50:52.473  6274  6274 I AndroidRuntime: Using default boot image
+12-31 11:50:52.473  6274  6274 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:50:52.536  6274  6274 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:50:52.585  6274  6274 D AndroidRuntime: Shutting down VM
+12-31 11:50:59.306  6295  6295 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:50:59.329  6295  6295 I AndroidRuntime: Using default boot image
+12-31 11:50:59.329  6295  6295 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:50:59.405  6295  6295 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:50:59.453  6295  6295 D AndroidRuntime: Shutting down VM
+12-31 11:51:07.292   496  2336 W ActivityTaskManager: Force removing ActivityRecord{514da55 u0 com.crazyrush.game/com.godot.game.GodotApp t9 f}}: app died, no saved state
+12-31 11:51:09.460  6324  6324 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:51:09.461  6324  6324 I AndroidRuntime: Using default boot image
+12-31 11:51:09.461  6324  6324 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:51:09.532  6324  6324 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-31 11:51:09.574   496  2343 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.crazyrush.game/com.godot.game.GodotApp} from uid 2000
+12-31 11:51:09.599   496   536 I ActivityManager: Start proc 6342:com.crazyrush.game/u0a167 for pre-top-activity {com.crazyrush.game/com.godot.game.GodotApp}
+12-31 11:51:09.633  6324  6324 I AndroidRuntime: VM exiting with result code 0.
+12-31 11:51:09.689  6342  6342 D GodotActivity: Starting intent Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.crazyrush.game/com.godot.game.GodotApp } with parameters null
+12-31 11:51:09.691  6342  6342 V GodotActivity: Creating new Godot fragment instance.
+12-31 11:51:09.812  6342  6342 V Godot   : InitEngine with params: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-31 11:51:09.812  6342  6342 V Godot   : Initializing Godot plugin registry
+12-31 11:51:09.812  6342  6342 I GodotPluginRegistry: Registering runtime plugin AndroidRuntime
+12-31 11:51:09.813  6342  6342 I GodotPluginRegistry: Initializing Godot plugin CrazyPlay
+12-31 11:51:09.813  6342  6342 I GodotPluginRegistry: Completed initialization for Godot plugin CrazyPlay
+12-31 11:51:09.813  6342  6342 I GodotPluginRegistry: Initializing Godot plugin CrazyAds
+12-31 11:51:09.813  6342  6342 I GodotPluginRegistry: Completed initialization for Godot plugin CrazyAds
+12-31 11:51:09.813  6342  6342 D Godot   : background color = -16777216
+12-31 11:51:09.839  6342  6342 V Godot   : Godot native layer initialization completed: true
+12-31 11:51:09.881  6342  6342 V Godot   : Godot native layer setup completed
+12-31 11:51:09.881  6342  6342 V Godot   : OnInitRenderView: GodotFragment{41105de} (1994f378-5a5b-4eb4-8d72-bb733b9cbda0 id=0x7f08003c)
+12-31 11:51:09.892  6342  6342 D Godot   : Render view should be transparent: false
+12-31 11:51:09.892  6342  6342 D Godot   : usesVulkan(): false
+12-31 11:51:09.892  6342  6342 D Godot   : 			renderingDevice: opengl3 (ProjectSettings)
+12-31 11:51:09.892  6342  6342 D Godot   : 			renderer: gl_compatibility (ProjectSettings)
+12-31 11:51:09.895  6342  6342 V Godot   : OnStart: GodotFragment{41105de} (1994f378-5a5b-4eb4-8d72-bb733b9cbda0 id=0x7f08003c)
+12-31 11:51:09.896  6342  6342 V Godot   : OnResume: GodotFragment{41105de} (1994f378-5a5b-4eb4-8d72-bb733b9cbda0 id=0x7f08003c)
+12-31 11:51:10.267  6342  6372 I godot   : Godot Engine v4.5.1.stable.custom_build.f62fdbde1 (2025-10-13 19:05:40 UTC) - https://godotengine.org
+12-31 11:51:10.641  6342  6372 E godot   : WARNING: Failed to load cached shader, recompiling.
+12-31 11:51:10.641  6342  6372 E godot   :    at: _load_from_cache (drivers/gles3/shader_gles3.cpp:612)
+12-31 11:51:10.859  6342  6372 I godot   : OpenGL API OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.17841 git hash: 5fa2e61da947)) - Compatibility - Using Device: Google (Google Inc. (Google)) - Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-31 11:51:10.865  6342  6372 I godot   : 
+12-31 11:51:10.889  6342  6372 E godot   : WARNING: Falling back to dummy PhysicsServer3D; 3D physics functionality will be disabled. If this is intended, set the physics/3d/physics_engine project setting to Dummy.
+12-31 11:51:10.889  6342  6372 E godot   :    at: initialize_physics (main/main.cpp:361)
+12-31 11:51:10.889  6342  6372 E godot   : WARNING: Falling back to dummy PhysicsServer2D; 2D physics functionality will be disabled. If this is intended, set the physics/2d/physics_engine project setting to Dummy.
+12-31 11:51:10.889  6342  6372 E godot   :    at: initialize_physics (main/main.cpp:381)
+12-31 11:51:10.897   496   534 D ArtManagerInternalImpl: /data/misc/iorapd/com.crazyrush.game/206/com.godot.game.GodotApp/compiled_traces/compiled_trace.pb doesn't exist
+12-31 11:51:10.898   496   534 I ActivityTaskManager: Displayed com.crazyrush.game/com.godot.game.GodotApp: +1s320ms
+12-31 11:51:12.312  6342  6372 V Godot   : OnGodotSetupCompleted
+12-31 11:51:12.569  6342  6372 V Godot   : OnGodotMainLoopStarted
+12-31 11:51:49.728  6393  6393 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:51:49.755  6393  6393 I AndroidRuntime: Using default boot image
+12-31 11:51:49.755  6393  6393 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:51:49.871  6393  6393 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:51:49.883  6393  6393 D AndroidRuntime: Shutting down VM
+12-31 11:52:05.501  6409  6409 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:52:05.517  6409  6409 I AndroidRuntime: Using default boot image
+12-31 11:52:05.517  6409  6409 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:52:05.688  6409  6409 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:52:05.722  6409  6409 D AndroidRuntime: Shutting down VM
+12-31 11:53:21.442  6622  6622 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:53:21.469  6622  6622 I AndroidRuntime: Using default boot image
+12-31 11:53:21.469  6622  6622 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:53:21.566  6622  6622 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:53:21.628  6622  6622 D AndroidRuntime: Shutting down VM
+12-31 11:53:49.234  6661  6661 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:53:49.258  6661  6661 I AndroidRuntime: Using default boot image
+12-31 11:53:49.258  6661  6661 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:53:49.349  6661  6661 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:53:49.371  6661  6661 D AndroidRuntime: Shutting down VM
+12-31 11:54:16.595  6690  6690 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 11:54:16.597  6690  6690 I AndroidRuntime: Using default boot image
+12-31 11:54:16.597  6690  6690 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:54:16.693  6690  6690 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-31 11:54:16.700  6690  6690 D AndroidRuntime: Shutting down VM
+12-31 11:54:16.713  6690  6701 I AndroidRuntime: NOTE: attach of thread 'Binder:6690_1' failed
