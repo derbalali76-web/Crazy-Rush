@@ -30,6 +30,10 @@ func _ready() -> void:
 		Settings.slow = args.has("slow")
 	if args.has("pc"):
 		Settings.selected_character = args["pc"]
+	if args.has("coins"):
+		Settings.total_coins = int(args.coins)
+		Settings.gems = int(args.get("gems", "0"))
+		Settings.xp = int(args.get("xp", "0"))
 	if args.has("tr"):
 		Settings.track = args.tr
 	Toon.use_normal_maps = args.get("nrm", "1") == "1"
