@@ -94,6 +94,7 @@ const T := {
 	"سباق الأصدقاء": ["Corrida entre amigos", "Arkadaş yarışı", "Balapan teman", "दोस्तों की रेस"],
 	"مغادرة الغرفة": ["Sair da sala", "Odadan çık", "Keluar ruang", "रूम छोड़ो"],
 	"الغرفة": ["Sala", "Oda", "Ruang", "रूम"],
+	"المهام والجوائز": ["Missões e prêmios", "Görev ve ödüller", "Misi & hadiah", "मिशन और इनाम"],
 	"المهام": ["Missões", "Görevler", "Misi", "मिशन"],
 	"البطولات": ["Torneios", "Turnuvalar", "Turnamen", "टूर्नामेंट"],
 	"الأزياء": ["Trajes", "Kostümler", "Kostum", "पोशाकें"],

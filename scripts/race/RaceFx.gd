@@ -71,10 +71,12 @@ func _ready() -> void:
 		sp.height = 2.1
 		sp.radial_segments = 20
 		sp.rings = 10
-		var sm := FxShapes.mat(Color(1.0, 0.86, 0.3, 0.26))
+		var sm := FxShapes.mat(Color(1.0, 0.84, 0.25, 0.36))
 		sm.cull_mode = BaseMaterial3D.CULL_BACK
 		var sh := _mesh(sp, sm, self)
 		sh.visible = false
+		var rim := _mesh(torus, FxShapes.mat(Color(1.0, 0.93, 0.45, 0.95)), sh)      # حافة واضحة تواجه الكاميرا: تُرى ليلًا وعلى الثلج
+		rim.scale = Vector3(1.08, 0.3, 1.08)
 		_shields.append(sh)
 	var disc := CylinderMesh.new()
 	disc.top_radius = RaceLogic.TRAP_X
@@ -169,6 +171,8 @@ func update(delta: float, logic: RaceLogic, data: TrackData, cam: Camera3D) -> v
 		_shields[i].visible = a.guarding()
 		if a.guarding():
 			_shields[i].global_position = data.world(a.s, a.x, a.y + 0.9)
+			if cam != null:
+				_shields[i].global_basis = cam.global_basis * Basis(Vector3.RIGHT, PI * 0.5)
 	var tl := logic.traps.filter(func(q): return not q.has("k"))
 	for i in range(_traps.size()):
 		var tn: Node3D = _traps[i]

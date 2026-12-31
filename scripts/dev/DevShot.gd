@@ -70,6 +70,12 @@ func _ready() -> void:
 			if args.get("sel", "") != "":
 				await get_tree().process_frame
 				mn._set_focus(int(args.get("sel", "0")))
+			if args.has("pop"):
+				await get_tree().process_frame
+				if args.pop == "hub":
+					mn._open_hub()
+				else:
+					mn._open_ability(Menu.ORDER[mn._focus])
 		"store":
 			Ads.fake = args.has("ads")
 			var sts := StoreScreen.new()

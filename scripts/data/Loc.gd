@@ -157,6 +157,7 @@ const T := {
 	"مغادرة الغرفة": ["Leave room", "Quitter la salle", "Salir de la sala", "离开房间"],
 	"الغرفة": ["Room", "Salle", "Sala", "房间"],
 	# --- الرئيسية
+	"المهام والجوائز": ["Missions & rewards", "Missions et cadeaux", "Misiones y premios", "任务与奖励"],
 	"المهام": ["Missions", "Missions", "Misiones", "任务"],
 	"البطولات": ["Tournaments", "Tournois", "Torneos", "锦标赛"],
 	"الأزياء": ["Costumes", "Costumes", "Disfraces", "服装"],

@@ -63,12 +63,12 @@ func _daily() -> void:
 	var ready := Rewards.daily_ready()
 	var cur := Rewards.daily_index()
 	var done := Rewards.daily_done()
-	txt(Loc.t("الهدية اليومية"), Rect2(1330, 112, 400, 56), 38, Color("ffe45a"), Color("4a1a00"), 7, false, HORIZONTAL_ALIGNMENT_RIGHT)
-	txt(Loc.t("عد كل يوم لجائزة أكبر"), Rect2(860, 118, 460, 46), 24, Color("cfe0ff"), Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT)
+	txt(Loc.t("الهدية اليومية"), Rect2(1330 if Loc.rtl() else 666, 112, 400, 56), 38, Color("ffe45a"), Color("4a1a00"), 7, false, HORIZONTAL_ALIGNMENT_RIGHT if Loc.rtl() else HORIZONTAL_ALIGNMENT_LEFT)
+	txt(Loc.t("عد كل يوم لجائزة أكبر"), Rect2(860 if Loc.rtl() else 1076, 118, 460, 46), 24, Color("cfe0ff"), Color("0a1a5a"), 4, false, HORIZONTAL_ALIGNMENT_RIGHT if Loc.rtl() else HORIZONTAL_ALIGNMENT_LEFT)
 	for i in range(7):
 		var big := i == 6
 		var w := 144.0
-		var r := Rect2(1744.0 - (i + 1) * (w + 11.0), 174, w, 232)      # من اليمين إلى اليسار
+		var r := Rect2(1744.0 - ((i + 1) if Loc.rtl() else (7 - i)) * (w + 11.0), 174, w, 232)      # باتجاه القراءة
 		var today := ready and i == cur
 		var got := i < done
 		box(r, Color("ffb61e") if today else (Color("6a22c8") if big else Color("1c46b8")), Color.WHITE if today else (Color("ffd84a") if big else Color("5a9aff")), 24, 5 if today else 3)

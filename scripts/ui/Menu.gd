@@ -92,7 +92,7 @@ func _unavailable(r: Rect2, fsize := 22, tag_dy := 0.0, show_tag := true, tag_ri
 func _build() -> void:
 	# --- الأزرار الفعّالة
 	_hit(Rect2(1100, 775, 555, 145), _play)      # العب الآن
-	_hit(Rect2(1158, 208, 500, 120), _open_tracks)                    # ضد الكمبيوتر: اختيار الحلبة
+	_hit(Rect2(1150, 228, 506, 142), _open_tracks)                    # ضد الكمبيوتر: اختيار الحلبة
 	_hit(Rect2(1562, 18, 104, 108), _open_settings)                   # الإعدادات
 
 	# --- عدّاد العملات والجواهر (الخلفية بلا أرقام)
@@ -104,11 +104,7 @@ func _build() -> void:
 	# الملف الشخصي
 	_hit(Rect2(30, 15, 440, 140), _open_account)                       # الملف الشخصي
 
-	# --- العمود الأيسر
-	_hit(Rect2(12, 245, 258, 96), _open_missions)                      # المهام
-	_hit(Rect2(12, 362, 258, 96), func(): _open_screen("tour"))        # البطولات
-	_hit(Rect2(12, 480, 258, 96), _open_costumes)                      # الأزياء
-	_hit(Rect2(12, 598, 258, 96), func(): _open_store(0))                        # المتجر (شاشته جاهزة والمحتوى غير متاح)
+	_hit(Rect2(20, 186, 368, 124), _open_hub)                          # المهام والبطولات والمكافآت
 	_build_texts()
 	_gift_button()
 	# اختيار الشخصية
@@ -117,23 +113,21 @@ func _build() -> void:
 	_root.add_child(_dyn)
 	_focus = maxi(0, ORDER.find(Settings.selected_character))
 	_refresh_char()
-	_hit(Rect2(478, 570, 90, 100), func(): _set_focus(_focus - 1))    # سهم: تبديل الشخصية
-	_hit(Rect2(1000, 570, 90, 100), func(): _set_focus(_focus + 1))
+	_hit(Rect2(470, 500, 120, 120), func(): _set_focus(_focus - 1))    # سهم: تبديل الشخصية
+	_hit(Rect2(1002, 500, 120, 120), func(): _set_focus(_focus + 1))
 	# --- الأزرار اليمنى
-	_hit(Rect2(1148, 340, 510, 115), func(): open_leader("all"))                     # أونلاين: الصدارة العالمية
-	_hit(Rect2(1138, 468, 520, 120), func(): open_room(true))          # غرفة الأصدقاء: عبر الإنترنت برمز
-	_hit(Rect2(1130, 590, 535, 130), func(): open_room())                       # مع الأصدقاء على الواي فاي
-	# --- الشريط السفلي
-	_hit(Rect2(25, 808, 200, 112), func(): open_leader("day"))        # تحدي اليوم
-	_hit(Rect2(235, 808, 200, 112), func(): open_leader("all"))                      # الترتيب
-	_hit(Rect2(445, 808, 200, 112), open_adventure)                   # المغامرة (والحلبات من «ضد الكمبيوتر»)
-	_hit(Rect2(655, 808, 200, 112), _open_select)                     # الشخصيات
+	_hit(Rect2(1152, 382, 250, 220), func(): open_room(true))          # غرفة الأصدقاء: عبر الإنترنت برمز
+	_hit(Rect2(1406, 382, 250, 220), func(): open_room())              # مع الأصدقاء على الواي فاي
+	# --- الشريط السفلي: «تحدي اليوم» تبويب داخل الترتيب
+	var bar := [open_adventure, func(): open_leader("all"), _open_select, _open_costumes, func(): _open_store(0)]
+	for i in range(5):
+		_hit(Rect2(24 + 210 * i, 788, 210, 130), bar[i])
 
 	# أفضل زمن
 	if Settings.best_time > 0.0:
-		var best := UiKit.label(Loc.t("أفضل زمن: %.2f ث") % Settings.best_time, 28, Color("fff3a0"), 6)
-		best.position = Vector2(40, 165)
-		best.size = Vector2(430, 40)
+		var best := UiKit.label(Loc.t("أفضل زمن: %.2f ث") % Settings.best_time, 24, Color("fff3a0"), 6)
+		best.position = Vector2(30, 312)
+		best.size = Vector2(290, 36)
 		_root.add_child(best)
 
 
@@ -179,12 +173,6 @@ func _refresh_char() -> void:
 		av.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		av.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dyn.add_child(av)
-	# نقاط المؤشر أسفل الشخصية: 4 نقاط، كل نقطة تمثّل 3 شخصيات
-	var page := _focus / 3
-	for i in range(4):
-		var on := i == page
-		var dot := _box(Rect2(705.0 + i * 47.3 - 17.0, 756.0 - 17.0, 34, 34), Color("ffd54a") if on else Color("0a2a8a"), Color.WHITE if on else Color("5aa0ff"), 19, 4)
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var k_worn := Rewards.worn(id)
 	var live := CharMeshes.has(id)
 	if live:      # المجسم الحي: يحيّي ويرمش ويركض ويتفاعل مع اللمس، بزيّه المختار
@@ -208,7 +196,7 @@ func _refresh_char() -> void:
 	var pts := PackedVector2Array()
 	for k in range(32):
 		var an := TAU * k / 32.0
-		pts.append(feet + Vector2(cos(an) * minf(sz.x * 0.5, 150.0), sin(an) * 24.0 - 6.0))
+		pts.append(feet + Vector2(cos(an) * minf(sz.x * 0.5, 150.0), sin(an) * 17.0 - 14.0))
 	shadow.polygon = pts
 	shadow.color = Color(0.05, 0.0, 0.2, 0.38)
 	_dyn.add_child(shadow)
@@ -234,38 +222,20 @@ func _refresh_char() -> void:
 		var br := tr.create_tween().set_loops()      # مربوط بالصورة: لو بقي بعدها لدار بلا نهاية وجمّد اللعبة في نسخة الإصدار
 		br.tween_property(tr, "scale", Vector2(1.0, 1.018), 1.2).set_trans(Tween.TRANS_SINE)
 		br.tween_property(tr, "scale", Vector2(1.0, 1.0), 1.2).set_trans(Tween.TRANS_SINE))
-	var nme := Characters.character_name(id)
-	UiKit.name_tag(_dyn, _bg_img, Rect2(342, 302, 236, 48), 338, nme, 40 if nme.length() < 12 else 32 if nme.length() < 16 else 26, Color("5a1a00"))
-	# بطاقة القدرة الخاصة بالشخصية (بنفس تنسيق بطاقة فوكسي)
-	var ab := Characters.ability(id)
-	_box(Rect2(295, 395, 310, 172), Color(0.02, 0.16, 0.52, 1), Color("3aa8ff"), 24, 5)
+	_txt(Characters.character_name(id), Rect2(636, 728, 318, 54), 36, Color.WHITE, Color("5a1a00"), 7)
+	# القدرة: زر صغير بجانب الاسم، وشرحها وترقيتها في نافذة عند الطلب
 	var ic := TextureRect.new()
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var ptex := "res://assets/characters/%s_ability.png" % id
-	ic.texture = load(ptex) as Texture2D
-	ic.position = Vector2(308, 403)
-	ic.size = Vector2(82, 82)
+	ic.texture = load("res://assets/characters/%s_ability.png" % id) as Texture2D
+	ic.position = Vector2(528, 708)
+	ic.size = Vector2(84, 84)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dyn.add_child(ic)
-	var at := UiKit.bold_label(ab[0], 32 if ab[0].length() < 12 else 26 if ab[0].length() < 16 else 22, Color("ffe400"), Color("3a2a00"), 7)
-	UiKit.mid(at, Rect2(394, 410, 204, 62))
-	at.clip_text = true
-	_dyn.add_child(at)
-	var ln := _box(Rect2(400, 480, 190, 2), Color("5ac8ff"), Color(0, 0, 0, 0), 1, 0)
-	var ad := UiKit.bold_label(ab[1], 25 if ab[1].length() < 38 else 21, Color.WHITE, Color("0a1a4a"), 5)
-	ad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ad.custom_minimum_size = Vector2(290, 0)
-	ad.position = Vector2(305, 476)
-	ad.size = Vector2(290, 92)
-	ad.add_theme_constant_override("line_spacing", -13)
-	ad.clip_text = true
-	_dyn.add_child(ad)
-	# ترقية القدرة والأدوات: زر تحت بطاقة القدرة، بسهم أخضر حين تكفي العملات
-	_box(Rect2(295, 574, 188, 66), Color("27a83a"), Color("d8ffb0"), 30, 4)
-	_txt("%s ▲ %d/5" % [Loc.t("ترقية"), Upgrades.level(id)], Rect2(301, 574, 176, 64), 32, Color.WHITE, Color("0b4a12"), 7)
-	_hit(Rect2(290, 395, 320, 165), func(): open_upgrades())
-	_hit(Rect2(290, 562, 194, 86), func(): open_upgrades())
+	if Upgrades.can(id):
+		_box(Rect2(586, 700, 36, 36), Color("27a83a"), Color.WHITE, 18, 3)
+		_txt("▲", Rect2(586, 698, 36, 36), 22, Color.WHITE, Color("0b4a12"), 4)
+	_hit(Rect2(518, 698, 106, 106), func(): _open_ability(id))
 	if not Characters.is_playable(id):
 		_unavailable(Rect2(1100, 775, 555, 145), 28)
 	elif not Legends.open(id):
@@ -273,8 +243,8 @@ func _refresh_char() -> void:
 		_txt(Loc.t("افتح الشخصية"), Rect2(1150, 800, 455, 92), 56, Color.WHITE, Color("2a0a5a"), 9)
 		UiKit.lock(_dyn, Rect2(905, 330, 84, 92))
 	elif not Legends.owned(id):
-		_box(Rect2(655, 676, 280, 46), Color("0b1758"), Color("7dffb0"), 20, 3)
-		_txt(Legends.left_text(id), Rect2(665, 676, 260, 46), 27, Color("9dffc0"), Color("0a1a4a"), 4)
+		_box(Rect2(655, 670, 280, 44), Color("0b1758"), Color("7dffb0"), 20, 3)
+		_txt(Legends.left_text(id), Rect2(665, 670, 260, 44), 26, Color("9dffc0"), Color("0a1a4a"), 4)
 	_root = keep
 
 
@@ -312,23 +282,112 @@ func _build_texts() -> void:
 	var fw := maxf(14.0, 198.0 * float(lv[1]) / float(lv[2]))
 	_box(Rect2(236, 94, fw, 28), Color("ffc21a"), Color("ffe38a"), 13, 1)
 	_num("%d / %d" % [lv[1], lv[2]], Rect2(232, 90, 206, 36), 24, navy, 5)
-	# العمود الأيسر
-	for e in [[290.0, "المهام"], [405.0, "البطولات"], [522.0, "الأزياء"], [640.0, "المتجر"]]:
-		_txt(Loc.t(e[1]), Rect2(118 if e[1] == "المهام" else 126, e[0] - 40 + (6 if e[1] == "المهام" else 0), 126 if e[1] == "المهام" else 142, 80), 42, Color.WHITE, navy, 7)
-	# البطاقات اليمنى (النص بين الأيقونتين)
-	_txt(Loc.t("ضد الكمبيوتر"), Rect2(1290, 226, 190, 48), 42, Color("4a2400"), Color.WHITE, 5)
-	_txt(Loc.t("تحدي الذكاء الاصطناعي"), Rect2(1285, 272, 200, 40), 24, Color("4a2400"), Color.WHITE, 0, false)
-	var cards := [[399.0, "الصدارة", "منافسة عالمية", Color("0a2a7a"), Rect2(1300, 0, 215, 0)], [526.0, "غرفة الأصدقاء", "العب مع أصدقائك", Color("3a0a70"), Rect2(1165, 0, 255, 0)], [655.0, "واي فاي", "العب مع من حولك", Color("0a4a14"), Rect2(1165, 0, 235, 0)]]
-	for c in cards:
-		var zr: Rect2 = c[4]
-		_txt(Loc.t(c[1]), Rect2(zr.position.x, c[0] - (52 if c[1] == "واي فاي" else 46), zr.size.x, 50), 42, Color.WHITE, c[3], 7)
-		_txt(Loc.t(c[2]), Rect2(zr.position.x, c[0] + 6, zr.size.x, 40), 24, Color("e8eeff"), c[3], 4)
+	_txt(Loc.t("المهام والجوائز"), Rect2(136, 206, 226, 82), 38, Color.WHITE, navy, 6)
+	_txt(Loc.t("ضد الكمبيوتر"), Rect2(1274, 254, 190, 52), 42, Color("4a2400"), Color.WHITE, 5)
+	_txt(Loc.t("تحدي الذكاء الاصطناعي"), Rect2(1270, 304, 198, 40), 23, Color("4a2400"), Color.WHITE, 0, false)
+	for c in [[1158.0, "غرفة الأصدقاء", Color("3a0a70")], [1410.0, "واي فاي", Color("0a4a14")]]:
+		_txt(Loc.t(c[1]), Rect2(c[0] + 8, 532, 222, 52), 34, Color.WHITE, c[2], 7)
 	# زر العب الآن
 	_txt(Loc.t("العب الآن"), Rect2(1270, 785, 270, 90), 66, Color("5a2300"), Color.WHITE, 9)
 	# الشريط السفلي
-	for e in [[130.0, "تحدي اليوم"], [340.0, "الترتيب"], [548.0, "المغامرة"], [755.0, "الشخصيات"]]:
-		_txt(Loc.t(e[1]), Rect2(e[0] - 95, 855, 190, 46), 36, Color.WHITE, navy, 6)
-	_txt(Loc.t("الرئيسية"), Rect2(860, 855, 190, 46), 36, Color.WHITE, Color("7a3a00"), 6)
+	var tabs := ["المغامرة", "الترتيب", "الشخصيات", "الأزياء", "المتجر"]
+	for i in range(5):
+		_txt(Loc.t(tabs[i]), Rect2(30 + 210 * i, 864, 198, 42), 30, Color.WHITE, navy, 5)
+
+
+## نافذة خفيفة فوق اللوبي: تُغلق بلمسة خارجها.
+func _sheet(size: Vector2, title: String) -> Array:
+	var o := Control.new()
+	o.size = Vector2(W, H)
+	o.z_index = 20
+	_root.add_child(o)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.16, 0.66)
+	dim.position = Vector2(-600, -300)
+	dim.size = Vector2(W + 1200, H + 600)
+	dim.gui_input.connect(func(e: InputEvent):
+		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+			Snd.sfx("click", -4.0)
+			o.queue_free())
+	o.add_child(dim)
+	var p := UiKit.panel(size)
+	p.position = Vector2(W, H) * 0.5 - size * 0.5
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	o.add_child(p)
+	p.pivot_offset = size * 0.5
+	p.scale = Vector2(0.92, 0.92)
+	p.create_tween().tween_property(p, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var l := UiKit.bold_label(title, 44, Color("ffe45a"), Color("0a1a5a"), 8)
+	l.position = Vector2(20, 18)
+	l.size = Vector2(size.x - 40, 64)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return [o, p]
+
+
+## الزر الموحد: المهام، البطولات، المكافآت.
+func _open_hub() -> void:
+	if _settings:
+		return
+	var sh := _sheet(Vector2(1080, 420), Loc.t("المهام والجوائز"))
+	var o: Control = sh[0]
+	var keep := _root
+	_root = sh[1]
+	var items := [["ic_missions", "المهام", Missions.claimable_count(), _open_missions], ["ic_cup", "البطولات", 0, func(): _open_screen("tour")], ["chest", "المكافآت", Rewards.waiting(), open_rewards]]
+	for i in range(3):
+		var k: int = 2 - i if Loc.rtl() else i
+		var x := 40.0 + 340.0 * k
+		_box(Rect2(x, 110, 320, 270), Color("1a3a9c"), Color("7ca0ff"), 32, 3)
+		var ic := TextureRect.new()
+		ic.texture = load("res://assets/ui/rewards/%s.webp" % items[i][0])
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		ic.position = Vector2(x + 70, 134)
+		ic.size = Vector2(180, 140)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(ic)
+		_txt(Loc.t(items[i][1]), Rect2(x + 14, 292, 292, 64), 42, Color.WHITE, Color("0a1a5a"), 7)
+		if int(items[i][2]) > 0:
+			_box(Rect2(x + 256, 122, 50, 50), Color("ff2a3a"), Color.WHITE, 25, 4)
+			_num(str(mini(int(items[i][2]), 9)), Rect2(x + 256, 122, 50, 50), 30, Color("7a0010"), 4)
+		var go: Callable = items[i][3]
+		_hit(Rect2(x, 110, 320, 270), func():
+			o.queue_free()
+			go.call())
+	_root = keep
+
+
+## شرح القدرة وترقيتها.
+func _open_ability(id: String) -> void:
+	if _settings:
+		return
+	var ab := Characters.ability(id)
+	var sh := _sheet(Vector2(860, 440), ab[0])
+	var o: Control = sh[0]
+	var keep := _root
+	_root = sh[1]
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/characters/%s_ability.png" % id) as Texture2D
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.position = Vector2(50, 110)
+	ic.size = Vector2(170, 170)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(ic)
+	var ad := UiKit.bold_label(ab[1], 34, Color.WHITE, Color("0a1a4a"), 6)
+	ad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ad.custom_minimum_size = Vector2(560, 0)
+	ad.position = Vector2(250, 110)
+	ad.size = Vector2(560, 170)
+	ad.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_root.add_child(ad)
+	_box(Rect2(250, 318, 360, 84), Color("27a83a"), Color("d8ffb0"), 40, 4)
+	_txt("%s ▲ %d/5" % [Loc.t("ترقية"), Upgrades.level(id)], Rect2(262, 318, 336, 82), 40, Color.WHITE, Color("0b4a12"), 8)
+	_hit(Rect2(250, 312, 360, 96), func():
+		o.queue_free()
+		open_upgrades())
+	_root = keep
 
 
 func _open_costumes() -> void:
@@ -361,7 +420,7 @@ var _name_l: Label
 var _gift: Control
 
 
-## زر المكافآت بجانب بطاقة اللاعب، بشارة عدد ما ينتظر الاستلام.
+## شارة الزر الموحد: عدد ما ينتظر الاستلام من مهام ومكافآت.
 func _gift_button() -> void:
 	if _gift:
 		_gift.queue_free()
@@ -372,28 +431,15 @@ func _gift_button() -> void:
 		_root.move_child(_gift, _dyn.get_index())
 	var keep := _root
 	_root = _gift
-	_box(Rect2(488, 20, 124, 128), Color("6a22c8"), Color("ffd54a"), 30, 5)
-	var ic := TextureRect.new()
-	ic.texture = load("res://assets/ui/rewards/chest.webp")
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	ic.position = Vector2(498, 22)
-	ic.size = Vector2(104, 92)
-	ic.pivot_offset = ic.size * 0.5
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gift.add_child(ic)
-	_txt(Loc.t("المكافآت"), Rect2(490, 97, 120, 40), 26, Color.WHITE, Color("2a0a60"), 6)
-	var n := Rewards.waiting()
+	var n := Rewards.waiting() + Missions.claimable_count()
 	if n > 0:
-		_box(Rect2(584, 8, 44, 44), Color("ff2a3a"), Color.WHITE, 22, 4)
-		_num(str(mini(n, 9)), Rect2(584, 8, 44, 44), 28, Color("7a0010"), 4)
-		var tw := ic.create_tween().set_loops()
-		tw.tween_property(ic, "rotation", 0.14, 0.10)
-		tw.tween_property(ic, "rotation", -0.14, 0.18)
-		tw.tween_property(ic, "rotation", 0.0, 0.10)
-		tw.tween_interval(1.1)
-	_hit(Rect2(484, 14, 134, 138), open_rewards)
+		var b := _box(Rect2(346, 178, 50, 50), Color("ff2a3a"), Color.WHITE, 25, 4)
+		_num(str(mini(n, 9)), Rect2(346, 178, 50, 50), 30, Color("7a0010"), 4)
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween().set_loops()
+		tw.tween_property(b, "scale", Vector2(1.14, 1.14), 0.18)
+		tw.tween_property(b, "scale", Vector2.ONE, 0.22)
+		tw.tween_interval(1.4)
 	_root = keep
 
 
